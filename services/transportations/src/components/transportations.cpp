@@ -20,6 +20,7 @@
 #include <models/pg/transportation_raw.hpp>
 #include <platform/auth/identity.hpp>
 #include <platform/db.hpp>
+#include <platform/http_client.hpp>
 #include <platform/text.hpp>
 #include <set>
 #include <userver/components/component_context.hpp>
@@ -158,8 +159,17 @@ models::Transportation TransportationsComponent::CreateTransportation(
         } else {
             route_rules::InheritRoute(prepared, source);
         }
+    } catch (const platform::http::CancelledError&) {
+        throw;
     } catch (const platform::http::HandlerErrorBase&) {
         // Пока шла подготовка, другой запрос мог сохранить команду с тем же ключом.
+        preparation_error = std::current_exception();
+    } catch (const platform::http::ApiError&) {
+        // Сбой соседа откладывается так же: сохранённая команда важнее ошибки повтора.
+        preparation_error = std::current_exception();
+    } catch (const platform::http::TransportError&) {
+        preparation_error = std::current_exception();
+    } catch (const platform::http::ContractError&) {
         preparation_error = std::current_exception();
     }
 

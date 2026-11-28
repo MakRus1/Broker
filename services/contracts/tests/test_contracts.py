@@ -41,7 +41,7 @@ async def test_invalid_fields(api,directory,field,value):
 
 @pytest.mark.parametrize('change,expected',[
     ({'own_company':False},400),({'archived':True},409),({'status':404},404),
-    ({'status':403},403),({'status':500},502),
+    ({'status':403},403),({'status':500},503),
 ])
 async def test_directory_validation(api,directory,change,expected):
     directory.update(change)

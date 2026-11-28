@@ -2,19 +2,8 @@
 #include <converters/service_charge.hpp>
 #include <models/invoice_registry_row.hpp>
 #include <models/pg/invoice_raw.hpp>
-#include <stdexcept>
 
 namespace finance::converters {
-inline models::ServiceChargeDirection ToServiceChargeDirection(models::InvoiceDirection direction) {
-    switch (direction) {
-    case models::InvoiceDirection::Outgoing:
-        return models::ServiceChargeDirection::Income;
-    case models::InvoiceDirection::Incoming:
-        return models::ServiceChargeDirection::Expense;
-    }
-    throw std::logic_error("Неизвестное направление счёта");
-}
-
 inline models::Invoice Convert(const models::pg::InvoiceRaw& value) {
     models::Invoice result;
     result.id = value.Id;

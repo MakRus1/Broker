@@ -1,4 +1,3 @@
-#include <components/invoices.hpp>
 #include <components/service_charges.hpp>
 #include <converters/invoice.hpp>
 #include <converters/service_charge_input.hpp>
@@ -20,6 +19,7 @@
 #include <platform/registry_read.hpp>
 #include <registry/service_charge_query.hpp>
 #include <set>
+#include <storage/invoices.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/storages/postgres/component.hpp>
 #include <userver/utils/text_light.hpp>
@@ -32,8 +32,7 @@ ServiceChargesComponent::ServiceChargesComponent(const userver::components::Comp
     : ComponentBase(config, context),
       cluster_(
           context.FindComponent<userver::components::Postgres>("postgres-finance").GetCluster()),
-      exchange_rates_(context.FindComponent<ExchangeRates>()),
-      invoices_(context.FindComponent<InvoicesComponent>()) {}
+      exchange_rates_(context.FindComponent<ExchangeRates>()) {}
 
 models::ServiceCharge ServiceChargesComponent::SaveServiceCharge(
     const boost::uuids::uuid& organization, const platform::auth::Identity& identity,
@@ -60,15 +59,16 @@ models::ServiceCharge ServiceChargesComponent::SaveServiceCharge(
     const auto result = converters::Convert(rows.AsSingleRow<models::pg::ServiceChargeRaw>());
     transaction.Execute(sql::kWriteServiceChargeHistory, organization, result.id, result.revision,
         identity.ActorId(), helpers::HistorySnapshot(result, identity));
-    const auto assignment =
-        transaction.Execute(sql::kServiceChargeInvoiceAssignment, organization, value.Id);
-    if (!assignment.IsEmpty()) {
+    const auto assigned = storage::invoices::AssignedInvoice(transaction, organization, value.Id);
+    if (assigned.has_value()) {
         if (!can_write_invoices)
             throw ApiError<403>{"forbidden", "Нет права изменения счетов"};
 
-        const auto invoice_id = assignment.AsSingleRow<boost::uuids::uuid>();
-        invoices_.UpdateServiceChargeSnapshot(
-            transaction, organization, identity, invoice_id, value);
+        auto invoice = storage::invoices::Lock(transaction, organization, *assigned);
+        invoice.Replace(value);
+        storage::invoices::UpdateCharge(transaction, organization, invoice.Row.Id, value);
+        invoice.RequireUnpaid();
+        storage::invoices::Save(transaction, organization, invoice, identity);
     }
     if (body.target_invoice_id.has_value()) {
         if (!can_write_invoices)
@@ -77,8 +77,13 @@ models::ServiceCharge ServiceChargesComponent::SaveServiceCharge(
         if (body.expected_revision != 0 || !body.target_invoice_revision.has_value())
             throw ApiError<400>{
                 "invalid_invoice_target", "Создавать услугу из счёта можно только с его редакцией"};
-        invoices_.IncludeServiceCharge(transaction, organization, identity, value,
-            body.target_invoice_id.value(), body.target_invoice_revision.value());
+        if (assigned.has_value())
+            throw ApiError<409>{"service_charge_invoiced", "Услуга уже включена в счёт"};
+        auto invoice = storage::invoices::Lock(transaction, organization, *body.target_invoice_id);
+        invoice.Include(value, *body.target_invoice_revision);
+        invoice.RequireUnpaid();
+        storage::invoices::Save(transaction, organization, invoice, identity);
+        storage::invoices::AddCharge(transaction, organization, invoice.Row.Id, value);
     } else if (body.target_invoice_revision.has_value())
         throw ApiError<400>{"invalid_invoice_target", "Укажите счёт для новой услуги"};
     transaction.Commit();

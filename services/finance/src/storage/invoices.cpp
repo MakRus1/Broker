@@ -1,0 +1,116 @@
+#include <converters/invoice.hpp>
+#include <finance/sql_queries.hpp>
+#include <helpers/history/snapshot.hpp>
+#include <models/errors.hpp>
+#include <storage/invoices.hpp>
+
+namespace finance::storage::invoices {
+namespace {
+namespace sql = finance::sql;
+
+std::vector<models::pg::ServiceChargeRaw> LoadCharges(pg::Transaction& transaction,
+    const boost::uuids::uuid& organization, const boost::uuids::uuid& id) {
+    return transaction.Execute(sql::kGetInvoiceServiceCharges, organization, id)
+        .AsContainer<std::vector<models::pg::ServiceChargeRaw>>();
+}
+
+models::InvoiceDetails ToDetails(const domain::Invoice& invoice) {
+    models::InvoiceDetails result;
+    result.charges.reserve(invoice.Charges.size());
+    for (const auto& charge : invoice.Charges)
+        result.charges.push_back(converters::Convert(charge));
+    result.invoice = converters::Convert(invoice.Row);
+    return result;
+}
+}  // namespace
+
+std::vector<domain::Invoice> Lock(pg::Transaction& transaction,
+    const boost::uuids::uuid& organization, const std::vector<boost::uuids::uuid>& ids) {
+    const auto rows = transaction.Execute(sql::kLockInvoices, organization, ids)
+                          .AsContainer<std::vector<models::pg::InvoiceRaw>>();
+    std::vector<domain::Invoice> result;
+    result.reserve(rows.size());
+    for (const auto& row : rows) {
+        result.push_back(domain::Invoice{.Row = row,
+            .Charges = LoadCharges(transaction, organization, row.Id),
+            .PaidMinor = Paid(transaction, organization, row.Id),
+            .StoredRevision = row.Revision});
+    }
+    return result;
+}
+
+domain::Invoice Lock(pg::Transaction& transaction, const boost::uuids::uuid& organization,
+    const boost::uuids::uuid& id) {
+    auto locked = Lock(transaction, organization, std::vector{id});
+    if (locked.empty())
+        throw ApiError<404>{"invoice_not_found", "Счёт не найден"};
+    return std::move(locked.front());
+}
+
+models::InvoiceDetails Find(pg::Transaction& transaction, const boost::uuids::uuid& organization,
+    const boost::uuids::uuid& id) {
+    const auto rows = transaction.Execute(sql::kGetInvoice, organization, id);
+    if (rows.IsEmpty())
+        throw ApiError<404>{"invoice_not_found", "Счёт не найден"};
+    domain::Invoice invoice;
+    invoice.Row = rows.AsSingleRow<models::pg::InvoiceRaw>();
+    invoice.Charges = LoadCharges(transaction, organization, id);
+    return ToDetails(invoice);
+}
+
+std::int64_t Paid(pg::Transaction& transaction, const boost::uuids::uuid& organization,
+    const boost::uuids::uuid& id) {
+    return transaction.Execute(sql::kInvoicePaid, organization, id).AsSingleRow<std::int64_t>();
+}
+
+std::optional<boost::uuids::uuid> AssignedInvoice(pg::Transaction& transaction,
+    const boost::uuids::uuid& organization, const boost::uuids::uuid& service_charge_id) {
+    const auto rows =
+        transaction.Execute(sql::kServiceChargeInvoiceAssignment, organization, service_charge_id);
+    if (rows.IsEmpty())
+        return std::nullopt;
+    return rows.AsSingleRow<boost::uuids::uuid>();
+}
+
+models::InvoiceDetails Save(pg::Transaction& transaction, const boost::uuids::uuid& organization,
+    domain::Invoice& invoice, const platform::auth::Identity& identity) {
+    const auto saved = invoice.StoredRevision == 0
+        ? transaction.Execute(sql::kCreateInvoice, organization, invoice.Row)
+        : transaction.Execute(
+              sql::kUpdateInvoice, organization, invoice.Row, invoice.StoredRevision);
+    if (saved.IsEmpty())
+        throw ApiError<409>{"revision_conflict", "Счёт изменён. Обновите карточку"};
+    invoice.Row = saved.AsSingleRow<models::pg::InvoiceRaw>();
+    invoice.StoredRevision = invoice.Row.Revision;
+    auto details = ToDetails(invoice);
+    transaction.Execute(sql::kWriteInvoiceHistory, organization, invoice.Row.Id,
+        invoice.Row.Revision, identity.ActorId(), helpers::HistorySnapshot(details, identity));
+    return details;
+}
+
+void ReplaceCharges(pg::Transaction& transaction, const boost::uuids::uuid& organization,
+    const domain::Invoice& invoice) {
+    transaction.Execute(sql::kDeleteInvoiceServiceCharges, organization, invoice.Row.Id,
+        std::optional<boost::uuids::uuid>{});
+    transaction.Execute(sql::kCreateInvoiceServiceCharge, organization, invoice.Row.Id,
+        invoice.Charges, invoice.Row.Archived);
+}
+
+void AddCharge(pg::Transaction& transaction, const boost::uuids::uuid& organization,
+    const boost::uuids::uuid& invoice_id, const models::pg::ServiceChargeRaw& charge) {
+    transaction.Execute(
+        sql::kCreateInvoiceServiceCharge, organization, invoice_id, std::vector{charge}, false);
+}
+
+void UpdateCharge(pg::Transaction& transaction, const boost::uuids::uuid& organization,
+    const boost::uuids::uuid& invoice_id, const models::pg::ServiceChargeRaw& charge) {
+    transaction.Execute(
+        sql::kUpdateInvoiceServiceCharge, organization, invoice_id, charge.Id, charge);
+}
+
+void RemoveCharge(pg::Transaction& transaction, const boost::uuids::uuid& organization,
+    const boost::uuids::uuid& invoice_id, const boost::uuids::uuid& service_charge_id) {
+    transaction.Execute(sql::kDeleteInvoiceServiceCharges, organization, invoice_id,
+        std::optional{service_charge_id});
+}
+}  // namespace finance::storage::invoices

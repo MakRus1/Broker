@@ -16,6 +16,7 @@ add_library(
     src/components/settings.cpp
     src/components/settlements.cpp
     src/domain/invoice.cpp
+    src/storage/history.cpp
     src/storage/invoices.cpp
 
     ${OPENAPI_GEN_SRCS}

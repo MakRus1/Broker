@@ -1,7 +1,6 @@
 #include <components/payments.hpp>
 #include <converters/payment.hpp>
 #include <finance/sql_queries.hpp>
-#include <helpers/history/snapshot.hpp>
 #include <map>
 #include <models/errors.hpp>
 #include <models/invoice_balance_row.hpp>
@@ -15,6 +14,7 @@
 #include <platform/db.hpp>
 #include <platform/registry_read.hpp>
 #include <registry/payment_query.hpp>
+#include <storage/history.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/storages/postgres/component.hpp>
 #include <userver/storages/postgres/io/array_types.hpp>
@@ -161,8 +161,8 @@ models::PaymentDetails PaymentsComponent::SavePayment(const boost::uuids::uuid& 
             sql::kCreatePaymentAllocations, organization, value.Id, invoice_ids, amounts);
     }
     auto result = LoadPayment(transaction, organization, body.id);
-    transaction.Execute(sql::kWritePaymentHistory, organization, value.Id, value.Revision,
-        identity.ActorId(), helpers::HistorySnapshot(result, identity));
+    storage::history::Write(transaction, storage::history::Entity::Payment, organization, value.Id,
+        value.Revision, identity, result);
     transaction.Commit();
     return result;
 }

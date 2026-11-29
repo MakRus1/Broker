@@ -8,10 +8,6 @@ namespace {
 namespace models = sales::models;
 namespace pg = userver::storages::postgres;
 namespace json = userver::formats::json;
-
-models::SalesContact Parse(const json::Value& value) {
-    return models::ParseModelJson(value, std::type_identity<models::SalesContact>{});
-}
 }  // namespace
 
 namespace sales::storage::contacts {
@@ -23,18 +19,21 @@ std::optional<models::StoredContact> Lock(pg::Transaction& transaction,
 
 models::SalesContact Add(pg::Transaction& transaction, const boost::uuids::uuid& organization,
     const models::AddSalesContactRequest& request, const platform::auth::Identity& author) {
-    return Parse(transaction
-                     .Execute(sql::kAddContact, organization,
-                         json::ValueBuilder(request).ExtractValue(), author.Subject, author.Issuer)
-                     .AsSingleRow<json::Value>());
+    const auto row =
+        transaction
+            .Execute(sql::kAddContact, organization, json::ValueBuilder(request).ExtractValue(),
+                author.Subject, author.Issuer)
+            .AsSingleRow<json::Value>();
+    return models::ParseModelJson(row, std::type_identity<models::SalesContact>{});
 }
 
 models::SalesContact Update(pg::Transaction& transaction, const boost::uuids::uuid& organization,
     const models::UpdateSalesContactRequest& request) {
-    return Parse(transaction
-                     .Execute(sql::kUpdateContact, organization, request.id,
-                         json::ValueBuilder(request).ExtractValue())
-                     .AsSingleRow<json::Value>());
+    const auto row = transaction
+                         .Execute(sql::kUpdateContact, organization, request.id,
+                             json::ValueBuilder(request).ExtractValue())
+                         .AsSingleRow<json::Value>();
+    return models::ParseModelJson(row, std::type_identity<models::SalesContact>{});
 }
 
 std::vector<models::SalesContact> List(const pg::ClusterPtr& cluster,
@@ -44,7 +43,7 @@ std::vector<models::SalesContact> List(const pg::ClusterPtr& cluster,
     std::vector<models::SalesContact> result;
     result.reserve(rows.Size());
     for (const auto& row : rows.AsSetOf<json::Value>())
-        result.push_back(Parse(row));
+        result.push_back(models::ParseModelJson(row, std::type_identity<models::SalesContact>{}));
     return result;
 }
 

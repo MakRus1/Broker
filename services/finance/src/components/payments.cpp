@@ -16,6 +16,7 @@
 #include <registry/payment_query.hpp>
 #include <storage/history.hpp>
 #include <userver/components/component_context.hpp>
+#include <userver/formats/json/value_builder.hpp>
 #include <userver/storages/postgres/component.hpp>
 #include <userver/storages/postgres/io/array_types.hpp>
 #include <userver/storages/postgres/io/uuid.hpp>
@@ -162,7 +163,7 @@ models::PaymentDetails PaymentsComponent::SavePayment(const boost::uuids::uuid& 
     }
     auto result = LoadPayment(transaction, organization, body.id);
     storage::history::Write(transaction, storage::history::Entity::Payment, organization, value.Id,
-        value.Revision, identity, result);
+        value.Revision, identity, userver::formats::json::ValueBuilder(result).ExtractValue());
     transaction.Commit();
     return result;
 }

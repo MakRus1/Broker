@@ -21,6 +21,7 @@
 #include <storage/history.hpp>
 #include <storage/invoices.hpp>
 #include <userver/components/component_context.hpp>
+#include <userver/formats/json/value_builder.hpp>
 #include <userver/storages/postgres/component.hpp>
 #include <userver/utils/text_light.hpp>
 
@@ -58,7 +59,8 @@ models::ServiceCharge ServiceChargesComponent::SaveServiceCharge(
         throw ApiError<409>{"revision_conflict", "Услуга изменена. Обновите список"};
     const auto result = converters::Convert(rows.AsSingleRow<models::pg::ServiceChargeRaw>());
     storage::history::Write(transaction, storage::history::Entity::ServiceCharge, organization,
-        result.id, result.revision, identity, result);
+        result.id, result.revision, identity,
+        userver::formats::json::ValueBuilder(result).ExtractValue());
     const auto assigned = storage::invoices::AssignedInvoice(transaction, organization, value.Id);
     if (assigned.has_value()) {
         if (!can_write_invoices)
@@ -201,7 +203,8 @@ bool ServiceChargesComponent::ApplyServiceChargeImport(const platform::auth::Ide
             throw ApiError<409>{"charge_conflict", "Услуга уже существует вне переноса"};
         const auto result = converters::Convert(rows.AsSingleRow<models::pg::ServiceChargeRaw>());
         storage::history::Write(transaction, storage::history::Entity::ServiceCharge,
-            command.organization_id, result.id, result.revision, actor, result);
+            command.organization_id, result.id, result.revision, actor,
+            userver::formats::json::ValueBuilder(result).ExtractValue());
     }
     transaction.Commit();
     return true;

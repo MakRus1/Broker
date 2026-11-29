@@ -10,7 +10,6 @@
 #include <registry/financial_label_query.hpp>
 #include <storage/history.hpp>
 #include <userver/components/component_context.hpp>
-#include <userver/formats/json/value_builder.hpp>
 #include <userver/storages/postgres/component.hpp>
 #include <userver/utils/text_light.hpp>
 
@@ -57,9 +56,7 @@ models::FinancialLabel FinancialLabelsComponent::SaveFinancialLabel(
     if (rows.IsEmpty())
         throw ApiError<409>{"revision_conflict", "Метка изменена. Обновите карточку"};
     const auto result = converters::Convert(rows.AsSingleRow<models::pg::FinancialLabelRaw>());
-    storage::history::Write(transaction, storage::history::Entity::FinancialLabel, organization,
-        result.id, result.revision, identity,
-        userver::formats::json::ValueBuilder(result).ExtractValue());
+    storage::history::Write(transaction, organization, identity, result);
     transaction.Commit();
     return result;
 }

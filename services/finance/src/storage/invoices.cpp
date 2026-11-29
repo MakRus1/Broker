@@ -3,7 +3,6 @@
 #include <models/errors.hpp>
 #include <storage/history.hpp>
 #include <storage/invoices.hpp>
-#include <userver/formats/json/value_builder.hpp>
 
 namespace finance::storage::invoices {
 namespace {
@@ -84,9 +83,7 @@ models::InvoiceDetails Save(pg::Transaction& transaction, const boost::uuids::uu
     invoice.Row = saved.AsSingleRow<models::pg::InvoiceRaw>();
     invoice.StoredRevision = invoice.Row.Revision;
     auto details = ToDetails(invoice);
-    history::Write(transaction, history::Entity::Invoice, organization, invoice.Row.Id,
-        invoice.Row.Revision, identity,
-        userver::formats::json::ValueBuilder(details).ExtractValue());
+    history::Write(transaction, organization, identity, details);
     return details;
 }
 

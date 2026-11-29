@@ -1,19 +1,22 @@
+#include <audit/actions.hpp>
 #include <components/bank_accounts.hpp>
 #include <converters/bank_accounts.hpp>
-#include <helpers/audit.hpp>
+#include <counterparties/sql_queries.hpp>
 #include <helpers/bank_account_validation.hpp>
 #include <limits>
+#include <models/errors.hpp>
 #include <models/pg/bank_account_raw.hpp>
 #include <models/pg/counterparty_raw.hpp>
 #include <platform/auth/identity.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/storages/postgres/component.hpp>
 #include <userver/storages/postgres/exceptions.hpp>
+#include <userver/storages/postgres/io/json_types.hpp>
+#include <userver/storages/postgres/io/uuid.hpp>
 
 namespace counterparties {
 namespace pg = userver::storages::postgres;
 using converters::Convert;
-using helpers::WriteAudit;
 
 BankAccountsComponent::BankAccountsComponent(const userver::components::ComponentConfig& config,
     const userver::components::ComponentContext& context)
@@ -62,8 +65,8 @@ models::BankAccount BankAccountsComponent::SaveBankAccount(const boost::uuids::u
         if (saved.IsEmpty())
             throw ApiError<409>{"id_conflict", "Идентификатор счёта уже занят. Обновите список"};
         const auto result = Convert(saved.AsSingleRow<models::pg::BankAccountRaw>());
-        WriteAudit(transaction, organization, identity, "save_bank_account", result.id, request,
-            result, previous);
+        platform::audit::Record(
+            transaction, organization, identity, audit::kSaveBankAccount, request, result);
         transaction.Commit();
 
         return result;

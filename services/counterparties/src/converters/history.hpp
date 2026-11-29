@@ -1,6 +1,6 @@
 #pragma once
 #include <converters/counterparties.hpp>
-#include <models/pg/counterparty_event.hpp>
+#include <platform/audit/audit.hpp>
 #include <userver/formats/parse/common_containers.hpp>
 
 namespace counterparties::converters {
@@ -13,20 +13,17 @@ inline models::CounterpartySnapshot ReadSnapshot(const userver::formats::json::V
         snapshot.ExtractValue(), std::type_identity<models::CounterpartySnapshot>{});
 }
 
-inline models::CounterpartyEvent Convert(const models::pg::CounterpartyEvent& row) {
+inline models::CounterpartyEvent Convert(const platform::audit::Entry& row) {
     models::CounterpartyEvent event;
     event.id = row.Id;
     event.actor = row.Actor;
     event.action = row.Action;
     event.occurred_at = row.OccurredAt;
-    const auto& document = row.Document;
-    event.actor_name = document["actor_name"].As<std::optional<std::string>>();
-    const auto& result = document["result"];
-    event.revision = result["revision"].As<std::optional<std::int64_t>>();
-    event.after = ReadSnapshot(result);
-    if (document.HasMember("before")) {
-        event.before = ReadSnapshot(document["before"]);
-    } else if (row.Previous.has_value() && event.action != "create_counterparty") {
+    if (!row.ActorName.empty())
+        event.actor_name = row.ActorName;
+    event.revision = row.Revision;
+    event.after = ReadSnapshot(row.Snapshot);
+    if (row.Previous.has_value() && event.action != "create_counterparty") {
         const auto& previous = row.Previous.value();
         const auto revision = previous["revision"].As<std::optional<std::int64_t>>();
         // Не выдаём снимок через пропуск редакций за достоверное состояние «до».
@@ -38,7 +35,7 @@ inline models::CounterpartyEvent Convert(const models::pg::CounterpartyEvent& ro
 }
 
 inline std::vector<models::CounterpartyEvent> Convert(
-    const std::vector<models::pg::CounterpartyEvent>& rows) {
+    const std::vector<platform::audit::Entry>& rows) {
     std::vector<models::CounterpartyEvent> result;
     result.reserve(rows.size());
     for (const auto& row : rows)

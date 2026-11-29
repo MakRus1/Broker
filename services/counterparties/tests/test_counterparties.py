@@ -19,7 +19,7 @@ async def test_create_replay_and_organization_isolation(api, pgsql):
     assert await api.post('/api/v1/counterparties/create', body, expected=201) == created
     await api.post('/api/v1/counterparties/create', {**body, 'name': 'Другой'}, expected=409)
     with pgsql['db_1'].cursor() as cursor:
-        cursor.execute('SELECT count(*) FROM business_audit WHERE entity_id = %s', (identifier,))
+        cursor.execute('SELECT count(*) FROM change_log WHERE entity_id = %s', (identifier,))
         assert cursor.fetchone()[0] == 1
     listed = await api.post('/api/v1/counterparties/list', {})
     assert listed['items'] == [created['counterparty']]
@@ -53,7 +53,7 @@ async def test_concurrent_replay(api, pgsql):
     )
     assert first == second
     with pgsql['db_1'].cursor() as cursor:
-        cursor.execute('SELECT count(*) FROM business_audit WHERE entity_id = %s', (body['id'],))
+        cursor.execute('SELECT count(*) FROM change_log WHERE entity_id = %s', (body['id'],))
         assert cursor.fetchone()[0] == 1
 
 
@@ -134,7 +134,7 @@ async def test_card_edit_archive_and_links(api, pgsql):
     assert restored['archived'] is False
     with pgsql['db_1'].cursor() as cursor:
         cursor.execute(
-            'SELECT action FROM business_audit WHERE entity_id=%s ORDER BY id', (identifier,)
+            'SELECT action FROM change_log WHERE entity_id=%s ORDER BY id', (identifier,)
         )
         assert [row[0] for row in cursor.fetchall()] == [
             'create_counterparty',

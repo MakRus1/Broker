@@ -1,13 +1,17 @@
+#include <audit/actions.hpp>
 #include <components/counterparties.hpp>
 #include <converters/counterparties.hpp>
 #include <converters/history.hpp>
-#include <helpers/audit.hpp>
+#include <counterparties/sql_queries.hpp>
 #include <helpers/counterparty_validation.hpp>
-#include <models/pg/counterparty_event.hpp>
+#include <models/errors.hpp>
 #include <models/pg/counterparty_raw.hpp>
 #include <platform/auth/identity.hpp>
+#include <platform/db.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/storages/postgres/component.hpp>
+#include <userver/storages/postgres/io/json_types.hpp>
+#include <userver/storages/postgres/io/uuid.hpp>
 
 namespace {
 namespace models = counterparties::models;
@@ -32,7 +36,6 @@ void CheckDuplicate(pg::Transaction& transaction, const boost::uuids::uuid& orga
 
 namespace counterparties {
 using converters::Convert;
-using helpers::WriteAudit;
 namespace pg = userver::storages::postgres;
 
 CounterpartiesComponent::CounterpartiesComponent(const userver::components::ComponentConfig& config,
@@ -71,8 +74,8 @@ models::Counterparty CounterpartiesComponent::CreateCounterparty(
         userver::formats::json::ValueBuilder(value).ExtractValue())
         throw ApiError<409>{"id_conflict", "Идентификатор занят другим контрагентом"};
     if (!inserted.IsEmpty())
-        WriteAudit(
-            transaction, organization, identity, "create_counterparty", result.id, request, result);
+        platform::audit::Record(
+            transaction, organization, identity, audit::kCreateCounterparty, request, result);
     transaction.Commit();
 
     return result;
@@ -100,8 +103,8 @@ models::Counterparty CounterpartiesComponent::UpdateCounterparty(
     const auto updated =
         transaction.Execute(sql::kUpdateCounterparty, organization, Convert(value));
     const auto result = Convert(updated.AsSingleRow<models::pg::CounterpartyRaw>());
-    WriteAudit(transaction, organization, identity, "update_counterparty", result.id, request,
-        result, std::optional{previous});
+    platform::audit::Record(
+        transaction, organization, identity, audit::kUpdateCounterparty, request, result);
     transaction.Commit();
 
     return result;
@@ -133,9 +136,9 @@ models::Counterparty CounterpartiesComponent::SetCounterpartyArchived(
     const auto result =
         Convert(transaction.Execute(sql::kSetArchived, organization, request.id, request.archived)
                     .AsSingleRow<models::pg::CounterpartyRaw>());
-    WriteAudit(transaction, organization, identity,
-        request.archived ? "archive_counterparty" : "restore_counterparty", result.id, request,
-        result, std::optional{previous});
+    platform::audit::Record(transaction, organization, identity,
+        request.archived ? audit::kArchiveCounterparty : audit::kRestoreCounterparty, request,
+        result);
     transaction.Commit();
 
     return result;
@@ -144,13 +147,14 @@ models::Counterparty CounterpartiesComponent::SetCounterpartyArchived(
 std::vector<models::CounterpartyEvent> CounterpartiesComponent::GetCounterpartyHistory(
     const boost::uuids::uuid& organization,
     const models::ListCounterpartyHistoryRequest& request) const {
-    // Физического удаления карточек нет; история читается отдельным атомарным запросом.
-    if (cluster_
-            ->Execute(pg::ClusterHostType::kMaster, sql::kGetCounterparty, organization, request.id)
-            .IsEmpty())
+    // Физического удаления карточек нет, поэтому наличие и история читаются в одном снимке.
+    auto transaction =
+        cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
+    if (transaction.Execute(sql::kGetCounterparty, organization, request.id).IsEmpty())
         throw ApiError<404>{"not_found", "Контрагент не найден"};
-    const auto rows = cluster_->Execute(pg::ClusterHostType::kMaster, sql::kListHistory,
-        organization, request.id, request.before, request.limit);
-    return Convert(rows.AsContainer<std::vector<models::pg::CounterpartyEvent>>());
+    const auto entries = platform::audit::List(transaction, organization,
+        audit::kCounterpartyHistory, request.id, request.before, request.limit);
+    transaction.Commit();
+    return Convert(entries);
 }
 }  // namespace counterparties

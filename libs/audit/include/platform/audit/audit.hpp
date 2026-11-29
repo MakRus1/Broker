@@ -42,6 +42,8 @@ struct Entry {
     std::string ActorName;
     userver::formats::json::Value Request;
     userver::formats::json::Value Snapshot;
+    // Снимок предыдущей записи истории сущности; нет у первой записи.
+    std::optional<userver::formats::json::Value> Previous;
     pg::TimePointTz OccurredAt;
 };
 

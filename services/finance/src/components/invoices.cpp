@@ -242,22 +242,8 @@ models::InvoiceDetails InvoicesComponent::DetachServiceCharge(
 models::InvoiceFilterValuesResult InvoicesComponent::GetInvoiceFilterValues(
     const boost::uuids::uuid& organization,
     const models::InvoiceFilterValuesRequest& request) const {
-    try {
-        models::InvoiceFilterValuesResult result;
-        result.fields = platform::registry::DescribeFields<models::RegistryField>(
-            registry_query::invoices::registry_fields::kFields);
-        if (!request.field.has_value())
-            return result;
-        const auto query = platform::registry::BuildFilterValues(
-            registry_query::invoices::kRegistry, request, organization);
-        const auto rows =
-            cluster_->Execute(pg::ClusterHostType::kMaster, query.Statement, query.Parameters)
-                .AsContainer<std::vector<platform::registry::ValueRow>>(pg::kRowTag);
-        platform::registry::FillFilterValues(result, rows, request.limit);
-        return result;
-    } catch (const platform::registry::FilterError& error) {
-        throw ApiError<400>{"invalid_filter", error.what()};
-    }
+    return platform::registry::ReadFilterValues<models::InvoiceFilterValuesResult>(
+        cluster_, registry_query::invoices::kRegistry, request, organization);
 }
 
 }  // namespace finance

@@ -54,4 +54,26 @@ auto ReadPage(const pg::ClusterPtr& cluster, const Definition<Request, Context>&
     }
 }
 
+// Значения фильтра реестра: описание полей, а при выбранном поле ещё и страница значений.
+// Ошибка фильтра превращается в 400 invalid_filter.
+template <typename Result, typename Request, typename Context, typename ValuesRequest>
+Result ReadFilterValues(const pg::ClusterPtr& cluster, const Definition<Request, Context>& registry,
+    const ValuesRequest& request, const Context& context) {
+    using Field = typename decltype(Result::fields)::value_type;
+    try {
+        Result result;
+        result.fields = DescribeFields<Field>(registry.Fields);
+        if (!request.field.has_value())
+            return result;
+        const auto query = BuildFilterValues(registry, request, context);
+        const auto rows =
+            cluster->Execute(pg::ClusterHostType::kMaster, query.Statement, query.Parameters)
+                .template AsContainer<std::vector<ValueRow>>(pg::kRowTag);
+        FillFilterValues(result, rows, request.limit);
+        return result;
+    } catch (const FilterError& error) {
+        throw platform::http::HandlerError<400>{"invalid_filter", error.what()};
+    }
+}
+
 }  // namespace platform::registry

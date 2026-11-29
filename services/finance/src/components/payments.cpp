@@ -85,22 +85,8 @@ models::PaymentListResult PaymentsComponent::ListPayments(
 models::PaymentFilterValuesResult PaymentsComponent::GetPaymentFilterValues(
     const boost::uuids::uuid& organization,
     const models::PaymentFilterValuesRequest& request) const {
-    try {
-        models::PaymentFilterValuesResult result;
-        result.fields = platform::registry::DescribeFields<models::RegistryField>(
-            registry_query::payments::registry_fields::kFields);
-        if (!request.field.has_value())
-            return result;
-        const auto query = platform::registry::BuildFilterValues(
-            registry_query::payments::kRegistry, request, organization);
-        const auto rows =
-            cluster_->Execute(pg::ClusterHostType::kMaster, query.Statement, query.Parameters)
-                .AsContainer<std::vector<platform::registry::ValueRow>>(pg::kRowTag);
-        platform::registry::FillFilterValues(result, rows, request.limit);
-        return result;
-    } catch (const platform::registry::FilterError& error) {
-        throw ApiError<400>{"invalid_filter", error.what()};
-    }
+    return platform::registry::ReadFilterValues<models::PaymentFilterValuesResult>(
+        cluster_, registry_query::payments::kRegistry, request, organization);
 }
 
 models::PaymentInvoiceCandidatesResult PaymentsComponent::ListInvoiceCandidates(

@@ -26,22 +26,8 @@ FinancialLabelsComponent::FinancialLabelsComponent(
 models::FinancialLabelFilterValuesResult FinancialLabelsComponent::GetFinancialLabelFilterValues(
     const boost::uuids::uuid& organization,
     const models::FinancialLabelFilterValuesRequest& request) const {
-    try {
-        models::FinancialLabelFilterValuesResult result;
-        result.fields = platform::registry::DescribeFields<models::RegistryField>(
-            registry_query::labels::registry_fields::kFields);
-        if (!request.field.has_value())
-            return result;
-        const auto query = platform::registry::BuildFilterValues(
-            registry_query::labels::kRegistry, request, organization);
-        const auto rows =
-            cluster_->Execute(pg::ClusterHostType::kMaster, query.Statement, query.Parameters)
-                .AsContainer<std::vector<platform::registry::ValueRow>>(pg::kRowTag);
-        platform::registry::FillFilterValues(result, rows, request.limit);
-        return result;
-    } catch (const platform::registry::FilterError& error) {
-        throw ApiError<400>{"invalid_filter", error.what()};
-    }
+    return platform::registry::ReadFilterValues<models::FinancialLabelFilterValuesResult>(
+        cluster_, registry_query::labels::kRegistry, request, organization);
 }
 
 models::FinancialLabel FinancialLabelsComponent::SaveFinancialLabel(

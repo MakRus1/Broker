@@ -40,7 +40,8 @@ models::SalesCard CardsComponent::SaveCard(const boost::uuids::uuid& organizatio
     const auto previous_stage = previous.IsEmpty()
         ? std::nullopt
         : std::optional{previous.AsSingleRow<boost::uuids::uuid>()};
-    ValidateStage(storage::settings::Find(transaction, organization), value.stage_id, previous_stage);
+    ValidateStage(
+        storage::settings::Find(transaction, organization), value.stage_id, previous_stage);
 
     const auto document = json::ValueBuilder(value).ExtractValue();
     transaction.Execute(sql::kClearChangedActionSource, organization, document);

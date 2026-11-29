@@ -36,10 +36,10 @@ void Lock(pg::Transaction& transaction, const boost::uuids::uuid& organization) 
 
 std::optional<models::SalesSettings> Save(
     pg::Transaction& transaction, const models::UpdateSalesSettingsRequest& request) {
-    return Read(transaction.Execute(sql::kSaveSettings, request.organization_id,
-        request.expected_revision,
-        userver::formats::json::ValueBuilder(request.stages).ExtractValue(),
-        request.inquiry_number_template, request.reset_number_yearly));
+    return Read(
+        transaction.Execute(sql::kSaveSettings, request.organization_id, request.expected_revision,
+            userver::formats::json::ValueBuilder(request.stages).ExtractValue(),
+            request.inquiry_number_template, request.reset_number_yearly));
 }
 
 }  // namespace sales::storage::settings

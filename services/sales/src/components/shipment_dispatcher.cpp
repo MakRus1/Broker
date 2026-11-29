@@ -25,8 +25,8 @@ void ShipmentDispatcher::TransferProposal(const ShipmentCommand& command,
         rows.AsSingleRow<json::Value>(), std::type_identity<models::Inquiry>{});
     if (!inquiry.accepted_proposal_id)
         return;
-    const auto proposal = storage::proposals::Find(
-        cluster_, command.organization_id, *inquiry.accepted_proposal_id);
+    const auto proposal =
+        storage::proposals::Find(cluster_, command.organization_id, *inquiry.accepted_proposal_id);
     if (proposal.status != models::ProposalStatus::Accepted ||
         proposal.revision != *inquiry.accepted_proposal_revision)
         throw ApiError<409>{"proposal_changed", "Согласованная версия предложения изменилась"};

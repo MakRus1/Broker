@@ -4,11 +4,10 @@
 #include <models/pg/contract_raw.hpp>
 #include <openapi/models.hpp>
 #include <optional>
-#include <string>
 #include <userver/storages/postgres/cluster.hpp>
 #include <userver/storages/postgres/transaction.hpp>
 
-// SQL договоров и их истории редакций.
+// SQL договоров.
 namespace contracts::storage::contracts {
 namespace pg = userver::storages::postgres;
 
@@ -21,9 +20,5 @@ models::Contract Find(const pg::ClusterPtr& cluster, const boost::uuids::uuid& o
 std::optional<models::Contract> Save(pg::Transaction& transaction,
     const boost::uuids::uuid& organization, const models::pg::ContractRaw& value,
     std::int64_t expected_revision);
-
-// Записывает снимок сохранённой редакции; actor — Identity::ActorId() автора.
-void WriteHistory(pg::Transaction& transaction, const boost::uuids::uuid& organization,
-    const std::string& actor, const models::Contract& contract);
 
 }  // namespace contracts::storage::contracts

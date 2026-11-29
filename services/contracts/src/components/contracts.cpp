@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <audit/actions.hpp>
 #include <components/contracts.hpp>
 #include <models/errors.hpp>
 #include <platform/auth/identity.hpp>
@@ -85,7 +86,8 @@ models::Contract ContractsComponent::SaveContract(const boost::uuids::uuid& orga
         storage::contracts::Save(transaction, organization, value, expected_revision);
     if (!result.has_value())
         throw ApiError<409>{"revision_conflict", "Договор изменён. Обновите карточку"};
-    storage::contracts::WriteHistory(transaction, organization, identity.ActorId(), *result);
+    platform::audit::Record(transaction, organization, identity,
+        expected_revision == 0 ? audit::kCreateContract : audit::kUpdateContract, *result);
     transaction.Commit();
     return *result;
 }

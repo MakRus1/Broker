@@ -54,5 +54,5 @@ const auto entries = platform::audit::List(
     transaction, organization, audit::kTransportationHistory, id, request.before, request.limit);
 ```
 
-`Entry` содержит `Request` (нет у записей, перенесённых из старых таблиц без запроса) и `Snapshot` в JSON; ответ ручки собирает
+`Entry` содержит `Request` и `Snapshot` в JSON; ответ ручки собирает
 конвертер сервиса.

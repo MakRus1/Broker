@@ -12,16 +12,14 @@ inline models::TransportationEvent Convert(const platform::audit::Entry& row) {
     result.occurred_at = row.OccurredAt;
     if (!row.ActorName.empty())
         result.actor_name = row.ActorName;
-    if (row.Request.has_value()) {
-        const auto& request = *row.Request;
-        if (request.HasMember("reason"))
-            result.reason = request["reason"].As<std::string>();
-        if (request.HasMember("route_segment_id"))
-            result.route_segment_id = request["route_segment_id"].As<boost::uuids::uuid>();
-        if (request.HasMember("event_kind"))
-            result.event_kind = models::ParseEnumScalar(
-                request["event_kind"].As<std::string>(), models::EventKind{});
-    }
+    const auto& request = row.Request;
+    if (request.HasMember("reason"))
+        result.reason = request["reason"].As<std::string>();
+    if (request.HasMember("route_segment_id"))
+        result.route_segment_id = request["route_segment_id"].As<boost::uuids::uuid>();
+    if (request.HasMember("event_kind"))
+        result.event_kind =
+            models::ParseEnumScalar(request["event_kind"].As<std::string>(), models::EventKind{});
     result.revision = row.Snapshot["revision"].As<std::int64_t>();
     for (const auto& route_segment : row.Snapshot["route_segments"])
         result.route_segments.push_back(Convert(route_segment));

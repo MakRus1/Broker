@@ -40,7 +40,7 @@ struct Entry {
     std::string Action;
     std::string Actor;
     std::string ActorName;
-    std::optional<userver::formats::json::Value> Request;
+    userver::formats::json::Value Request;
     userver::formats::json::Value Snapshot;
     pg::TimePointTz OccurredAt;
 };

@@ -17,6 +17,11 @@ add_library(
     src/components/proposals.cpp
     src/components/settings.cpp
     src/components/rfq.cpp
+    src/storage/history.cpp
+    src/storage/inquiries.cpp
+    src/storage/proposals.cpp
+    src/storage/rfqs.cpp
+    src/storage/settings.cpp
     ${OPENAPI_GEN_SRCS}
 )
 target_link_libraries(

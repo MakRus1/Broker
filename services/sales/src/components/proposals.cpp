@@ -1,15 +1,16 @@
 #include <algorithm>
 #include <components/proposals.hpp>
-#include <components/rfq.hpp>
 #include <components/rfq_rules.hpp>
-#include <helpers/editable_inquiry.hpp>
-#include <helpers/proposal_storage.hpp>
+#include <domain/inquiry.hpp>
 #include <map>
 #include <models/errors.hpp>
 #include <platform/calendar_date.hpp>
 #include <platform/http_client.hpp>
 #include <sales/sql_queries.hpp>
 #include <set>
+#include <storage/inquiries.hpp>
+#include <storage/proposals.hpp>
+#include <storage/rfqs.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/formats/json.hpp>
 #include <userver/storages/postgres/component.hpp>
@@ -45,7 +46,6 @@ ProposalsComponent::ProposalsComponent(const userver::components::ComponentConfi
     const userver::components::ComponentContext& context)
     : ComponentBase(config, context),
       cluster_(context.FindComponent<userver::components::Postgres>("postgres-sales").GetCluster()),
-      rfq_(context.FindComponent<RfqComponent>()),
       finance_(context.FindComponent<clients::finance::Component>().GetClient()),
       counterparties_(context.FindComponent<clients::counterparties::Component>().GetClient()) {}
 
@@ -68,11 +68,11 @@ models::ProposalCalculation ProposalsComponent::PrepareProposalCalculation(
             const auto key = std::pair{source.rfq_id, source.revision};
             auto revision = rfq_revisions.find(key);
             if (revision == rfq_revisions.end())
-                revision =
-                    rfq_revisions
-                        .emplace(
-                            key, rfq_.FindRfqRevision(organization, source.rfq_id, source.revision))
-                        .first;
+                revision = rfq_revisions
+                               .emplace(key,
+                                   storage::rfqs::FindRevision(
+                                       cluster_, organization, source.rfq_id, source.revision))
+                               .first;
 
             rfq_rules::ApplyQuote(input, inquiry, revision->second, line);
             if (!quoted_services.emplace(*line.route_segment_id, line.label_id).second)
@@ -136,7 +136,8 @@ models::Proposal ProposalsComponent::SaveProposal(const boost::uuids::uuid& orga
 
     auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
     const auto inquiry =
-        helpers::LockEditableInquiry(transaction, organization, value.input.inquiry_id);
+        storage::inquiries::Lock(transaction, organization, value.input.inquiry_id);
+    domain::RequireEditable(inquiry);
     if (inquiry.revision != value.inquiry_revision)
         throw ApiError<409>{"inquiry_changed", "Входящий запрос изменился во время расчёта"};
     for (const auto& line : value.input.lines) {
@@ -146,8 +147,7 @@ models::Proposal ProposalsComponent::SaveProposal(const boost::uuids::uuid& orga
             throw ApiError<400>{"wrong_segment", "Участок не принадлежит запросу"};
     }
     if (expected_revision != 0) {
-        const auto previous = helpers::ReadProposal(
-            transaction.Execute(sql::kGetProposal, organization, value.input.id));
+        const auto previous = storage::proposals::Find(transaction, organization, value.input.id);
         if (previous.status != models::ProposalStatus::Draft)
             throw ApiError<409>{
                 "proposal_frozen", "Создайте новый вариант на основе согласованной версии"};
@@ -175,14 +175,13 @@ std::vector<models::Proposal> ProposalsComponent::ListProposals(
 
 models::Proposal ProposalsComponent::ApplyProposalAction(const boost::uuids::uuid& organization,
     const platform::auth::Identity& identity, const models::ProposalActionRequest& request) const {
-    const auto before = helpers::ReadProposal(cluster_->Execute(
-        pg::ClusterHostType::kMaster, sql::kGetProposal, organization, request.id));
+    const auto before = storage::proposals::Find(cluster_, organization, request.id);
 
     auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
     const auto inquiry =
-        helpers::LockEditableInquiry(transaction, organization, before.input.inquiry_id);
-    auto value =
-        helpers::ReadProposal(transaction.Execute(sql::kGetProposal, organization, request.id));
+        storage::inquiries::Lock(transaction, organization, before.input.inquiry_id);
+    domain::RequireEditable(inquiry);
+    auto value = storage::proposals::Find(transaction, organization, request.id);
     if (value.revision != request.expected_revision)
         throw ApiError<409>{"revision_conflict", "Предложение изменено"};
     const bool has_cargo_description = inquiry.cargo_description &&
@@ -204,7 +203,8 @@ models::Proposal ProposalsComponent::ApplyProposalAction(const boost::uuids::uui
         if (position == quotations.end())
             position = quotations
                            .emplace(key,
-                               rfq_.FindRfqRevision(organization, source.rfq_id, source.revision))
+                               storage::rfqs::FindRevision(
+                                   cluster_, organization, source.rfq_id, source.revision))
                            .first;
         const auto& quotes = position->second.input.quotes;
         const auto quote = std::find_if(quotes.begin(), quotes.end(),

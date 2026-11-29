@@ -1,7 +1,7 @@
 #include <components/shipment_dispatcher.hpp>
 #include <converters/service_charge_import.hpp>
 #include <events/shipment_command.hpp>
-#include <helpers/proposal_storage.hpp>
+#include <storage/proposals.hpp>
 #include <models/errors.hpp>
 #include <platform/outbox/component.hpp>
 #include <sales/sql_queries.hpp>
@@ -25,8 +25,8 @@ void ShipmentDispatcher::TransferProposal(const ShipmentCommand& command,
         rows.AsSingleRow<json::Value>(), std::type_identity<models::Inquiry>{});
     if (!inquiry.accepted_proposal_id)
         return;
-    const auto proposal = helpers::ReadProposal(cluster_->Execute(pg::ClusterHostType::kMaster,
-        sql::kGetProposal, command.organization_id, *inquiry.accepted_proposal_id));
+    const auto proposal = storage::proposals::Find(
+        cluster_, command.organization_id, *inquiry.accepted_proposal_id);
     if (proposal.status != models::ProposalStatus::Accepted ||
         proposal.revision != *inquiry.accepted_proposal_revision)
         throw ApiError<409>{"proposal_changed", "Согласованная версия предложения изменилась"};

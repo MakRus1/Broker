@@ -1,13 +1,13 @@
 #include <components/financial_labels.hpp>
 #include <converters/financial_label.hpp>
 #include <converters/financial_label_input.hpp>
-#include <finance/sql_queries.hpp>
 #include <limits>
 #include <models/errors.hpp>
 #include <models/pg/financial_label_raw.hpp>
 #include <platform/auth/identity.hpp>
 #include <platform/registry_read.hpp>
 #include <registry/financial_label_query.hpp>
+#include <storage/financial_labels.hpp>
 #include <storage/history.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/storages/postgres/component.hpp>
@@ -49,13 +49,13 @@ models::FinancialLabel FinancialLabelsComponent::SaveFinancialLabel(
     const models::SaveFinancialLabelRequest& request) const {
     const auto value = converters::ToFinancialLabel(request);
     auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
-    const auto rows = request.expected_revision == 0
-        ? transaction.Execute(sql::kCreateFinancialLabel, organization, value)
-        : transaction.Execute(
-              sql::kUpdateFinancialLabel, organization, value, request.expected_revision);
-    if (rows.IsEmpty())
+    const auto saved = request.expected_revision == 0
+        ? storage::financial_labels::Create(transaction, organization, value)
+        : storage::financial_labels::Update(
+              transaction, organization, value, request.expected_revision);
+    if (!saved.has_value())
         throw ApiError<409>{"revision_conflict", "Метка изменена. Обновите карточку"};
-    const auto result = converters::Convert(rows.AsSingleRow<models::pg::FinancialLabelRaw>());
+    const auto result = converters::Convert(*saved);
     storage::history::Write(transaction, organization, identity, result);
     transaction.Commit();
     return result;
@@ -63,11 +63,10 @@ models::FinancialLabel FinancialLabelsComponent::SaveFinancialLabel(
 
 models::FinancialLabel FinancialLabelsComponent::FindFinancialLabel(
     const boost::uuids::uuid& organization, const models::GetFinancialLabelRequest& request) const {
-    const auto rows = cluster_->Execute(
-        pg::ClusterHostType::kMaster, sql::kGetFinancialLabel, organization, request.id);
-    if (rows.IsEmpty())
+    const auto label = storage::financial_labels::Find(cluster_, organization, request.id);
+    if (!label.has_value())
         throw ApiError<404>{"not_found", "Финансовая метка не найдена"};
-    return converters::Convert(rows.AsSingleRow<models::pg::FinancialLabelRaw>());
+    return converters::Convert(*label);
 }
 
 models::FinancialLabelListResult FinancialLabelsComponent::ListFinancialLabels(

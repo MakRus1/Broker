@@ -1,6 +1,5 @@
 #include <array>
 #include <components/financial_history.hpp>
-#include <finance/sql_queries.hpp>
 #include <map>
 #include <models/errors.hpp>
 #include <models/financial_history_row.hpp>
@@ -9,6 +8,7 @@
 #include <platform/db.hpp>
 #include <set>
 #include <span>
+#include <storage/history.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/formats/json/value.hpp>
 #include <userver/formats/parse/boost_uuid.hpp>
@@ -346,30 +346,10 @@ models::FinancialHistoryResponse FinancialHistoryComponent::GetHistory(
     models::FinancialHistorySource source, const models::FinancialHistoryAccess& access) const {
     auto transaction =
         cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
-    const auto exists = source == Source::ServiceCharge ? sql::kGetServiceCharge
-        : source == Source::Invoice                     ? sql::kGetInvoice
-                                                        : sql::kGetPayment;
-    if (transaction.Execute(exists, organization, body.id).IsEmpty())
+    if (!storage::history::Exists(transaction, source, organization, body.id))
         throw ApiError<404>{"not_found", "Документ не найден в организации"};
-    std::optional<pg::TimePointTz> before_time;
-    std::optional<std::string> before_source;
-    std::optional<boost::uuids::uuid> before_id;
-    std::optional<std::int64_t> before_revision;
-    if (body.before.has_value()) {
-        const auto& before = body.before.value();
-        before_time = pg::TimePointTz{before.occurred_at};
-        before_source = models::EnumValue(before.source);
-        before_id = before.entity_id;
-        before_revision = before.revision;
-    }
-
-    const auto query = source == Source::ServiceCharge ? sql::kListServiceChargeHistory
-        : source == Source::Invoice                    ? sql::kListInvoiceHistory
-                                                       : sql::kListPaymentHistory;
-    const auto rows = transaction.Execute(query, organization, body.id, before_time, before_source,
-        before_id, before_revision, body.limit + 1, access.IncludeRelatedEvents);
-    const auto stored_rows =
-        rows.AsContainer<std::vector<models::FinancialHistoryRow>>(pg::kRowTag);
+    const auto stored_rows = storage::history::List(
+        transaction, source, organization, body, access.IncludeRelatedEvents);
     std::vector<HistoryRecord> history;
     history.reserve(stored_rows.size());
     std::set<boost::uuids::uuid> invoice_ids;
@@ -394,15 +374,8 @@ models::FinancialHistoryResponse FinancialHistoryComponent::GetHistory(
         }
         history.push_back(std::move(record));
     }
-    std::map<boost::uuids::uuid, std::string> invoice_names;
-    if (!invoice_ids.empty()) {
-        const auto names = transaction.Execute(sql::kHistoryInvoiceNames, organization,
-            std::vector<boost::uuids::uuid>{invoice_ids.begin(), invoice_ids.end()});
-        for (const auto& row : names) {
-            const auto invoice = row.As<models::InvoiceNameRow>(pg::kRowTag);
-            invoice_names.emplace(invoice.Id, invoice.Number);
-        }
-    }
+    const auto invoice_names =
+        storage::history::InvoiceNumbers(transaction, organization, invoice_ids);
     transaction.Commit();
     models::FinancialHistoryResponse result;
     for (const auto& record : history) {

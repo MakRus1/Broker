@@ -3,7 +3,6 @@
 #include <converters/invoice.hpp>
 #include <converters/service_charge.hpp>
 #include <domain/invoice.hpp>
-#include <finance/sql_queries.hpp>
 #include <models/errors.hpp>
 #include <models/pg/invoice_raw.hpp>
 #include <models/pg/service_charge_raw.hpp>
@@ -13,6 +12,7 @@
 #include <platform/registry_read.hpp>
 #include <registry/invoice_query.hpp>
 #include <set>
+#include <storage/invoice_prints.hpp>
 #include <storage/invoices.hpp>
 #include <storage/service_charges.hpp>
 #include <storage/settings.hpp>
@@ -23,7 +23,6 @@ namespace {
 namespace converters = finance::converters;
 namespace models = finance::models;
 namespace pg = userver::storages::postgres;
-namespace sql = finance::sql;
 using finance::ApiError;
 
 std::vector<boost::uuids::uuid> InvoiceServiceChargeIds(const models::SaveInvoiceRequest& body) {
@@ -44,9 +43,8 @@ std::string GenerateInvoiceNumber(pg::Transaction& transaction,
         : settings.incoming_number_template;
     const auto period =
         platform::DocumentNumberPeriod(invoice.InvoiceDate, settings.reset_numbers_yearly);
-    const auto sequence =
-        transaction.Execute(sql::kNextDocumentNumber, organization, invoice.Direction, period)
-            .AsSingleRow<std::int64_t>();
+    const auto sequence = finance::storage::invoices::NextNumber(
+        transaction, organization, invoice.Direction, period);
     const auto number = platform::FormatDocumentNumber(mask, invoice.InvoiceDate, sequence);
     if (number.size() > 100)
         throw ApiError<400>{"number_too_long", "Номер счёта длиннее 100 символов"};
@@ -106,32 +104,19 @@ models::InvoicePrintSnapshot InvoicesComponent::ReadInvoicePrintSnapshot(
             "revision_conflict", "Счёт изменён. Обновите карточку перед скачиванием"};
     if (details.invoice.direction != models::InvoiceDirection::Outgoing)
         throw ApiError<400>{"not_outgoing_invoice", "Печатная форма доступна для исходящего счёта"};
-    const auto cached =
-        read.Execute(sql::kGetInvoicePrintSnapshot, organization, body.id, body.revision);
+    auto cached = storage::invoice_prints::Find(read, organization, body.id, body.revision);
     read.Commit();
-    if (!cached.IsEmpty())
-        return {.Details = details,
-            .Cached = broker_codegen::ParseJson<models::InvoicePrintData>(
-                cached.AsSingleRow<userver::formats::json::Value>())};
-
-    return {.Details = details, .Cached = std::nullopt};
+    return {.Details = details, .Cached = std::move(cached)};
 }
 
 models::InvoicePrintData InvoicesComponent::SaveInvoicePrintSnapshot(
     const boost::uuids::uuid& organization, const models::InvoicePrintData& data) const {
     auto write = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
-    const auto current =
-        write.Execute(sql::kLockInvoicePrintRevision, organization, data.invoice.id);
-    if (current.IsEmpty() || current.AsSingleRow<std::int64_t>() != data.invoice.revision)
+    if (storage::invoice_prints::LockRevision(write, organization, data.invoice.id) !=
+        data.invoice.revision)
         throw ApiError<409>{
             "revision_conflict", "Счёт изменён. Обновите карточку перед скачиванием"};
-    auto saved = write.Execute(sql::kSaveInvoicePrintSnapshot, organization, data.invoice.id,
-        data.invoice.revision, userver::formats::json::ValueBuilder(data).ExtractValue());
-    if (saved.IsEmpty())
-        saved = write.Execute(
-            sql::kGetInvoicePrintSnapshot, organization, data.invoice.id, data.invoice.revision);
-    const auto result = broker_codegen::ParseJson<models::InvoicePrintData>(
-        saved.AsSingleRow<userver::formats::json::Value>());
+    auto result = storage::invoice_prints::Save(write, organization, data);
     write.Commit();
     return result;
 }
@@ -157,8 +142,7 @@ models::InvoiceDetails InvoicesComponent::SaveInvoice(const boost::uuids::uuid& 
             storage::invoices::Lock(transaction, organization, *request.previous_invoice_id);
         RemoveCharge(transaction, organization, previous, ids.front(), identity);
     }
-    if (!transaction.Execute(sql::kConflictingInvoiceServiceCharges, organization, ids, value.Id)
-             .IsEmpty())
+    if (storage::invoices::AnyChargeInOtherInvoice(transaction, organization, ids, value.Id))
         throw ApiError<409>{"service_charge_invoiced", "Услуга уже включена в другой счёт"};
     domain::Invoice invoice;
     invoice.Row = std::move(value);
@@ -200,11 +184,7 @@ models::InvoiceCandidatesResult InvoicesComponent::ListServiceChargeCandidates(
     const boost::uuids::uuid& organization,
     const models::ListInvoiceCandidatesRequest& request) const {
     const auto& body = request;
-    const auto rows = cluster_->Execute(pg::ClusterHostType::kSlave, sql::kListInvoiceCandidates,
-        organization, models::EnumValue(domain::ServiceChargeDirectionFor(body.direction)),
-        body.counterparty_id, body.currency, body.contract_id, body.invoice_id, body.after,
-        static_cast<std::int32_t>(body.limit + 1));
-    auto items = converters::ConvertServiceCharges(rows);
+    auto items = storage::invoices::ListChargeCandidates(cluster_, organization, body);
     std::optional<boost::uuids::uuid> next;
     if (items.size() > static_cast<std::size_t>(body.limit)) {
         items.pop_back();

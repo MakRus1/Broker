@@ -23,7 +23,6 @@
 #include <storage/settings.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/storages/postgres/component.hpp>
-#include <userver/utils/text_light.hpp>
 
 namespace finance {
 namespace pg = userver::storages::postgres;
@@ -213,9 +212,7 @@ models::ServiceChargeRegistryResult ServiceChargesComponent::ListServiceChargeRe
 
 models::ServiceChargeFilterValuesResult ServiceChargesComponent::GetServiceChargeFilterValues(
     const boost::uuids::uuid& organization,
-    models::ServiceChargeFilterValuesRequest request) const {
-    if (request.query.has_value())
-        request.query = userver::utils::text::ToLower(request.query.value());
+    const models::ServiceChargeFilterValuesRequest& request) const {
     return platform::registry::ReadFilterValues<models::ServiceChargeFilterValuesResult>(
         cluster_, registry_query::service_charges::kRegistry, request, organization);
 }

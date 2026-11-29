@@ -34,7 +34,7 @@ class ServiceChargesComponent final : public userver::components::ComponentBase 
         const models::ServiceChargeRegistryRequest& request) const;
     models::ServiceChargeFilterValuesResult GetServiceChargeFilterValues(
         const boost::uuids::uuid& organization,
-        const models::ServiceChargeFilterValuesRequest& request) const;
+        models::ServiceChargeFilterValuesRequest request) const;
 
   private:
     models::ReportingSummary BuildReporting(const std::string&,

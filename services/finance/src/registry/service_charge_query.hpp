@@ -1,6 +1,6 @@
 #pragma once
+#include <converters/service_charge.hpp>
 #include <finance/sql_queries.hpp>
-#include <helpers/service_charges.hpp>
 #include <models/pg/service_charge_raw.hpp>
 #include <models/service_charge_registry_row.hpp>
 #include <platform/registry.hpp>

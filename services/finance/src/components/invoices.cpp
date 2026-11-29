@@ -1,10 +1,9 @@
 #include <algorithm>
 #include <components/invoices.hpp>
 #include <converters/invoice.hpp>
+#include <converters/service_charge.hpp>
 #include <domain/invoice.hpp>
 #include <finance/sql_queries.hpp>
-#include <helpers/finance_settings.hpp>
-#include <helpers/service_charges.hpp>
 #include <models/errors.hpp>
 #include <models/pg/invoice_raw.hpp>
 #include <models/pg/service_charge_raw.hpp>
@@ -15,11 +14,12 @@
 #include <registry/invoice_query.hpp>
 #include <set>
 #include <storage/invoices.hpp>
+#include <storage/service_charges.hpp>
+#include <storage/settings.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/storages/postgres/component.hpp>
 
 namespace {
-namespace helpers = finance::helpers;
 namespace converters = finance::converters;
 namespace models = finance::models;
 namespace pg = userver::storages::postgres;
@@ -37,8 +37,7 @@ std::vector<boost::uuids::uuid> InvoiceServiceChargeIds(const models::SaveInvoic
 
 std::string GenerateInvoiceNumber(pg::Transaction& transaction,
     const boost::uuids::uuid& organization, const models::pg::InvoiceRaw& invoice) {
-    const auto settings =
-        helpers::ReadFinanceSettings(transaction.Execute(sql::kGetFinanceSettings, organization));
+    const auto settings = finance::storage::settings::Find(transaction, organization);
     const auto direction = models::ParseEnumScalar(invoice.Direction, models::InvoiceDirection{});
     const auto& mask = direction == models::InvoiceDirection::Outgoing
         ? settings.outgoing_number_template
@@ -146,8 +145,8 @@ models::InvoiceDetails InvoicesComponent::SaveInvoice(const boost::uuids::uuid& 
         value.Number = GenerateInvoiceNumber(transaction, organization, value);
     // Общий порядок блокировок защищает от одновременного редактирования и включения услуг в
     // счета.
-    const auto charges = transaction.Execute(sql::kLockServiceCharges, organization, ids);
-    if (charges.Size() != ids.size())
+    auto charges = storage::service_charges::Lock(transaction, organization, ids);
+    if (charges.size() != ids.size())
         throw ApiError<404>{"service_charge_not_found", "Услуга не найдена в организации"};
     if (request.previous_invoice_id.has_value()) {
         if (request.expected_revision != 0 || ids.size() != 1)
@@ -164,7 +163,7 @@ models::InvoiceDetails InvoicesComponent::SaveInvoice(const boost::uuids::uuid& 
     domain::Invoice invoice;
     invoice.Row = std::move(value);
     invoice.StoredRevision = request.expected_revision;
-    invoice.SetCharges(charges.AsContainer<std::vector<models::pg::ServiceChargeRaw>>());
+    invoice.SetCharges(std::move(charges));
 
     if (request.expected_revision == 0)
         invoice.PaidMinor = storage::invoices::Paid(transaction, organization, invoice.Row.Id);
@@ -205,7 +204,7 @@ models::InvoiceCandidatesResult InvoicesComponent::ListServiceChargeCandidates(
         organization, models::EnumValue(domain::ServiceChargeDirectionFor(body.direction)),
         body.counterparty_id, body.currency, body.contract_id, body.invoice_id, body.after,
         static_cast<std::int32_t>(body.limit + 1));
-    auto items = helpers::ConvertServiceCharges(rows);
+    auto items = converters::ConvertServiceCharges(rows);
     std::optional<boost::uuids::uuid> next;
     if (items.size() > static_cast<std::size_t>(body.limit)) {
         items.pop_back();
@@ -218,11 +217,11 @@ models::InvoiceDetails InvoicesComponent::IncludeServiceCharge(
     const boost::uuids::uuid& organization, const platform::auth::Identity& identity,
     const models::AddInvoiceServiceChargeRequest& request) const {
     auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
-    const auto charges = transaction.Execute(
-        sql::kLockServiceCharges, organization, std::vector{request.service_charge_id});
-    if (charges.IsEmpty())
+    const auto charges = storage::service_charges::Lock(
+        transaction, organization, std::vector{request.service_charge_id});
+    if (charges.empty())
         throw ApiError<404>{"service_charge_not_found", "Услуга не найдена"};
-    const auto charge = charges.AsSingleRow<models::pg::ServiceChargeRaw>();
+    const auto& charge = charges.front();
     const auto& previous_id = request.previous_invoice_id;
     RequireAssignment(transaction, organization, charge.Id, previous_id);
     std::vector<boost::uuids::uuid> invoice_ids{request.invoice_id};
@@ -248,11 +247,11 @@ models::InvoiceDetails InvoicesComponent::DetachServiceCharge(
     const boost::uuids::uuid& organization, const platform::auth::Identity& identity,
     const models::DetachInvoiceServiceChargeRequest& request) const {
     auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
-    const auto charges = transaction.Execute(
-        sql::kLockServiceCharges, organization, std::vector{request.service_charge_id});
-    if (charges.IsEmpty())
+    const auto charges = storage::service_charges::Lock(
+        transaction, organization, std::vector{request.service_charge_id});
+    if (charges.empty())
         throw ApiError<404>{"service_charge_not_found", "Услуга не найдена"};
-    const auto charge = charges.AsSingleRow<models::pg::ServiceChargeRaw>();
+    const auto& charge = charges.front();
     RequireAssignment(transaction, organization, charge.Id, std::optional{request.invoice_id});
     auto invoice = storage::invoices::Lock(transaction, organization, request.invoice_id);
     auto result = RemoveCharge(transaction, organization, invoice, charge.Id, identity);

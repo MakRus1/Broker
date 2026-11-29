@@ -1,10 +1,10 @@
 #include <components/settings.hpp>
+#include <domain/money.hpp>
 #include <finance/sql_queries.hpp>
-#include <helpers/exchange_amounts.hpp>
-#include <helpers/finance_settings.hpp>
 #include <limits>
 #include <models/errors.hpp>
 #include <platform/document_number.hpp>
+#include <storage/settings.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/storages/postgres/component.hpp>
 
@@ -19,13 +19,13 @@ SettingsComponent::SettingsComponent(const userver::components::ComponentConfig&
 
 models::FinanceSettings SettingsComponent::GetSettings(
     const boost::uuids::uuid& organization) const {
-    return helpers::LoadFinanceSettings(cluster_, organization);
+    return storage::settings::Find(cluster_, organization);
 }
 
 models::FinanceSettings SettingsComponent::UpdateSettings(
     const models::UpdateFinanceSettingsRequest& request) const {
     const auto& body = request;
-    helpers::ValidateCurrency(body.reporting_currency);
+    domain::ValidateCurrency(body.reporting_currency);
     platform::ValidateNumberTemplate(body.outgoing_number_template, 100);
     platform::ValidateNumberTemplate(body.incoming_number_template, 100);
     if (body.expected_revision < 0 ||
@@ -36,7 +36,7 @@ models::FinanceSettings SettingsComponent::UpdateSettings(
         body.outgoing_number_template, body.incoming_number_template, body.reset_numbers_yearly);
     if (rows.IsEmpty())
         throw ApiError<409>{"revision_conflict", "Настройки изменены. Обновите форму"};
-    return helpers::ReadFinanceSettings(rows);
+    return converters::ToFinanceSettings(rows);
 }
 
 }  // namespace finance

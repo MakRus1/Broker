@@ -214,24 +214,10 @@ models::ServiceChargeRegistryResult ServiceChargesComponent::ListServiceChargeRe
 models::ServiceChargeFilterValuesResult ServiceChargesComponent::GetServiceChargeFilterValues(
     const boost::uuids::uuid& organization,
     models::ServiceChargeFilterValuesRequest request) const {
-    try {
-        models::ServiceChargeFilterValuesResult result;
-        result.fields = platform::registry::DescribeFields<models::RegistryField>(
-            registry_query::service_charges::fields::kFields);
-        if (!request.field.has_value())
-            return result;
-        if (request.query.has_value())
-            request.query = userver::utils::text::ToLower(request.query.value());
-        const auto query = platform::registry::BuildFilterValues(
-            registry_query::service_charges::kRegistry, request, organization);
-        const auto rows =
-            cluster_->Execute(pg::ClusterHostType::kMaster, query.Statement, query.Parameters)
-                .AsContainer<std::vector<platform::registry::ValueRow>>(pg::kRowTag);
-        platform::registry::FillFilterValues(result, rows, request.limit);
-        return result;
-    } catch (const platform::registry::FilterError& error) {
-        throw ApiError<400>{"invalid_filter", error.what()};
-    }
+    if (request.query.has_value())
+        request.query = userver::utils::text::ToLower(request.query.value());
+    return platform::registry::ReadFilterValues<models::ServiceChargeFilterValuesResult>(
+        cluster_, registry_query::service_charges::kRegistry, request, organization);
 }
 
 models::ReportingSummary ServiceChargesComponent::BuildReporting(const std::string& currency,

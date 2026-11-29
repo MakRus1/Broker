@@ -70,11 +70,9 @@ std::int64_t Paid(pg::Transaction& transaction, const boost::uuids::uuid& organi
 
 std::optional<boost::uuids::uuid> AssignedInvoice(pg::Transaction& transaction,
     const boost::uuids::uuid& organization, const boost::uuids::uuid& service_charge_id) {
-    const auto rows =
-        transaction.Execute(sql::kServiceChargeInvoiceAssignment, organization, service_charge_id);
-    if (rows.IsEmpty())
-        return std::nullopt;
-    return rows.AsSingleRow<boost::uuids::uuid>();
+    return transaction
+        .Execute(sql::kServiceChargeInvoiceAssignment, organization, service_charge_id)
+        .AsOptionalSingleRow<boost::uuids::uuid>();
 }
 
 models::InvoiceDetails Save(pg::Transaction& transaction, const boost::uuids::uuid& organization,

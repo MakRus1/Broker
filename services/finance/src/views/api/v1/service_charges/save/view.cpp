@@ -1,5 +1,5 @@
 #include <components/service_charges.hpp>
-#include <helpers/exchange_amounts.hpp>
+#include <domain/money.hpp>
 #include <models/errors.hpp>
 #include <permissions/permissions.hpp>
 #include <platform/auth/identity.hpp>
@@ -62,8 +62,8 @@ Response View::Handle(
         throw ApiError<404>{"reference_not_found", "Связанный объект не найден в организации"};
     }
 
-    helpers::ValidateCurrency(body.currency);
-    helpers::ValidateCurrency(body.invoice_currency);
+    domain::ValidateCurrency(body.currency);
+    domain::ValidateCurrency(body.invoice_currency);
     const models::ConversionRate exchange_rate = body.manual_invoice_rate_millionths.has_value()
         ? models::ConversionRate{.Millionths = body.manual_invoice_rate_millionths.value(),
               .Date = body.service_date,

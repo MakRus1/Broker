@@ -1,6 +1,6 @@
 #pragma once
 #include <converters/financial_label.hpp>
-#include <helpers/exchange_amounts.hpp>
+#include <domain/money.hpp>
 #include <models/conversion_rate.hpp>
 #include <models/pg/service_charge_raw.hpp>
 #include <models/service_charge_parties.hpp>
@@ -22,13 +22,13 @@ inline models::pg::ServiceChargeRaw ToServiceCharge(const models::SaveServiceCha
     if (!platform::IsCalendarDateInRange(
             value.service_date, std::chrono::year{1900} / 1 / 1, std::chrono::year{9999} / 12 / 31))
         throw ApiError<400>{"invalid_service_date", "Укажите дату услуги не раньше 01.01.1900"};
-    helpers::ValidateCurrency(value.currency);
-    helpers::ValidateCurrency(value.invoice_currency);
+    domain::ValidateCurrency(value.currency);
+    domain::ValidateCurrency(value.invoice_currency);
     const auto amounts = platform::CalculateChargeAmounts(value.quantity_milli, value.price_minor,
         value.price_mode == models::PriceMode::Gross, value.vat_mode == models::VatMode::Exempt,
         value.vat_rate_basis_points);
-    const auto invoice_net = helpers::ConvertAmount(amounts.Net, exchange_rate.Millionths);
-    const auto invoice_total = helpers::ConvertAmount(amounts.Total, exchange_rate.Millionths);
+    const auto invoice_net = domain::ConvertAmount(amounts.Net, exchange_rate.Millionths);
+    const auto invoice_total = domain::ConvertAmount(amounts.Total, exchange_rate.Millionths);
     auto note = value.note;
     if (note.has_value()) {
         note = userver::utils::text::Trim(note.value());

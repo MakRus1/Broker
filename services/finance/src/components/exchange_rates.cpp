@@ -1,8 +1,8 @@
 #include <components/exchange_rates.hpp>
 #include <converters/cbr_exchange_rates.hpp>
+#include <domain/money.hpp>
 #include <finance/sql_queries.hpp>
 #include <fmt/chrono.h>
-#include <helpers/exchange_amounts.hpp>
 #include <map>
 #include <models/cached_exchange_quote.hpp>
 #include <models/errors.hpp>
@@ -75,8 +75,8 @@ models::ConversionRate ExchangeRates::GetConversionRate(
     if (!platform::IsCalendarDateInRange(
             date, std::chrono::year{1900} / 1 / 1, std::chrono::year{9999} / 12 / 31))
         throw ApiError<400>{"invalid_rate_date", "Дата курса должна быть не раньше 01.01.1900"};
-    helpers::ValidateCurrency(from);
-    helpers::ValidateCurrency(to);
+    domain::ValidateCurrency(from);
+    domain::ValidateCurrency(to);
     if (from == to)
         return {.Millionths = 1000000, .Date = date, .Source = "identity"};
     LoadRatesForDate(date);
@@ -92,10 +92,9 @@ models::ConversionRate ExchangeRates::GetConversionRate(
             "ЦБ не публикует курс выбранной валюты на эту дату. Укажите курс вручную"};
     const auto& from_quote = quotes.at(from);
     const auto& to_quote = quotes.at(to);
-    const helpers::WideAmount denominator =
-        helpers::WideAmount{from_quote.Nominal} * to_quote.Value;
-    const helpers::WideAmount rate =
-        (helpers::WideAmount{from_quote.Value} * to_quote.Nominal * 1000000 + denominator / 2) /
+    const domain::WideAmount denominator = domain::WideAmount{from_quote.Nominal} * to_quote.Value;
+    const domain::WideAmount rate =
+        (domain::WideAmount{from_quote.Value} * to_quote.Nominal * 1000000 + denominator / 2) /
         denominator;
     if (rate <= 0 || rate > 1000000000000LL)
         throw ApiError<503>{

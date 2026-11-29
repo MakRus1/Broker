@@ -2,8 +2,10 @@
 #include <boost/multiprecision/cpp_int.hpp>
 #include <limits>
 #include <models/errors.hpp>
+#include <string>
 
-namespace finance::helpers {
+namespace finance::domain {
+// Деньги и курсы: суммы в минорных единицах, курсы в миллионных долях.
 using WideAmount = boost::multiprecision::cpp_int;
 
 inline WideAmount ConvertAmount(const WideAmount& amount, std::int64_t millionths) {
@@ -25,4 +27,4 @@ inline void ValidateCurrency(const std::string& value) {
         value.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ") != std::string::npos)
         throw ApiError<400>{"invalid_currency", "Выберите трёхбуквенный код валюты"};
 }
-}  // namespace finance::helpers
+}  // namespace finance::domain

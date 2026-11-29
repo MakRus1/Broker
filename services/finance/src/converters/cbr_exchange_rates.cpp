@@ -3,7 +3,7 @@
 #include <boost/property_tree/xml_parser.hpp>
 #include <charconv>
 #include <converters/cbr_exchange_rates.hpp>
-#include <helpers/exchange_amounts.hpp>
+#include <domain/money.hpp>
 #include <sstream>
 #include <stdexcept>
 #include <userver/utils/datetime/date.hpp>
@@ -57,7 +57,7 @@ models::CbrExchangeRates ParseCbrExchangeRates(
         if (name != "Valute")
             continue;
         const auto code = value.get<std::string>("CharCode");
-        helpers::ValidateCurrency(code);
+        domain::ValidateCurrency(code);
         if (std::any_of(result.Quotes.begin(), result.Quotes.end(),
                 [&](const auto& quote) { return quote.Currency == code; }))
             throw std::runtime_error("Повтор валюты ЦБ");

@@ -20,6 +20,7 @@ add_library(
     src/storage/history.cpp
     src/storage/invoices.cpp
     src/storage/payments.cpp
+    src/storage/service_charges.cpp
 
     ${OPENAPI_GEN_SRCS}
 )

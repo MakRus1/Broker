@@ -17,6 +17,9 @@ add_library(
     src/components/proposals.cpp
     src/components/settings.cpp
     src/components/rfq.cpp
+    src/domain/inquiry.cpp
+    src/storage/cards.cpp
+    src/storage/contacts.cpp
     src/storage/history.cpp
     src/storage/inquiries.cpp
     src/storage/proposals.cpp

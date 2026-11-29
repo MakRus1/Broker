@@ -1,15 +1,18 @@
 #pragma once
 #include <models/errors.hpp>
 #include <openapi/models.hpp>
+#include <optional>
 
 // Правила входящего запроса без SQL.
 namespace sales::domain {
 
 // Запрос, переданный в создание поставки, больше не меняется: ни сам, ни его
 // предложения и запросы ставок.
-inline void RequireEditable(const models::Inquiry& inquiry) {
-    if (inquiry.converting || inquiry.shipment_id)
-        throw ApiError<409>{"conversion_started", "Запрос уже передан в поставку"};
-}
+void RequireEditable(const models::Inquiry& inquiry);
+
+// Проверяет сохранение запроса: маршрут, позиции контейнеров, даты, груз и переход
+// из текущего состояния previous (nullopt — запрос новый).
+void ValidateSave(
+    const models::SaveInquiryRequest& request, const std::optional<models::Inquiry>& previous);
 
 }  // namespace sales::domain

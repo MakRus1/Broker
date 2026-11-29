@@ -1,16 +1,17 @@
 #include <models/errors.hpp>
 #include <sales/sql_queries.hpp>
-#include <storage/json_row.hpp>
 #include <storage/rfqs.hpp>
+#include <userver/formats/json.hpp>
+#include <userver/storages/postgres/io/json_types.hpp>
 #include <userver/storages/postgres/io/uuid.hpp>
 
 namespace sales::storage::rfqs {
 namespace {
 models::Rfq Require(const pg::ResultSet& rows) {
-    auto rfq = OptionalJsonRow<models::Rfq>(rows);
-    if (!rfq.has_value())
+    const auto row = rows.AsOptionalSingleRow<userver::formats::json::Value>();
+    if (!row.has_value())
         throw ApiError<404>{"rfq_not_found", "Запрос ставок не найден в организации"};
-    return std::move(*rfq);
+    return models::ParseModelJson(*row, std::type_identity<models::Rfq>{});
 }
 }  // namespace
 

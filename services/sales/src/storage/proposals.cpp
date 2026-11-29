@@ -1,16 +1,17 @@
 #include <models/errors.hpp>
 #include <sales/sql_queries.hpp>
-#include <storage/json_row.hpp>
 #include <storage/proposals.hpp>
+#include <userver/formats/json.hpp>
+#include <userver/storages/postgres/io/json_types.hpp>
 #include <userver/storages/postgres/io/uuid.hpp>
 
 namespace sales::storage::proposals {
 namespace {
 models::Proposal Require(const pg::ResultSet& rows) {
-    auto proposal = OptionalJsonRow<models::Proposal>(rows);
-    if (!proposal.has_value())
+    const auto row = rows.AsOptionalSingleRow<userver::formats::json::Value>();
+    if (!row.has_value())
         throw ApiError<404>{"proposal_not_found", "Предложение не найдено"};
-    return std::move(*proposal);
+    return models::ParseModelJson(*row, std::type_identity<models::Proposal>{});
 }
 }  // namespace
 

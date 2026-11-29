@@ -53,8 +53,9 @@ void Record(pg::Transaction& transaction, const boost::uuids::uuid& organization
     userver::formats::json::Value snapshot);
 
 std::vector<Entry> List(pg::Transaction& transaction, const boost::uuids::uuid& organization,
-    std::string_view entity, const boost::uuids::uuid& entity_id, std::vector<std::string> actions,
-    std::optional<std::int64_t> before, std::int64_t limit);
+    std::string_view entity, const boost::uuids::uuid& entity_id,
+    const std::vector<std::string_view>& actions, std::optional<std::int64_t> before,
+    std::int64_t limit);
 }  // namespace detail
 
 // Записывает изменение в транзакции, которая его делает. Идентификатор и редакция берутся
@@ -77,7 +78,7 @@ std::vector<Entry> List(pg::Transaction& transaction, const boost::uuids::uuid& 
     const History<Snapshot, N>& history, const boost::uuids::uuid& entity_id,
     std::optional<std::int64_t> before, std::int64_t limit) {
     return detail::List(transaction, organization, history.Entity, entity_id,
-        std::vector<std::string>(history.Actions.begin(), history.Actions.end()), before, limit);
+        {history.Actions.begin(), history.Actions.end()}, before, limit);
 }
 
 }  // namespace platform::audit

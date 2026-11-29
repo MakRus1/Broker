@@ -12,15 +12,15 @@ void Record(pg::Transaction& transaction, const boost::uuids::uuid& organization
     std::optional<std::int64_t> revision, std::string_view action,
     const platform::auth::Identity& actor, userver::formats::json::Value request,
     userver::formats::json::Value snapshot) {
-    transaction.Execute(sql::kRecord, organization, std::string{entity}, entity_id, revision,
-        std::string{action}, actor.ActorId(), actor.DisplayName, request, snapshot);
+    transaction.Execute(sql::kRecord, organization, entity, entity_id, revision, action,
+        actor.ActorId(), actor.DisplayName, request, snapshot);
 }
 
 std::vector<Entry> List(pg::Transaction& transaction, const boost::uuids::uuid& organization,
-    std::string_view entity, const boost::uuids::uuid& entity_id, std::vector<std::string> actions,
-    std::optional<std::int64_t> before, std::int64_t limit) {
-    return transaction
-        .Execute(sql::kList, organization, std::string{entity}, entity_id, actions, before, limit)
+    std::string_view entity, const boost::uuids::uuid& entity_id,
+    const std::vector<std::string_view>& actions, std::optional<std::int64_t> before,
+    std::int64_t limit) {
+    return transaction.Execute(sql::kList, organization, entity, entity_id, actions, before, limit)
         .AsContainer<std::vector<Entry>>(pg::kRowTag);
 }
 

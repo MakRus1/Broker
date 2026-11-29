@@ -24,10 +24,15 @@ models::InvoiceDetails ToDetails(const domain::Invoice& invoice) {
 }
 }  // namespace
 
+std::vector<models::pg::InvoiceRaw> LockRows(pg::Transaction& transaction,
+    const boost::uuids::uuid& organization, const std::vector<boost::uuids::uuid>& ids) {
+    return transaction.Execute(sql::kLockInvoices, organization, ids)
+        .AsContainer<std::vector<models::pg::InvoiceRaw>>();
+}
+
 std::vector<domain::Invoice> Lock(pg::Transaction& transaction,
     const boost::uuids::uuid& organization, const std::vector<boost::uuids::uuid>& ids) {
-    const auto rows = transaction.Execute(sql::kLockInvoices, organization, ids)
-                          .AsContainer<std::vector<models::pg::InvoiceRaw>>();
+    const auto rows = LockRows(transaction, organization, ids);
     std::vector<domain::Invoice> result;
     result.reserve(rows.size());
     for (const auto& row : rows) {

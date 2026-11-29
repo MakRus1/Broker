@@ -2,8 +2,6 @@
 #include <converters/contracts.hpp>
 #include <models/errors.hpp>
 #include <storage/contracts.hpp>
-#include <userver/formats/json.hpp>
-#include <userver/storages/postgres/io/json_types.hpp>
 #include <userver/storages/postgres/io/uuid.hpp>
 
 namespace {
@@ -35,12 +33,6 @@ std::optional<models::Contract> Save(pg::Transaction& transaction,
     if (expected_revision == 0)
         return Read(transaction.Execute(sql::kCreateContract, organization, value));
     return Read(transaction.Execute(sql::kUpdateContract, organization, value, expected_revision));
-}
-
-void WriteHistory(pg::Transaction& transaction, const boost::uuids::uuid& organization,
-    const std::string& actor, const models::Contract& contract) {
-    transaction.Execute(sql::kWriteContractHistory, organization, contract.id, contract.revision,
-        actor, userver::formats::json::ValueBuilder(contract).ExtractValue());
 }
 
 }  // namespace contracts::storage::contracts

@@ -9,7 +9,7 @@ CREATE TABLE change_log (
     action TEXT NOT NULL,
     actor TEXT NOT NULL,
     actor_name TEXT NOT NULL,
-    request JSONB,
+    request JSONB NOT NULL,
     snapshot JSONB NOT NULL,
     occurred_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );

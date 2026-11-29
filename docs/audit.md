@@ -41,7 +41,9 @@ inline constexpr platform::audit::Action<models::Transportation> kSetRoute{
 platform::audit::Record(transaction, organization, identity, audit::kSetRoute, request, result);
 ```
 
-Инициатор (`Identity::ActorId()` и имя) — обязательный аргумент.
+Инициатор (`Identity::ActorId()` и имя) — обязательный аргумент. Запрос
+пишется всегда, даже если почти повторяет снимок: так запись журнала у всех
+сервисов одинаковая.
 Идентификатор сущности берётся из `result.id`, редакция — из `result.revision`,
 если такое поле есть.
 

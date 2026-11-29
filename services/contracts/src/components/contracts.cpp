@@ -1,34 +1,25 @@
 #include <algorithm>
 #include <components/contracts.hpp>
-#include <contracts/sql_queries.hpp>
-#include <converters/contracts.hpp>
-#include <helpers/numbering.hpp>
 #include <models/errors.hpp>
-#include <models/pg/contract_raw.hpp>
 #include <platform/auth/identity.hpp>
 #include <platform/document_number.hpp>
 #include <platform/http_client.hpp>
+#include <storage/contracts.hpp>
+#include <storage/numbering.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/storages/postgres/component.hpp>
-#include <userver/storages/postgres/io/json_types.hpp>
-#include <userver/storages/postgres/io/uuid.hpp>
-#include <userver/utils/boost_uuid4.hpp>
 
 namespace {
 namespace models = contracts::models;
 namespace pg = userver::storages::postgres;
-namespace sql = contracts::sql;
+namespace storage = contracts::storage;
 using contracts::ApiError;
-using contracts::helpers::ReadNumbering;
 
 std::string GenerateContractNumber(pg::Transaction& transaction,
     const boost::uuids::uuid& organization, userver::utils::datetime::Date date) {
-    const auto settings = ReadNumbering(transaction.Execute(sql::kGetNumbering, organization));
-    const auto sequence =
-        transaction
-            .Execute(sql::kNextDocumentNumber, organization, std::string{"contract"},
-                platform::DocumentNumberPeriod(date, settings.reset_number_yearly))
-            .AsSingleRow<std::int64_t>();
+    const auto settings = storage::numbering::Find(transaction, organization);
+    const auto sequence = storage::numbering::NextSequence(
+        transaction, organization, date, settings.reset_number_yearly);
     const auto number = platform::FormatDocumentNumber(settings.number_template, date, sequence);
     if (number.size() > 128)
         throw ApiError<400>{"number_too_long", "Номер договора длиннее 128 символов"};
@@ -80,11 +71,7 @@ void ContractsComponent::ValidateContractParties(
 
 models::Contract ContractsComponent::FindContract(
     const boost::uuids::uuid& organization, const boost::uuids::uuid& id) const {
-    const auto rows =
-        cluster_->Execute(pg::ClusterHostType::kMaster, sql::kGetContract, organization, id);
-    if (rows.IsEmpty())
-        throw ApiError<404>{"not_found", "Договор не найден"};
-    return converters::Convert(rows.AsSingleRow<models::pg::ContractRaw>());
+    return storage::contracts::Find(cluster_, organization, id);
 }
 
 models::Contract ContractsComponent::SaveContract(const boost::uuids::uuid& organization,
@@ -94,18 +81,13 @@ models::Contract ContractsComponent::SaveContract(const boost::uuids::uuid& orga
     if (value.Number.empty())
         value.Number = GenerateContractNumber(transaction, organization, value.ContractDate);
 
-    const auto rows = expected_revision == 0
-        ? transaction.Execute(sql::kCreateContract, organization, value)
-        : transaction.Execute(sql::kUpdateContract, organization, value, expected_revision);
-    if (rows.IsEmpty())
+    const auto result =
+        storage::contracts::Save(transaction, organization, value, expected_revision);
+    if (!result.has_value())
         throw ApiError<409>{"revision_conflict", "Договор изменён. Обновите карточку"};
-    const auto result = converters::Convert(rows.AsSingleRow<models::pg::ContractRaw>());
-
-    transaction.Execute(sql::kWriteHistory, organization, result.id, result.revision,
-        identity.ActorId(), userver::formats::json::ValueBuilder(result).ExtractValue());
+    storage::contracts::WriteHistory(transaction, organization, identity.ActorId(), *result);
     transaction.Commit();
-
-    return result;
+    return *result;
 }
 
 }  // namespace contracts

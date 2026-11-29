@@ -3,27 +3,21 @@
 #include <events/shipment_command.hpp>
 #include <models/errors.hpp>
 #include <platform/outbox/component.hpp>
-#include <sales/sql_queries.hpp>
 #include <storage/history.hpp>
+#include <storage/inquiries.hpp>
 #include <storage/proposals.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/formats/json.hpp>
 #include <userver/storages/postgres/component.hpp>
-#include <userver/storages/postgres/io/json_types.hpp>
 #include <userver/yaml_config/merge_schemas.hpp>
 
 namespace sales {
-namespace json = userver::formats::json;
 namespace pg = userver::storages::postgres;
 
 void ShipmentDispatcher::TransferProposal(const ShipmentCommand& command,
     const boost::uuids::uuid& shipment_id, const std::string& token) const {
-    const auto rows = cluster_->Execute(pg::ClusterHostType::kMaster, sql::kGetInquiries,
-        command.organization_id, command.source.id);
-    if (rows.IsEmpty())
-        throw ApiError<404>{"not_found", "Запрос не найден"};
-    const auto inquiry = models::ParseModelJson(
-        rows.AsSingleRow<json::Value>(), std::type_identity<models::Inquiry>{});
+    const auto inquiry =
+        storage::inquiries::Find(cluster_, command.organization_id, command.source.id);
     if (!inquiry.accepted_proposal_id)
         return;
     const auto proposal =
@@ -88,19 +82,17 @@ void ShipmentDispatcher::CompleteShipmentCreation(pg::Transaction& transaction,
     const auto organization = command.organization_id;
     const auto id = command.source.id;
     const auto actor = command.actor_issuer + "#" + command.actor_subject;
-    transaction.Execute(sql::kLockInquiries, organization, id);
+    storage::inquiries::LockIfExists(transaction, organization, id);
 
     const auto changed = result.ShipmentId.has_value()
-        ? transaction.Execute(sql::kCompleteConversion, organization, id, result.ShipmentId.value())
-        : transaction.Execute(sql::kRejectConversion, organization, id, result.Rejection.value());
-    if (changed.IsEmpty())
+        ? storage::inquiries::CompleteConversion(
+              transaction, organization, id, result.ShipmentId.value())
+        : storage::inquiries::RejectConversion(
+              transaction, organization, id, result.Rejection.value());
+    if (!changed)
         return;
 
-    const auto rows = transaction.Execute(sql::kGetInquiries, organization, id);
-    if (rows.IsEmpty())
-        throw ApiError<404>{"not_found", "Запись не найдена в организации"};
-    const auto inquiry = models::ParseModelJson(
-        rows.AsSingleRow<json::Value>(), std::type_identity<models::Inquiry>{});
+    const auto inquiry = storage::inquiries::Find(transaction, organization, id);
 
     if (result.Rejection.has_value()) {
         namespace notification = clients::notifications::models;

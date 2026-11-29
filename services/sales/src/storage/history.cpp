@@ -73,4 +73,16 @@ void Write(pg::Transaction& transaction, const boost::uuids::uuid& organization,
     Insert(transaction, sql::kWriteInquiryHistory, organization, actor, inquiry);
 }
 
+void Write(pg::Transaction& transaction, const boost::uuids::uuid& organization,
+    const std::string& actor, const models::Proposal& proposal) {
+    transaction.Execute(sql::kWriteProposalHistory, organization,
+        json::ValueBuilder(proposal).ExtractValue(), actor);
+}
+
+void Write(pg::Transaction& transaction, const boost::uuids::uuid& organization,
+    const std::string& actor, const models::Rfq& rfq) {
+    transaction.Execute(
+        sql::kWriteRfqHistory, organization, json::ValueBuilder(rfq).ExtractValue(), actor);
+}
+
 }  // namespace sales::storage::history

@@ -6,7 +6,6 @@
 #include <models/errors.hpp>
 #include <platform/calendar_date.hpp>
 #include <platform/http_client.hpp>
-#include <sales/sql_queries.hpp>
 #include <set>
 #include <storage/history.hpp>
 #include <storage/inquiries.hpp>
@@ -15,33 +14,10 @@
 #include <userver/components/component_context.hpp>
 #include <userver/formats/json.hpp>
 #include <userver/storages/postgres/component.hpp>
-#include <userver/storages/postgres/io/json_types.hpp>
 #include <userver/utils/text_light.hpp>
-
-namespace {
-namespace models = sales::models;
-namespace pg = userver::storages::postgres;
-namespace json = userver::formats::json;
-namespace sql = sales::sql;
-using sales::ApiError;
-
-void StoreProposal(pg::Transaction& transaction, const boost::uuids::uuid& organization,
-    const models::Proposal& value, std::int64_t expected, const std::string& actor) {
-
-    const auto document = json::ValueBuilder(value).ExtractValue();
-    const auto changed =
-        transaction.Execute(expected == 0 ? sql::kSaveProposal : sql::kUpdateProposal, organization,
-            document, expected);
-    if (changed.IsEmpty())
-        throw ApiError<409>{"revision_conflict", "Предложение изменено. Откройте его заново"};
-    transaction.Execute(sql::kWriteProposalHistory, organization, document, actor);
-}
-
-}  // namespace
 
 namespace sales {
 namespace pg = userver::storages::postgres;
-namespace json = userver::formats::json;
 
 ProposalsComponent::ProposalsComponent(const userver::components::ComponentConfig& config,
     const userver::components::ComponentContext& context)
@@ -152,11 +128,12 @@ models::Proposal ProposalsComponent::SaveProposal(const boost::uuids::uuid& orga
         if (previous.status != models::ProposalStatus::Draft)
             throw ApiError<409>{
                 "proposal_frozen", "Создайте новый вариант на основе согласованной версии"};
-    } else if (transaction.Execute(sql::kCountProposals, organization, value.input.inquiry_id)
-                   .AsSingleRow<std::int64_t>() >= 100)
+    } else if (storage::proposals::Count(transaction, organization, value.input.inquiry_id) >= 100)
         throw ApiError<409>{"proposal_limit", "В запросе уже 100 вариантов предложения"};
     value.revision = expected_revision + 1;
-    StoreProposal(transaction, organization, value, expected_revision, identity.ActorId());
+    if (!storage::proposals::Save(transaction, organization, value, expected_revision))
+        throw ApiError<409>{"revision_conflict", "Предложение изменено. Откройте его заново"};
+    storage::history::Write(transaction, organization, identity.ActorId(), value);
 
     transaction.Commit();
     return value;
@@ -164,14 +141,7 @@ models::Proposal ProposalsComponent::SaveProposal(const boost::uuids::uuid& orga
 
 std::vector<models::Proposal> ProposalsComponent::ListProposals(
     const boost::uuids::uuid& organization, const boost::uuids::uuid& inquiry_id) const {
-    const auto rows = cluster_->Execute(
-        pg::ClusterHostType::kMaster, sql::kListProposals, organization, inquiry_id);
-    std::vector<models::Proposal> result;
-    for (const auto& row : rows)
-        result.push_back(models::ParseModelJson(
-            row[0].As<json::Value>(), std::type_identity<models::Proposal>{}));
-
-    return result;
+    return storage::proposals::List(cluster_, organization, inquiry_id);
 }
 
 models::Proposal ProposalsComponent::ApplyProposalAction(const boost::uuids::uuid& organization,
@@ -232,10 +202,12 @@ models::Proposal ProposalsComponent::ApplyProposalAction(const boost::uuids::uui
         value.status = models::ProposalStatus::Accepted;
     }
     ++value.revision;
-    StoreProposal(transaction, organization, value, request.expected_revision, identity.ActorId());
+    if (!storage::proposals::Save(transaction, organization, value, request.expected_revision))
+        throw ApiError<409>{"revision_conflict", "Предложение изменено. Откройте его заново"};
+    storage::history::Write(transaction, organization, identity.ActorId(), value);
     if (value.status == models::ProposalStatus::Accepted) {
-        transaction.Execute(sql::kAcceptInquiryProposal, organization, value.input.inquiry_id,
-            value.input.id, value.revision);
+        storage::inquiries::AcceptProposal(
+            transaction, organization, value.input.inquiry_id, value.input.id, value.revision);
         storage::history::Write(transaction, organization, identity.ActorId(),
             storage::inquiries::Find(transaction, organization, value.input.inquiry_id));
     }

@@ -4,7 +4,6 @@
 #include <finance/sql_queries.hpp>
 #include <helpers/exchange_amounts.hpp>
 #include <helpers/finance_settings.hpp>
-#include <helpers/history/snapshot.hpp>
 #include <helpers/service_charges.hpp>
 #include <map>
 #include <models/errors.hpp>
@@ -19,6 +18,7 @@
 #include <platform/registry_read.hpp>
 #include <registry/service_charge_query.hpp>
 #include <set>
+#include <storage/history.hpp>
 #include <storage/invoices.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/storages/postgres/component.hpp>
@@ -57,8 +57,7 @@ models::ServiceCharge ServiceChargesComponent::SaveServiceCharge(
     if (rows.IsEmpty())
         throw ApiError<409>{"revision_conflict", "Услуга изменена. Обновите список"};
     const auto result = converters::Convert(rows.AsSingleRow<models::pg::ServiceChargeRaw>());
-    transaction.Execute(sql::kWriteServiceChargeHistory, organization, result.id, result.revision,
-        identity.ActorId(), helpers::HistorySnapshot(result, identity));
+    storage::history::Write(transaction, organization, identity, result);
     const auto assigned = storage::invoices::AssignedInvoice(transaction, organization, value.Id);
     if (assigned.has_value()) {
         if (!can_write_invoices)
@@ -200,8 +199,7 @@ bool ServiceChargesComponent::ApplyServiceChargeImport(const platform::auth::Ide
         if (rows.IsEmpty())
             throw ApiError<409>{"charge_conflict", "Услуга уже существует вне переноса"};
         const auto result = converters::Convert(rows.AsSingleRow<models::pg::ServiceChargeRaw>());
-        transaction.Execute(sql::kWriteServiceChargeHistory, command.organization_id, result.id,
-            result.revision, actor.ActorId(), helpers::HistorySnapshot(result, actor));
+        storage::history::Write(transaction, command.organization_id, actor, result);
     }
     transaction.Commit();
     return true;

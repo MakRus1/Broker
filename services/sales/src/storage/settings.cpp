@@ -5,13 +5,15 @@
 #include <userver/storages/postgres/io/json_types.hpp>
 #include <userver/storages/postgres/io/uuid.hpp>
 
-namespace sales::storage::settings {
 namespace {
+namespace models = sales::models;
+namespace pg = userver::storages::postgres;
+
 std::optional<models::SalesSettings> Read(const pg::ResultSet& rows) {
     const auto row = rows.AsOptionalSingleRow<models::pg::SalesSettings>();
     if (!row.has_value())
         return std::nullopt;
-    return converters::ToSalesSettings(*row);
+    return sales::converters::ToSalesSettings(*row);
 }
 
 models::SalesSettings OrEmpty(std::optional<models::SalesSettings> settings) {
@@ -21,6 +23,7 @@ models::SalesSettings OrEmpty(std::optional<models::SalesSettings> settings) {
 }
 }  // namespace
 
+namespace sales::storage::settings {
 models::SalesSettings Find(const pg::ClusterPtr& cluster, const boost::uuids::uuid& organization) {
     return OrEmpty(
         Read(cluster->Execute(pg::ClusterHostType::kMaster, sql::kGetSettings, organization)));

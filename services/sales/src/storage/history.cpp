@@ -4,8 +4,9 @@
 #include <userver/storages/postgres/io/json_types.hpp>
 #include <userver/storages/postgres/io/uuid.hpp>
 
-namespace sales::storage::history {
 namespace {
+namespace models = sales::models;
+namespace pg = userver::storages::postgres;
 namespace json = userver::formats::json;
 
 template <typename Entry>
@@ -21,6 +22,7 @@ std::vector<Entry> Read(const pg::ClusterPtr& cluster, const pg::Query& query,
 }
 }  // namespace
 
+namespace sales::storage::history {
 std::vector<models::SalesHistoryEntry> Cards(const pg::ClusterPtr& cluster,
     const boost::uuids::uuid& organization, const models::HistoryRequest& request) {
     return Read<models::SalesHistoryEntry>(cluster, sql::kHistoryCards, organization, request);

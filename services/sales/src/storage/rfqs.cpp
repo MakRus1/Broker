@@ -5,8 +5,11 @@
 #include <userver/storages/postgres/io/json_types.hpp>
 #include <userver/storages/postgres/io/uuid.hpp>
 
-namespace sales::storage::rfqs {
 namespace {
+namespace models = sales::models;
+namespace pg = userver::storages::postgres;
+using sales::ApiError;
+
 models::Rfq Require(const pg::ResultSet& rows) {
     const auto row = rows.AsOptionalSingleRow<userver::formats::json::Value>();
     if (!row.has_value())
@@ -15,6 +18,7 @@ models::Rfq Require(const pg::ResultSet& rows) {
 }
 }  // namespace
 
+namespace sales::storage::rfqs {
 models::Rfq Find(const pg::ClusterPtr& cluster, const boost::uuids::uuid& organization,
     const boost::uuids::uuid& id) {
     return Require(cluster->Execute(pg::ClusterHostType::kMaster, sql::kGetRfq, organization, id));

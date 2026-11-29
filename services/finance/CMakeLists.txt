@@ -16,8 +16,10 @@ add_library(
     src/components/settings.cpp
     src/components/settlements.cpp
     src/domain/invoice.cpp
+    src/domain/payment.cpp
     src/storage/history.cpp
     src/storage/invoices.cpp
+    src/storage/payments.cpp
 
     ${OPENAPI_GEN_SRCS}
 )
@@ -56,7 +58,7 @@ if(OPENAPI_VIEW_SRCS)
 endif()
 
 if(BUILD_TESTING)
-    add_executable(${PROJECT_NAME}_unittest tests/unit/invoice_test.cpp)
+    add_executable(${PROJECT_NAME}_unittest tests/unit/invoice_test.cpp tests/unit/payment_test.cpp)
     target_link_libraries(${PROJECT_NAME}_unittest PRIVATE ${PROJECT_NAME}_objs userver::utest)
     broker_openapi_apply(${PROJECT_NAME}_unittest)
     add_google_tests(${PROJECT_NAME}_unittest)

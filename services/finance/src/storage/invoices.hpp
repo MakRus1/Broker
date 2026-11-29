@@ -12,6 +12,10 @@
 namespace finance::storage::invoices {
 namespace pg = userver::storages::postgres;
 
+// Блокирует строки счетов в едином порядке по id, без состава и оплат.
+// Счета, которых нет в организации, пропускаются.
+std::vector<models::pg::InvoiceRaw> LockRows(pg::Transaction& transaction,
+    const boost::uuids::uuid& organization, const std::vector<boost::uuids::uuid>& ids);
 // Блокирует счета в едином порядке по id и читает их состав и сумму оплат.
 // Счета, которых нет в организации, пропускаются.
 std::vector<domain::Invoice> Lock(pg::Transaction& transaction,

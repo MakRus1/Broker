@@ -1,7 +1,6 @@
 #include <components/payments.hpp>
 #include <converters/payment.hpp>
 #include <domain/payment.hpp>
-#include <finance/sql_queries.hpp>
 #include <models/errors.hpp>
 #include <models/invoice_balance_row.hpp>
 #include <models/payment_available_row.hpp>
@@ -108,22 +107,18 @@ models::PaymentInvoiceCandidatesResult PaymentsComponent::ListInvoiceCandidates(
     const boost::uuids::uuid& organization,
     const models::PaymentInvoiceCandidatesRequest& request) const {
     const auto& body = request;
-    const auto rows =
-        cluster_->Execute(pg::ClusterHostType::kMaster, sql::kPaymentInvoiceCandidates,
-            organization, models::EnumValue(domain::InvoiceDirectionFor(body.kind)),
-            body.own_company_id, body.counterparty_id, body.currency, body.query, body.after,
-            body.limit + 1, body.payment_id);
+    const auto rows = storage::payments::InvoiceCandidates(cluster_, organization, body);
     models::PaymentInvoiceCandidatesResult result;
-    for (std::size_t index = 0; index < rows.Size() && index < static_cast<std::size_t>(body.limit);
+    for (std::size_t index = 0; index < rows.size() && index < static_cast<std::size_t>(body.limit);
          ++index) {
-        const auto balance = rows[index].As<models::InvoiceBalanceRow>(pg::kRowTag);
+        const auto& balance = rows[index];
         const auto invoice = converters::Convert(balance.Invoice);
         result.items.push_back({.invoice = invoice,
             .outstanding_minor = invoice.total_minor - balance.PaidMinor,
             .paid_minor = balance.PaidMinor,
             .payments = {}});
     }
-    if (rows.Size() > static_cast<std::size_t>(body.limit))
+    if (rows.size() > static_cast<std::size_t>(body.limit))
         result.next_after = result.items.back().invoice.id;
     return result;
 }
@@ -142,25 +137,20 @@ models::AvailablePayments PaymentsComponent::ListPaymentCandidates(
     const auto& body = request;
     auto transaction =
         cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
-    const auto invoices = transaction.Execute(sql::kGetInvoice, organization, body.invoice_id);
-    if (invoices.IsEmpty())
+    const auto invoice = storage::invoices::FindRow(transaction, organization, body.invoice_id);
+    if (!invoice.has_value())
         throw ApiError<404>{"invoice_not_found", "Счёт не найден"};
-    const auto invoice = invoices.AsSingleRow<models::pg::InvoiceRaw>();
-    if (invoice.Archived)
+    if (invoice->Archived)
         throw ApiError<409>{"invoice_archived", "Счёт находится в архиве"};
-    const auto kind = domain::PaymentKindFor(
-        models::ParseEnumScalar(invoice.Direction, models::InvoiceDirection{}));
-    const auto rows = transaction.Execute(sql::kPaymentCandidates, organization,
-        models::EnumValue(kind), invoice.OwnCompanyId, invoice.CounterpartyId, invoice.Currency,
-        body.query, body.after, body.limit + 1);
+    const auto rows = storage::payments::Candidates(transaction, organization, *invoice, body);
     models::AvailablePayments response;
-    for (std::size_t index = 0; index < rows.Size() && index < static_cast<std::size_t>(body.limit);
+    for (std::size_t index = 0; index < rows.size() && index < static_cast<std::size_t>(body.limit);
          ++index) {
-        const auto available = rows[index].As<models::PaymentAvailableRow>(pg::kRowTag);
+        const auto& available = rows[index];
         response.items.push_back({.payment = converters::Convert(available.Payment),
             .unallocated_minor = available.AvailableMinor});
     }
-    if (rows.Size() > static_cast<std::size_t>(body.limit))
+    if (rows.size() > static_cast<std::size_t>(body.limit))
         response.next_after = response.items.back().payment.id;
     transaction.Commit();
     return response;

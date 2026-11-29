@@ -1,6 +1,5 @@
 #include <components/settings.hpp>
 #include <domain/money.hpp>
-#include <finance/sql_queries.hpp>
 #include <limits>
 #include <models/errors.hpp>
 #include <platform/document_number.hpp>
@@ -31,12 +30,10 @@ models::FinanceSettings SettingsComponent::UpdateSettings(
     if (body.expected_revision < 0 ||
         body.expected_revision == std::numeric_limits<std::int64_t>::max())
         throw ApiError<400>{"invalid_revision", "Некорректная редакция настроек"};
-    const auto rows = cluster_->Execute(pg::ClusterHostType::kMaster, sql::kSaveFinanceSettings,
-        body.organization_id, body.reporting_currency, body.expected_revision,
-        body.outgoing_number_template, body.incoming_number_template, body.reset_numbers_yearly);
-    if (rows.IsEmpty())
+    const auto saved = storage::settings::Save(cluster_, body);
+    if (!saved.has_value())
         throw ApiError<409>{"revision_conflict", "Настройки изменены. Обновите форму"};
-    return converters::ToFinanceSettings(rows);
+    return *saved;
 }
 
 }  // namespace finance

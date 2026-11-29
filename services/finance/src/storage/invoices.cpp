@@ -52,6 +52,12 @@ domain::Invoice Lock(pg::Transaction& transaction, const boost::uuids::uuid& org
     return std::move(locked.front());
 }
 
+std::optional<models::pg::InvoiceRaw> FindRow(pg::Transaction& transaction,
+    const boost::uuids::uuid& organization, const boost::uuids::uuid& id) {
+    return transaction.Execute(sql::kGetInvoice, organization, id)
+        .AsOptionalSingleRow<models::pg::InvoiceRaw>();
+}
+
 models::InvoiceDetails Find(pg::Transaction& transaction, const boost::uuids::uuid& organization,
     const boost::uuids::uuid& id) {
     const auto rows = transaction.Execute(sql::kGetInvoice, organization, id);
@@ -114,5 +120,29 @@ void RemoveCharge(pg::Transaction& transaction, const boost::uuids::uuid& organi
     const boost::uuids::uuid& invoice_id, const boost::uuids::uuid& service_charge_id) {
     transaction.Execute(sql::kDeleteInvoiceServiceCharges, organization, invoice_id,
         std::optional{service_charge_id});
+}
+
+std::int64_t NextNumber(pg::Transaction& transaction, const boost::uuids::uuid& organization,
+    const std::string& direction, int period) {
+    return transaction.Execute(sql::kNextDocumentNumber, organization, direction, period)
+        .AsSingleRow<std::int64_t>();
+}
+
+bool AnyChargeInOtherInvoice(pg::Transaction& transaction, const boost::uuids::uuid& organization,
+    const std::vector<boost::uuids::uuid>& service_charge_ids,
+    const boost::uuids::uuid& invoice_id) {
+    return !transaction
+                .Execute(sql::kConflictingInvoiceServiceCharges, organization, service_charge_ids,
+                    invoice_id)
+                .IsEmpty();
+}
+
+std::vector<models::ServiceCharge> ListChargeCandidates(const pg::ClusterPtr& cluster,
+    const boost::uuids::uuid& organization, const models::ListInvoiceCandidatesRequest& request) {
+    return converters::ConvertServiceCharges(
+        cluster->Execute(pg::ClusterHostType::kSlave, sql::kListInvoiceCandidates, organization,
+            models::EnumValue(domain::ServiceChargeDirectionFor(request.direction)),
+            request.counterparty_id, request.currency, request.contract_id, request.invoice_id,
+            request.after, static_cast<std::int32_t>(request.limit + 1)));
 }
 }  // namespace finance::storage::invoices

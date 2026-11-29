@@ -17,10 +17,14 @@ add_library(
     src/components/settlements.cpp
     src/domain/invoice.cpp
     src/domain/payment.cpp
+    src/storage/exchange_rates.cpp
+    src/storage/financial_labels.cpp
     src/storage/history.cpp
+    src/storage/invoice_prints.cpp
     src/storage/invoices.cpp
     src/storage/payments.cpp
     src/storage/service_charges.cpp
+    src/storage/settlements.cpp
 
     ${OPENAPI_GEN_SRCS}
 )

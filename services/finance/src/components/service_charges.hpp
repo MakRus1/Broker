@@ -1,6 +1,7 @@
 #pragma once
 #include <components/exchange_rates.hpp>
 #include <models/pg/service_charge_raw.hpp>
+#include <models/reporting_charge_row.hpp>
 #include <models/service_charge_filter_values_result.hpp>
 #include <models/service_charge_list_result.hpp>
 #include <models/service_charge_parties.hpp>
@@ -37,7 +38,7 @@ class ServiceChargesComponent final : public userver::components::ComponentBase 
 
   private:
     models::ReportingSummary BuildReporting(const std::string&,
-        const userver::storages::postgres::ResultSet&, bool transportation_scope) const;
+        const std::vector<models::ReportingChargeRow>&, bool transportation_scope) const;
 
     userver::storages::postgres::ClusterPtr cluster_;
     ExchangeRates& exchange_rates_;

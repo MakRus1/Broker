@@ -5,6 +5,7 @@
 #include <models/invoice_paid_row.hpp>
 #include <models/invoice_payment_row.hpp>
 #include <models/payment_allocation_row.hpp>
+#include <storage/invoices.hpp>
 #include <storage/payments.hpp>
 #include <userver/storages/postgres/io/array_types.hpp>
 #include <userver/storages/postgres/io/uuid.hpp>
@@ -82,10 +83,10 @@ models::PaymentDetails Find(pg::Transaction& transaction, const boost::uuids::uu
 
 models::PaymentInvoice FindInvoiceBalance(pg::Transaction& transaction,
     const boost::uuids::uuid& organization, const boost::uuids::uuid& invoice_id) {
-    const auto rows = transaction.Execute(sql::kGetInvoice, organization, invoice_id);
-    if (rows.IsEmpty())
+    const auto row = invoices::FindRow(transaction, organization, invoice_id);
+    if (!row.has_value())
         throw ApiError<404>{"invoice_not_found", "Счёт не найден"};
-    const auto invoice = converters::Convert(rows.AsSingleRow<models::pg::InvoiceRaw>());
+    const auto invoice = converters::Convert(*row);
     std::int64_t paid = 0;
     std::vector<models::InvoicePayment> payments;
     for (const auto& row : transaction.Execute(sql::kInvoicePayments, organization, invoice_id)) {
@@ -98,5 +99,28 @@ models::PaymentInvoice FindInvoiceBalance(pg::Transaction& transaction,
         .outstanding_minor = invoice.total_minor - paid,
         .paid_minor = paid,
         .payments = std::move(payments)};
+}
+
+std::vector<models::InvoiceBalanceRow> InvoiceCandidates(const pg::ClusterPtr& cluster,
+    const boost::uuids::uuid& organization,
+    const models::PaymentInvoiceCandidatesRequest& request) {
+    return cluster
+        ->Execute(pg::ClusterHostType::kMaster, sql::kPaymentInvoiceCandidates, organization,
+            models::EnumValue(domain::InvoiceDirectionFor(request.kind)), request.own_company_id,
+            request.counterparty_id, request.currency, request.query, request.after,
+            request.limit + 1, request.payment_id)
+        .AsContainer<std::vector<models::InvoiceBalanceRow>>(pg::kRowTag);
+}
+
+std::vector<models::PaymentAvailableRow> Candidates(pg::Transaction& transaction,
+    const boost::uuids::uuid& organization, const models::pg::InvoiceRaw& invoice,
+    const models::PaymentCandidatesRequest& request) {
+    const auto kind = domain::PaymentKindFor(
+        models::ParseEnumScalar(invoice.Direction, models::InvoiceDirection{}));
+    return transaction
+        .Execute(sql::kPaymentCandidates, organization, models::EnumValue(kind),
+            invoice.OwnCompanyId, invoice.CounterpartyId, invoice.Currency, request.query,
+            request.after, request.limit + 1)
+        .AsContainer<std::vector<models::PaymentAvailableRow>>(pg::kRowTag);
 }
 }  // namespace finance::storage::payments

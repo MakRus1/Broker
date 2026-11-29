@@ -1,6 +1,7 @@
 #include <domain/contract.hpp>
 #include <limits>
 #include <models/errors.hpp>
+#include <optional>
 #include <platform/date_validation.hpp>
 #include <userver/utils/text_light.hpp>
 
@@ -24,7 +25,8 @@ void NormalizeAndValidateContract(models::SaveContractRequest& value) {
     if (value.own_company_id == value.counterparty_id)
         throw ApiError<400>{"same_parties", "Выберите разные стороны договора"};
 
-    value.number = number;
+    // Пустой номер означает «выдать автоматически»; в модели это отсутствие номера.
+    value.number = number.empty() ? std::nullopt : std::optional{number};
     if (value.note.has_value()) {
         value.note = userver::utils::text::Trim(value.note.value());
         if (value.note.value().empty())

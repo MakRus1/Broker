@@ -1,8 +1,10 @@
 #pragma once
 #include <boost/uuid/uuid.hpp>
+#include <cstdint>
 #include <openapi/models.hpp>
 #include <userver/storages/postgres/cluster.hpp>
 #include <userver/storages/postgres/transaction.hpp>
+#include <vector>
 
 // SQL коммерческого предложения.
 namespace sales::storage::proposals {
@@ -13,5 +15,17 @@ models::Proposal Find(pg::Transaction& transaction, const boost::uuids::uuid& or
     const boost::uuids::uuid& id);
 models::Proposal Find(const pg::ClusterPtr& cluster, const boost::uuids::uuid& organization,
     const boost::uuids::uuid& id);
+
+// Предложения входящего запроса.
+std::vector<models::Proposal> List(const pg::ClusterPtr& cluster,
+    const boost::uuids::uuid& organization, const boost::uuids::uuid& inquiry_id);
+// Число вариантов предложения во входящем запросе.
+std::int64_t Count(pg::Transaction& transaction, const boost::uuids::uuid& organization,
+    const boost::uuids::uuid& inquiry_id);
+
+// Создаёт предложение, если expected == 0, иначе обновляет при неизменной редакции;
+// false — предложение уже есть или изменено.
+bool Save(pg::Transaction& transaction, const boost::uuids::uuid& organization,
+    const models::Proposal& proposal, std::int64_t expected);
 
 }  // namespace sales::storage::proposals

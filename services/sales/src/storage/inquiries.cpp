@@ -79,4 +79,21 @@ void StartConversion(pg::Transaction& transaction, const boost::uuids::uuid& org
         sql::kStartConversion, organization, id, json::ValueBuilder(command).ExtractValue());
 }
 
+void AcceptProposal(pg::Transaction& transaction, const boost::uuids::uuid& organization,
+    const boost::uuids::uuid& id, const boost::uuids::uuid& proposal_id,
+    std::int64_t proposal_revision) {
+    transaction.Execute(
+        sql::kAcceptInquiryProposal, organization, id, proposal_id, proposal_revision);
+}
+
+bool CompleteConversion(pg::Transaction& transaction, const boost::uuids::uuid& organization,
+    const boost::uuids::uuid& id, const boost::uuids::uuid& shipment_id) {
+    return !transaction.Execute(sql::kCompleteConversion, organization, id, shipment_id).IsEmpty();
+}
+
+bool RejectConversion(pg::Transaction& transaction, const boost::uuids::uuid& organization,
+    const boost::uuids::uuid& id, const std::string& reason) {
+    return !transaction.Execute(sql::kRejectConversion, organization, id, reason).IsEmpty();
+}
+
 }  // namespace sales::storage::inquiries

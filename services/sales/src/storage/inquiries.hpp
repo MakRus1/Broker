@@ -41,4 +41,15 @@ bool Update(pg::Transaction& transaction, const boost::uuids::uuid& organization
 void StartConversion(pg::Transaction& transaction, const boost::uuids::uuid& organization,
     const boost::uuids::uuid& id, const clients::shipments::models::EnsureShipmentRequest& command);
 
+// Запоминает в запросе согласованную редакцию предложения.
+void AcceptProposal(pg::Transaction& transaction, const boost::uuids::uuid& organization,
+    const boost::uuids::uuid& id, const boost::uuids::uuid& proposal_id,
+    std::int64_t proposal_revision);
+
+// Завершает создание поставки успехом или отказом; false — создание уже завершено.
+bool CompleteConversion(pg::Transaction& transaction, const boost::uuids::uuid& organization,
+    const boost::uuids::uuid& id, const boost::uuids::uuid& shipment_id);
+bool RejectConversion(pg::Transaction& transaction, const boost::uuids::uuid& organization,
+    const boost::uuids::uuid& id, const std::string& reason);
+
 }  // namespace sales::storage::inquiries

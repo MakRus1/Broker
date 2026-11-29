@@ -28,5 +28,9 @@ void Write(pg::Transaction& transaction, const boost::uuids::uuid& organization,
     const std::string& actor, const models::SalesContact& contact);
 void Write(pg::Transaction& transaction, const boost::uuids::uuid& organization,
     const std::string& actor, const models::Inquiry& inquiry);
+void Write(pg::Transaction& transaction, const boost::uuids::uuid& organization,
+    const std::string& actor, const models::Proposal& proposal);
+void Write(pg::Transaction& transaction, const boost::uuids::uuid& organization,
+    const std::string& actor, const models::Rfq& rfq);
 
 }  // namespace sales::storage::history

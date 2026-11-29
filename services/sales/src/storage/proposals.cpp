@@ -30,4 +30,29 @@ models::Proposal Find(const pg::ClusterPtr& cluster, const boost::uuids::uuid& o
         cluster->Execute(pg::ClusterHostType::kMaster, sql::kGetProposal, organization, id));
 }
 
+std::vector<models::Proposal> List(const pg::ClusterPtr& cluster,
+    const boost::uuids::uuid& organization, const boost::uuids::uuid& inquiry_id) {
+    const auto rows = cluster->Execute(
+        pg::ClusterHostType::kMaster, sql::kListProposals, organization, inquiry_id);
+    std::vector<models::Proposal> result;
+    result.reserve(rows.Size());
+    for (const auto& row : rows.AsSetOf<userver::formats::json::Value>())
+        result.push_back(models::ParseModelJson(row, std::type_identity<models::Proposal>{}));
+    return result;
+}
+
+std::int64_t Count(pg::Transaction& transaction, const boost::uuids::uuid& organization,
+    const boost::uuids::uuid& inquiry_id) {
+    return transaction.Execute(sql::kCountProposals, organization, inquiry_id)
+        .AsSingleRow<std::int64_t>();
+}
+
+bool Save(pg::Transaction& transaction, const boost::uuids::uuid& organization,
+    const models::Proposal& proposal, std::int64_t expected) {
+    return !transaction
+                .Execute(expected == 0 ? sql::kSaveProposal : sql::kUpdateProposal, organization,
+                    userver::formats::json::ValueBuilder(proposal).ExtractValue(), expected)
+                .IsEmpty();
+}
+
 }  // namespace sales::storage::proposals

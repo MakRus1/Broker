@@ -195,6 +195,30 @@ class ServicesTest(unittest.TestCase):
         self.assertIn('test.event: 3', static.read_text())
         self.assertEqual(len(list(migration.parent.glob('V*__create_outbox.sql'))), 1)
 
+    def test_audit_generates_migration_and_typed_actions(self):
+        directory = create_service.create('audited', postgres=True)
+        manifest = directory / 'service.yaml'
+        manifest.write_text(
+            'version: 1\nlibraries: [common, audit]\npostgresql: {enabled: true}\n'
+            'audit:\n  order:\n    model: Order\n    actions: [created, route_set]\n')
+        run(directory)
+        migrations = list((directory / 'postgresql/schemas/db_1').glob('V*__create_change_log.sql'))
+        self.assertEqual(len(migrations), 1)
+        self.assertEqual(migrations[0].read_bytes(), (self.root / 'libs/audit/postgresql/schema.sql').read_bytes())
+        self.assertIn('broker_audit', (directory / 'CMakeLists.txt').read_text())
+        import audit
+        header = audit.outputs(directory, yaml.SafeLoader)['include/audit/actions.hpp']
+        self.assertIn('platform::audit::Action<models::Order> kRouteSet{"order", "route_set"};', header)
+        run(directory, check=True)
+
+    def test_audit_section_requires_library(self):
+        directory = create_service.create('unaudited', postgres=True)
+        (directory / 'service.yaml').write_text(
+            'version: 1\nlibraries: [common]\npostgresql: {enabled: true}\n'
+            'audit:\n  order:\n    model: Order\n    actions: [created]\n')
+        with self.assertRaisesRegex(ValueError, 'audit требует libraries: audit'):
+            run(directory)
+
     def test_outbox_requires_postgresql(self):
         directory = create_service.create('no_database')
         (directory / 'service.yaml').write_text('version: 1\nlibraries: [common, outbox]\n')

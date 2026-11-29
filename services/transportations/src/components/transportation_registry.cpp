@@ -1,7 +1,7 @@
 #include <components/transportation_registry.hpp>
 #include <converters/registry.hpp>
 #include <converters/transportations.hpp>
-#include <helpers/database.hpp>
+#include <models/errors.hpp>
 #include <models/transportation_registry_row.hpp>
 #include <platform/db.hpp>
 #include <platform/registry_read.hpp>

@@ -1,3 +1,4 @@
+#include <audit/actions.hpp>
 #include <boost/uuid/uuid_io.hpp>
 #include <components/inherited_route.hpp>
 #include <components/routes.hpp>
@@ -9,14 +10,12 @@
 #include <converters/transportation_history.hpp>
 #include <converters/transportations.hpp>
 #include <exception>
-#include <helpers/database.hpp>
 #include <helpers/json.hpp>
 #include <helpers/revision.hpp>
 #include <helpers/route_usage.hpp>
 #include <map>
 #include <models/pg/container_fact.hpp>
 #include <models/pg/saved_command.hpp>
-#include <models/pg/transportation_event.hpp>
 #include <models/pg/transportation_raw.hpp>
 #include <platform/auth/identity.hpp>
 #include <platform/db.hpp>
@@ -26,6 +25,7 @@
 #include <userver/components/component_context.hpp>
 #include <userver/dynamic_config/storage/component.hpp>
 #include <userver/storages/postgres/component.hpp>
+#include <userver/storages/postgres/io/json_types.hpp>
 #include <userver/utils/text.hpp>
 
 namespace {
@@ -110,12 +110,11 @@ models::TransportationHistoryResult TransportationsComponent::GetTransportationH
     if (transaction.Execute(sql::kGetTransportation, organization, request.transportation_id)
             .IsEmpty())
         throw ApiError<404>{"not_found", "Перевозка не найдена"};
-    const auto rows = transaction.Execute(
-        sql::kListHistory, organization, request.transportation_id, request.before, request.limit);
+    const auto entries = platform::audit::List(transaction, organization,
+        {audit::kSetRoute, audit::kRecordActual, audit::kCorrectActual}, request.transportation_id,
+        request.before, request.limit);
     transaction.Commit();
-    return models::TransportationHistoryResult{
-        .items =
-            converters::Convert(rows.AsContainer<std::vector<models::pg::TransportationEvent>>())};
+    return models::TransportationHistoryResult{.items = converters::Convert(entries)};
 }
 
 models::Transportation TransportationsComponent::CreateTransportation(
@@ -202,8 +201,8 @@ models::Transportation TransportationsComponent::CreateTransportation(
     transaction.Execute(sql::kInsertCommand, organization, request.id, helpers::Document(request),
         helpers::Document(result));
 
-    helpers::WriteAudit(
-        transaction, organization, identity, "create_transportation", result.id, request, result);
+    platform::audit::Record(
+        transaction, organization, identity, audit::kCreateTransportation, request, result);
     transaction.Commit();
     return result;
 }
@@ -253,8 +252,8 @@ models::Transportation TransportationsComponent::UpdateTransportation(
         transaction.Execute(sql::kSaveRouteSegments, organization, result.id,
             converters::ToStoredRoute(result.route_segments));
 
-    helpers::WriteAudit(
-        transaction, organization, identity, "update_transportation", result.id, request, result);
+    platform::audit::Record(
+        transaction, organization, identity, audit::kUpdateTransportation, request, result);
     transaction.Commit();
     return result;
 }
@@ -321,8 +320,8 @@ models::EnsureTransportationsResult TransportationsComponent::CreateTransportati
     transaction.Execute(
         sql::kCompleteCommand, organization, request.operation_id, helpers::Document(result));
 
-    helpers::WriteAudit(
-        transaction, organization, identity, "ensure_created", result.id, request, result);
+    platform::audit::Record(
+        transaction, organization, identity, audit::kEnsureCreated, request, result);
     transaction.Commit();
     return models::EnsureTransportationsResult{.operation = result};
 }

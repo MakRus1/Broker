@@ -3,7 +3,6 @@
 #include <converters/shipment_command.hpp>
 #include <converters/transport_location.hpp>
 #include <events/shipment_command.hpp>
-#include <storage/settings.hpp>
 #include <models/errors.hpp>
 #include <models/number_allocation.hpp>
 #include <platform/document_number.hpp>
@@ -12,6 +11,7 @@
 #include <platform/route_plan.hpp>
 #include <sales/sql_queries.hpp>
 #include <set>
+#include <storage/settings.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/formats/json.hpp>
 #include <userver/storages/postgres/component.hpp>

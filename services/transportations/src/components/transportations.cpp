@@ -111,8 +111,7 @@ models::TransportationHistoryResult TransportationsComponent::GetTransportationH
             .IsEmpty())
         throw ApiError<404>{"not_found", "Перевозка не найдена"};
     const auto entries = platform::audit::List(transaction, organization,
-        {audit::kSetRoute, audit::kRecordActual, audit::kCorrectActual}, request.transportation_id,
-        request.before, request.limit);
+        audit::kTransportationHistory, request.transportation_id, request.before, request.limit);
     transaction.Commit();
     return models::TransportationHistoryResult{.items = converters::Convert(entries)};
 }

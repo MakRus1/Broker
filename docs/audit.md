@@ -12,6 +12,7 @@ audit:
   transportation:                  # вид сущности в change_log.entity
     model: Transportation          # модель OpenAPI, которая кладётся в snapshot
     actions: [create_transportation, set_route]
+    history: [set_route]           # необязательно: что показывать в истории, по умолчанию все actions
 ```
 
 `make gen` добавляет:
@@ -27,6 +28,8 @@ inline constexpr platform::audit::Action<models::Transportation> kSetRoute{
     "transportation", "set_route"};
 }
 ```
+
+и `kTransportationHistory` — список действий истории сущности.
 
 Имена действий пишутся только в `service.yaml`. Опечатка в константе или
 запись чужой модели (`Record(..., audit::kSetRoute, request, payment)`) —
@@ -45,8 +48,8 @@ platform::audit::Record(transaction, organization, identity, audit::kSetRoute, r
 История читается одним общим запросом, новые записи первыми:
 
 ```cpp
-const auto entries = platform::audit::List(transaction, organization,
-    {audit::kSetRoute, audit::kRecordActual}, id, request.before, request.limit);
+const auto entries = platform::audit::List(
+    transaction, organization, audit::kTransportationHistory, id, request.before, request.limit);
 ```
 
 `Entry` содержит `Request` и `Snapshot` в JSON; ответ ручки собирает

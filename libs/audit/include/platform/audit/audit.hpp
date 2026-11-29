@@ -1,7 +1,8 @@
 #pragma once
+#include <array>
 #include <boost/uuid/uuid.hpp>
+#include <cstddef>
 #include <cstdint>
-#include <initializer_list>
 #include <optional>
 #include <platform/auth/identity.hpp>
 #include <string>
@@ -24,6 +25,13 @@ namespace pg = userver::storages::postgres;
 template <typename Snapshot> struct Action {
     std::string_view Entity;
     std::string_view Name;
+};
+
+// Действия, которые показываются в истории сущности. Генерируется из service.yaml:
+// по умолчанию все действия сущности, либо список audit.<сущность>.history.
+template <typename Snapshot, std::size_t N> struct History {
+    std::string_view Entity;
+    std::array<std::string_view, N> Actions;
 };
 
 struct Entry {
@@ -63,16 +71,13 @@ void Record(pg::Transaction& transaction, const boost::uuids::uuid& organization
         userver::formats::json::ValueBuilder(snapshot).ExtractValue());
 }
 
-// История сущности, новые записи первыми. Попадают только перечисленные действия.
-template <typename Snapshot>
+// История сущности, новые записи первыми.
+template <typename Snapshot, std::size_t N>
 std::vector<Entry> List(pg::Transaction& transaction, const boost::uuids::uuid& organization,
-    std::initializer_list<Action<Snapshot>> actions, const boost::uuids::uuid& entity_id,
+    const History<Snapshot, N>& history, const boost::uuids::uuid& entity_id,
     std::optional<std::int64_t> before, std::int64_t limit) {
-    std::vector<std::string> names;
-    for (const auto& action : actions)
-        names.emplace_back(action.Name);
-    return detail::List(transaction, organization, actions.begin()->Entity, entity_id,
-        std::move(names), before, limit);
+    return detail::List(transaction, organization, history.Entity, entity_id,
+        std::vector<std::string>(history.Actions.begin(), history.Actions.end()), before, limit);
 }
 
 }  // namespace platform::audit

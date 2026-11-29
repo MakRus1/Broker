@@ -15,8 +15,8 @@ def section(spec):
     for entity, item in value.items():
         if not isinstance(entity, str) or not re.fullmatch(r'[a-z][a-z0-9_]*', entity):
             raise ValueError(f'service.yaml: неверное имя сущности audit {entity}')
-        if not isinstance(item, dict) or set(item) != {'model', 'actions'}:
-            raise ValueError(f'service.yaml: audit.{entity} требует model и actions')
+        if not isinstance(item, dict) or not {'model', 'actions'} <= set(item) or set(item) - {'model', 'actions', 'history'}:
+            raise ValueError(f'service.yaml: audit.{entity} требует model и actions, допускает history')
         if not isinstance(item['model'], str) or not re.fullmatch(r'[A-Z][A-Za-z0-9]*', item['model']):
             raise ValueError(f'service.yaml: audit.{entity}.model — имя модели OpenAPI')
         actions = item['actions']
@@ -28,6 +28,9 @@ def section(spec):
             if action in names:
                 raise ValueError(f'service.yaml: действие {action} объявлено дважды')
             names.add(action)
+        history = item.get('history', actions)
+        if not isinstance(history, list) or not history or len(set(history)) != len(history) or set(history) - set(actions):
+            raise ValueError(f'service.yaml: audit.{entity}.history — непустой список из actions')
     return value
 
 
@@ -46,11 +49,19 @@ def outputs(service, loader):
         '',
         f'namespace {service.name}::audit {{',
     ]
+    def camel(value):
+        return ''.join(part.capitalize() for part in value.split('_'))
+
     for entity, item in entities.items():
+        model = f'models::{item["model"]}'
+        history = item.get('history', item['actions'])
+        lines.append(
+            f'inline constexpr platform::audit::History<{model}, {len(history)}> k{camel(entity)}History'
+            f'{{{json.dumps(entity)}, {{' + ', '.join(json.dumps(action) for action in history) + '}};'
+        )
         for action in item['actions']:
-            name = 'k' + ''.join(part.capitalize() for part in action.split('_'))
             lines.append(
-                f'inline constexpr platform::audit::Action<models::{item["model"]}> {name}'
+                f'inline constexpr platform::audit::Action<{model}> k{camel(action)}'
                 f'{{{json.dumps(entity)}, {json.dumps(action)}}};'
             )
     lines.append(f'}}  // namespace {service.name}::audit')

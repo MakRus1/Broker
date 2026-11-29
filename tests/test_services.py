@@ -209,6 +209,7 @@ class ServicesTest(unittest.TestCase):
         import audit
         header = audit.outputs(directory, yaml.SafeLoader)['include/audit/actions.hpp']
         self.assertIn('platform::audit::Action<models::Order> kRouteSet{"order", "route_set"};', header)
+        self.assertIn('platform::audit::History<models::Order, 2> kOrderHistory{"order", {"created", "route_set"}};', header)
         run(directory, check=True)
 
     def test_audit_section_requires_library(self):

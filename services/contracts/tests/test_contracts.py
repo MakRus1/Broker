@@ -26,7 +26,7 @@ async def test_create_get_update_and_revision_conflict(api, directory, pgsql):
     await api.post('/api/v1/contracts/save',body,expected=409)
     cursor=pgsql['db_1'].cursor()
     cursor.execute(
-        "SELECT revision, action, actor_name, request IS NULL, snapshot->>'note' FROM change_log "
+        "SELECT revision, action, actor_name, request IS NOT NULL, snapshot->>'note' FROM change_log "
         "WHERE entity='contract' AND entity_id=%s ORDER BY id",
         (body['id'],),
     )

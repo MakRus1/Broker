@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <audit/actions.hpp>
 #include <components/contracts.hpp>
+#include <converters/contracts.hpp>
 #include <models/errors.hpp>
 #include <platform/auth/identity.hpp>
 #include <platform/document_number.hpp>
@@ -76,18 +77,19 @@ models::Contract ContractsComponent::FindContract(
 }
 
 models::Contract ContractsComponent::SaveContract(const boost::uuids::uuid& organization,
-    const platform::auth::Identity& identity, std::int64_t expected_revision,
-    models::pg::ContractRaw value) const {
+    const platform::auth::Identity& identity, const models::SaveContractRequest& request) const {
+    auto value = converters::Convert(request);
     auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
     if (value.Number.empty())
         value.Number = GenerateContractNumber(transaction, organization, value.ContractDate);
 
     const auto result =
-        storage::contracts::Save(transaction, organization, value, expected_revision);
+        storage::contracts::Save(transaction, organization, value, request.expected_revision);
     if (!result.has_value())
         throw ApiError<409>{"revision_conflict", "Договор изменён. Обновите карточку"};
     platform::audit::Record(transaction, organization, identity,
-        expected_revision == 0 ? audit::kCreateContract : audit::kUpdateContract, *result);
+        request.expected_revision == 0 ? audit::kCreateContract : audit::kUpdateContract, request,
+        *result);
     transaction.Commit();
     return *result;
 }

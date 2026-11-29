@@ -41,9 +41,9 @@ inline constexpr platform::audit::Action<models::Transportation> kSetRoute{
 platform::audit::Record(transaction, organization, identity, audit::kSetRoute, request, result);
 ```
 
-Инициатор (`Identity::ActorId()` и имя) — обязательный аргумент. Если запрос
-ничего не добавляет к снимку, есть перегрузка без него:
-`Record(transaction, organization, identity, audit::kUpdateContract, contract)`.
+Инициатор (`Identity::ActorId()` и имя) — обязательный аргумент. Запрос
+пишется всегда, даже если почти повторяет снимок: так запись журнала у всех
+сервисов одинаковая.
 Идентификатор сущности берётся из `result.id`, редакция — из `result.revision`,
 если такое поле есть.
 
@@ -54,5 +54,5 @@ const auto entries = platform::audit::List(
     transaction, organization, audit::kTransportationHistory, id, request.before, request.limit);
 ```
 
-`Entry` содержит `Request` (может отсутствовать) и `Snapshot` в JSON; ответ ручки собирает
+`Entry` содержит `Request` (нет у записей, перенесённых из старых таблиц без запроса) и `Snapshot` в JSON; ответ ручки собирает
 конвертер сервиса.

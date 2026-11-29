@@ -1,5 +1,5 @@
 -- История договоров переезжает из contract_history в общий журнал change_log (libs/audit).
--- Первая редакция — создание договора, остальные — изменения.
+-- Первая редакция — создание договора, остальные — изменения. Запрос в старой таблице не хранился.
 INSERT INTO change_log (
     organization_id, entity, entity_id, revision, action, actor, actor_name, snapshot, occurred_at
 )

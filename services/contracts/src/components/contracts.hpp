@@ -1,6 +1,5 @@
 #pragma once
 #include <clients/counterparties/client.hpp>
-#include <models/pg/contract_raw.hpp>
 #include <openapi/models.hpp>
 #include <platform/auth/identity.hpp>
 #include <string_view>
@@ -17,8 +16,7 @@ class ContractsComponent final : public userver::components::ComponentBase {
     void ValidateContractParties(
         std::string_view access_token, const models::SaveContractRequest&) const;
     models::Contract SaveContract(const boost::uuids::uuid& organization,
-        const platform::auth::Identity& identity, std::int64_t expected_revision,
-        models::pg::ContractRaw value) const;
+        const platform::auth::Identity& identity, const models::SaveContractRequest& request) const;
     models::Contract FindContract(
         const boost::uuids::uuid& organization, const boost::uuids::uuid& id) const;
 

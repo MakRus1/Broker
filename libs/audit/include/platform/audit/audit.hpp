@@ -49,7 +49,7 @@ namespace detail {
 void Record(pg::Transaction& transaction, const boost::uuids::uuid& organization,
     std::string_view entity, const boost::uuids::uuid& entity_id,
     std::optional<std::int64_t> revision, std::string_view action,
-    const platform::auth::Identity& actor, std::optional<userver::formats::json::Value> request,
+    const platform::auth::Identity& actor, userver::formats::json::Value request,
     userver::formats::json::Value snapshot);
 
 std::vector<Entry> List(pg::Transaction& transaction, const boost::uuids::uuid& organization,
@@ -70,18 +70,6 @@ void Record(pg::Transaction& transaction, const boost::uuids::uuid& organization
     detail::Record(transaction, organization, action.Entity, snapshot.id, revision, action.Name,
         actor, userver::formats::json::ValueBuilder(request).ExtractValue(),
         userver::formats::json::ValueBuilder(snapshot).ExtractValue());
-}
-
-// То же без запроса: когда снимок полностью описывает изменение (request в журнале — NULL).
-template <typename Snapshot>
-void Record(pg::Transaction& transaction, const boost::uuids::uuid& organization,
-    const platform::auth::Identity& actor, const Action<Snapshot>& action,
-    const Snapshot& snapshot) {
-    std::optional<std::int64_t> revision;
-    if constexpr (requires { snapshot.revision; })
-        revision = snapshot.revision;
-    detail::Record(transaction, organization, action.Entity, snapshot.id, revision, action.Name,
-        actor, std::nullopt, userver::formats::json::ValueBuilder(snapshot).ExtractValue());
 }
 
 // История сущности, новые записи первыми.

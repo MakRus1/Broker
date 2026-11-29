@@ -1,3 +1,4 @@
+#include <audit/actions.hpp>
 #include <components/inherited_route.hpp>
 #include <components/rail_route.hpp>
 #include <components/route_integrations.hpp>
@@ -5,7 +6,6 @@
 #include <components/routes.hpp>
 #include <converters/route.hpp>
 #include <converters/transportations.hpp>
-#include <helpers/database.hpp>
 #include <helpers/revision.hpp>
 #include <helpers/route_usage.hpp>
 #include <platform/auth/identity.hpp>
@@ -86,8 +86,7 @@ models::Transportation RoutesComponent::SaveRoute(const boost::uuids::uuid& orga
     if (updated.IsEmpty())
         throw RevisionConflict{};
     result.revision = updated.AsSingleRow<std::int64_t>();
-    helpers::WriteAudit(
-        transaction, organization, identity, "set_route", result.id, request, result);
+    platform::audit::Record(transaction, organization, identity, audit::kSetRoute, request, result);
     transaction.Commit();
     return result;
 }

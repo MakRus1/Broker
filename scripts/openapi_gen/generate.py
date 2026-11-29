@@ -14,6 +14,7 @@ from render import config_block, outputs, view
 from features import prepare
 from clients import client_outputs
 import configs
+import audit
 import permissions
 from http_logging import policy as logging_policy
 
@@ -143,6 +144,7 @@ def run(service, check=False, output=None):
         generated_clients = client_outputs(service, UniqueLoader, load)
         generated_clients.update(configs.outputs(service, UniqueLoader))
         generated_clients.update(permissions.outputs(service, UniqueLoader))
+        generated_clients.update(audit.outputs(service, UniqueLoader))
         generated = outputs(service.name, ops, dependencies, logging_policy(spec))
         generated.update(generated_clients)
         # Удаляем только файлы, ранее созданные этим генератором.
@@ -205,6 +207,7 @@ def main():
             generated.update(client_outputs(service, UniqueLoader, load))
             generated.update(configs.outputs(service, UniqueLoader))
             generated.update(permissions.outputs(service, UniqueLoader))
+            generated.update(audit.outputs(service, UniqueLoader))
             print('\n'.join(sorted(generated)))
         else:
             run(service, args.check, args.output_dir)

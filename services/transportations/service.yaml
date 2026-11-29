@@ -2,6 +2,7 @@ version: 1
 libraries:
 - common
 - configs
+- audit
 postgresql:
   enabled: true
   cluster: transportations
@@ -39,3 +40,11 @@ clients:
     transport: http
 configs:
 - CONTAINER_CATALOG
+audit:
+  transportation:
+    model: Transportation
+    actions: [create_transportation, update_transportation, set_route, record_actual, correct_actual]
+    history: [set_route, record_actual, correct_actual]
+  creation_operation:
+    model: CreationOperation
+    actions: [ensure_created]

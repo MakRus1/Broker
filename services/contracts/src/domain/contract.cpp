@@ -1,10 +1,10 @@
-#include <helpers/contract_validation.hpp>
+#include <domain/contract.hpp>
 #include <limits>
 #include <models/errors.hpp>
 #include <platform/date_validation.hpp>
 #include <userver/utils/text_light.hpp>
 
-namespace contracts::helpers {
+namespace contracts::domain {
 void NormalizeAndValidateContract(models::SaveContractRequest& value) {
     if (value.expected_revision == std::numeric_limits<std::int64_t>::max())
         throw ApiError<400>{"invalid_revision", "Некорректная редакция договора"};
@@ -32,4 +32,4 @@ void NormalizeAndValidateContract(models::SaveContractRequest& value) {
     }
 }
 
-}  // namespace contracts::helpers
+}  // namespace contracts::domain

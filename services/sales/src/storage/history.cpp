@@ -22,10 +22,10 @@ std::vector<Entry> Read(const pg::ClusterPtr& cluster, const pg::Query& query,
 }
 
 template <typename Entity>
-void Insert(pg::Transaction& transaction, const boost::uuids::uuid& organization,
-    const std::string& kind, const std::string& actor, const Entity& entity) {
-    transaction.Execute(sales::sql::kWriteHistory, organization, kind, entity.id, entity.revision,
-        actor, json::ValueBuilder(entity).ExtractValue());
+void Insert(pg::Transaction& transaction, const pg::Query& query,
+    const boost::uuids::uuid& organization, const std::string& actor, const Entity& entity) {
+    transaction.Execute(query, organization, entity.id, entity.revision, actor,
+        json::ValueBuilder(entity).ExtractValue());
 }
 }  // namespace
 
@@ -60,17 +60,17 @@ std::vector<models::RfqHistoryEntry> Rfqs(const pg::ClusterPtr& cluster,
 
 void Write(pg::Transaction& transaction, const boost::uuids::uuid& organization,
     const std::string& actor, const models::SalesCard& card) {
-    Insert(transaction, organization, "cards", actor, card);
+    Insert(transaction, sql::kWriteCardHistory, organization, actor, card);
 }
 
 void Write(pg::Transaction& transaction, const boost::uuids::uuid& organization,
     const std::string& actor, const models::SalesContact& contact) {
-    Insert(transaction, organization, "contacts", actor, contact);
+    Insert(transaction, sql::kWriteContactHistory, organization, actor, contact);
 }
 
 void Write(pg::Transaction& transaction, const boost::uuids::uuid& organization,
     const std::string& actor, const models::Inquiry& inquiry) {
-    Insert(transaction, organization, "inquiries", actor, inquiry);
+    Insert(transaction, sql::kWriteInquiryHistory, organization, actor, inquiry);
 }
 
 }  // namespace sales::storage::history

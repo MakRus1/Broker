@@ -4,6 +4,7 @@
 #include <models/errors.hpp>
 #include <platform/outbox/component.hpp>
 #include <sales/sql_queries.hpp>
+#include <storage/history.hpp>
 #include <storage/proposals.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/formats/json.hpp>
@@ -116,8 +117,7 @@ void ShipmentDispatcher::CompleteShipmentCreation(pg::Transaction& transaction,
         platform::outbox::Enqueue(transaction, kPublishNotification, event_id, event);
     }
 
-    transaction.Execute(sql::kWriteHistory, organization, std::string{"inquiries"}, id,
-        inquiry.revision, actor, json::ValueBuilder(inquiry).ExtractValue());
+    storage::history::Write(transaction, organization, actor, inquiry);
 }
 
 userver::yaml_config::Schema ShipmentDispatcher::GetStaticConfigSchema() {

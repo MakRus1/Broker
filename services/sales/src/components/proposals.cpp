@@ -8,6 +8,7 @@
 #include <platform/http_client.hpp>
 #include <sales/sql_queries.hpp>
 #include <set>
+#include <storage/history.hpp>
 #include <storage/inquiries.hpp>
 #include <storage/proposals.hpp>
 #include <storage/rfqs.hpp>
@@ -235,11 +236,8 @@ models::Proposal ProposalsComponent::ApplyProposalAction(const boost::uuids::uui
     if (value.status == models::ProposalStatus::Accepted) {
         transaction.Execute(sql::kAcceptInquiryProposal, organization, value.input.inquiry_id,
             value.input.id, value.revision);
-        const auto current =
-            transaction.Execute(sql::kGetInquiries, organization, value.input.inquiry_id)
-                .AsSingleRow<json::Value>();
-        transaction.Execute(sql::kWriteHistory, organization, std::string{"inquiries"}, inquiry.id,
-            inquiry.revision + 1, identity.ActorId(), current);
+        storage::history::Write(transaction, organization, identity.ActorId(),
+            storage::inquiries::Find(transaction, organization, value.input.inquiry_id));
     }
 
     transaction.Commit();

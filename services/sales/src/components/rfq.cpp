@@ -1,13 +1,15 @@
 #include <algorithm>
 #include <components/rfq.hpp>
 #include <components/rfq_rules.hpp>
+#include <domain/inquiry.hpp>
 #include <events/shipment_command.hpp>
-#include <helpers/editable_inquiry.hpp>
 #include <map>
 #include <models/errors.hpp>
 #include <platform/http_client.hpp>
 #include <sales/sql_queries.hpp>
 #include <set>
+#include <storage/inquiries.hpp>
+#include <storage/rfqs.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/formats/json.hpp>
 #include <userver/storages/postgres/component.hpp>
@@ -42,7 +44,7 @@ RfqComponent::RfqComponent(const userver::components::ComponentConfig& config,
 
 models::Rfq RfqComponent::FindRfq(
     const boost::uuids::uuid& organization, const boost::uuids::uuid& id) const {
-    return Read(cluster_->Execute(pg::ClusterHostType::kMaster, sql::kGetRfq, organization, id));
+    return storage::rfqs::Find(cluster_, organization, id);
 }
 
 std::vector<models::Rfq> RfqComponent::ListRfqs(
@@ -107,7 +109,8 @@ models::Rfq RfqComponent::SaveRfq(const boost::uuids::uuid& organization,
     const platform::auth::Identity& identity, std::int64_t expected, models::RfqInput input) const {
 
     auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
-    const auto inquiry = helpers::LockEditableInquiry(transaction, organization, input.inquiry_id);
+    const auto inquiry = storage::inquiries::Lock(transaction, organization, input.inquiry_id);
+    domain::RequireEditable(inquiry);
     const auto segment = std::find_if(inquiry.route_segments.begin(), inquiry.route_segments.end(),
         [&](const auto& value) { return value.id == input.route_segment_id; });
     if (segment == inquiry.route_segments.end())
@@ -163,12 +166,6 @@ models::Rfq RfqComponent::SaveRfq(const boost::uuids::uuid& organization,
 
     transaction.Commit();
     return value;
-}
-
-models::Rfq RfqComponent::FindRfqRevision(const boost::uuids::uuid& organization,
-    const boost::uuids::uuid& id, std::int64_t revision) const {
-    return Read(cluster_->Execute(
-        pg::ClusterHostType::kMaster, sql::kGetRfqRevision, organization, id, revision));
 }
 
 models::ProposalSuggestionResult RfqComponent::SuggestMinimumPurchase(

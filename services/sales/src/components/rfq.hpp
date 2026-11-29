@@ -25,8 +25,6 @@ class RfqComponent final : public userver::components::ComponentBase {
     models::Rfq SaveRfq(const boost::uuids::uuid& organization,
         const platform::auth::Identity& identity, std::int64_t expected,
         models::RfqInput input) const;
-    models::Rfq FindRfqRevision(const boost::uuids::uuid& organization,
-        const boost::uuids::uuid& id, std::int64_t revision) const;
 
   private:
     userver::storages::postgres::ClusterPtr cluster_;

@@ -3,7 +3,6 @@
 #include <converters/shipment_command.hpp>
 #include <converters/transport_location.hpp>
 #include <events/shipment_command.hpp>
-#include <helpers/settings.hpp>
 #include <models/errors.hpp>
 #include <models/number_allocation.hpp>
 #include <platform/document_number.hpp>
@@ -12,6 +11,7 @@
 #include <platform/route_plan.hpp>
 #include <sales/sql_queries.hpp>
 #include <set>
+#include <storage/settings.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/formats/json.hpp>
 #include <userver/storages/postgres/component.hpp>
@@ -67,8 +67,7 @@ models::Inquiry InquiriesComponent::SaveInquiry(const boost::uuids::uuid& organi
         throw ApiError<400>{"cargo_required", "Перед согласованием опишите груз"};
     std::string number;
     if (value.expected_revision == 0) {
-        const auto settings =
-            helpers::ReadSalesSettings(transaction.Execute(sql::kGetSettings, organization));
+        const auto settings = storage::settings::Find(transaction, organization);
         const auto allocation = transaction
                                     .Execute(sql::kNextDocumentNumber, organization,
                                         std::string{"inquiry"}, settings.reset_number_yearly)

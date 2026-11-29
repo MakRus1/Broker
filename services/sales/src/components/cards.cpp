@@ -1,7 +1,7 @@
 #include <components/cards.hpp>
-#include <helpers/settings.hpp>
 #include <models/errors.hpp>
 #include <sales/sql_queries.hpp>
+#include <storage/settings.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/formats/json.hpp>
 #include <userver/storages/postgres/component.hpp>
@@ -35,13 +35,13 @@ models::SalesCard CardsComponent::SaveCard(const boost::uuids::uuid& organizatio
     const auto& value = request;
 
     auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
-    transaction.Execute(sql::kLockSettings, organization);
+    storage::settings::Lock(transaction, organization);
     const auto previous = transaction.Execute(sql::kLockCards, organization, value.id);
     const auto previous_stage = previous.IsEmpty()
         ? std::nullopt
         : std::optional{previous.AsSingleRow<boost::uuids::uuid>()};
-    ValidateStage(helpers::ReadSalesSettings(transaction.Execute(sql::kGetSettings, organization)),
-        value.stage_id, previous_stage);
+    ValidateStage(
+        storage::settings::Find(transaction, organization), value.stage_id, previous_stage);
 
     const auto document = json::ValueBuilder(value).ExtractValue();
     transaction.Execute(sql::kClearChangedActionSource, organization, document);

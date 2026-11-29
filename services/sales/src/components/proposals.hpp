@@ -9,8 +9,6 @@
 #include <userver/storages/postgres/cluster.hpp>
 
 namespace sales {
-class RfqComponent;
-
 class ProposalsComponent final : public userver::components::ComponentBase {
   public:
     static constexpr std::string_view kName = "sales-proposals";
@@ -32,7 +30,6 @@ class ProposalsComponent final : public userver::components::ComponentBase {
 
   private:
     userver::storages::postgres::ClusterPtr cluster_;
-    RfqComponent& rfq_;
     clients::finance::Client finance_;
     clients::counterparties::Client counterparties_;
 };

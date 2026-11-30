@@ -4,6 +4,17 @@
 #include <userver/formats/parse/boost_uuid.hpp>
 
 namespace transportations::converters {
+inline models::TransportationCard ReadCard(const userver::formats::json::Value& document) {
+    // Снимок хранит перевозку целиком; в историю идут только поля карточки.
+    userver::formats::json::ValueBuilder card(userver::formats::common::Type::kObject);
+    for (const std::string_view key : {"type", "hazardous", "container_type_code",
+             "container_iso_code", "container_ownership", "container_number"})
+        if (document.HasMember(key))
+            card[std::string{key}] = document[key];
+    return models::ParseModelJson(
+        card.ExtractValue(), std::type_identity<models::TransportationCard>{});
+}
+
 inline models::TransportationEvent Convert(const platform::audit::Entry& row) {
     models::TransportationEvent result;
     result.id = row.Id;
@@ -23,6 +34,11 @@ inline models::TransportationEvent Convert(const platform::audit::Entry& row) {
     result.revision = row.After["revision"].As<std::int64_t>();
     for (const auto& route_segment : row.After["route_segments"])
         result.route_segments.push_back(Convert(route_segment));
+    result.after = ReadCard(row.After);
+    // «До» — только если предыдущая запись истории ровно на одну редакцию раньше.
+    if (row.Before.has_value() &&
+        row.Before.value()["revision"].As<std::int64_t>() + 1 == result.revision)
+        result.before = ReadCard(row.Before.value());
     return result;
 }
 

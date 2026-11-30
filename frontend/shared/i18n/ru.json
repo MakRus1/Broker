@@ -955,6 +955,8 @@
   "transport.routeChanged": "Изменён маршрут",
   "transport.actualRecorded": "Записана фактическая дата",
   "transport.actualCorrected": "Исправлена фактическая дата",
+  "transport.transportationCreated": "Создана перевозка",
+  "transport.detailsChanged": "Изменены данные перевозки",
   "transport.emptyRegistry": "Измените фильтры или создайте перевозку в карточке поставки.",
   "payment.allocateReceipt": "Распределить поступление",
   "payment.receiptSaved": "Распределение поступления сохранено",

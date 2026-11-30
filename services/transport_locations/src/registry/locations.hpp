@@ -8,7 +8,7 @@ namespace transport_locations::registry_query {
 namespace registry = platform::registry;
 
 namespace location_fields {
-inline constexpr registry::Field<boost::uuids::uuid> kId{"id", "id", "UUID", true};
+inline constexpr registry::Field<boost::uuids::uuid> kId{"id", "id", true};
 inline constexpr registry::Field<std::string> kName{
     "name", "lower(name COLLATE \"und-x-icu\") COLLATE \"C\""};
 inline constexpr registry::Field<std::string> kCountry{"country_code", "country_code"};
@@ -17,7 +17,7 @@ inline constexpr registry::Field<std::string> kKind{"kind", "kind"};
 inline constexpr registry::Field<std::string> kSearch{"query",
     "lower((name || ' ' || COALESCE(code, '') || ' ' || COALESCE(search_terms, '')) COLLATE "
     "\"und-x-icu\") COLLATE \"C\""};
-inline constexpr registry::Field<bool> kArchived{"archived", "archived", "BOOLEAN"};
+inline constexpr registry::Field<bool> kArchived{"archived", "archived"};
 inline constexpr std::array<registry::FieldDefinition, 4> kSorts{kId, kName, kCountry, kCode};
 }  // namespace location_fields
 

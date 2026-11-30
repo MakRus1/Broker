@@ -15,7 +15,7 @@ namespace registry_fields {
 using Kind = registry::FieldKind;
 
 inline constexpr registry::Field<boost::uuids::uuid> kOrganization{
-    "organization_id", "transportations.organization_id", "UUID"};
+    "organization_id", "transportations.organization_id"};
 
 inline constexpr std::string_view kIncompleteContainer =
     "(transportations.type = 'container' AND (transportations.container_type_code IS NULL OR "
@@ -73,8 +73,8 @@ inline registry::QueryBuilder BuildRegistryFilters(
     query.WhereEqual(kOrganization, organization);
     registry::ApplyFilters(query, kFields, request.filters, exclude);
     if (exclude.has_value() && exclude.value() == "customer_id")
-        query.WhereEmpty(registry::Field<boost::uuids::uuid>{"customer_id",
-                             "shipment_projection.customer_id", "UUID"},
+        query.WhereEmpty(
+            registry::Field<boost::uuids::uuid>{"customer_id", "shipment_projection.customer_id"},
             false);
     route_registry::ApplyGroups(query, request.route_filters);
     return query;

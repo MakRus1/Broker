@@ -10,7 +10,7 @@ namespace registry_fields {
 using Kind = registry::FieldKind;
 
 inline constexpr registry::Field<boost::uuids::uuid> kOrganization{
-    "organization_id", "organization_id", "UUID"};
+    "organization_id", "organization_id"};
 
 // Каталог реестра: каждое поле описано один раз, выражения строит библиотека.
 inline constexpr std::array<registry::RegistryField, 8> kFields{{

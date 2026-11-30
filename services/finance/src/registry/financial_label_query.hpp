@@ -13,7 +13,7 @@ namespace registry_fields {
 // SQL-поля и подписи каталога финансовых меток.
 using Kind = registry::FieldKind;
 inline constexpr registry::Field<boost::uuids::uuid> kOrganization{
-    "organization_id", "organization_id", "UUID"};
+    "organization_id", "organization_id"};
 inline constexpr std::string_view kDirectionLabel =
     R"(CASE direction WHEN 'income' THEN 'Доход' WHEN 'expense' THEN 'Расход' ELSE 'Доход и расход' END COLLATE "C")";
 inline constexpr std::string_view kUnitLabel =

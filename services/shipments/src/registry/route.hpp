@@ -73,9 +73,9 @@ inline registry::BuiltQuery BuildValues(const models::ListShipmentsRequest& requ
     ApplyMain apply_main) {
     const auto& definition = registry::FindField(kFields, field);
     registry::QueryBuilder query{sql::kListShipments,
-        registry::Order{.Expression = "id", .ById = true, .PgType = "UUID"}, false};
+        registry::Order{.Expression = "id", .ById = true, .Type = registry::SqlType::Uuid}, false};
     query.WhereEqual(
-        registry::Field<boost::uuids::uuid>{"organization_id", "candidate.organization_id", "UUID"},
+        registry::Field<boost::uuids::uuid>{"organization_id", "candidate.organization_id"},
         organization);
     const auto key = definition.MatchSql();
     const pg::Query match{
@@ -98,7 +98,7 @@ inline registry::BuiltQuery BuildValues(const models::ListShipmentsRequest& requ
         .Sortable = false};
     if (candidate.Kind == registry::FieldKind::Ref)
         query.WhereEmpty(
-            registry::Field<boost::uuids::uuid>{candidate.Name, candidate.Column, "UUID"}, false);
+            registry::Field<boost::uuids::uuid>{candidate.Name, candidate.Column}, false);
     const auto source = fmt::format(fmt::runtime(sql::kRegistryRouteCandidates.GetStatementView()),
         fmt::arg("key", key), fmt::arg("label", definition.LabelSql()));
     return registry::BuildValues(std::move(query), sql::kRegistryRouteFilterValues, candidate,

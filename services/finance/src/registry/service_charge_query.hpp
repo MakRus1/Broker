@@ -14,7 +14,7 @@ namespace fields {
 using Date = userver::utils::datetime::Date;
 using Kind = registry::FieldKind;
 inline constexpr registry::Field<boost::uuids::uuid> kOrganization{
-    "organization_id", "charge.organization_id", "UUID"};
+    "organization_id", "charge.organization_id"};
 // Каталог реестра: каждое поле описано один раз, выражения строит библиотека.
 inline constexpr std::array<registry::RegistryField, 13> kFields{{
     {.Name = "id", .Kind = Kind::Ref, .Column = "charge.id", .Visible = false, .Identity = true},

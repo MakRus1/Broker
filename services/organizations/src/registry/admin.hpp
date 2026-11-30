@@ -7,18 +7,18 @@ namespace organizations::registry_query {
 namespace registry = platform::registry;
 
 namespace organization_fields {
-inline constexpr registry::Field<boost::uuids::uuid> kId{"id", "o.id", "UUID", true};
+inline constexpr registry::Field<boost::uuids::uuid> kId{"id", "o.id", true};
 inline constexpr registry::Field<std::string> kName{
     "name", "lower(o.name COLLATE \"und-x-icu\") COLLATE \"C\""};
-inline constexpr auto kEnabled = registry::Field<bool>{"enabled", "o.enabled", "BOOLEAN"}.SortedAs(
+inline constexpr auto kEnabled = registry::Field<bool>{"enabled", "o.enabled"}.SortedAs(
     "(CASE WHEN o.enabled THEN '1' ELSE '0' END) COLLATE \"C\"");
 inline constexpr std::array<registry::FieldDefinition, 3> kSorts{kId, kName, kEnabled};
 }  // namespace organization_fields
 
 namespace member_fields {
-inline constexpr registry::Field<std::string> kSubject{"subject", "m.subject", "TEXT", true};
+inline constexpr registry::Field<std::string> kSubject{"subject", "m.subject", true};
 inline constexpr registry::Field<boost::uuids::uuid> kOrganization{
-    "organization_id", "m.organization_id", "UUID"};
+    "organization_id", "m.organization_id"};
 inline constexpr registry::Field<std::string> kName{
     "display_name", "lower(p.display_name COLLATE \"und-x-icu\") COLLATE \"C\""};
 inline constexpr registry::Field<std::string> kUsername{
@@ -27,7 +27,7 @@ inline constexpr registry::Field<std::string> kEmail{
     "email", "lower(m.email COLLATE \"und-x-icu\") COLLATE \"C\""};
 inline constexpr auto kRole = registry::Field<std::string>{"role", "m.role"}.SortedAs(
     "lower(COALESCE(r.name, m.role) COLLATE \"und-x-icu\") COLLATE \"C\"");
-inline constexpr auto kEnabled = registry::Field<bool>{"enabled", "m.enabled", "BOOLEAN"}.SortedAs(
+inline constexpr auto kEnabled = registry::Field<bool>{"enabled", "m.enabled"}.SortedAs(
     "(CASE WHEN m.enabled THEN '1' ELSE '0' END) COLLATE \"C\"");
 inline constexpr registry::Field<std::string> kSearch{"query",
     "lower((p.display_name || ' ' || m.username || ' ' || m.email) COLLATE \"und-x-icu\") COLLATE "

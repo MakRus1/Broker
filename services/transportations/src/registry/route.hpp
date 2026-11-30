@@ -81,7 +81,7 @@ void ApplyStationCandidates(registry::QueryBuilder& query, const Filters& filter
         const auto expression =
             "public.transportation_route_station_ids(transportations.route_segments, '" +
             filter.field + "')";
-        query.WhereValues(registry::Field<boost::uuids::uuid>{filter.field, expression, "UUID"},
+        query.WhereValues(registry::Field<boost::uuids::uuid>{filter.field, expression},
             *filter.values, false, true);
     }
 }
@@ -108,9 +108,9 @@ inline registry::BuiltQuery BuildValues(const models::ListTransportationsRequest
     ApplyMain apply_main) {
     const auto& definition = registry::FindField(kFields, field);
     registry::QueryBuilder query{sql::kListTransportations,
-        registry::Order{.Expression = "id", .ById = true, .PgType = "UUID"}, false};
-    query.WhereEqual(registry::Field<boost::uuids::uuid>{"organization_id",
-                         "transportations.organization_id", "UUID"},
+        registry::Order{.Expression = "id", .ById = true, .Type = registry::SqlType::Uuid}, false};
+    query.WhereEqual(
+        registry::Field<boost::uuids::uuid>{"organization_id", "transportations.organization_id"},
         organization);
     apply_main(query);
     ApplyGroups(query, request.route_filters, group);
@@ -120,7 +120,7 @@ inline registry::BuiltQuery BuildValues(const models::ListTransportationsRequest
             query, kFields, std::optional{request.route_filters.value()[group].filters}, field);
     if (definition.Kind == registry::FieldKind::Ref)
         query.WhereEmpty(
-            registry::Field<boost::uuids::uuid>{definition.Name, definition.Column, "UUID"}, false);
+            registry::Field<boost::uuids::uuid>{definition.Name, definition.Column}, false);
     const auto join = fmt::format(fmt::runtime(sql::kRegistryRouteJoin.GetStatementView()),
         fmt::arg("owner", "transportations"));
     const pg::Query selection{

@@ -10,7 +10,7 @@ namespace registry_fields {
 // Поля SQL и каталог API определяются здесь; общий конструктор добавляет фильтры и курсор.
 using Kind = registry::FieldKind;
 inline constexpr registry::Field<boost::uuids::uuid> kOrganization{
-    "organization_id", "organization_id", "UUID"};
+    "organization_id", "organization_id"};
 // Каталог реестра: каждое поле описано один раз, выражения строит библиотека.
 inline constexpr std::array<registry::RegistryField, 8> kFields{{
     {.Name = "id", .Kind = Kind::Ref, .Column = "id", .Visible = false, .Identity = true},

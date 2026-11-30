@@ -118,7 +118,7 @@ UTEST(RegistryQuery, RejectsMissingOrRepeatedTemplateSlots) {
 
 UTEST(RegistryQuery, DateRangeAndCursorRemainNativeDate) {
     using Date = userver::utils::datetime::Date;
-    constexpr registry::Field<Date> date{"shipment_date", "shipment_date", "DATE"};
+    constexpr registry::Field<Date> date{"shipment_date", "shipment_date"};
     const std::array<registry::FieldDefinition, 1> fields{date};
     const pg::Query selection{"SELECT {sort_key}, {date_key} FROM shipments WHERE {where} ORDER BY "
                               "{order_by} LIMIT {limit}"};
@@ -137,7 +137,7 @@ UTEST(RegistryQuery, DateRangeAndCursorRemainNativeDate) {
 }
 
 UTEST(RegistryQuery, FilterAndOrderCanUseDifferentRepresentationsOfSameField) {
-    constexpr auto archived = registry::Field<bool>{"archived", "archived", "BOOLEAN"}.SortedAs(
+    constexpr auto archived = registry::Field<bool>{"archived", "archived"}.SortedAs(
         "CASE WHEN archived THEN '1' ELSE '0' END");
     const std::array<registry::FieldDefinition, 1> fields{archived};
     registry::QueryBuilder builder{
@@ -150,7 +150,7 @@ UTEST(RegistryQuery, FilterAndOrderCanUseDifferentRepresentationsOfSameField) {
 }
 
 UTEST(RegistryQuery, TextIdentityIsUsedForCursorAndTieBreaker) {
-    constexpr registry::Field<std::string> subject{"subject", "subject", "TEXT", true};
+    constexpr registry::Field<std::string> subject{"subject", "subject", true};
     constexpr registry::Field<std::string> name{"name", "lower(name) COLLATE \"C\""};
     const std::array<registry::FieldDefinition, 2> fields{subject, name};
     registry::QueryBuilder builder{
@@ -165,7 +165,7 @@ UTEST(RegistryQuery, TextIdentityIsUsedForCursorAndTieBreaker) {
 
 UTEST(RegistryQuery, DateSortedAsTextUsesTextCursorProjection) {
     using Date = userver::utils::datetime::Date;
-    constexpr auto date = registry::Field<Date>{"date", "shipment_date", "DATE"}.SortedAs(
+    constexpr auto date = registry::Field<Date>{"date", "shipment_date"}.SortedAs(
         "to_char(shipment_date, 'YYYY-MM')");
     const std::array<registry::FieldDefinition, 1> fields{date};
     const auto order = registry::OrderBy(fields, "date");

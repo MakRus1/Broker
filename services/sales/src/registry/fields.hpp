@@ -14,11 +14,9 @@ namespace registry = platform::registry;
 using Date = userver::utils::datetime::Date;
 using Kind = registry::FieldKind;
 inline constexpr registry::Field<boost::uuids::uuid> kOrganization{
-    "organization_id", "organization_id", "UUID"};
-inline constexpr registry::Field<boost::uuids::uuid> kCustomer{
-    "customer_id", "customer_id", "UUID"};
-inline constexpr registry::Field<boost::uuids::uuid> kShipment{
-    "shipment_id", "shipment_id", "UUID"};
+    "organization_id", "organization_id"};
+inline constexpr registry::Field<boost::uuids::uuid> kCustomer{"customer_id", "customer_id"};
+inline constexpr registry::Field<boost::uuids::uuid> kShipment{"shipment_id", "shipment_id"};
 
 inline constexpr registry::RegistryField kIdField{
     .Name = "id", .Kind = Kind::Ref, .Column = "id", .Visible = false, .Identity = true};

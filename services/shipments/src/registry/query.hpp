@@ -19,17 +19,19 @@ inline constexpr registry::Field<boost::uuids::uuid> kOrganization{
     "organization_id", "shipments.organization_id", "UUID"};
 
 inline constexpr auto kNumber =
-    registry::Field<std::string>{"number", "lower(shipments.number) COLLATE \"C\""}.SortedAs(
-        "lower(shipments.number) COLLATE public.registry_number_order");
+    registry::Field<std::string>{
+        "number", "lower(shipments.number COLLATE \"und-x-icu\") COLLATE \"C\""}
+        .SortedAs(
+            "lower(shipments.number COLLATE \"und-x-icu\") COLLATE public.registry_number_order");
 
-inline constexpr registry::Field<std::string> kCargo{
-    "cargo_description", "lower(COALESCE(shipments.cargo_description, '')) COLLATE \"C\""};
+inline constexpr registry::Field<std::string> kCargo{"cargo_description",
+    "lower(COALESCE(shipments.cargo_description, '') COLLATE \"und-x-icu\") COLLATE \"C\""};
 
 inline constexpr registry::Field<boost::uuids::uuid> kCustomer{
     "customer_id", "shipments.customer_id", "UUID"};
 
 inline constexpr auto kStatus = registry::Field<std::string>{"status", "shipments.status"}.SortedAs(
-    "lower(shipments.status) COLLATE \"C\"");
+    "lower(shipments.status COLLATE \"und-x-icu\") COLLATE \"C\"");
 
 inline constexpr registry::Field<Date> kDate{"shipment_date", "shipments.shipment_date", "DATE"};
 

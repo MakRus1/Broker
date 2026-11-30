@@ -9,18 +9,19 @@ namespace pg = userver::storages::postgres;
 
 // Фильтры участка используют те же операторы, что поля основного реестра.
 inline constexpr std::array<registry::RegistryField, 7> kFields{{
-    {.Field = registry::Field<std::string>{"mode", "lower(COALESCE(leg.type, '')) COLLATE \"C\"",
-         "TEXT"},
+    {.Field = registry::Field<std::string>{"mode",
+         "lower(COALESCE(leg.type, '') COLLATE \"und-x-icu\") COLLATE \"C\"", "TEXT"},
         .ValueSql = "leg.type",
         .Sortable = false,
         .FoldValues = true},
     {.Field = registry::Field<std::string>{"origin_name",
-         "lower(COALESCE((leg.plan).origin_name, '')) COLLATE \"C\"", "TEXT"},
+         "lower(COALESCE((leg.plan).origin_name, '') COLLATE \"und-x-icu\") COLLATE \"C\"", "TEXT"},
         .ValueSql = "(leg.plan).origin_name",
         .Sortable = false,
         .FoldValues = true},
     {.Field = registry::Field<std::string>{"destination_name",
-         "lower(COALESCE((leg.plan).destination_name, '')) COLLATE \"C\"", "TEXT"},
+         "lower(COALESCE((leg.plan).destination_name, '') COLLATE \"und-x-icu\") COLLATE \"C\"",
+         "TEXT"},
         .ValueSql = "(leg.plan).destination_name",
         .Sortable = false,
         .FoldValues = true},

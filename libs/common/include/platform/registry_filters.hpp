@@ -118,9 +118,10 @@ void ApplyFilters(QueryBuilder& builder, std::span<const RegistryField> fields,
         if (filter.values.has_value())
             builder.WhereValues(definition, filter.values.value(), field.FoldValues, field.Array);
         if (filter.query.has_value()) {
-            const auto expression = field.FoldValues ? std::string{field.Field.Expression}
-                                                     : "lower(COALESCE((" +
-                    std::string{field.Field.Expression} + ")::TEXT, '')) COLLATE \"C\"";
+            const auto expression = field.FoldValues
+                ? std::string{field.Field.Expression}
+                : "lower(COALESCE((" + std::string{field.Field.Expression} +
+                    ")::TEXT, '') COLLATE \"und-x-icu\") COLLATE \"C\"";
             builder.WhereContains(Field<std::string>{field.Field.Name, expression}, filter.query);
         }
         if (filter.empty.has_value())
@@ -152,7 +153,7 @@ inline BuiltQuery BuildValues(QueryBuilder builder, const pg::Query& selection,
 
     const auto search_expression = field.FoldValues
         ? std::string{field.Field.Expression}
-        : "lower(COALESCE((" + label + ")::TEXT, '')) COLLATE \"C\"";
+        : "lower(COALESCE((" + label + ")::TEXT, '') COLLATE \"und-x-icu\") COLLATE \"C\"";
     builder.WhereContains(Field<std::string>{"facet_query", search_expression}, search);
     return std::move(builder).BuildValues(selection, key, label, join, after, limit,
         field.Array ? "TEXT" : field.Field.PgType, value_source);

@@ -8,7 +8,8 @@ namespace registry = platform::registry;
 
 namespace organization_fields {
 inline constexpr registry::Field<boost::uuids::uuid> kId{"id", "o.id", "UUID", true};
-inline constexpr registry::Field<std::string> kName{"name", "lower(o.name) COLLATE \"C\""};
+inline constexpr registry::Field<std::string> kName{
+    "name", "lower(o.name COLLATE \"und-x-icu\") COLLATE \"C\""};
 inline constexpr auto kEnabled = registry::Field<bool>{"enabled", "o.enabled", "BOOLEAN"}.SortedAs(
     "(CASE WHEN o.enabled THEN '1' ELSE '0' END) COLLATE \"C\"");
 inline constexpr std::array<registry::FieldDefinition, 3> kSorts{kId, kName, kEnabled};
@@ -19,16 +20,18 @@ inline constexpr registry::Field<std::string> kSubject{"subject", "m.subject", "
 inline constexpr registry::Field<boost::uuids::uuid> kOrganization{
     "organization_id", "m.organization_id", "UUID"};
 inline constexpr registry::Field<std::string> kName{
-    "display_name", "lower(p.display_name) COLLATE \"C\""};
+    "display_name", "lower(p.display_name COLLATE \"und-x-icu\") COLLATE \"C\""};
 inline constexpr registry::Field<std::string> kUsername{
-    "username", "lower(m.username) COLLATE \"C\""};
-inline constexpr registry::Field<std::string> kEmail{"email", "lower(m.email) COLLATE \"C\""};
+    "username", "lower(m.username COLLATE \"und-x-icu\") COLLATE \"C\""};
+inline constexpr registry::Field<std::string> kEmail{
+    "email", "lower(m.email COLLATE \"und-x-icu\") COLLATE \"C\""};
 inline constexpr auto kRole = registry::Field<std::string>{"role", "m.role"}.SortedAs(
-    "lower(COALESCE(r.name, m.role)) COLLATE \"C\"");
+    "lower(COALESCE(r.name, m.role) COLLATE \"und-x-icu\") COLLATE \"C\"");
 inline constexpr auto kEnabled = registry::Field<bool>{"enabled", "m.enabled", "BOOLEAN"}.SortedAs(
     "(CASE WHEN m.enabled THEN '1' ELSE '0' END) COLLATE \"C\"");
-inline constexpr registry::Field<std::string> kSearch{
-    "query", "lower(p.display_name || ' ' || m.username || ' ' || m.email) COLLATE \"C\""};
+inline constexpr registry::Field<std::string> kSearch{"query",
+    "lower((p.display_name || ' ' || m.username || ' ' || m.email) COLLATE \"und-x-icu\") COLLATE "
+    "\"C\""};
 inline constexpr std::array<registry::FieldDefinition, 6> kSorts{
     kSubject, kName, kUsername, kEmail, kRole, kEnabled};
 }  // namespace member_fields

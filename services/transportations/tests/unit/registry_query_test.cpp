@@ -38,7 +38,7 @@ UTEST(RegistryQuery, ValuesNeverBecomeSqlText) {
     EXPECT_EQ(query.Parameters.Size(), 4);
     EXPECT_EQ(sql.find(unsafe), std::string::npos);
     EXPECT_EQ(sql.find(userver::utils::ToString(kOrganization)), std::string::npos);
-    EXPECT_NE(sql.find("LIKE lower($2::TEXT)"), std::string::npos);
+    EXPECT_NE(sql.find("LIKE $2::TEXT"), std::string::npos);
     EXPECT_NE(sql.find("hazardous = ANY($3::BOOLEAN[])"), std::string::npos);
     EXPECT_NE(sql.find("FALSE"), std::string::npos);
 }
@@ -51,11 +51,14 @@ UTEST(RegistryQuery, DescendingCursorUsesSameExpressionAsOrdering) {
     const auto query = platform::registry::BuildPage(kRegistry, request, kOrganization);
     const auto sql = Statement(query);
     EXPECT_EQ(query.Parameters.Size(), 4);
-    EXPECT_NE(sql.find("(lower(COALESCE(transportations.container_number, '')) COLLATE "
-                       "public.registry_number_order, id) < "
-                       "($2::TEXT, $3::UUID)"),
+    EXPECT_NE(
+        sql.find(
+            "(lower(COALESCE(transportations.container_number, '') COLLATE \"und-x-icu\") COLLATE "
+            "public.registry_number_order, id) < "
+            "($2::TEXT, $3::UUID)"),
         std::string::npos);
-    EXPECT_NE(sql.find("ORDER BY lower(COALESCE(transportations.container_number, '')) COLLATE "
+    EXPECT_NE(sql.find("ORDER BY lower(COALESCE(transportations.container_number, '') COLLATE "
+                       "\"und-x-icu\") COLLATE "
                        "public.registry_number_order DESC, id DESC"),
         std::string::npos);
 }

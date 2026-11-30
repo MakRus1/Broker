@@ -114,7 +114,8 @@ async def test_registry_filters_and_sorting(api,directory):
     assert next(field for field in fields if field['id']=='contract_date')['kind'] == 'date'
     assert next(field for field in fields if field['id']=='counterparty_id')['lookup'] == 'counterparties'
     values=(await api.post('/api/v1/contracts/filter-values',{'registry':{},'field':'number'}))['values']
-    assert {value['value'] for value in values} == {'Д-2','Д-10'}
+    # Значение регистронезависимого поля — свёрнутый ключ, подпись — как в данных.
+    assert {(value['value'], value['label']) for value in values} == {('д-2','Д-2'),('д-10','Д-10')}
     await api.post('/api/v1/contracts/list',{'sort':'unknown'},expected=400)
     await api.post('/api/v1/contracts/list',{'filters':[{'field':'unknown','values':['1']}]},expected=400)
     first=await api.post('/api/v1/contracts/list',{'limit':1,'sort':'contract_date'})

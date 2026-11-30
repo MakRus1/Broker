@@ -4,3 +4,10 @@ DROP INDEX transportations_registry_search_idx;
 CREATE INDEX transportations_registry_search_idx ON transportations USING GIN (
     (lower(COALESCE(container_number, '') COLLATE "und-x-icu") COLLATE "C") public.gin_trgm_ops
 );
+
+DROP INDEX transportations_registry_number_idx;
+CREATE INDEX transportations_registry_number_idx ON transportations (
+    organization_id,
+    (lower(COALESCE(container_number, '') COLLATE "und-x-icu") COLLATE public.registry_number_order),
+    id
+);

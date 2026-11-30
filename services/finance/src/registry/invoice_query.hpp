@@ -19,7 +19,7 @@ inline constexpr registry::Field<boost::uuids::uuid> kOrganization{
     "organization_id", "organization_id", "UUID"};
 inline constexpr auto kNumber =
     registry::Field<std::string>{"number", "lower(number COLLATE \"und-x-icu\") COLLATE \"C\""}
-        .SortedAs("lower(number) COLLATE public.registry_number_order");
+        .SortedAs("lower(number COLLATE \"und-x-icu\") COLLATE public.registry_number_order");
 inline constexpr registry::Field<boost::uuids::uuid> kOwnCompany{
     "own_company_id", "own_company_id", "UUID"};
 inline constexpr registry::Field<boost::uuids::uuid> kCounterparty{

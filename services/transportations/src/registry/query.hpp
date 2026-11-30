@@ -18,10 +18,11 @@ inline constexpr registry::Field<boost::uuids::uuid> kId{"id", "transportations.
 inline constexpr registry::Field<boost::uuids::uuid> kOrganization{
     "organization_id", "transportations.organization_id", "UUID"};
 
-inline constexpr auto kNumber = registry::Field<std::string>{"container_number",
-    "lower(COALESCE(transportations.container_number, '') COLLATE \"und-x-icu\") COLLATE \"C\""}
-                                    .SortedAs("lower(COALESCE(transportations.container_number, "
-                                              "'')) COLLATE public.registry_number_order");
+inline constexpr auto kNumber =
+    registry::Field<std::string>{"container_number",
+        "lower(COALESCE(transportations.container_number, '') COLLATE \"und-x-icu\") COLLATE \"C\""}
+        .SortedAs("lower(COALESCE(transportations.container_number, '') COLLATE "
+                  "\"und-x-icu\") COLLATE public.registry_number_order");
 
 inline constexpr registry::Field<std::string> kType{"type", "transportations.type COLLATE \"C\""};
 

@@ -51,11 +51,14 @@ UTEST(RegistryQuery, DescendingCursorUsesSameExpressionAsOrdering) {
     const auto query = platform::registry::BuildPage(kRegistry, request, kOrganization);
     const auto sql = Statement(query);
     EXPECT_EQ(query.Parameters.Size(), 4);
-    EXPECT_NE(sql.find("(lower(COALESCE(transportations.container_number, '')) COLLATE "
-                       "public.registry_number_order, id) < "
-                       "($2::TEXT, $3::UUID)"),
+    EXPECT_NE(
+        sql.find(
+            "(lower(COALESCE(transportations.container_number, '') COLLATE \"und-x-icu\") COLLATE "
+            "public.registry_number_order, id) < "
+            "($2::TEXT, $3::UUID)"),
         std::string::npos);
-    EXPECT_NE(sql.find("ORDER BY lower(COALESCE(transportations.container_number, '')) COLLATE "
+    EXPECT_NE(sql.find("ORDER BY lower(COALESCE(transportations.container_number, '') COLLATE "
+                       "\"und-x-icu\") COLLATE "
                        "public.registry_number_order DESC, id DESC"),
         std::string::npos);
 }

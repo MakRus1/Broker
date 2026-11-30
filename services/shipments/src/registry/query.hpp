@@ -21,7 +21,8 @@ inline constexpr registry::Field<boost::uuids::uuid> kOrganization{
 inline constexpr auto kNumber =
     registry::Field<std::string>{
         "number", "lower(shipments.number COLLATE \"und-x-icu\") COLLATE \"C\""}
-        .SortedAs("lower(shipments.number) COLLATE public.registry_number_order");
+        .SortedAs(
+            "lower(shipments.number COLLATE \"und-x-icu\") COLLATE public.registry_number_order");
 
 inline constexpr registry::Field<std::string> kCargo{"cargo_description",
     "lower(COALESCE(shipments.cargo_description, '') COLLATE \"und-x-icu\") COLLATE \"C\""};

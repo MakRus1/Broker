@@ -15,9 +15,9 @@ using Kind = registry::FieldKind;
 inline constexpr registry::Field<boost::uuids::uuid> kOrganization{
     "organization_id", "organization_id"};
 inline constexpr std::string_view kDirectionLabel =
-    R"(CASE direction WHEN 'income' THEN 'Доход' WHEN 'expense' THEN 'Расход' ELSE 'Доход и расход' END COLLATE "C")";
+    R"(CASE direction WHEN 'income' THEN 'Доход' WHEN 'expense' THEN 'Расход' ELSE 'Доход и расход' END)";
 inline constexpr std::string_view kUnitLabel =
-    R"(CASE unit WHEN 'container' THEN 'Контейнер' WHEN 'transportation' THEN 'Перевозка' WHEN 'ton' THEN 'Тонна' WHEN 'day' THEN 'Сутки' ELSE 'Штука' END COLLATE "C")";
+    R"(CASE unit WHEN 'container' THEN 'Контейнер' WHEN 'transportation' THEN 'Перевозка' WHEN 'ton' THEN 'Тонна' WHEN 'day' THEN 'Сутки' ELSE 'Штука' END)";
 // Каталог реестра: каждое поле описано один раз, выражения строит библиотека.
 inline constexpr std::array<registry::RegistryField, 7> kFields{{
     {.Name = "id", .Kind = Kind::Ref, .Column = "id", .Visible = false, .Identity = true},
@@ -26,8 +26,12 @@ inline constexpr std::array<registry::RegistryField, 7> kFields{{
         .Kind = Kind::Code,
         .Column = "direction",
         .Label = kDirectionLabel,
-        .Sort = kDirectionLabel},
-    {.Name = "unit", .Kind = Kind::Code, .Column = "unit", .Label = kUnitLabel, .Sort = kUnitLabel},
+        .SortByLabel = true},
+    {.Name = "unit",
+        .Kind = Kind::Code,
+        .Column = "unit",
+        .Label = kUnitLabel,
+        .SortByLabel = true},
     {.Name = "currency", .Kind = Kind::Code, .Column = "currency"},
     {.Name = "vat_mode",
         .Kind = Kind::Code,

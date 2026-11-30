@@ -49,6 +49,8 @@ struct RegistryField {
     std::string_view Sort{};
     // Номера сортируются «естественно»: 2 раньше 10.
     bool Natural = false;
+    // Сортировка по подписи без учёта регистра (например, роль по её названию).
+    bool SortByLabel = false;
     bool Sortable = true;
     bool Visible = true;
     // Идентификатор строки: сортировка и курсор по нему без отдельного ключа.
@@ -114,6 +116,8 @@ struct RegistryField {
     std::string SortSql() const {
         if (!Sort.empty())
             return std::string{Sort};
+        if (SortByLabel)
+            return Folded(LabelSql(), "\"C\"");
         if (Kind == FieldKind::Flag)
             return "(CASE WHEN " + std::string{Column} + " THEN '1' ELSE '0' END) COLLATE \"C\"";
         return MatchSql();
@@ -122,7 +126,7 @@ struct RegistryField {
     SqlType SortType() const {
         if (Kind == FieldKind::Date)
             return SqlType::Date;
-        if ((Kind == FieldKind::Number || Kind == FieldKind::Ref) && Sort.empty())
+        if ((Kind == FieldKind::Number || Kind == FieldKind::Ref) && Sort.empty() && !SortByLabel)
             return ValueType();
         return SqlType::Text;
     }
@@ -130,7 +134,7 @@ struct RegistryField {
     CursorKeyType SortCursor() const {
         if (Kind == FieldKind::Date)
             return CursorKeyType::Date;
-        if (Kind == FieldKind::Number && Sort.empty())
+        if (Kind == FieldKind::Number && Sort.empty() && !SortByLabel)
             return CursorKeyType::Int64;
         return CursorKeyType::Text;
     }
@@ -187,6 +191,25 @@ inline void WhereFieldValues(
     builder.WhereValues(definition, values, field.CaseInsensitive(), field.Kind == FieldKind::Set);
 }
 
+// «Содержит» по полю: строка поиска и выражение в нижнем регистре.
+inline void WhereSearch(
+    QueryBuilder& builder, const RegistryField& field, const std::optional<std::string>& value) {
+    builder.WhereContains(Field<std::string>{field.Name, field.SearchSql()}, value);
+}
+
+// Одно точное значение поля, если оно задано. Текст сравнивается в нижнем регистре.
+template <typename T>
+void WhereEqual(QueryBuilder& builder, const RegistryField& field, const std::optional<T>& value) {
+    if (!value.has_value())
+        return;
+    if constexpr (std::is_same_v<T, std::string>) {
+        builder.WhereEqual(Field<std::string>{field.Name, field.MatchSql()},
+            field.CaseInsensitive() ? userver::utils::text::ToLower(value.value()) : value.value());
+    } else {
+        builder.WhereEqual(Field<T>{field.Name, field.MatchSql()}, value.value());
+    }
+}
+
 inline void ApplyCandidates(QueryBuilder& builder, const RegistryField& field,
     const std::optional<std::vector<std::string>>& candidates) {
     if (!candidates.has_value())
@@ -229,7 +252,7 @@ void ApplyFilters(QueryBuilder& builder, std::span<const RegistryField> fields,
         if (filter.values.has_value())
             WhereFieldValues(builder, field, filter.values.value());
         if (filter.query.has_value())
-            builder.WhereContains(Field<std::string>{field.Name, field.SearchSql()}, filter.query);
+            WhereSearch(builder, field, filter.query);
         if (filter.empty.has_value()) {
             const auto match = field.MatchSql();
             builder.WhereEmpty(

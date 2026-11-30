@@ -1,47 +1,51 @@
 #pragma once
 #include <converters/organizations.hpp>
 #include <helpers/access.hpp>
-#include <platform/registry_query.hpp>
+#include <platform/registry_filters.hpp>
 
 namespace organizations::registry_query {
 namespace registry = platform::registry;
 
 namespace organization_fields {
-inline constexpr registry::Field<boost::uuids::uuid> kId{"id", "o.id", true};
-inline constexpr registry::Field<std::string> kName{
-    "name", "lower(o.name COLLATE \"und-x-icu\") COLLATE \"C\""};
-inline constexpr auto kEnabled = registry::Field<bool>{"enabled", "o.enabled"}.SortedAs(
-    "(CASE WHEN o.enabled THEN '1' ELSE '0' END) COLLATE \"C\"");
-inline constexpr std::array<registry::FieldDefinition, 3> kSorts{kId, kName, kEnabled};
+using Kind = registry::FieldKind;
+// Каталог списка организаций: каждое поле описано один раз, выражения строит библиотека.
+inline constexpr std::array<registry::RegistryField, 3> kFields{{
+    {.Name = "id", .Kind = Kind::Ref, .Column = "o.id", .Identity = true},
+    {.Name = "name", .Kind = Kind::Text, .Column = "o.name"},
+    {.Name = "enabled", .Kind = Kind::Flag, .Column = "o.enabled"},
+}};
 }  // namespace organization_fields
 
 namespace member_fields {
-inline constexpr registry::Field<std::string> kSubject{"subject", "m.subject", true};
+using Kind = registry::FieldKind;
 inline constexpr registry::Field<boost::uuids::uuid> kOrganization{
     "organization_id", "m.organization_id"};
-inline constexpr registry::Field<std::string> kName{
-    "display_name", "lower(p.display_name COLLATE \"und-x-icu\") COLLATE \"C\""};
-inline constexpr registry::Field<std::string> kUsername{
-    "username", "lower(m.username COLLATE \"und-x-icu\") COLLATE \"C\""};
-inline constexpr registry::Field<std::string> kEmail{
-    "email", "lower(m.email COLLATE \"und-x-icu\") COLLATE \"C\""};
-inline constexpr auto kRole = registry::Field<std::string>{"role", "m.role"}.SortedAs(
-    "lower(COALESCE(r.name, m.role) COLLATE \"und-x-icu\") COLLATE \"C\"");
-inline constexpr auto kEnabled = registry::Field<bool>{"enabled", "m.enabled"}.SortedAs(
-    "(CASE WHEN m.enabled THEN '1' ELSE '0' END) COLLATE \"C\"");
-inline constexpr registry::Field<std::string> kSearch{"query",
-    "lower((p.display_name || ' ' || m.username || ' ' || m.email) COLLATE \"und-x-icu\") COLLATE "
-    "\"C\""};
-inline constexpr std::array<registry::FieldDefinition, 6> kSorts{
-    kSubject, kName, kUsername, kEmail, kRole, kEnabled};
+// Каталог списка участников. Участник определяется текстовым subject.
+inline constexpr std::array<registry::RegistryField, 7> kFields{{
+    {.Name = "subject", .Kind = Kind::Code, .Column = "m.subject", .Identity = true},
+    {.Name = "display_name", .Kind = Kind::Text, .Column = "p.display_name"},
+    {.Name = "username", .Kind = Kind::Text, .Column = "m.username"},
+    {.Name = "email", .Kind = Kind::Text, .Column = "m.email"},
+    {.Name = "role",
+        .Kind = Kind::Code,
+        .Column = "m.role",
+        .Label = "COALESCE(r.name, m.role)",
+        .SortByLabel = true},
+    {.Name = "enabled", .Kind = Kind::Flag, .Column = "m.enabled"},
+    {.Name = "query",
+        .Kind = Kind::Text,
+        .Column = "(p.display_name || ' ' || m.username || ' ' || m.email)",
+        .Sortable = false},
+}};
 }  // namespace member_fields
 
 template <typename Request> registry::BuiltQuery OrganizationQuery(const Request& request) {
     using namespace organization_fields;
     registry::QueryBuilder query{sql::kListOrganizations,
-        registry::OrderBy(kSorts, EnumValue(request.sort)), request.descending, kId};
-    query.WhereContains(kName, request.query);
-    query.WhereEqual(kEnabled, request.enabled);
+        registry::RegistryOrderBy(kFields, EnumValue(request.sort)), request.descending,
+        registry::IdentityOf(kFields)};
+    registry::WhereSearch(query, registry::FindField(kFields, "name"), request.query);
+    registry::WhereEqual(query, registry::FindField(kFields, "enabled"), request.enabled);
     query.After(
         request.cursor.has_value() ? std::optional{request.cursor.value().id} : request.after,
         request.cursor.has_value() ? request.cursor.value().value : "");
@@ -51,11 +55,12 @@ template <typename Request> registry::BuiltQuery OrganizationQuery(const Request
 template <typename Request> registry::BuiltQuery MemberQuery(const Request& request) {
     using namespace member_fields;
     registry::QueryBuilder query{sql::kListMembers,
-        registry::OrderBy(kSorts, EnumValue(request.sort)), request.descending, kSubject};
+        registry::RegistryOrderBy(kFields, EnumValue(request.sort)), request.descending,
+        registry::IdentityOf(kFields)};
     query.WhereEqual(kOrganization, request.organization_id);
-    query.WhereContains(kSearch, request.query);
-    query.WhereEqual(kEnabled, request.enabled);
-    query.WhereEqual(kRole, request.role);
+    registry::WhereSearch(query, registry::FindField(kFields, "query"), request.query);
+    registry::WhereEqual(query, registry::FindField(kFields, "enabled"), request.enabled);
+    registry::WhereEqual(query, registry::FindField(kFields, "role"), request.role);
     query.After(
         request.cursor.has_value() ? std::optional{request.cursor.value().id} : request.after,
         request.cursor.has_value() ? request.cursor.value().value : "");

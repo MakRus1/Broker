@@ -30,47 +30,79 @@ inline constexpr CursorKeyType kCursorKeyType =
     : std::is_same_v<T, std::int64_t>                 ? CursorKeyType::Int64
                                                       : CursorKeyType::Text;
 
+// Тип параметра PostgreSQL. Имя типа попадает в SQL только через SqlName.
+enum class SqlType { Text, Uuid, Date, Boolean, BigInt, Integer };
+
+constexpr std::string_view SqlName(SqlType type) {
+    switch (type) {
+    case SqlType::Uuid:
+        return "UUID";
+    case SqlType::Date:
+        return "DATE";
+    case SqlType::Boolean:
+        return "BOOLEAN";
+    case SqlType::BigInt:
+        return "BIGINT";
+    case SqlType::Integer:
+        return "INTEGER";
+    case SqlType::Text:
+        break;
+    }
+    return "TEXT";
+}
+
+template <typename T>
+inline constexpr SqlType kSqlType = std::is_same_v<T, boost::uuids::uuid> ? SqlType::Uuid
+    : std::is_same_v<T, userver::utils::datetime::Date>                   ? SqlType::Date
+    : std::is_same_v<T, bool>                                             ? SqlType::Boolean
+    : std::is_same_v<T, std::int64_t>                                     ? SqlType::BigInt
+    : std::is_same_v<T, std::int32_t>                                     ? SqlType::Integer
+                                                                          : SqlType::Text;
+
 // SQL-выражения задаёт разработчик. Значения запроса всегда идут через ParameterStore.
+// У каждого члена есть значение по умолчанию: назначенные инициализаторы могут опускать поля.
 struct FieldDefinition {
-    std::string_view Name;
-    std::string_view Expression;
-    std::string_view PgType = "TEXT";
+    std::string_view Name{};
+    std::string_view Expression{};
+    SqlType Type = SqlType::Text;
     bool ById = false;
-    std::string_view SortExpression;
-    std::string_view SortPgType;
+    std::string_view SortExpression{};
+    SqlType SortType = SqlType::Text;
     CursorKeyType CursorType = CursorKeyType::Text;
     CursorKeyType SortCursorType = CursorKeyType::Text;
 };
 
+// Тип параметра и курсора следует из C++-типа значения поля.
 template <typename T> struct Field : FieldDefinition {
-    constexpr Field(std::string_view name, std::string_view expression,
-        std::string_view pg_type = "TEXT", bool by_id = false)
-        : FieldDefinition{
-              name, expression, pg_type, by_id, {}, {}, kCursorKeyType<T>, CursorKeyType::Text} {}
+    constexpr Field(std::string_view name, std::string_view expression, bool by_id = false)
+        : FieldDefinition{name, expression, kSqlType<T>, by_id, {}, SqlType::Text,
+              kCursorKeyType<T>, CursorKeyType::Text} {}
 
     template <typename SortKey = std::string>
-    constexpr Field SortedAs(std::string_view expression, std::string_view pg_type = "TEXT") const {
+    constexpr Field SortedAs(std::string_view expression) const {
         auto field = *this;
         field.SortExpression = expression;
-        field.SortPgType = pg_type;
+        field.SortType = kSqlType<SortKey>;
         field.SortCursorType = kCursorKeyType<SortKey>;
         return field;
     }
 };
 
 struct Order {
-    std::string_view Expression;
+    std::string Expression{};
     bool ById = false;
-    std::string_view PgType = "TEXT";
+    SqlType Type = SqlType::Text;
     CursorKeyType CursorType = CursorKeyType::Text;
 };
 
 inline Order OrderBy(std::span<const FieldDefinition> fields, std::string_view name) {
     for (const auto& field : fields) {
-        if (field.Name == name)
-            return {field.SortExpression.empty() ? field.Expression : field.SortExpression,
-                field.ById, field.SortPgType.empty() ? field.PgType : field.SortPgType,
-                field.SortExpression.empty() ? field.CursorType : field.SortCursorType};
+        if (field.Name == name) {
+            const bool sorted = !field.SortExpression.empty();
+            return {std::string{sorted ? field.SortExpression : field.Expression}, field.ById,
+                sorted ? field.SortType : field.Type,
+                sorted ? field.SortCursorType : field.CursorType};
+        }
     }
     throw std::logic_error{"Поле не зарегистрировано для сортировки"};
 }
@@ -109,7 +141,7 @@ struct BuiltQuery {
 class QueryBuilder {
   public:
     QueryBuilder(const pg::Query& selection, Order order, bool descending,
-        FieldDefinition identity = Field<boost::uuids::uuid>{"id", "id", "UUID", true})
+        FieldDefinition identity = Field<boost::uuids::uuid>{"id", "id", true})
         : order_(order), descending_(descending), identity_(identity) {
         statement_ = selection.GetStatementView();
         selection_name_ = selection.GetOptionalNameView().has_value()
@@ -133,7 +165,7 @@ class QueryBuilder {
     // Условия: значения всегда связываются через ParameterStore.
 
     template <typename T> void WhereEqual(Field<T> field, const T& value) {
-        AddCondition(field.Expression, " = " + Bind(value, field.PgType));
+        AddCondition(field.Expression, " = " + Bind(value, field.Type));
     }
 
     template <typename T> void WhereEqual(Field<T> field, const std::optional<T>& value) {
@@ -144,30 +176,30 @@ class QueryBuilder {
     template <typename T>
     void WhereAny(Field<T> field, const std::optional<std::vector<T>>& values) {
         if (values.has_value())
-            AddCondition(field.Expression,
-                " = ANY(" + Bind(values.value(), std::string{field.PgType} + "[]") + ")");
+            AddCondition(
+                field.Expression, " = ANY(" + Bind(values.value(), field.Type, true) + ")");
     }
 
     void WhereContains(Field<std::string> field, const std::optional<std::string>& value) {
         const auto pattern = platform::registry::SearchPattern(value);
         if (pattern.has_value())
-            AddCondition(field.Expression, " LIKE " + Bind(pattern.value(), "TEXT"));
+            AddCondition(field.Expression, " LIKE " + Bind(pattern.value(), SqlType::Text));
     }
 
     template <typename T> void WhereAtLeast(Field<T> field, const std::optional<T>& value) {
         if (value.has_value())
-            AddCondition(field.Expression, " >= " + Bind(value.value(), field.PgType));
+            AddCondition(field.Expression, " >= " + Bind(value.value(), field.Type));
     }
 
     template <typename T> void WhereAtMost(Field<T> field, const std::optional<T>& value) {
         if (value.has_value())
-            AddCondition(field.Expression, " <= " + Bind(value.value(), field.PgType));
+            AddCondition(field.Expression, " <= " + Bind(value.value(), field.Type));
     }
 
     template <typename T> void WhereArrayContains(Field<T> field, const std::optional<T>& value) {
         if (value.has_value())
             AddCondition(
-                Bind(value.value(), field.PgType), " = ANY(" + std::string{field.Expression} + ")");
+                Bind(value.value(), field.Type), " = ANY(" + std::string{field.Expression} + ")");
     }
 
     // Поле и выражение выбираются только из серверного каталога, значения — параметры.
@@ -184,14 +216,14 @@ class QueryBuilder {
         std::string condition;
         if (!present.empty()) {
             std::string parameter;
-            if (field.PgType == "UUID") {
+            if (field.Type == SqlType::Uuid) {
                 std::vector<boost::uuids::uuid> ids;
                 ids.reserve(present.size());
                 for (const auto& value : present)
                     ids.push_back(userver::utils::BoostUuidFromString(value));
-                parameter = Bind(ids, "UUID[]");
+                parameter = Bind(ids, SqlType::Uuid, true);
             } else {
-                parameter = Bind(present, std::string{field.PgType} + "[]");
+                parameter = Bind(present, field.Type, true);
             }
             condition = std::string{field.Expression} + (array ? " && " : " = ANY(") + parameter +
                 (array ? "" : ")");
@@ -201,8 +233,8 @@ class QueryBuilder {
                 condition += " OR ";
             condition += array
                 ? "COALESCE(cardinality(" + std::string{field.Expression} + "), 0) = 0"
-                : field.PgType == "TEXT" ? std::string{field.Expression} + " = ''"
-                                         : std::string{field.Expression} + " IS NULL";
+                : field.Type == SqlType::Text ? std::string{field.Expression} + " = ''"
+                                              : std::string{field.Expression} + " IS NULL";
         }
         AddCondition("", condition.empty() ? "FALSE" : "(" + condition + ")");
     }
@@ -213,8 +245,8 @@ class QueryBuilder {
                 empty ? " = 0" : " <> 0");
         else
             AddCondition(field.Expression,
-                field.PgType == "TEXT" ? (empty ? " = ''" : " <> ''")
-                                       : (empty ? " IS NULL" : " IS NOT NULL"));
+                field.Type == SqlType::Text ? (empty ? " = ''" : " <> ''")
+                                            : (empty ? " IS NULL" : " IS NOT NULL"));
     }
 
     // Условия связанной коллекции проверяются в одной строке, параметры общие с родителем.
@@ -239,12 +271,12 @@ class QueryBuilder {
             return;
         const std::string comparison = descending_ ? " < " : " > ";
         if (order_.ById) {
-            AddCondition(identity_.Expression, comparison + Bind(id.value(), identity_.PgType));
+            AddCondition(identity_.Expression, comparison + Bind(id.value(), identity_.Type));
         } else {
             // Параметр наследует COLLATE левого выражения. Принудительный C
             // переопределил бы выбранный полем порядок (например, числовой).
-            const auto key_parameter = Bind(key, order_.PgType);
-            const auto id_parameter = Bind(id.value(), identity_.PgType);
+            const auto key_parameter = Bind(key, order_.Type);
+            const auto id_parameter = Bind(id.value(), identity_.Type);
             AddCondition("(" + std::string{order_.Expression} + ", " +
                     std::string{identity_.Expression} + ")",
                 comparison + "(" + key_parameter + ", " + id_parameter + ")");
@@ -255,14 +287,14 @@ class QueryBuilder {
 
     BuiltQuery BuildValues(const pg::Query& selection, std::string_view key, std::string_view label,
         std::string_view join, const std::optional<std::string>& after, int limit,
-        std::string_view key_type = "TEXT", std::string_view value_source = {}) && {
+        SqlType key_type = SqlType::Text, std::string_view value_source = {}) && {
         if (after.has_value()) {
-            const auto parameter = key_type == "UUID"
+            const auto parameter = key_type == SqlType::Uuid
                 ? Bind(userver::utils::BoostUuidFromString(after.value()), key_type)
                 : Bind(after.value(), key_type);
             AddCondition(key, " > " + parameter);
         }
-        const auto limit_parameter = Bind(limit, "INTEGER");
+        const auto limit_parameter = Bind(limit, SqlType::Integer);
         auto statement = fmt::format(fmt::runtime(selection.GetStatementView()),
             fmt::arg("key", key), fmt::arg("label", label), fmt::arg("facet_join", join),
             fmt::arg("value_source", value_source),
@@ -278,7 +310,7 @@ class QueryBuilder {
         if (!order_.ById)
             order = std::string{order_.Expression} + direction + ", ";
         order += std::string{identity_.Expression} + direction;
-        const auto limit_parameter = Bind(limit, "INTEGER");
+        const auto limit_parameter = Bind(limit, SqlType::Integer);
         auto statement = fmt::format(fmt::runtime(statement_),
             fmt::arg("sort_key",
                 (order_.ById || order_.CursorType == CursorKeyType::Date) ? "'' COLLATE \"C\""
@@ -294,9 +326,10 @@ class QueryBuilder {
   private:
     // Параметризация и накопление условий
 
-    template <typename T> std::string Bind(const T& value, std::string_view type) {
+    template <typename T> std::string Bind(const T& value, SqlType type, bool array = false) {
         parameters_.PushBack(value);
-        return "$" + std::to_string(parameters_.Size()) + "::" + std::string{type};
+        return "$" + std::to_string(parameters_.Size()) + "::" + std::string{SqlName(type)} +
+            (array ? "[]" : "");
     }
 
     void AddCondition(std::string_view expression, const std::string& condition) {

@@ -11,43 +11,150 @@ class FilterError : public std::invalid_argument {
     using std::invalid_argument::invalid_argument;
 };
 
-struct RegistryField {
-    FieldDefinition Field;
-    std::string_view ValueSql;
-    bool Sortable = true;
-    bool FoldValues = false;
-    bool Array = false;
-    bool Visible = true;
-    std::string_view Lookup{};
-    std::string_view ValuesFrom{};
+// Вид поля задаёт его поведение в фильтрах, сортировке и списке значений.
+// Text — свободный текст: значения, «содержит» и сортировка без учёта регистра (ICU).
+// Code — коды (статус, валюта, страна): точные значения из списка, поиск без учёта регистра.
+// Ref — UUID-идентификатор с подписью (Label) или справочником (Lookup).
+// Date, Number, Flag — дата, число, да/нет. Set — массив текстовых значений.
+enum class FieldKind { Text, Code, Ref, Date, Number, Flag, Set };
 
-    std::string_view Kind() const {
-        return Array                                  ? "set"
-            : Field.CursorType == CursorKeyType::Date ? "date"
-            : Field.PgType == "BOOLEAN"               ? "boolean"
-                                                      : "values";
+// Способ фильтрации поля в API: список значений, набор, диапазон дат, да/нет.
+enum class FilterKind { Values, Set, Date, Boolean };
+
+constexpr std::string_view FilterKindName(FilterKind kind) {
+    switch (kind) {
+    case FilterKind::Set:
+        return "set";
+    case FilterKind::Date:
+        return "date";
+    case FilterKind::Boolean:
+        return "boolean";
+    case FilterKind::Values:
+        break;
+    }
+    return "values";
+}
+
+// Поле реестра описывается один раз. Column — SQL-значение колонки; составное выражение
+// берётся в скобки. Выражения сравнения, поиска и сортировки строит библиотека, индексы
+// в миграциях пишутся по тому же шаблону (см. Folded).
+struct RegistryField {
+    std::string_view Name{};
+    FieldKind Kind = FieldKind::Code;
+    std::string_view Column{};
+    // Подпись значения в списке вариантов; по умолчанию сама колонка.
+    std::string_view Label{};
+    std::string_view Lookup{};
+    // Своя сортировка (например, пустые даты в конце); по умолчанию выражение сравнения.
+    std::string_view Sort{};
+    // Номера сортируются «естественно»: 2 раньше 10.
+    bool Natural = false;
+    // Сортировка по подписи без учёта регистра (например, роль по её названию).
+    bool SortByLabel = false;
+    bool Sortable = true;
+    bool Visible = true;
+    // Идентификатор строки: сортировка и курсор по нему без отдельного ключа.
+    bool Identity = false;
+
+    // Тип параметров следует из вида поля.
+    SqlType ValueType() const {
+        switch (Kind) {
+        case FieldKind::Ref:
+            return SqlType::Uuid;
+        case FieldKind::Date:
+            return SqlType::Date;
+        case FieldKind::Number:
+            return SqlType::BigInt;
+        case FieldKind::Flag:
+            return SqlType::Boolean;
+        default:
+            return SqlType::Text;
+        }
     }
 
-    std::string_view MatchSql() const {
-        return FoldValues && !Field.SortExpression.empty() ? Field.SortExpression
-                                                           : Field.Expression;
+    FilterKind Filter() const {
+        switch (Kind) {
+        case FieldKind::Set:
+            return FilterKind::Set;
+        case FieldKind::Date:
+            return FilterKind::Date;
+        case FieldKind::Flag:
+            return FilterKind::Boolean;
+        default:
+            return FilterKind::Values;
+        }
+    }
+
+    bool CaseInsensitive() const {
+        return Kind == FieldKind::Text;
+    }
+
+    std::string_view LabelSql() const {
+        return Label.empty() ? Column : Label;
+    }
+
+    // Нижний регистр по Unicode не зависит от локали базы. Индексы строятся по этому выражению.
+    static std::string Folded(std::string_view value, std::string_view collation) {
+        return "lower(" + std::string{value} + " COLLATE \"und-x-icu\") COLLATE " +
+            std::string{collation};
+    }
+
+    // Выражение для точных значений, ключа списка вариантов и «пусто».
+    std::string MatchSql() const {
+        if (Kind != FieldKind::Text)
+            return std::string{Column};
+        return Folded(Column, Natural ? "public.registry_number_order" : "\"C\"");
+    }
+
+    // Выражение «содержит»: всегда текст в нижнем регистре.
+    std::string SearchSql() const {
+        if (Kind == FieldKind::Text)
+            return Folded(Column, "\"C\"");
+        return Folded("COALESCE((" + std::string{LabelSql()} + ")::TEXT, '')", "\"C\"");
+    }
+
+    std::string SortSql() const {
+        if (!Sort.empty())
+            return std::string{Sort};
+        if (SortByLabel)
+            return Folded(LabelSql(), "\"C\"");
+        if (Kind == FieldKind::Flag)
+            return "(CASE WHEN " + std::string{Column} + " THEN '1' ELSE '0' END) COLLATE \"C\"";
+        return MatchSql();
+    }
+
+    SqlType SortType() const {
+        if (Kind == FieldKind::Date)
+            return SqlType::Date;
+        if ((Kind == FieldKind::Number || Kind == FieldKind::Ref) && Sort.empty() && !SortByLabel)
+            return ValueType();
+        return SqlType::Text;
+    }
+
+    CursorKeyType SortCursor() const {
+        if (Kind == FieldKind::Date)
+            return CursorKeyType::Date;
+        if (Kind == FieldKind::Number && Sort.empty() && !SortByLabel)
+            return CursorKeyType::Int64;
+        return CursorKeyType::Text;
     }
 };
 
-template <std::size_t N>
-constexpr std::array<FieldDefinition, N> SortableFields(
-    const std::array<RegistryField, N>& fields) {
-    std::array<FieldDefinition, N> result{};
-    for (std::size_t index = 0; index < N; ++index)
-        if (fields[index].Sortable)
-            result[index] = fields[index].Field;
-    return result;
+// Идентификатор реестра для QueryBuilder: сортировка по умолчанию и связка курсора.
+inline FieldDefinition IdentityOf(std::span<const RegistryField> fields) {
+    for (const auto& field : fields)
+        if (field.Identity)
+            return {.Name = field.Name,
+                .Expression = field.Column,
+                .Type = field.ValueType(),
+                .ById = true};
+    throw std::logic_error{"В реестре нет поля-идентификатора"};
 }
 
 inline const RegistryField& FindField(
     std::span<const RegistryField> fields, std::string_view name) {
     for (const auto& field : fields)
-        if (field.Field.Name == name)
+        if (field.Name == name)
             return field;
     throw FilterError{"Поле не поддерживает фильтрацию"};
 }
@@ -56,21 +163,51 @@ inline Order RegistryOrderBy(std::span<const RegistryField> fields, std::string_
     const auto& field = FindField(fields, name);
     if (!field.Sortable)
         throw FilterError{"Сортировка по этому полю недоступна"};
-    const std::array<FieldDefinition, 1> definition{field.Field};
-    return OrderBy(definition, name);
+    if (field.Identity)
+        return {.Expression = std::string{field.Column}, .ById = true, .Type = field.ValueType()};
+    return {
+        .Expression = field.SortSql(), .Type = field.SortType(), .CursorType = field.SortCursor()};
 }
 
 inline void ValidateValue(const RegistryField& field, const std::string& value) {
     if (value.empty())
         return;
-    if (field.Field.PgType == "BOOLEAN" && value != "true" && value != "false")
+    if (field.Kind == FieldKind::Flag && value != "true" && value != "false")
         throw FilterError{"Некорректное логическое значение"};
-    if (field.Field.PgType == "UUID")
+    if (field.Kind == FieldKind::Ref)
         try {
             boost::uuids::string_generator{}(value);
         } catch (const std::exception&) {
             throw FilterError{"Некорректный идентификатор"};
         }
+}
+
+// Точные значения поля. Текст сравнивается в нижнем регистре, значения приводятся в C++.
+inline void WhereFieldValues(
+    QueryBuilder& builder, const RegistryField& field, const std::vector<std::string>& values) {
+    const auto match = field.MatchSql();
+    const FieldDefinition definition{
+        .Name = field.Name, .Expression = match, .Type = field.ValueType()};
+    builder.WhereValues(definition, values, field.CaseInsensitive(), field.Kind == FieldKind::Set);
+}
+
+// «Содержит» по полю: строка поиска и выражение в нижнем регистре.
+inline void WhereSearch(
+    QueryBuilder& builder, const RegistryField& field, const std::optional<std::string>& value) {
+    builder.WhereContains(Field<std::string>{field.Name, field.SearchSql()}, value);
+}
+
+// Одно точное значение поля, если оно задано. Текст сравнивается в нижнем регистре.
+template <typename T>
+void WhereEqual(QueryBuilder& builder, const RegistryField& field, const std::optional<T>& value) {
+    if (!value.has_value())
+        return;
+    if constexpr (std::is_same_v<T, std::string>) {
+        builder.WhereEqual(Field<std::string>{field.Name, field.MatchSql()},
+            field.CaseInsensitive() ? userver::utils::text::ToLower(value.value()) : value.value());
+    } else {
+        builder.WhereEqual(Field<T>{field.Name, field.MatchSql()}, value.value());
+    }
 }
 
 inline void ApplyCandidates(QueryBuilder& builder, const RegistryField& field,
@@ -79,9 +216,7 @@ inline void ApplyCandidates(QueryBuilder& builder, const RegistryField& field,
         return;
     for (const auto& value : candidates.value())
         ValidateValue(field, value);
-    auto selected = field.Field;
-    selected.Expression = field.MatchSql();
-    builder.WhereValues(selected, candidates.value(), field.FoldValues, field.Array);
+    WhereFieldValues(builder, field, candidates.value());
 }
 
 template <typename Filters>
@@ -99,64 +234,60 @@ void ApplyFilters(QueryBuilder& builder, std::span<const RegistryField> fields,
             filter.values.has_value() + filter.query.has_value() + filter.empty.has_value() + range;
         if (modes != 1)
             throw FilterError{"Укажите один способ фильтрации поля"};
-        if (range && field.Kind() != "date")
+        const bool date = field.Kind == FieldKind::Date;
+        if (range && !date)
             throw FilterError{"Диапазон дат доступен только для даты"};
-        if (field.Kind() == "date" && !range && !filter.empty.has_value())
+        if (date && !range && !filter.empty.has_value())
             throw FilterError{"Для даты укажите диапазон или заполненность"};
         if (filter.date_from.has_value() && filter.date_to.has_value() &&
             filter.date_from.value() > filter.date_to.value())
             throw FilterError{"Начало периода позже окончания"};
-        if (filter.query.has_value() && (field.Array || field.Kind() != "values"))
+        if (filter.query.has_value() && field.Filter() != FilterKind::Values)
             throw FilterError{"Поиск по вхождению недоступен для этого поля"};
         if (filter.values.has_value())
             for (const auto& value : filter.values.value())
                 ValidateValue(field, value);
         if (exclude.has_value() && filter.field == exclude.value())
             continue;
-        auto definition = field.Field;
-        definition.Expression = field.MatchSql();
         if (filter.values.has_value())
-            builder.WhereValues(definition, filter.values.value(), field.FoldValues, field.Array);
-        if (filter.query.has_value()) {
-            const auto expression = field.FoldValues
-                ? std::string{field.Field.Expression}
-                : "lower(COALESCE((" + std::string{field.Field.Expression} +
-                    ")::TEXT, '') COLLATE \"und-x-icu\") COLLATE \"C\"";
-            builder.WhereContains(Field<std::string>{field.Field.Name, expression}, filter.query);
+            WhereFieldValues(builder, field, filter.values.value());
+        if (filter.query.has_value())
+            WhereSearch(builder, field, filter.query);
+        if (filter.empty.has_value()) {
+            const auto match = field.MatchSql();
+            builder.WhereEmpty(
+                FieldDefinition{.Name = field.Name, .Expression = match, .Type = field.ValueType()},
+                filter.empty.value(), field.Kind == FieldKind::Set);
         }
-        if (filter.empty.has_value())
-            builder.WhereEmpty(definition, filter.empty.value(), field.Array);
-        const Field<userver::utils::datetime::Date> date{
-            field.Field.Name, field.Field.Expression, "DATE"};
-        builder.WhereAtLeast(date, filter.date_from);
-        builder.WhereAtMost(date, filter.date_to);
+        const Field<userver::utils::datetime::Date> date_field{field.Name, field.Column};
+        builder.WhereAtLeast(date_field, filter.date_from);
+        builder.WhereAtMost(date_field, filter.date_to);
     }
 }
 
 inline BuiltQuery BuildValues(QueryBuilder builder, const pg::Query& selection,
     const RegistryField& field, const std::optional<std::string>& search,
     const std::optional<std::string>& after, int limit, std::string_view value_source = {}) {
-    if (field.Kind() == "date")
+    if (field.Kind == FieldKind::Date)
         throw FilterError{"Для даты используйте диапазон"};
     if (after.has_value()) {
-        if (field.Field.PgType == "UUID" && after->empty())
+        if (field.Kind == FieldKind::Ref && after->empty())
             throw FilterError{"Некорректный идентификатор"};
         ValidateValue(field, after.value());
     }
-    std::string key =
-        field.Array ? "registry_value.value COLLATE \"C\"" : std::string{field.MatchSql()};
-    const std::string label = field.Array ? "registry_value.value" : std::string{field.ValueSql};
-    const std::string join = field.Array
-        ? "CROSS JOIN LATERAL unnest(" + std::string{field.ValueSql} + ") AS registry_value(value)"
+    const bool set = field.Kind == FieldKind::Set;
+    const std::string key = set ? "registry_value.value COLLATE \"C\"" : field.MatchSql();
+    const std::string label = set ? "registry_value.value" : std::string{field.LabelSql()};
+    const std::string join = set
+        ? "CROSS JOIN LATERAL unnest(" + std::string{field.Column} + ") AS registry_value(value)"
         : "";
     // NULL и пустая строка имеют одно отображение «Не заполнено».
-
-    const auto search_expression = field.FoldValues
-        ? std::string{field.Field.Expression}
-        : "lower(COALESCE((" + label + ")::TEXT, '') COLLATE \"und-x-icu\") COLLATE \"C\"";
+    const auto search_expression = set
+        ? RegistryField::Folded("COALESCE(registry_value.value, '')", "\"C\"")
+        : field.SearchSql();
     builder.WhereContains(Field<std::string>{"facet_query", search_expression}, search);
     return std::move(builder).BuildValues(selection, key, label, join, after, limit,
-        field.Array ? "TEXT" : field.Field.PgType, value_source);
+        set ? SqlType::Text : field.ValueType(), value_source);
 }
 
 struct ValueRow {
@@ -181,10 +312,11 @@ template <typename Model> std::vector<Model> DescribeFields(std::span<const Regi
         if (!field.Visible)
             continue;
         Model value;
-        value.id = field.Field.Name;
-        value.kind = ParseEnumScalar(std::string{field.Kind()}, decltype(value.kind){});
+        value.id = field.Name;
+        value.kind =
+            ParseEnumScalar(std::string{FilterKindName(field.Filter())}, decltype(value.kind){});
         value.sortable = field.Sortable;
-        value.case_insensitive = field.FoldValues;
+        value.case_insensitive = field.CaseInsensitive();
         if (!field.Lookup.empty())
             value.lookup = field.Lookup;
         result.push_back(std::move(value));

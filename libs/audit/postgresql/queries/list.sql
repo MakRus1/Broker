@@ -4,10 +4,10 @@
 -- $4 — действия, которые попадают в историю.
 -- $5 — идентификатор записи, раньше которой читать (NULL для первой страницы).
 -- $6 — максимальное число записей.
--- previous — снимок предыдущей записи истории, даже если она за границей страницы.
+-- before — снимок предыдущей записи истории, даже если она за границей страницы.
 SELECT
     entry.id, entry.revision, entry.action, entry.actor, entry.actor_name, entry.request,
-    entry.snapshot, previous.snapshot AS previous, entry.occurred_at
+    entry.snapshot AS after, previous.snapshot AS before, entry.occurred_at
 FROM change_log AS entry
 LEFT JOIN LATERAL (
     SELECT snapshot

@@ -56,7 +56,7 @@ const auto entries = platform::audit::List(
     transaction, organization, audit::kTransportationHistory, id, request.before, request.limit);
 ```
 
-`Entry` содержит `Request`, `Snapshot` и `Previous` (снимок предыдущей записи
+`Entry` содержит `Request`, `After` и `Before` (снимок предыдущей записи
 истории, для показа «было → стало») в JSON; ответ ручки собирает
 конвертер сервиса.
 

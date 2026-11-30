@@ -13,7 +13,7 @@ struct FinancialHistoryRow {
     std::string Actor;
     std::string ActorName;
     userver::storages::postgres::TimePointTz OccurredAt;
-    userver::formats::json::Value Snapshot;
-    std::optional<userver::formats::json::Value> Previous;
+    userver::formats::json::Value After;
+    std::optional<userver::formats::json::Value> Before;
 };
 }  // namespace finance::models

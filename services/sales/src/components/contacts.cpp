@@ -1,9 +1,9 @@
+#include <audit/actions.hpp>
 #include <components/contacts.hpp>
 #include <domain/contact.hpp>
 #include <models/errors.hpp>
 #include <storage/cards.hpp>
 #include <storage/contacts.hpp>
-#include <storage/history.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/formats/json.hpp>
 #include <userver/storages/postgres/component.hpp>
@@ -46,12 +46,14 @@ models::ContactAddition ContactsComponent::AddContact(const boost::uuids::uuid& 
     if (card.revision != body.expected_revision)
         throw ApiError<409>{"revision_conflict", "Карточка клиента изменена. Откройте её заново"};
     const auto contact = storage::contacts::Add(transaction, organization, body, identity);
-    storage::history::Write(transaction, organization, identity.ActorId(), contact);
+    platform::audit::Record(transaction, organization, identity, audit::kAddContact, contact.id,
+        contact.revision, body, contact);
     if (body.next_action.has_value()) {
         storage::cards::SetNextActionFromContact(transaction, organization, body.card_id,
             body.next_action.value(), body.next_action_date.value(), contact.id);
         card = storage::cards::Find(transaction, organization, body.card_id);
-        storage::history::Write(transaction, organization, identity.ActorId(), card);
+        platform::audit::Record(transaction, organization, identity, audit::kSetNextAction, card.id,
+            card.revision, body, card);
     }
 
     transaction.Commit();
@@ -93,10 +95,12 @@ models::SalesContact ContactsComponent::UpdateContact(const boost::uuids::uuid& 
     if (current.revision != body.expected_revision)
         throw ApiError<409>{"revision_conflict", "Контакт изменён. Откройте запись заново"};
     const auto contact = storage::contacts::Update(transaction, organization, body);
-    storage::history::Write(transaction, organization, identity.ActorId(), contact);
+    platform::audit::Record(transaction, organization, identity, audit::kUpdateContact, contact.id,
+        contact.revision, body, contact);
     const auto card = storage::cards::CorrectNextAction(transaction, organization, body);
     if (card.has_value())
-        storage::history::Write(transaction, organization, identity.ActorId(), *card);
+        platform::audit::Record(transaction, organization, identity, audit::kSetNextAction,
+            card->id, card->revision, body, *card);
 
     transaction.Commit();
     return contact;

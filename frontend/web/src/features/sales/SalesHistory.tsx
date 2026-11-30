@@ -14,6 +14,8 @@ import {
 import { SalesCustomerName } from './SalesCustomerName';
 import { InquiryShipmentLink } from './InquiryShipmentLink';
 import type { SalesEntity, SalesResource, SalesSettings } from './types';
+const historyPageSize = 50;
+
 export function SalesHistory({
   resource,
   id,
@@ -26,11 +28,19 @@ export function SalesHistory({
   settings?: SalesSettings;
 }) {
   const { translate } = useLocalization();
+  // События от новых к старым; before — снимок соседней предыдущей редакции.
   const [items, setItems] = useState<
-    { revision: number; actor: string; created_at: string; snapshot: SalesEntity }[]
+    {
+      id: number;
+      revision: number;
+      actor: string;
+      occurred_at: string;
+      after: SalesEntity;
+      before?: SalesEntity;
+    }[]
   >([]);
   const [error, setError] = useState('');
-  const [after, setAfter] = useState(0);
+  const [cursor, setCursor] = useState<number>();
   const [attempt, setAttempt] = useState(0);
   const [more, setMore] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -41,13 +51,13 @@ export function SalesHistory({
     request<{ items: typeof items }>(
       `/api/v1/sales/${resource}/history`,
       session,
-      { id, after_revision: after },
+      { id, before: cursor, limit: historyPageSize },
       controller.signal,
     )
       .then((result) => {
         if (!controller.signal.aborted) {
-          setItems((old) => (after === 0 ? result.items : [...old, ...result.items]));
-          setMore(result.items.length === 100);
+          setItems((old) => (cursor === undefined ? result.items : [...old, ...result.items]));
+          setMore(result.items.length === historyPageSize);
         }
       })
       .catch((failure) => {
@@ -57,7 +67,7 @@ export function SalesHistory({
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [resource, id, session, after, attempt]);
+  }, [resource, id, session, cursor, attempt]);
   return (
     <section className="record-history" aria-label={translate('forms.changeHistory')}>
       <div className="section-heading">
@@ -75,15 +85,14 @@ export function SalesHistory({
         <p className="empty-state">{translate('history.empty')}</p>
       )}
       {items.map((item, index) => {
-        const previous = items[index - 1];
-        const before = previous?.revision === item.revision - 1 ? previous.snapshot : undefined;
+        const before = item.before;
         const actor = item.actor.split('#').at(-1);
         return (
           <RecordHistoryEntry
-            key={item.revision}
+            key={item.id}
             title={`${translate(resource === 'cards' ? 'sales.card' : 'sales.inquiry')} · ${translate(item.revision === 1 ? 'history.created' : 'history.updated')}`}
             actor={<EmployeeName format="login" subject={actor} session={session} />}
-            occurredAt={item.created_at}
+            occurredAt={item.occurred_at}
             revision={translate('sales.revision', { revision: item.revision })}
             initiallyOpen={index === 0}
           >
@@ -92,7 +101,7 @@ export function SalesHistory({
             )}
             <SalesHistoryChanges
               before={before}
-              after={item.snapshot}
+              after={item.after}
               session={session}
               settings={settings}
             />
@@ -102,7 +111,7 @@ export function SalesHistory({
       <AutoLoadMore
         enabled={more && !error}
         loading={loading}
-        onLoad={async () => setAfter(items.at(-1)?.revision ?? 0)}
+        onLoad={async () => setCursor(items.at(-1)?.id)}
       />
     </section>
   );

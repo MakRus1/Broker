@@ -44,8 +44,9 @@ async def test_card_unique_customer_and_revision(api):
     saved = (await api.post('/api/v1/sales/cards/save', value))['item']
     assert saved['next_action_date'] == '2026-11-11'
     history = await api.post('/api/v1/sales/cards/history', {'id': value['id']})
-    assert len(history['items']) == 2
-    assert all(item['snapshot']['organization_id'] == ORG for item in history['items'])
+    assert [item['action'] for item in history['items']] == ['update_card', 'create_card']
+    assert all(item['after']['organization_id'] == ORG for item in history['items'])
+    assert history['items'][0]['before']['revision'] == 1
     await api.post('/api/v1/sales/cards/get', {'id': value['id']}, user='other', expected=404)
 
 async def test_sales_permissions(api):
@@ -68,10 +69,12 @@ async def test_inquiry_dates_and_agreement(api):
     value['status'] = 'in_progress'
     await api.post('/api/v1/sales/inquiries/save', value)
 
-    history = await api.post('/api/v1/sales/inquiries/history', {
-        'id': value['id'], 'after_revision': 1})
-    assert [(item['revision'], item['snapshot']['status']) for item in history['items']] == [
-        (2, 'agreed'), (3, 'in_progress')]
+    history = await api.post('/api/v1/sales/inquiries/history', {'id': value['id'], 'limit': 2})
+    assert [(item['revision'], item['after']['status']) for item in history['items']] == [
+        (3, 'in_progress'), (2, 'agreed')]
+    older = await api.post('/api/v1/sales/inquiries/history', {
+        'id': value['id'], 'before': history['items'][-1]['id']})
+    assert [item['action'] for item in older['items']] == ['create_inquiry']
 
 @pytest.mark.uservice_oneshot(config_hooks=['configure_dispatcher'])
 async def test_creation_retry_freezes_snapshot(api, mockserver):
@@ -237,8 +240,8 @@ async def test_contact_history_updates_next_action_once_and_checks_access(api, p
     await api.post('/api/v1/sales/contacts/add', contact, roles=['sales.read', 'transport_locations.read'], expected=403)
     await api.post('/api/v1/sales/contacts/list', {'card_id': saved['id']}, roles=[], expected=403)
     history = (await api.post('/api/v1/sales/cards/history', {'id': saved['id']}))['items']
-    assert len(history) == 2
-    assert history[-1]['snapshot']['next_action'] == contact['next_action']
+    assert [item['action'] for item in history] == ['set_next_action', 'create_card']
+    assert history[0]['after']['next_action'] == contact['next_action']
 
 async def test_contacts_pagination_and_optional_next_action(api):
     await settings(api)
@@ -279,9 +282,9 @@ async def test_contact_corrections_follow_source_and_preserve_newer_action(api):
     assert current['next_action_date'] == correction['next_action_date']
     assert current['revision'] == 3
     history = (await api.post('/api/v1/sales/contacts/history', {'id': created['id']}))['items']
-    assert [item['revision'] for item in history] == [1, 2]
-    assert history[0]['snapshot']['result'] == 'Опечатка'
-    assert history[1]['snapshot']['result'] == correction['result']
+    assert [item['revision'] for item in history] == [2, 1]
+    assert history[0]['before']['result'] == 'Опечатка'
+    assert history[0]['after']['result'] == correction['result']
     await api.post('/api/v1/sales/contacts/update', correction, expected=409)
     await api.post('/api/v1/sales/contacts/update', correction, roles=['sales.read', 'transport_locations.read'], expected=403)
     await api.post('/api/v1/sales/contacts/update', correction, user='other', expected=404)
@@ -448,7 +451,7 @@ async def test_inquiry_contact_belongs_to_customer_and_can_be_cleared(api, mocks
     cleared = (await api.post('/api/v1/sales/inquiries/save', {**inquiry(), 'id': body['id'], 'expected_revision': saved['revision']}))['item']
     assert 'contact_id' not in cleared
     history = await api.post('/api/v1/sales/inquiries/history', {'id': body['id']})
-    assert any(entry['snapshot'].get('contact_id') == contact_id for entry in history['items'])
+    assert any(entry['after'].get('contact_id') == contact_id for entry in history['items'])
 
 
 async def test_inquiry_route_plan_roundtrip_and_dates(api):

@@ -1,3 +1,4 @@
+#include <audit/actions.hpp>
 #include <components/inquiries.hpp>
 #include <components/shipment_route.hpp>
 #include <converters/shipment_command.hpp>
@@ -8,7 +9,6 @@
 #include <platform/document_number.hpp>
 #include <platform/http_client.hpp>
 #include <platform/outbox/component.hpp>
-#include <storage/history.hpp>
 #include <storage/inquiries.hpp>
 #include <storage/settings.hpp>
 #include <userver/components/component_context.hpp>
@@ -49,7 +49,9 @@ models::Inquiry InquiriesComponent::SaveInquiry(const boost::uuids::uuid& organi
         throw ApiError<409>{
             "revision_conflict", "Запись уже существует, изменена или передана в поставку"};
     const auto result = storage::inquiries::Find(transaction, organization, request.id);
-    storage::history::Write(transaction, organization, identity.ActorId(), result);
+    platform::audit::Record(transaction, organization, identity,
+        request.expected_revision == 0 ? audit::kCreateInquiry : audit::kUpdateInquiry, result.id,
+        result.revision, request, result);
     transaction.Commit();
     return result;
 }

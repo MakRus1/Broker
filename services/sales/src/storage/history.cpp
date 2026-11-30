@@ -21,32 +21,9 @@ std::vector<Entry> Read(const pg::ClusterPtr& cluster, const pg::Query& query,
     return history;
 }
 
-template <typename Entity>
-void Insert(pg::Transaction& transaction, const pg::Query& query,
-    const boost::uuids::uuid& organization, const std::string& actor, const Entity& entity) {
-    transaction.Execute(query, organization, entity.id, entity.revision, actor,
-        json::ValueBuilder(entity).ExtractValue());
-}
 }  // namespace
 
 namespace sales::storage::history {
-std::vector<models::SalesHistoryEntry> Cards(const pg::ClusterPtr& cluster,
-    const boost::uuids::uuid& organization, const models::HistoryRequest& request) {
-    return Read<models::SalesHistoryEntry>(cluster, sql::kHistoryCards, organization, request);
-}
-
-std::vector<models::SalesContactHistoryEntry> Contacts(const pg::ClusterPtr& cluster,
-    const boost::uuids::uuid& organization, const models::HistoryRequest& request) {
-    return Read<models::SalesContactHistoryEntry>(
-        cluster, sql::kHistoryContacts, organization, request);
-}
-
-std::vector<models::InquiryHistoryEntry> Inquiries(const pg::ClusterPtr& cluster,
-    const boost::uuids::uuid& organization, const models::HistoryRequest& request) {
-    return Read<models::InquiryHistoryEntry>(
-        cluster, sql::kHistoryInquiries, organization, request);
-}
-
 std::vector<models::ProposalHistoryEntry> Proposals(const pg::ClusterPtr& cluster,
     const boost::uuids::uuid& organization, const models::HistoryRequest& request) {
     return Read<models::ProposalHistoryEntry>(
@@ -56,21 +33,6 @@ std::vector<models::ProposalHistoryEntry> Proposals(const pg::ClusterPtr& cluste
 std::vector<models::RfqHistoryEntry> Rfqs(const pg::ClusterPtr& cluster,
     const boost::uuids::uuid& organization, const models::HistoryRequest& request) {
     return Read<models::RfqHistoryEntry>(cluster, sql::kHistoryRfqs, organization, request);
-}
-
-void Write(pg::Transaction& transaction, const boost::uuids::uuid& organization,
-    const std::string& actor, const models::SalesCard& card) {
-    Insert(transaction, sql::kWriteCardHistory, organization, actor, card);
-}
-
-void Write(pg::Transaction& transaction, const boost::uuids::uuid& organization,
-    const std::string& actor, const models::SalesContact& contact) {
-    Insert(transaction, sql::kWriteContactHistory, organization, actor, contact);
-}
-
-void Write(pg::Transaction& transaction, const boost::uuids::uuid& organization,
-    const std::string& actor, const models::Inquiry& inquiry) {
-    Insert(transaction, sql::kWriteInquiryHistory, organization, actor, inquiry);
 }
 
 void Write(pg::Transaction& transaction, const boost::uuids::uuid& organization,

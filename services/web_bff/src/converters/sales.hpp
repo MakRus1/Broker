@@ -125,6 +125,15 @@ Result Convert(const models::sales::CreateShipmentRequest& value) {
     return result;
 }
 
+template <typename Result = clients::sales::models::ChangeHistoryRequest>
+Result Convert(const models::sales::ChangeHistoryRequest& value) {
+    Result result;
+    result.before = value.before;
+    result.id = value.id;
+    result.limit = value.limit;
+    return result;
+}
+
 template <typename Result = clients::sales::models::HistoryRequest>
 Result Convert(const models::sales::HistoryRequest& value) {
     Result result;
@@ -620,13 +629,17 @@ inline models::sales::Inquiry Convert(const clients::sales::models::Inquiry& val
     return result;
 }
 
-inline models::sales::InquiryHistoryEntry Convert(
-    const clients::sales::models::InquiryHistoryEntry& value) {
-    models::sales::InquiryHistoryEntry result;
+inline models::sales::InquiryEvent Convert(const clients::sales::models::InquiryEvent& value) {
+    models::sales::InquiryEvent result;
+    result.action = value.action;
     result.actor = value.actor;
-    result.created_at = value.created_at;
+    result.actor_name = value.actor_name;
+    result.after = Convert(value.after);
+    if (value.before.has_value())
+        result.before = Convert(value.before.value());
+    result.id = value.id;
+    result.occurred_at = value.occurred_at;
     result.revision = value.revision;
-    result.snapshot = Convert(value.snapshot);
     return result;
 }
 
@@ -824,23 +837,32 @@ inline models::sales::SalesContact Convert(const clients::sales::models::SalesCo
     return result;
 }
 
-inline models::sales::SalesContactHistoryEntry Convert(
-    const clients::sales::models::SalesContactHistoryEntry& value) {
-    models::sales::SalesContactHistoryEntry result;
+inline models::sales::SalesContactEvent Convert(
+    const clients::sales::models::SalesContactEvent& value) {
+    models::sales::SalesContactEvent result;
+    result.action = value.action;
     result.actor = value.actor;
-    result.created_at = value.created_at;
+    result.actor_name = value.actor_name;
+    result.after = Convert(value.after);
+    if (value.before.has_value())
+        result.before = Convert(value.before.value());
+    result.id = value.id;
+    result.occurred_at = value.occurred_at;
     result.revision = value.revision;
-    result.snapshot = Convert(value.snapshot);
     return result;
 }
 
-inline models::sales::SalesHistoryEntry Convert(
-    const clients::sales::models::SalesHistoryEntry& value) {
-    models::sales::SalesHistoryEntry result;
+inline models::sales::SalesCardEvent Convert(const clients::sales::models::SalesCardEvent& value) {
+    models::sales::SalesCardEvent result;
+    result.action = value.action;
     result.actor = value.actor;
-    result.created_at = value.created_at;
+    result.actor_name = value.actor_name;
+    result.after = Convert(value.after);
+    if (value.before.has_value())
+        result.before = Convert(value.before.value());
+    result.id = value.id;
+    result.occurred_at = value.occurred_at;
     result.revision = value.revision;
-    result.snapshot = Convert(value.snapshot);
     return result;
 }
 

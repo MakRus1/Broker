@@ -83,7 +83,17 @@ async def test_registry_filters_pagination_archive_restore(api):
     directions=await api.post(BASE+'list',{'sort':'direction'})
     assert [item['direction'] for item in directions['items']]==['income','both','expense']
     fields=(await api.post(BASE+'filter-values',{'registry':{}}))['fields']
-    assert {field['id'] for field in fields}=={'name','direction','unit','currency','vat_mode','archived'}
+    assert {field['id'] for field in fields}=={'name','direction','unit','currency','vat_mode','vat_rate_basis_points','archived'}
+    rate=next(field for field in fields if field['id']=='vat_rate_basis_points')
+    assert rate['kind']=='number' and rate['scale']==2
+    rated=await api.post(BASE+'list',{'filters':[{'field':'vat_rate_basis_points','number':{'op':'ge','value':0}}]})
+    assert rated['items']==[]
+    unrated=await api.post(BASE+'list',{'filters':[{'field':'vat_rate_basis_points','empty':True}]})
+    assert len(unrated['items'])==3
+    await api.post(BASE+'list',{'filters':[{'field':'vat_rate_basis_points','values':['0']}]},expected=400)
+    await api.post(BASE+'list',{'filters':[{'field':'vat_rate_basis_points','number':{'op':'between','value':1}}]},expected=400)
+    await api.post(BASE+'list',{'filters':[{'field':'name','number':{'op':'eq','value':1}}]},expected=400)
+    await api.post(BASE+'filter-values',{'registry':{},'field':'vat_rate_basis_points'},expected=400)
     values=(await api.post(BASE+'filter-values',{'registry':{},'field':'direction'}))['values']
     assert {value['label'] for value in values}=={'Доход','Расход','Доход и расход'}
     value=saved[0];body={key:item for key,item in value.items() if key!='revision'}

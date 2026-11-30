@@ -48,7 +48,7 @@ models::Inquiry InquiriesComponent::SaveInquiry(const boost::uuids::uuid& organi
     if (!saved)
         throw ApiError<409>{
             "revision_conflict", "Запись уже существует, изменена или передана в поставку"};
-    const auto result = storage::inquiries::Find(transaction, organization, request.id);
+    const auto& result = *saved;
     platform::audit::Record(transaction, organization, identity,
         request.expected_revision == 0 ? audit::kCreateInquiry : audit::kUpdateInquiry, result.id,
         result.revision, request, result);
@@ -124,9 +124,9 @@ models::Inquiry InquiriesComponent::StartShipmentCreation(const boost::uuids::uu
         throw ApiError<409>{"not_agreed", "Сначала согласуйте запрос"};
     const auto command = converters::ToShipmentCommand(organization, actor, inquiry, creation);
 
-    storage::inquiries::StartConversion(transaction, organization, inquiry.id, command);
+    const auto result =
+        storage::inquiries::StartConversion(transaction, organization, inquiry.id, command);
     platform::outbox::Enqueue(transaction, kCreateShipment, inquiry.id, command);
-    const auto result = storage::inquiries::Find(transaction, organization, inquiry.id);
     transaction.Commit();
     return result;
 }

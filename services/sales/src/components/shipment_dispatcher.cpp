@@ -93,8 +93,7 @@ void ShipmentDispatcher::CompleteShipmentCreation(pg::Transaction& transaction,
               transaction, organization, id, result.Rejection.value());
     if (!changed)
         return;
-
-    const auto inquiry = storage::inquiries::Find(transaction, organization, id);
+    const auto& inquiry = *changed;
 
     if (result.Rejection.has_value()) {
         namespace notification = clients::notifications::models;

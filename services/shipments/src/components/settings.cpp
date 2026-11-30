@@ -103,11 +103,6 @@ SettingsComponent::SettingsComponent(const userver::components::ComponentConfig&
       configs_(context.FindComponent<userver::components::DynamicConfig>().GetSource()),
       dictionaries_(context.FindComponent<DictionariesCache>()) {}
 
-userver::utils::SharedReadablePtr<ShipmentDictionaryValues>
-SettingsComponent::DictionaryValues() const {
-    return dictionaries_.Get();
-}
-
 SettingsComponent::StoredRules SettingsComponent::LoadRules(
     const boost::uuids::uuid& organization) const {
     return ReadStoredRules(cluster_->Execute(
@@ -127,7 +122,7 @@ configs::ShipmentSettings SettingsComponent::Resolve(const boost::uuids::uuid& o
 models::ShipmentBusinessSettings SettingsComponent::BuildBusinessSettings(
     const configs::ShipmentSettings& limits, models::ShipmentBusinessRules rules,
     std::int64_t revision) const {
-    const auto dictionaries = DictionaryValues();
+    const auto dictionaries = dictionaries_.Get();
     models::ShipmentBusinessSettings result;
     result.revision = revision;
     result.rules = std::move(rules);
@@ -151,7 +146,7 @@ std::vector<std::string> SettingsComponent::GetContainerTypes(bool include_inact
 }
 
 models::ShipmentDictionaries SettingsComponent::GetDictionaries() const {
-    const auto dictionaries = DictionaryValues();
+    const auto dictionaries = dictionaries_.Get();
     models::ShipmentDictionaries result;
     for (const auto& entry : *dictionaries) {
         const models::DictionaryValue value{.code = entry.Code, .name = entry.Name};

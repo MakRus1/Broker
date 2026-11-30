@@ -24,8 +24,6 @@ class SettingsComponent final : public userver::components::ComponentBase {
         const std::optional<boost::uuids::uuid>& customer, const StoredRules& rules) const;
     std::vector<std::string> GetContainerTypes(bool include_inactive = false) const;
     models::ShipmentDictionaries GetDictionaries() const;
-    // Активные значения справочников поставки из кеша.
-    userver::utils::SharedReadablePtr<ShipmentDictionaryValues> DictionaryValues() const;
     models::ShipmentBusinessSettings GetBusinessSettings(
         const boost::uuids::uuid& organization) const;
     models::ShipmentBusinessSettings SaveBusinessSettings(const boost::uuids::uuid& organization,

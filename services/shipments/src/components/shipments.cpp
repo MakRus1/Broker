@@ -114,6 +114,7 @@ ShipmentsComponent::ShipmentsComponent(const userver::components::ComponentConfi
       cluster_(
           context.FindComponent<userver::components::Postgres>("postgres-shipments").GetCluster()),
       settings_(context.FindComponent<SettingsComponent>()),
+      dictionaries_(context.FindComponent<DictionariesCache>()),
       counterparties_(context.FindComponent<clients::counterparties::Component>().GetClient()),
       organizations_(context.FindComponent<clients::organizations::Component>().GetClient()) {}
 
@@ -177,7 +178,7 @@ models::Shipment ShipmentsComponent::CreateShipmentFromSource(
         return shipment;
     }
 
-    const auto dictionaries = settings_.DictionaryValues();
+    const auto dictionaries = dictionaries_.Get();
     const auto result = InsertShipment(transaction, organization, body, settings,
         settings_.GetContainerTypes(/* include_inactive = */ true), *dictionaries);
     transaction.Execute(sql::kLinkSourceShipment, organization, source.Producer, source.Type,
@@ -240,7 +241,7 @@ models::Shipment ShipmentsComponent::UpdateShipment(const boost::uuids::uuid& or
         const auto previous = current.AsSingleRow<models::pg::ShipmentRaw>();
         helpers::CheckRevision(previous.Revision, request.expected_revision);
         const auto card = helpers::UpdateShipmentCard(request, previous);
-        const auto dictionaries = settings_.DictionaryValues();
+        const auto dictionaries = dictionaries_.Get();
 
         if (route_usage_version.has_value()) {
             const auto current_usage =

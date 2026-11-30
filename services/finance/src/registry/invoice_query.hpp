@@ -63,7 +63,6 @@ inline constexpr std::array<registry::RegistryField, 15> kFields{{
     {.Name = "overdue_days",
         .Kind = Kind::Number,
         .Column = "settlement.overdue_days",
-        .PgType = "INTEGER",
         .Visible = false},
     {.Name = "overdue",
         .Kind = Kind::Flag,

@@ -118,7 +118,7 @@ inline registry::BuiltQuery BuildValues(const models::ListTransportationsRequest
         group < static_cast<int>(request.route_filters->size()))
         registry::ApplyFilters(
             query, kFields, std::optional{request.route_filters.value()[group].filters}, field);
-    if (definition.SqlType() == "UUID")
+    if (definition.Kind == registry::FieldKind::Ref)
         query.WhereEmpty(
             registry::Field<boost::uuids::uuid>{definition.Name, definition.Column, "UUID"}, false);
     const auto join = fmt::format(fmt::runtime(sql::kRegistryRouteJoin.GetStatementView()),

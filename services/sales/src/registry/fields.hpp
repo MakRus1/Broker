@@ -27,11 +27,11 @@ inline constexpr registry::RegistryField kCustomerField{.Name = "customer_id",
     .Column = "customer_id",
     .Lookup = "counterparties",
     .Sortable = false};
+// Сотрудник хранится текстовым subject, а не UUID: это код с подписью из справочника.
 inline constexpr registry::RegistryField kManagerField{.Name = "manager_subject",
-    .Kind = Kind::Ref,
+    .Kind = Kind::Code,
     .Column = "manager_subject",
     .Lookup = "employees",
-    .PgType = "TEXT",
     .Sortable = false};
 
 // Каталоги реестров: каждое поле описано один раз, выражения строит библиотека.

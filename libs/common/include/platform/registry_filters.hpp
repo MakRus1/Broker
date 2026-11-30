@@ -14,7 +14,7 @@ class FilterError : public std::invalid_argument {
 // Вид поля задаёт его поведение в фильтрах, сортировке и списке значений.
 // Text — свободный текст: значения, «содержит» и сортировка без учёта регистра (ICU).
 // Code — коды (статус, валюта, страна): точные значения из списка, поиск без учёта регистра.
-// Ref — идентификатор с подписью (Label) или справочником (Lookup).
+// Ref — UUID-идентификатор с подписью (Label) или справочником (Lookup).
 // Date, Number, Flag — дата, число, да/нет. Set — массив текстовых значений.
 enum class FieldKind { Text, Code, Ref, Date, Number, Flag, Set };
 
@@ -30,8 +30,6 @@ struct RegistryField {
     std::string_view Lookup{};
     // Своя сортировка (например, пустые даты в конце); по умолчанию выражение сравнения.
     std::string_view Sort{};
-    // Тип PostgreSQL, если он отличается от вида (INTEGER у Number, TEXT у Ref).
-    std::string_view PgType{};
     // Номера сортируются «естественно»: 2 раньше 10.
     bool Natural = false;
     bool Sortable = true;
@@ -39,9 +37,8 @@ struct RegistryField {
     // Идентификатор строки: сортировка и курсор по нему без отдельного ключа.
     bool Identity = false;
 
+    // Тип PostgreSQL параметров следует из вида поля.
     std::string_view SqlType() const {
-        if (!PgType.empty())
-            return PgType;
         switch (Kind) {
         case FieldKind::Ref:
             return "UUID";
@@ -119,7 +116,7 @@ struct RegistryField {
         if (Kind == FieldKind::Date)
             return CursorKeyType::Date;
         if (Kind == FieldKind::Number && Sort.empty())
-            return SqlType() == "INTEGER" ? CursorKeyType::Int32 : CursorKeyType::Int64;
+            return CursorKeyType::Int64;
         return CursorKeyType::Text;
     }
 };
@@ -157,9 +154,9 @@ inline Order RegistryOrderBy(std::span<const RegistryField> fields, std::string_
 inline void ValidateValue(const RegistryField& field, const std::string& value) {
     if (value.empty())
         return;
-    if (field.SqlType() == "BOOLEAN" && value != "true" && value != "false")
+    if (field.Kind == FieldKind::Flag && value != "true" && value != "false")
         throw FilterError{"Некорректное логическое значение"};
-    if (field.SqlType() == "UUID")
+    if (field.Kind == FieldKind::Ref)
         try {
             boost::uuids::string_generator{}(value);
         } catch (const std::exception&) {
@@ -237,7 +234,7 @@ inline BuiltQuery BuildValues(QueryBuilder builder, const pg::Query& selection,
     if (field.Kind == FieldKind::Date)
         throw FilterError{"Для даты используйте диапазон"};
     if (after.has_value()) {
-        if (field.SqlType() == "UUID" && after->empty())
+        if (field.Kind == FieldKind::Ref && after->empty())
             throw FilterError{"Некорректный идентификатор"};
         ValidateValue(field, after.value());
     }

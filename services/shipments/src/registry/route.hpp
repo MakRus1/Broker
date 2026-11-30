@@ -96,7 +96,7 @@ inline registry::BuiltQuery BuildValues(const models::ListShipmentsRequest& requ
         .Column = "candidate.value",
         .Label = "candidate.label",
         .Sortable = false};
-    if (candidate.SqlType() == "UUID")
+    if (candidate.Kind == registry::FieldKind::Ref)
         query.WhereEmpty(
             registry::Field<boost::uuids::uuid>{candidate.Name, candidate.Column, "UUID"}, false);
     const auto source = fmt::format(fmt::runtime(sql::kRegistryRouteCandidates.GetStatementView()),

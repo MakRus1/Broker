@@ -24,6 +24,7 @@
 #include <userver/components/component_context.hpp>
 #include <userver/storages/postgres/component.hpp>
 #include <userver/utils/text_light.hpp>
+#include <vector>
 
 namespace finance {
 namespace pg = userver::storages::postgres;
@@ -172,6 +173,11 @@ bool ServiceChargesComponent::ApplyServiceChargeImport(const platform::auth::Ide
         transaction.Commit();
         return true;
     }
+    std::vector<boost::uuids::uuid> label_ids;
+    for (const auto& item : command.items)
+        label_ids.push_back(item.charge.label_id);
+    const auto labels =
+        storage::financial_labels::Find(transaction, command.organization_id, label_ids);
     std::set<boost::uuids::uuid> ids;
     for (const auto& item : command.items) {
         const auto& charge = item.charge;
@@ -181,11 +187,10 @@ bool ServiceChargesComponent::ApplyServiceChargeImport(const platform::auth::Ide
             (charge.manual_invoice_rate_millionths &&
                 *charge.manual_invoice_rate_millionths != 1000000))
             throw ApiError<400>{"invalid_import", "Некорректные услуги для переноса в поставку"};
-        const auto stored_label =
-            storage::financial_labels::Find(transaction, command.organization_id, charge.label_id);
-        if (!stored_label.has_value())
+        const auto stored_label = labels.find(charge.label_id);
+        if (stored_label == labels.end())
             throw ApiError<404>{"label_not_found", "Метка не найдена в организации"};
-        auto label = converters::Convert(*stored_label);
+        auto label = converters::Convert(stored_label->second);
         // Названия, суммы и НДС берём из согласованного снимка, а не текущего справочника.
         label.name = item.label_name;
         label.archived = false;

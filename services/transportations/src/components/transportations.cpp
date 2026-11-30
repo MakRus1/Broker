@@ -307,14 +307,12 @@ models::EnsureTransportationsResult TransportationsComponent::CreateTransportati
     result.status = models::OperationStatus::Pending;
     transaction.Execute(sql::kInsertCommand, organization, request.operation_id,
         helpers::Document(request), helpers::Document(result));
-    for (std::int64_t ordinal = 1; ordinal <= request.quantity; ++ordinal) {
-        result.transportation_ids.push_back(
-            transaction
-                .Execute(sql::kCreateTransportation, organization, request.shipment_id,
-                    request.item_id, request.operation_id, ordinal, request.container_type_code,
-                    models::EnumValue(request.container_ownership))
-                .AsSingleRow<boost::uuids::uuid>());
-    }
+    result.transportation_ids =
+        transaction
+            .Execute(sql::kCreateTransportations, organization, request.shipment_id,
+                request.item_id, request.operation_id, request.quantity,
+                request.container_type_code, models::EnumValue(request.container_ownership))
+            .AsContainer<std::vector<boost::uuids::uuid>>();
     result.status = models::OperationStatus::Succeeded;
     transaction.Execute(
         sql::kCompleteCommand, organization, request.operation_id, helpers::Document(result));

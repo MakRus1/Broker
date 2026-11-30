@@ -20,6 +20,17 @@
 namespace sales {
 namespace pg = userver::storages::postgres;
 
+namespace {
+// Редакции RFQ, на которые ссылаются строки предложения.
+template <typename Lines> std::set<storage::rfqs::RevisionKey> QuotedRevisions(const Lines& lines) {
+    std::set<storage::rfqs::RevisionKey> keys;
+    for (const auto& line : lines)
+        if (line.quote_source)
+            keys.emplace(line.quote_source->rfq_id, line.quote_source->revision);
+    return keys;
+}
+}  // namespace
+
 ProposalsComponent::ProposalsComponent(const userver::components::ComponentConfig& config,
     const userver::components::ComponentContext& context)
     : ComponentBase(config, context),
@@ -37,22 +48,15 @@ models::ProposalCalculation ProposalsComponent::PrepareProposalCalculation(
     models::ProposalCalculation data{.InquiryRevision = inquiry.revision,
         .CustomerName = customer.name,
         .ReportingCurrency = settings.reporting_currency};
-    std::map<std::pair<boost::uuids::uuid, std::int64_t>, models::Rfq> rfq_revisions;
+    const auto rfq_revisions =
+        storage::rfqs::FindRevisions(cluster_, organization, QuotedRevisions(input.lines));
     std::map<boost::uuids::uuid, clients::finance::models::FinancialLabel> labels;
     std::set<std::pair<boost::uuids::uuid, boost::uuids::uuid>> quoted_services;
     for (auto& line : input.lines) {
         if (line.quote_source) {
             const auto& source = *line.quote_source;
-            const auto key = std::pair{source.rfq_id, source.revision};
-            auto revision = rfq_revisions.find(key);
-            if (revision == rfq_revisions.end())
-                revision = rfq_revisions
-                               .emplace(key,
-                                   storage::rfqs::FindRevision(
-                                       cluster_, organization, source.rfq_id, source.revision))
-                               .first;
-
-            rfq_rules::ApplyQuote(input, inquiry, revision->second, line);
+            rfq_rules::ApplyQuote(
+                input, inquiry, rfq_revisions.at({source.rfq_id, source.revision}), line);
             if (!quoted_services.emplace(*line.route_segment_id, line.label_id).second)
                 throw ApiError<400>{
                     "duplicate_quote_service", "Выберите один вариант услуги на участке маршрута"};
@@ -148,13 +152,16 @@ std::vector<models::Proposal> ProposalsComponent::ListProposals(
 models::Proposal ProposalsComponent::ApplyProposalAction(const boost::uuids::uuid& organization,
     const platform::auth::Identity& identity, const models::ProposalActionRequest& request) const {
     const auto before = storage::proposals::Find(cluster_, organization, request.id);
+    // Редакции RFQ неизменяемы: читаем их одним запросом до транзакции.
+    const auto quotations =
+        storage::rfqs::FindRevisions(cluster_, organization, QuotedRevisions(before.input.lines));
 
     auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
     const auto inquiry =
         storage::inquiries::Lock(transaction, organization, before.input.inquiry_id);
     domain::RequireEditable(inquiry);
     auto value = storage::proposals::Find(transaction, organization, request.id);
-    if (value.revision != request.expected_revision)
+    if (value.revision != request.expected_revision || value.revision != before.revision)
         throw ApiError<409>{"revision_conflict", "Предложение изменено"};
     const bool has_cargo_description = inquiry.cargo_description &&
         !userver::utils::text::Trim(*inquiry.cargo_description).empty();
@@ -165,20 +172,11 @@ models::Proposal ProposalsComponent::ApplyProposalAction(const boost::uuids::uui
     if (value.input.valid_until && *value.input.valid_until < today)
         throw ApiError<400>{"proposal_expired", "Срок действия предложения истёк. Обновите расчёт"};
 
-    std::map<std::pair<boost::uuids::uuid, std::int64_t>, models::Rfq> quotations;
     for (const auto& line : value.input.lines) {
         if (!line.quote_source)
             continue;
         const auto& source = *line.quote_source;
-        const auto key = std::pair{source.rfq_id, source.revision};
-        auto position = quotations.find(key);
-        if (position == quotations.end())
-            position = quotations
-                           .emplace(key,
-                               storage::rfqs::FindRevision(
-                                   cluster_, organization, source.rfq_id, source.revision))
-                           .first;
-        const auto& quotes = position->second.input.quotes;
+        const auto& quotes = quotations.at({source.rfq_id, source.revision}).input.quotes;
         const auto quote = std::find_if(quotes.begin(), quotes.end(),
             [&](const auto& candidate) { return candidate.id == source.quote_id; });
         if (quote == quotes.end())

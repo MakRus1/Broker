@@ -78,9 +78,9 @@ models::Shipment InsertShipment(pg::Transaction& transaction,
                 container_types.end())
                 throw ApiError<400>{
                     "invalid_container_type", "Тип контейнера отсутствует в справочнике"};
-            transaction.Execute(sql::kAddItem, organization, row.Id, item.container_type_code,
-                models::EnumValue(item.container_ownership), item.planned_quantity);
         }
+        transaction.Execute(sql::kAddPlannedItems, organization, row.Id,
+            userver::formats::json::ValueBuilder(body.planned_containers.value()).ExtractValue());
     }
     RememberCargo(transaction, organization, row.CustomerId, row.CargoDescription);
     return shipments::converters::Convert(row);

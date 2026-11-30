@@ -54,8 +54,16 @@ export function SalesInteractions({
     next_action: string;
     next_action_date: string;
   }>();
+  // События от новых к старым; before — снимок соседней предыдущей редакции.
   const [history, setHistory] = useState<
-    { revision: number; actor: string; created_at: string; snapshot: Interaction }[]
+    {
+      id: number;
+      revision: number;
+      actor: string;
+      occurred_at: string;
+      after: Interaction;
+      before?: Interaction;
+    }[]
   >([]);
   const [historyError, setHistoryError] = useState('');
   const original = form?.revision ? items.find((item) => item.id === form.id) : undefined;
@@ -317,8 +325,8 @@ export function SalesInteractions({
           )}
           {history.map((entry, index) => (
             <RecordHistoryEntry
-              key={entry.revision}
-              initiallyOpen={index === history.length - 1}
+              key={entry.id}
+              initiallyOpen={index === 0}
               title={translate(entry.revision === 1 ? 'history.created' : 'history.updated')}
               actor={
                 <EmployeeName
@@ -327,17 +335,14 @@ export function SalesInteractions({
                   session={session}
                 />
               }
-              occurredAt={entry.created_at}
+              occurredAt={entry.occurred_at}
               revision={translate('sales.revision', { revision: entry.revision })}
             >
               <RecordHistoryDiff
                 rows={(
                   ['kind', 'contact_date', 'result', 'next_action', 'next_action_date'] as const
                 )
-                  .filter(
-                    (field) =>
-                      index === 0 || history[index - 1].snapshot[field] !== entry.snapshot[field],
-                  )
+                  .filter((field) => !entry.before || entry.before[field] !== entry.after[field])
                   .map((field) => ({
                     key: field,
                     label: translate(
@@ -351,15 +356,15 @@ export function SalesInteractions({
                         } as const
                       )[field],
                     ),
-                    before: index
+                    before: entry.before
                       ? field === 'kind'
-                        ? translate(`sales.interaction.${history[index - 1].snapshot.kind}`)
-                        : (history[index - 1].snapshot[field] ?? '—')
+                        ? translate(`sales.interaction.${entry.before.kind}`)
+                        : (entry.before[field] ?? '—')
                       : '—',
                     after:
                       field === 'kind'
-                        ? translate(`sales.interaction.${entry.snapshot.kind}`)
-                        : (entry.snapshot[field] ?? '—'),
+                        ? translate(`sales.interaction.${entry.after.kind}`)
+                        : (entry.after[field] ?? '—'),
                   }))}
               />
             </RecordHistoryEntry>

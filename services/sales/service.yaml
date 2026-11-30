@@ -2,9 +2,21 @@ version: 1
 libraries:
 - common
 - outbox
+- audit
 postgresql:
   enabled: true
   cluster: sales
+audit:
+  card:
+    model: SalesCard
+    actions: [create_card, update_card, set_next_action]
+  contact:
+    model: SalesContact
+    actions: [add_contact, update_contact]
+  inquiry:
+    model: Inquiry
+    actions: [create_inquiry, update_inquiry, set_accepted_proposal, complete_conversion,
+      reject_conversion]
 clients:
   counterparties:
     service: counterparties

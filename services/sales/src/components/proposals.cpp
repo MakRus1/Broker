@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <audit/actions.hpp>
 #include <components/proposals.hpp>
 #include <components/rfq_rules.hpp>
 #include <domain/inquiry.hpp>
@@ -208,8 +209,10 @@ models::Proposal ProposalsComponent::ApplyProposalAction(const boost::uuids::uui
     if (value.status == models::ProposalStatus::Accepted) {
         storage::inquiries::AcceptProposal(
             transaction, organization, value.input.inquiry_id, value.input.id, value.revision);
-        storage::history::Write(transaction, organization, identity.ActorId(),
-            storage::inquiries::Find(transaction, organization, value.input.inquiry_id));
+        const auto inquiry =
+            storage::inquiries::Find(transaction, organization, value.input.inquiry_id);
+        platform::audit::Record(transaction, organization, identity, audit::kSetAcceptedProposal,
+            inquiry.id, inquiry.revision, request, inquiry);
     }
 
     transaction.Commit();

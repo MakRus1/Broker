@@ -189,7 +189,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: ../components/schemas/sales/models.yaml#/HistoryRequest
+              $ref: ../components/schemas/sales/models.yaml#/ChangeHistoryRequest
       responses:
         '200':
           description: Успех
@@ -202,7 +202,7 @@ paths:
                   items:
                     type: array
                     items:
-                      $ref: ../components/schemas/sales/models.yaml#/SalesHistoryEntry
+                      $ref: ../components/schemas/sales/models.yaml#/SalesCardEvent
                 required:
                 - items
         '400':
@@ -427,7 +427,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: ../components/schemas/sales/models.yaml#/HistoryRequest
+              $ref: ../components/schemas/sales/models.yaml#/ChangeHistoryRequest
       responses:
         '200':
           description: Успех
@@ -440,7 +440,7 @@ paths:
                   items:
                     type: array
                     items:
-                      $ref: ../components/schemas/sales/models.yaml#/InquiryHistoryEntry
+                      $ref: ../components/schemas/sales/models.yaml#/InquiryEvent
                 required:
                 - items
         '400':
@@ -854,7 +854,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: ../components/schemas/sales/models.yaml#/HistoryRequest
+              $ref: ../components/schemas/sales/models.yaml#/ChangeHistoryRequest
       responses:
         '200':
           description: Успех
@@ -867,7 +867,7 @@ paths:
                   items:
                     type: array
                     items:
-                      $ref: ../components/schemas/sales/models.yaml#/SalesContactHistoryEntry
+                      $ref: ../components/schemas/sales/models.yaml#/SalesContactEvent
                 required:
                 - items
         '400':

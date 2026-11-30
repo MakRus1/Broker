@@ -11,12 +11,12 @@ class SalesHistoryComponent final : public userver::components::ComponentBase {
     SalesHistoryComponent(
         const userver::components::ComponentConfig&, const userver::components::ComponentContext&);
 
-    std::vector<models::SalesHistoryEntry> GetCardHistory(
-        const boost::uuids::uuid& organization, const models::HistoryRequest& request) const;
-    std::vector<models::SalesContactHistoryEntry> GetContactHistory(
-        const boost::uuids::uuid& organization, const models::HistoryRequest& request) const;
-    std::vector<models::InquiryHistoryEntry> GetInquiryHistory(
-        const boost::uuids::uuid& organization, const models::HistoryRequest& request) const;
+    std::vector<models::SalesCardEvent> GetCardHistory(
+        const boost::uuids::uuid& organization, const models::ChangeHistoryRequest& request) const;
+    std::vector<models::SalesContactEvent> GetContactHistory(
+        const boost::uuids::uuid& organization, const models::ChangeHistoryRequest& request) const;
+    std::vector<models::InquiryEvent> GetInquiryHistory(
+        const boost::uuids::uuid& organization, const models::ChangeHistoryRequest& request) const;
     std::vector<models::ProposalHistoryEntry> GetProposalHistory(
         const boost::uuids::uuid& organization, const models::HistoryRequest& request) const;
     std::vector<models::RfqHistoryEntry> GetRfqHistory(

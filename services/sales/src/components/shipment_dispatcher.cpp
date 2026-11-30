@@ -1,9 +1,9 @@
+#include <audit/actions.hpp>
 #include <components/shipment_dispatcher.hpp>
 #include <converters/service_charge_import.hpp>
 #include <events/shipment_command.hpp>
 #include <models/errors.hpp>
 #include <platform/outbox/component.hpp>
-#include <storage/history.hpp>
 #include <storage/inquiries.hpp>
 #include <storage/proposals.hpp>
 #include <userver/components/component_context.hpp>
@@ -81,7 +81,9 @@ void ShipmentDispatcher::CompleteShipmentCreation(pg::Transaction& transaction,
     const ShipmentCommand& command, const models::ShipmentDelivery& result) const {
     const auto organization = command.organization_id;
     const auto id = command.source.id;
-    const auto actor = command.actor_issuer + "#" + command.actor_subject;
+    platform::auth::Identity actor;
+    actor.Issuer = command.actor_issuer;
+    actor.Subject = command.actor_subject;
     storage::inquiries::LockIfExists(transaction, organization, id);
 
     const auto changed = result.ShipmentId.has_value()
@@ -109,7 +111,9 @@ void ShipmentDispatcher::CompleteShipmentCreation(pg::Transaction& transaction,
         platform::outbox::Enqueue(transaction, kPublishNotification, event_id, event);
     }
 
-    storage::history::Write(transaction, organization, actor, inquiry);
+    platform::audit::Record(transaction, organization, actor,
+        result.ShipmentId.has_value() ? audit::kCompleteConversion : audit::kRejectConversion,
+        inquiry.id, inquiry.revision, command, inquiry);
 }
 
 userver::yaml_config::Schema ShipmentDispatcher::GetStaticConfigSchema() {

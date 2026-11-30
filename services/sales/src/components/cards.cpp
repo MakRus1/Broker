@@ -1,8 +1,8 @@
+#include <audit/actions.hpp>
 #include <components/cards.hpp>
 #include <domain/card.hpp>
 #include <models/errors.hpp>
 #include <storage/cards.hpp>
-#include <storage/history.hpp>
 #include <storage/settings.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/storages/postgres/component.hpp>
@@ -32,7 +32,9 @@ models::SalesCard CardsComponent::SaveCard(const boost::uuids::uuid& organizatio
         throw ApiError<409>{
             "revision_conflict", "Запись уже существует, изменена или передана в поставку"};
     const auto result = storage::cards::Find(transaction, organization, request.id);
-    storage::history::Write(transaction, organization, identity.ActorId(), result);
+    platform::audit::Record(transaction, organization, identity,
+        request.expected_revision == 0 ? audit::kCreateCard : audit::kUpdateCard, result.id,
+        result.revision, request, result);
     transaction.Commit();
     return result;
 }

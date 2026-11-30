@@ -168,32 +168,21 @@ async def test_failed_update_and_replayed_create_do_not_add_history(api):
 
 async def test_legacy_history_preserves_unknown_fields_and_infers_adjacent_snapshot(api, pgsql):
     created = await create_card(api)
-    # Имитируем старые снимки: только название и более поздние полные записи без before.
+    # Имитируем перенесённые записи: исходный снимок только с названием и редакции с пропуском.
     with pgsql['db_1'].cursor() as cursor:
         cursor.execute(
-            "UPDATE business_audit SET document=%s::jsonb WHERE entity_id=%s",
-            (
-                json.dumps({'result': {'id': created['id'], 'name': 'Старое имя'}}),
-                created['id'],
-            ),
+            "UPDATE change_log SET snapshot=%s::jsonb, revision=NULL, actor_name='' "
+            "WHERE entity_id=%s",
+            (json.dumps({'id': created['id'], 'name': 'Старое имя'}), created['id']),
         )
         for revision in (2, 3, 5):
+            snapshot = json.dumps({**created, 'revision': revision, 'name': f'Редакция {revision}'})
             cursor.execute(
-                """INSERT INTO business_audit (organization_id, actor, action, entity_id, document)
-                VALUES (%s, 'legacy#user', 'update_counterparty', %s, %s::jsonb)""",
-                (
-                    ORGANIZATION,
-                    created['id'],
-                    json.dumps(
-                        {
-                            'result': {
-                                **created,
-                                'revision': revision,
-                                'name': f'Редакция {revision}',
-                            }
-                        }
-                    ),
-                ),
+                """INSERT INTO change_log (organization_id, entity, entity_id, revision, action,
+                    actor, actor_name, request, snapshot)
+                VALUES (%s, 'counterparty', %s, %s, 'update_counterparty', 'legacy#user', '',
+                    %s::jsonb, %s::jsonb)""",
+                (ORGANIZATION, created['id'], revision, snapshot, snapshot),
             )
     events = (await api.post('/api/v1/counterparties/history', {'id': created['id']}))['items']
     assert 'before' not in events[0]  # Между редакциями 3 и 5 есть пропуск.

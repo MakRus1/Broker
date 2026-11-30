@@ -51,7 +51,7 @@ async def test_lookup_without_saving(api, registry, pgsql):
     with pgsql['db_1'].cursor() as cursor:
         cursor.execute('SELECT count(*) FROM counterparties')
         assert cursor.fetchone()[0] == 0
-        cursor.execute('SELECT count(*) FROM business_audit')
+        cursor.execute('SELECT count(*) FROM change_log')
         assert cursor.fetchone()[0] == 0
     assert registry[1].times_called == 1
 

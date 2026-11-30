@@ -56,7 +56,7 @@ async def test_account_lifecycle_and_separate_permissions(api, pgsql):
     restored = (await save(api, {**changed, 'expected_revision':2, 'archived':False}))['account']
     assert restored['id'] == saved['id'] and restored['revision'] == 3
     with pgsql['db_1'].cursor() as cursor:
-        cursor.execute('SELECT count(*) FROM business_audit WHERE entity_id=%s', (saved['id'],))
+        cursor.execute('SELECT count(*) FROM change_log WHERE entity_id=%s', (saved['id'],))
         assert cursor.fetchone()[0] == 3
 
 async def test_accounts_do_not_cross_organizations_or_owners(api):

@@ -1,7 +1,7 @@
 import { translate, type Locale } from '../../../../shared/i18n/catalog';
 import { registryValueLabel } from '../registry/registryLabels';
 import { transportationTypes } from '../routes/logisticsLabels';
-import { type Transportation } from './types';
+import { type Transportation, type TransportationCard } from './types';
 
 export type RouteSegment = Transportation['route_segments'][number];
 export type PlannedRouteSegment = Omit<RouteSegment, 'actual_departure_at' | 'actual_arrival_at'>;
@@ -196,10 +196,50 @@ export function routeRequest(
   };
 }
 export const historyActions = {
+  create_transportation: 'transport.transportationCreated',
+  update_transportation: 'transport.detailsChanged',
   set_route: 'transport.routeChanged',
   record_actual: 'transport.actualRecorded',
   correct_actual: 'transport.actualCorrected',
 } as const;
+
+const cardFields = [
+  ['type', 'registryField.type'],
+  ['container_number', 'registryField.container_number'],
+  ['container_type_code', 'registryField.container_type'],
+  ['container_iso_code', 'forms.containerIsoCode'],
+  ['container_ownership', 'forms.containerOwnership'],
+  ['hazardous', 'registryField.hazardous'],
+] as const;
+
+function cardValue(
+  card: TransportationCard | undefined,
+  field: (typeof cardFields)[number][0],
+  locale: Locale,
+): string {
+  if (!card) return '—';
+  if (field === 'type')
+    return registryValueLabel('type', card.type, locale) ?? transportationTypes[card.type];
+  if (field === 'hazardous')
+    return translate(locale, card.hazardous ? 'transport.hazardousYes' : 'transport.hazardousNo');
+  return card[field] || '—';
+}
+
+// Строки «было/стало» по полям карточки, которые изменились.
+export function cardChanges(
+  before: TransportationCard | undefined,
+  after: TransportationCard,
+  locale: Locale = 'ru',
+) {
+  return cardFields
+    .map(([key, label]) => ({
+      key,
+      label: translate(locale, label),
+      before: cardValue(before, key, locale),
+      after: cardValue(after, key, locale),
+    }))
+    .filter((row) => row.before !== row.after);
+}
 
 export function transportationTitle(
   value: Pick<Transportation, 'container_number' | 'type'>,

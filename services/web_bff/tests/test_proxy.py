@@ -459,6 +459,8 @@ async def test_converted_transportation_with_route(browser, mockserver, mode, ow
                         'route_segment_id': ID,
                         'revision': 4,
                         'route_segments': TRANSPORTATION['route_segments'],
+                        'before': {'type': 'container', 'hazardous': False},
+                        'after': {'type': 'container', 'hazardous': True},
                     }
                 ]
             },

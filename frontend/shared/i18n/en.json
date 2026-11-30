@@ -955,6 +955,8 @@
   "transport.routeChanged": "Route changed",
   "transport.actualRecorded": "Actual date recorded",
   "transport.actualCorrected": "Actual date corrected",
+  "transport.transportationCreated": "Transportation created",
+  "transport.detailsChanged": "Transportation details changed",
   "transport.emptyRegistry": "Change the filters or create a transportation in a shipment.",
   "payment.allocateReceipt": "Allocate receipt",
   "payment.receiptSaved": "Receipt allocation saved",

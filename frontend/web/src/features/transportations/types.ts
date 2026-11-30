@@ -44,6 +44,15 @@ export interface Transportation {
     destination?: { name: string; country_code: string };
   }[];
 }
+export type TransportationCard = Pick<
+  Transportation,
+  | 'type'
+  | 'hazardous'
+  | 'container_type_code'
+  | 'container_iso_code'
+  | 'container_ownership'
+  | 'container_number'
+>;
 export interface TransportationEvent {
   id: number;
   action: string;
@@ -55,4 +64,6 @@ export interface TransportationEvent {
   event_kind?: 'departure' | 'arrival';
   revision: number;
   route_segments: Transportation['route_segments'];
+  before?: TransportationCard;
+  after: TransportationCard;
 }

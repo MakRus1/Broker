@@ -118,6 +118,19 @@ async def test_update_details_keeps_facts_and_rejects_old_revision(api, shipment
     assert changed['hazardous'] is True
     assert 'container_type_code' not in changed
     assert 'container_ownership' not in changed
+    history = (
+        await api.post('/api/v1/transportations/history', {'transportation_id': created['id']})
+    )['items']
+    assert [item['action'] for item in history] == ['update_transportation', 'create_transportation']
+    assert history[0]['before'] == {
+        'type': 'container',
+        'hazardous': False,
+        'container_type_code': '40HC',
+        'container_ownership': 'SOC',
+    }
+    assert history[0]['after'] == {'type': 'air', 'hazardous': True}
+    assert 'before' not in history[1]
+    assert history[1]['after'] == history[0]['before']
     await api.post('/api/v1/transportations/update', update, expected=409)
     await api.post(
         '/api/v1/transportations/update',

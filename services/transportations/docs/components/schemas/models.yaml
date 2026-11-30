@@ -455,6 +455,26 @@ ListHistoryRequest:
       default: 50
   required:
   - transportation_id
+TransportationCard:
+  type: object
+  additionalProperties: false
+  description: Поля карточки перевозки в записи истории.
+  properties:
+    type:
+      $ref: '#/TransportationType'
+    hazardous:
+      type: boolean
+    container_type_code:
+      type: string
+    container_iso_code:
+      type: string
+    container_ownership:
+      $ref: '#/ContainerOwnership'
+    container_number:
+      type: string
+  required:
+  - type
+  - hazardous
 TransportationEvent:
   type: object
   additionalProperties: false
@@ -488,6 +508,10 @@ TransportationEvent:
       type: array
       items:
         $ref: '#/RouteSegment'
+    before:
+      $ref: '#/TransportationCard'
+    after:
+      $ref: '#/TransportationCard'
   required:
   - id
   - action
@@ -495,6 +519,7 @@ TransportationEvent:
   - occurred_at
   - revision
   - route_segments
+  - after
 TransportationType:
   type: string
   enum:

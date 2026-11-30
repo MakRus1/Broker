@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  cardChanges,
   containerNumberWarning,
   currentRouteSegmentId,
   transportationTitle,
@@ -223,5 +224,23 @@ describe('Текущий участок перевозки', () => {
         { ...second, inherited: false, actual_arrival_at: arrival },
       ]),
     ).toBe('first');
+  });
+});
+
+describe('История карточки', () => {
+  it('показывает только изменённые поля', () => {
+    const rows = cardChanges(
+      { type: 'container', hazardous: false, container_type_code: '40HC' },
+      {
+        type: 'container',
+        hazardous: true,
+        container_type_code: '40HC',
+        container_number: 'CSQU3054383',
+      },
+    );
+    expect(rows.map(({ key, before, after }) => [key, before, after])).toEqual([
+      ['container_number', '—', 'CSQU3054383'],
+      ['hazardous', 'Нет', 'Да'],
+    ]);
   });
 });

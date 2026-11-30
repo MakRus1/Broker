@@ -107,6 +107,32 @@ UTEST(RegistryQuery, NumberConditionsUseFixedOperatorsAndParameters) {
         registry::FilterError);
 }
 
+UTEST(RegistryQuery, CodesSortInDeclaredOrderWithNumericCursor) {
+    static constexpr std::array<std::string_view, 3> kCodes{"income", "both", "expense"};
+    const std::array<registry::RegistryField, 2> fields{{
+        {.Name = "id",
+            .Kind = registry::FieldKind::Ref,
+            .Column = "id",
+            .Visible = false,
+            .Identity = true},
+        {.Name = "direction",
+            .Kind = registry::FieldKind::Code,
+            .Column = "direction",
+            .Codes = kCodes},
+    }};
+    const auto order = registry::RegistryOrderBy(fields, "direction");
+    EXPECT_EQ(order.Expression,
+        "COALESCE(array_position(ARRAY['income', 'both', 'expense']::TEXT[], (direction)::TEXT), "
+        "4)::BIGINT");
+    EXPECT_EQ(order.CursorType, registry::CursorKeyType::Int64);
+    registry::QueryBuilder builder{
+        pg::Query{"SELECT {sort_key} FROM t WHERE {where} ORDER BY {order_by} LIMIT {limit}"},
+        order, false};
+    const auto sql = Statement(std::move(builder).Build(10));
+    EXPECT_NE(sql.find("SELECT (COALESCE(array_position("), std::string::npos);
+    EXPECT_NE(sql.find(")::BIGINT)::TEXT FROM t"), std::string::npos);
+}
+
 UTEST(RegistryQuery, DescendingCursorUsesSameExpressionAsOrdering) {
     models::ListTransportationsRequest request;
     request.sort = "container_number";

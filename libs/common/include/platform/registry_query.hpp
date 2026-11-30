@@ -316,10 +316,15 @@ class QueryBuilder {
             order = std::string{order_.Expression} + direction + ", ";
         order += std::string{identity_.Expression} + direction;
         const auto limit_parameter = Bind(limit, SqlType::Integer);
-        auto statement = fmt::format(fmt::runtime(statement_),
-            fmt::arg("sort_key",
-                (order_.ById || order_.CursorType == CursorKeyType::Date) ? "'' COLLATE \"C\""
-                                                                          : order_.Expression),
+        // Ключ курсора всегда читается строкой: числовую сортировку приводим к тексту здесь,
+        // чтобы шаблоны запросов не зависели от типа выбранного поля.
+        const bool numeric =
+            order_.CursorType == CursorKeyType::Int32 || order_.CursorType == CursorKeyType::Int64;
+        const std::string sort_key = (order_.ById || order_.CursorType == CursorKeyType::Date)
+            ? std::string{"'' COLLATE \"C\""}
+            : numeric ? "(" + order_.Expression + ")::TEXT"
+                      : order_.Expression;
+        auto statement = fmt::format(fmt::runtime(statement_), fmt::arg("sort_key", sort_key),
             fmt::arg("date_key",
                 order_.CursorType == CursorKeyType::Date ? order_.Expression : "NULL::DATE"),
             fmt::arg("where", conditions_.empty() ? "TRUE" : conditions_),

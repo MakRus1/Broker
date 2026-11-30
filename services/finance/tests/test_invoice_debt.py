@@ -55,7 +55,7 @@ async def test_debt_status_overdue_filters_and_numeric_sort(api, charge, invoice
     assert [row['invoice']['id'] for row in filtered['items']] == [partial['id']]
     facets = await api.post('/api/v1/invoices/filter-values', {
         'registry': query, 'field': 'payment_status'})
-    assert {item['label'] for item in facets['values']} == {'Не оплачен', 'Частично оплачен', 'Оплачен'}
+    assert {item['label'] for item in facets['values']} == {'unpaid', 'partial', 'paid'}
     overdue_values = await api.post('/api/v1/invoices/filter-values', {
         'registry': query, 'field': 'overdue'})
     assert {item['value'] for item in overdue_values['values']} == {'true', 'false'}

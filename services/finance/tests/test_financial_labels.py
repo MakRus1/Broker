@@ -95,7 +95,14 @@ async def test_registry_filters_pagination_archive_restore(api):
     await api.post(BASE+'list',{'filters':[{'field':'name','number':{'op':'eq','value':1}}]},expected=400)
     await api.post(BASE+'filter-values',{'registry':{},'field':'vat_rate_basis_points'},expected=400)
     values=(await api.post(BASE+'filter-values',{'registry':{},'field':'direction'}))['values']
-    assert {value['label'] for value in values}=={'Доход','Расход','Доход и расход'}
+    # Подписи кодов делает фронт: сервис отдаёт сами коды.
+    assert {value['label'] for value in values}=={'income','expense','both'}
+    page=await api.post(BASE+'list',{'sort':'direction','limit':1})
+    assert page['items'][0]['direction']=='income' and page['next_cursor']
+    page=await api.post(BASE+'list',{'sort':'direction','limit':1,'cursor':page['next_cursor']})
+    assert page['items'][0]['direction']=='both'
+    page=await api.post(BASE+'list',{'sort':'vat_rate_basis_points','limit':1})
+    assert len(page['items'])==1
     value=saved[0];body={key:item for key,item in value.items() if key!='revision'}
     body.update(expected_revision=1,archived=True)
     await api.post(BASE+'save',body)

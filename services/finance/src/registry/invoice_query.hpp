@@ -17,6 +17,8 @@ using Kind = registry::FieldKind;
 inline constexpr registry::Field<boost::uuids::uuid> kOrganization{
     "organization_id", "organization_id"};
 inline constexpr registry::Field<std::string> kDirection{"direction", "direction"};
+// Коды в порядке показа; подписи на нужном языке делает фронт.
+inline constexpr std::array<std::string_view, 3> kPaymentStatuses{"unpaid", "partial", "paid"};
 // Каталог реестра: каждое поле описано один раз, выражения строит библиотека.
 inline constexpr std::array<registry::RegistryField, 15> kFields{{
     {.Name = "id", .Kind = Kind::Ref, .Column = "id", .Visible = false, .Identity = true},
@@ -52,8 +54,7 @@ inline constexpr std::array<registry::RegistryField, 15> kFields{{
     {.Name = "payment_status",
         .Kind = Kind::Code,
         .Column = "settlement.payment_status",
-        .Label = "CASE settlement.payment_status WHEN 'paid' THEN 'Оплачен' WHEN 'partial' THEN "
-                 "'Частично оплачен' ELSE 'Не оплачен' END"},
+        .Codes = kPaymentStatuses},
     {.Name = "overdue_days",
         .Kind = Kind::Number,
         .Column = "settlement.overdue_days",

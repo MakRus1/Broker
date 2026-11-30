@@ -1,5 +1,9 @@
 import './registryControls.css';
-import { localizeRegistryFields, registryValueLabel } from './registryLabels';
+import {
+  hasRegistryValueLabels,
+  localizeRegistryFields,
+  registryValueLabel,
+} from './registryLabels';
 import { useLocalization } from '../localization/Localization';
 import { translate as translateMessage, type Locale } from '../../../../shared/i18n/catalog';
 import {
@@ -613,21 +617,27 @@ function FieldEditor({
   const [paste, setPaste] = useState('');
   const [labels, setLabels] = useState<Record<string, string>>(value?.labels ?? {});
   const valuesScope = controller.scope?.(field);
+  // Коды с подписями на фронте ищем по подписи на месте: сервис знает только коды.
+  const localSearch = field.kind === 'values' && !field.lookup && hasRegistryValueLabels(field.id);
+  const serverSearch = localSearch ? '' : search;
   useEffect(() => {
     if (field.kind === 'date' || field.kind === 'boolean' || field.kind === 'number') return;
     if (mode !== 'values') return;
     const controllerAbort = new AbortController();
-    const timer = setTimeout(() => void load(undefined, controllerAbort.signal), search ? 200 : 0);
+    const timer = setTimeout(
+      () => void load(undefined, controllerAbort.signal),
+      serverSearch ? 200 : 0,
+    );
     return () => {
       clearTimeout(timer);
       controllerAbort.abort();
     };
-  }, [search, field.id, mode, valuesScope]);
+  }, [serverSearch, field.id, mode, valuesScope]);
   async function load(after?: string, signal?: AbortSignal) {
     setBusy(true);
     setFailure('');
     try {
-      const result = await controller.values(field, search, after, signal);
+      const result = await controller.values(field, serverSearch, after, signal);
       if (signal?.aborted) return;
       setPage((old) => (after ? [...old, ...result.values] : result.values));
       setNext(result.next_after);
@@ -674,7 +684,13 @@ function FieldEditor({
           { value: 'true', label: '' },
           { value: 'false', label: '' },
         ]
-      : page;
+      : localSearch && search.trim()
+        ? page.filter((option) =>
+            valueLabel(field, option.value, option.label, locale)
+              .toLocaleLowerCase(locale)
+              .includes(search.trim().toLocaleLowerCase(locale)),
+          )
+        : page;
   return (
     <fieldset className="registry-field-editor" aria-label={field.label}>
       {field.sortable && (
@@ -696,7 +712,7 @@ function FieldEditor({
           </button>
         </div>
       )}
-      {field.kind === 'values' && !field.lookup && (
+      {field.kind === 'values' && !field.lookup && !localSearch && (
         <div className="registry-filter-modes">
           <button
             type="button"
@@ -829,7 +845,7 @@ function FieldEditor({
               {translate('filter.more')}
             </button>
           )}
-          {field.kind === 'values' && !field.lookup && (
+          {field.kind === 'values' && !field.lookup && !localSearch && (
             <details className="registry-paste-values">
               <summary>{translate('filter.paste')}</summary>
               <label>

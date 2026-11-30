@@ -50,7 +50,7 @@ async def test_invoice_filter_and_facets(api,charge,invoice_references):
     unassigned=await api.post(BASE+'registry',{'filters':[{'field':'invoice_number','empty':True}]})
     assert len(unassigned['items'])==2
     facets=await api.post(BASE+'filter-values',{'registry':query,'field':'direction'})
-    assert facets['values']==[{'value':'income','label':'Доход'}]
+    assert facets['values']==[{'value':'income','label':'income'}]
     assert (await api.post(BASE+'filter-values',{'registry':query,'field':'direction'},user='other'))['values']==[]
     catalog=await api.post(BASE+'filter-values',{'registry':{}})
     assert all('label' not in field for field in catalog['fields'])

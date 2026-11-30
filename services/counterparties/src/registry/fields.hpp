@@ -13,11 +13,12 @@ inline constexpr registry::Field<boost::uuids::uuid> kId{"id", "id", "UUID", tru
 inline constexpr registry::Field<boost::uuids::uuid> kOrganization{
     "organization_id", "organization_id", "UUID"};
 
-inline constexpr registry::Field<std::string> kName{"name", "lower(name) COLLATE \"C\""};
+inline constexpr registry::Field<std::string> kName{
+    "name", "lower(name COLLATE \"und-x-icu\") COLLATE \"C\""};
 
 inline constexpr auto kCountry =
     registry::Field<std::string>{"country_code", "COALESCE(country_code, '')"}.SortedAs(
-        "lower(COALESCE(country_code, '')) COLLATE \"C\"");
+        "lower(COALESCE(country_code, '') COLLATE \"und-x-icu\") COLLATE \"C\"");
 
 inline constexpr registry::Field<std::string> kTaxId{
     "tax_id", "COALESCE(tax_id, '') COLLATE \"C\""};
@@ -26,7 +27,8 @@ inline constexpr auto kArchived = registry::Field<bool>{"archived", "archived", 
     "(CASE WHEN archived THEN '1' ELSE '0' END) COLLATE \"C\"");
 
 inline constexpr registry::Field<std::string> kSearch{"search",
-    "lower(name || ' ' || COALESCE(legal_name, '') || ' ' || COALESCE(tax_id, '')) COLLATE \"C\""};
+    "lower((name || ' ' || COALESCE(legal_name, '') || ' ' || COALESCE(tax_id, '')) COLLATE "
+    "\"und-x-icu\") COLLATE \"C\""};
 
 inline constexpr registry::Field<std::string> kRoles{"roles", "roles"};
 

@@ -24,8 +24,8 @@ inline constexpr registry::Field<std::string> kAction{
     "next_action", "COALESCE(btrim(next_action), '')"};
 inline constexpr registry::Field<Date> kActionDate{"next_action_date", "next_action_date", "DATE"};
 inline constexpr auto kNumber =
-    registry::Field<std::string>{"number", "lower(number) COLLATE \"C\""}.SortedAs(
-        "lower(number) COLLATE public.registry_number_order");
+    registry::Field<std::string>{"number", "lower(number COLLATE \"und-x-icu\") COLLATE \"C\""}
+        .SortedAs("lower(number) COLLATE public.registry_number_order");
 inline constexpr registry::Field<std::string> kStatus{"status", "status"};
 inline constexpr registry::Field<std::string> kCargo{"cargo_description", "cargo_description"};
 inline constexpr registry::Field<Date> kReady{"ready_date", "ready_date", "DATE"};

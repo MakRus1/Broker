@@ -45,7 +45,7 @@ WHERE invoice.organization_id = $1::UUID
     AND direction = $2::TEXT
     AND own_company_id = $3::UUID AND counterparty_id = $4::UUID
     AND currency = $5::TEXT AND NOT archived
-    AND ($6::TEXT IS NULL OR strpos(lower(number), lower($6::TEXT)) > 0)
+    AND ($6::TEXT IS NULL OR strpos(lower(number COLLATE "und-x-icu"), lower($6::TEXT COLLATE "und-x-icu")) > 0)
     AND ($7::UUID IS NULL OR invoice.id > $7::UUID)
 ORDER BY invoice.id
 LIMIT $8::INTEGER;

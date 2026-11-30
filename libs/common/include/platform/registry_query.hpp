@@ -151,7 +151,7 @@ class QueryBuilder {
     void WhereContains(Field<std::string> field, const std::optional<std::string>& value) {
         const auto pattern = platform::registry::SearchPattern(value);
         if (pattern.has_value())
-            AddCondition(field.Expression, " LIKE lower(" + Bind(pattern.value(), "TEXT") + ")");
+            AddCondition(field.Expression, " LIKE " + Bind(pattern.value(), "TEXT"));
     }
 
     template <typename T> void WhereAtLeast(Field<T> field, const std::optional<T>& value) {
@@ -179,7 +179,7 @@ class QueryBuilder {
             if (value.empty())
                 empty = true;
             else
-                present.push_back(value);
+                present.push_back(fold ? platform::registry::FoldCase(value) : value);
         }
         std::string condition;
         if (!present.empty()) {
@@ -193,8 +193,6 @@ class QueryBuilder {
             } else {
                 parameter = Bind(present, std::string{field.PgType} + "[]");
             }
-            if (fold)
-                parameter = "ARRAY(SELECT lower(value) FROM unnest(" + parameter + ") AS value)";
             condition = std::string{field.Expression} + (array ? " && " : " = ANY(") + parameter +
                 (array ? "" : ")");
         }

@@ -5,8 +5,6 @@
 #include <models/service_charge_registry_row.hpp>
 #include <platform/registry.hpp>
 #include <platform/registry_page.hpp>
-#include <userver/utils/text.hpp>
-#include <userver/utils/text_light.hpp>
 
 namespace finance::registry_query::service_charges {
 namespace pg = userver::storages::postgres;
@@ -72,19 +70,7 @@ inline registry::QueryBuilder BuildRegistryFilters(
     registry::QueryBuilder query{sql::kServiceChargeRegistry,
         registry::RegistryOrderBy(fields::kFields, request.sort), request.descending, fields::kId};
     query.WhereEqual(fields::kOrganization, organization);
-    auto filters = request.filters;
-    if (filters.has_value()) {
-        for (auto& filter : filters.value()) {
-            if (!registry::FindField(fields::kFields, filter.field).FoldValues)
-                continue;
-            if (filter.query.has_value())
-                filter.query = userver::utils::text::ToLower(filter.query.value());
-            if (filter.values.has_value())
-                for (auto& value : filter.values.value())
-                    value = userver::utils::text::ToLower(value);
-        }
-    }
-    registry::ApplyFilters(query, fields::kFields, filters, exclude);
+    registry::ApplyFilters(query, fields::kFields, request.filters, exclude);
     return query;
 }
 

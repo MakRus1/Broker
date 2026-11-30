@@ -14,7 +14,8 @@ namespace registry_fields {
 inline constexpr registry::Field<boost::uuids::uuid> kId{"id", "id", "UUID", true};
 inline constexpr registry::Field<boost::uuids::uuid> kOrganization{
     "organization_id", "organization_id", "UUID"};
-inline constexpr registry::Field<std::string> kName{"name", "lower(name) COLLATE \"C\""};
+inline constexpr registry::Field<std::string> kName{
+    "name", "lower(name COLLATE \"und-x-icu\") COLLATE \"C\""};
 inline constexpr std::string_view kDirectionLabel =
     R"(CASE direction WHEN 'income' THEN 'Доход' WHEN 'expense' THEN 'Расход' ELSE 'Доход и расход' END COLLATE "C")";
 inline constexpr std::string_view kUnitLabel =

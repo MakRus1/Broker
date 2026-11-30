@@ -9,11 +9,12 @@ namespace registry = platform::registry;
 
 namespace station_fields {
 inline constexpr registry::Field<boost::uuids::uuid> kId{"id", "id", "UUID", true};
-inline constexpr registry::Field<std::string> kName{"name", "lower(name) COLLATE \"C\""};
+inline constexpr registry::Field<std::string> kName{
+    "name", "lower(name COLLATE \"und-x-icu\") COLLATE \"C\""};
 inline constexpr registry::Field<std::string> kCountry{"country_code", "country_code"};
 inline constexpr registry::Field<std::string> kSearch{"query",
-    "lower(name || ' ' || coalesce(esr_code, '') || ' ' || coalesce(uic_code, '') || ' ' || "
-    "search_terms) COLLATE \"C\""};
+    "lower((name || ' ' || coalesce(esr_code, '') || ' ' || coalesce(uic_code, '') || ' ' || "
+    "search_terms) COLLATE \"und-x-icu\") COLLATE \"C\""};
 inline constexpr registry::Field<bool> kArchived{"archived", "archived", "BOOLEAN"};
 inline constexpr registry::Field<std::string> kEsr{"esr_code", "coalesce(esr_code, '')"};
 inline constexpr std::array<registry::FieldDefinition, 3> kSorts{kEsr, kName, kCountry};

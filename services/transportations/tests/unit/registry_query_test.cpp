@@ -38,7 +38,7 @@ UTEST(RegistryQuery, ValuesNeverBecomeSqlText) {
     EXPECT_EQ(query.Parameters.Size(), 4);
     EXPECT_EQ(sql.find(unsafe), std::string::npos);
     EXPECT_EQ(sql.find(userver::utils::ToString(kOrganization)), std::string::npos);
-    EXPECT_NE(sql.find("LIKE lower($2::TEXT)"), std::string::npos);
+    EXPECT_NE(sql.find("LIKE $2::TEXT"), std::string::npos);
     EXPECT_NE(sql.find("hazardous = ANY($3::BOOLEAN[])"), std::string::npos);
     EXPECT_NE(sql.find("FALSE"), std::string::npos);
 }

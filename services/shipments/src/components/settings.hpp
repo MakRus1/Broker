@@ -1,4 +1,5 @@
 #pragma once
+#include <components/dictionaries_cache.hpp>
 #include <configs/keys.hpp>
 #include <models/pg/organization_shipment_rules.hpp>
 #include <openapi/models.hpp>
@@ -23,6 +24,8 @@ class SettingsComponent final : public userver::components::ComponentBase {
         const std::optional<boost::uuids::uuid>& customer, const StoredRules& rules) const;
     std::vector<std::string> GetContainerTypes(bool include_inactive = false) const;
     models::ShipmentDictionaries GetDictionaries() const;
+    // Активные значения справочников поставки из кеша.
+    std::shared_ptr<const ShipmentDictionaryValues> DictionaryValues() const;
     models::ShipmentBusinessSettings GetBusinessSettings(
         const boost::uuids::uuid& organization) const;
     models::ShipmentBusinessSettings SaveBusinessSettings(const boost::uuids::uuid& organization,
@@ -32,6 +35,7 @@ class SettingsComponent final : public userver::components::ComponentBase {
   private:
     userver::storages::postgres::ClusterPtr cluster_;
     platform::configs::Source configs_;
+    DictionariesCache& dictionaries_;
     models::ShipmentBusinessSettings BuildBusinessSettings(const configs::ShipmentSettings& limits,
         models::ShipmentBusinessRules rules, std::int64_t revision) const;
 };

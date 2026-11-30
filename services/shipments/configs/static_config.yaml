@@ -9,6 +9,9 @@ components_manager:
         shipment-routes: {}
         shipments-shipments: {}
         shipment-registry: {}
+        shipment-dictionaries-cache:
+            update-types: only-full
+            update-interval: 60s
         shipments-settings: {}
         shipments-container-plan: {}
         shipments-transportation-operations: {}

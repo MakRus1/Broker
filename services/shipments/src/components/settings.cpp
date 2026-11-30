@@ -100,7 +100,12 @@ SettingsComponent::SettingsComponent(const userver::components::ComponentConfig&
     : ComponentBase(config, context),
       cluster_(
           context.FindComponent<userver::components::Postgres>("postgres-shipments").GetCluster()),
-      configs_(context.FindComponent<userver::components::DynamicConfig>().GetSource()) {}
+      configs_(context.FindComponent<userver::components::DynamicConfig>().GetSource()),
+      dictionaries_(context.FindComponent<DictionariesCache>()) {}
+
+std::shared_ptr<const ShipmentDictionaryValues> SettingsComponent::DictionaryValues() const {
+    return dictionaries_.Get();
+}
 
 SettingsComponent::StoredRules SettingsComponent::LoadRules(
     const boost::uuids::uuid& organization) const {
@@ -121,13 +126,12 @@ configs::ShipmentSettings SettingsComponent::Resolve(const boost::uuids::uuid& o
 models::ShipmentBusinessSettings SettingsComponent::BuildBusinessSettings(
     const configs::ShipmentSettings& limits, models::ShipmentBusinessRules rules,
     std::int64_t revision) const {
-    const auto rows =
-        cluster_->Execute(pg::ClusterHostType::kSlave, sql::kListShipmentDictionaries);
+    const auto dictionaries = DictionaryValues();
     models::ShipmentBusinessSettings result;
     result.revision = revision;
     result.rules = std::move(rules);
     result.planned_containers_allowed = limits.PlannedContainers;
-    for (const auto& entry : rows.AsSetOf<models::pg::ShipmentDictionaryValue>())
+    for (const auto& entry : *dictionaries)
         if (helpers::ParseDictionary(entry.Dictionary) == helpers::ShipmentDictionary::kRouteType &&
             std::find(limits.RouteTypes.begin(), limits.RouteTypes.end(), entry.Code) !=
                 limits.RouteTypes.end())
@@ -146,10 +150,9 @@ std::vector<std::string> SettingsComponent::GetContainerTypes(bool include_inact
 }
 
 models::ShipmentDictionaries SettingsComponent::GetDictionaries() const {
-    const auto rows =
-        cluster_->Execute(pg::ClusterHostType::kSlave, sql::kListShipmentDictionaries);
+    const auto dictionaries = DictionaryValues();
     models::ShipmentDictionaries result;
-    for (const auto& entry : rows.AsSetOf<models::pg::ShipmentDictionaryValue>()) {
+    for (const auto& entry : *dictionaries) {
         const models::DictionaryValue value{.code = entry.Code, .name = entry.Name};
         switch (helpers::ParseDictionary(entry.Dictionary)) {
         case helpers::ShipmentDictionary::kIncoterms:

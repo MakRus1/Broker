@@ -54,10 +54,9 @@ void RememberCargo(pg::Transaction& transaction, const boost::uuids::uuid& organ
 
 models::Shipment InsertShipment(pg::Transaction& transaction,
     const boost::uuids::uuid& organization, const models::CreateShipmentRequest& body,
-    const configs::ShipmentSettings& settings, const std::vector<std::string>& container_types) {
+    const configs::ShipmentSettings& settings, const std::vector<std::string>& container_types,
+    const shipments::ShipmentDictionaryValues& dictionaries) {
     auto card = shipments::helpers::CreateShipmentCard(body, settings);
-    const auto dictionaries = transaction.Execute(sql::kListShipmentDictionaries)
-                                  .AsContainer<std::vector<models::pg::ShipmentDictionaryValue>>();
     shipments::helpers::ValidateCard(card, settings, dictionaries);
 
     card.Number = body.number.has_value()
@@ -179,7 +178,7 @@ models::Shipment ShipmentsComponent::CreateShipmentFromSource(
     }
 
     const auto result = InsertShipment(transaction, organization, body, settings,
-        settings_.GetContainerTypes(/* include_inactive = */ true));
+        settings_.GetContainerTypes(/* include_inactive = */ true), *settings_.DictionaryValues());
     transaction.Execute(sql::kLinkSourceShipment, organization, source.Producer, source.Type,
         source.Id, source.ManualIdempotencyKey, result.id, document);
 
@@ -240,9 +239,7 @@ models::Shipment ShipmentsComponent::UpdateShipment(const boost::uuids::uuid& or
         const auto previous = current.AsSingleRow<models::pg::ShipmentRaw>();
         helpers::CheckRevision(previous.Revision, request.expected_revision);
         const auto card = helpers::UpdateShipmentCard(request, previous);
-        const auto dictionaries =
-            transaction.Execute(sql::kListShipmentDictionaries)
-                .AsContainer<std::vector<models::pg::ShipmentDictionaryValue>>();
+        const auto dictionaries = settings_.DictionaryValues();
 
         if (route_usage_version.has_value()) {
             const auto current_usage =
@@ -253,8 +250,8 @@ models::Shipment ShipmentsComponent::UpdateShipment(const boost::uuids::uuid& or
                     "Данные участков изменились. Обновите поставку и повторите сохранение"};
         }
 
-        helpers::ValidateCard(
-            card, settings_.Resolve(organization, card.CustomerId, rules), dictionaries, &previous);
+        helpers::ValidateCard(card, settings_.Resolve(organization, card.CustomerId, rules),
+            *dictionaries, &previous);
 
         const auto result =
             converters::Convert(transaction

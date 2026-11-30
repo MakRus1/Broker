@@ -39,9 +39,9 @@ constexpr std::string_view FilterKindName(FilterKind kind) {
 // берётся в скобки. Выражения сравнения, поиска и сортировки строит библиотека, индексы
 // в миграциях пишутся по тому же шаблону (см. Folded).
 struct RegistryField {
-    std::string_view Name;
+    std::string_view Name{};
     FieldKind Kind = FieldKind::Code;
-    std::string_view Column;
+    std::string_view Column{};
     // Подпись значения в списке вариантов; по умолчанию сама колонка.
     std::string_view Label{};
     std::string_view Lookup{};

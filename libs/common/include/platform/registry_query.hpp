@@ -60,12 +60,13 @@ inline constexpr SqlType kSqlType = std::is_same_v<T, boost::uuids::uuid> ? SqlT
                                                                           : SqlType::Text;
 
 // SQL-выражения задаёт разработчик. Значения запроса всегда идут через ParameterStore.
+// У каждого члена есть значение по умолчанию: назначенные инициализаторы могут опускать поля.
 struct FieldDefinition {
-    std::string_view Name;
-    std::string_view Expression;
+    std::string_view Name{};
+    std::string_view Expression{};
     SqlType Type = SqlType::Text;
     bool ById = false;
-    std::string_view SortExpression;
+    std::string_view SortExpression{};
     SqlType SortType = SqlType::Text;
     CursorKeyType CursorType = CursorKeyType::Text;
     CursorKeyType SortCursorType = CursorKeyType::Text;
@@ -88,7 +89,7 @@ template <typename T> struct Field : FieldDefinition {
 };
 
 struct Order {
-    std::string Expression;
+    std::string Expression{};
     bool ById = false;
     SqlType Type = SqlType::Text;
     CursorKeyType CursorType = CursorKeyType::Text;

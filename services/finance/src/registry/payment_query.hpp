@@ -18,7 +18,7 @@ inline constexpr registry::Field<boost::uuids::uuid> kOrganization{
     "organization_id", "organization_id"};
 inline constexpr registry::Field<std::string> kKind{"kind", "kind"};
 // Каталог реестра: каждое поле описано один раз, выражения строит библиотека.
-inline constexpr std::array<registry::RegistryField, 8> kFields{{
+inline constexpr std::array<registry::RegistryField, 9> kFields{{
     {.Name = "id", .Kind = Kind::Ref, .Column = "id", .Visible = false, .Identity = true},
     {.Name = "number", .Kind = Kind::Text, .Column = "number", .Natural = true},
     {.Name = "own_company_id",
@@ -32,6 +32,7 @@ inline constexpr std::array<registry::RegistryField, 8> kFields{{
         .Lookup = "counterparties",
         .Sortable = false},
     {.Name = "payment_date", .Kind = Kind::Date, .Column = "payment_date"},
+    {.Name = "amount_minor", .Kind = Kind::Number, .Column = "invoice.amount_minor", .Scale = 2},
     {.Name = "currency", .Kind = Kind::Code, .Column = "currency"},
     {.Name = "archived", .Kind = Kind::Flag, .Column = "archived"},
     {.Name = "has_unallocated",

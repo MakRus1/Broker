@@ -180,7 +180,7 @@ export function InvoiceRegistry({
       id: 'total',
       labelKey: 'registryField.totalWithVat',
       width: 200,
-      filterFields: ['currency'],
+      filterFields: ['total_minor', 'currency'],
       sort: 'total_minor',
       render: (item) => `${formatFixed(item.total_minor, 2)} ${item.currency}`,
     },
@@ -189,7 +189,7 @@ export function InvoiceRegistry({
       labelKey: 'registryField.paid_minor',
       width: 180,
       sort: 'paid_minor',
-      filterFields: [],
+      filterFields: ['paid_minor'],
       render: (item) => `${formatFixed(item.paid_minor, 2)} ${item.currency}`,
     },
     {
@@ -197,7 +197,7 @@ export function InvoiceRegistry({
       labelKey: 'registryField.outstanding_minor',
       width: 190,
       sort: 'outstanding_minor',
-      filterFields: [],
+      filterFields: ['outstanding_minor'],
       render: (item) => `${formatFixed(item.outstanding_minor, 2)} ${item.currency}`,
     },
     {

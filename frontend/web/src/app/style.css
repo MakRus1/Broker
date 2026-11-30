@@ -2922,6 +2922,14 @@ details[open] > .route-stage-summary::after {
   grid-template-columns: 1fr 1fr;
   gap: 12px;
 }
+.registry-number-filter {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 12px;
+}
+.registry-number-filter .error {
+  grid-column: 1 / -1;
+}
 @media (max-width: 600px) {
   .registry-filter-toolbar {
     padding: 10px;

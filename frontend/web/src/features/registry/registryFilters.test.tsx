@@ -3,6 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { CalendarDate } from '../../shared/dates/CalendarDate';
 import {
   filterRequest,
+  formatScaledNumber,
+  parseScaledNumber,
   restoreColumnFilters,
   splitFilterValues,
   replaceFilters,
@@ -11,6 +13,31 @@ import { restoreColumns } from './registryPreferences';
 import { RegistryTable } from './RegistryTable';
 import type { ColumnFilterController } from './RegistryColumnFilters';
 describe('фильтры заголовков реестра', () => {
+  it('переводит введённое число в целые единицы API и обратно', () => {
+    expect(parseScaledNumber('1 234,5', 2)).toBe(123450);
+    expect(parseScaledNumber('0.125', 3)).toBe(125);
+    expect(parseScaledNumber('-7', 0)).toBe(-7);
+    expect(parseScaledNumber('1,234', 2)).toBeUndefined();
+    expect(parseScaledNumber('abc', 2)).toBeUndefined();
+    expect(parseScaledNumber('', 2)).toBeUndefined();
+    expect(formatScaledNumber(123450, 2, 'en')).toBe('1,234.5');
+    expect(formatScaledNumber(5, 2, 'en')).toBe('0.05');
+    expect(formatScaledNumber(-2000, 3, 'en')).toBe('-2');
+  });
+  it('восстанавливает только корректные условия по числу', () => {
+    expect(
+      restoreColumnFilters([{ field: 'total_minor', number: { op: 'between', value: 1, to: 5 } }]),
+    ).toEqual([{ field: 'total_minor', number: { op: 'between', value: 1, to: 5 } }]);
+    expect(
+      restoreColumnFilters([{ field: 'total_minor', number: { op: 'between', value: 1 } }]),
+    ).toBeUndefined();
+    expect(
+      restoreColumnFilters([{ field: 'total_minor', number: { op: 'like', value: 1 } }]),
+    ).toBeUndefined();
+    expect(
+      restoreColumnFilters([{ field: 'total_minor', number: { op: 'gt', value: 1.5 } }]),
+    ).toBeUndefined();
+  });
   it('разбирает вставку из Excel и сохраняет значения со пробелами', () => {
     expect(splitFilterValues('S-1\tS-2\nS-1; ABC 25, S-3')).toEqual([
       'S-1',

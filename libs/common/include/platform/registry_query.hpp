@@ -202,6 +202,11 @@ class QueryBuilder {
                 Bind(value.value(), field.Type), " = ANY(" + std::string{field.Expression} + ")");
     }
 
+    // Сравнение с числом. Оператор выбирает библиотека из фиксированного набора.
+    void WhereCompare(FieldDefinition field, std::string_view op, std::int64_t value) {
+        AddCondition(field.Expression, " " + std::string{op} + " " + Bind(value, field.Type));
+    }
+
     // Поле и выражение выбираются только из серверного каталога, значения — параметры.
     void WhereValues(FieldDefinition field, const std::vector<std::string>& values,
         bool fold = false, bool array = false) {

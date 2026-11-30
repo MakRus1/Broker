@@ -17,9 +17,14 @@ import { type Session } from '../../shared/api/session';
 import { DateInput } from '../../shared/dates/DateInput';
 import {
   filterRequest,
+  formatScaledNumber,
+  numberOperators,
+  parseScaledNumber,
   replaceFilters,
   splitFilterValues,
   type ColumnFilter,
+  type NumberCondition,
+  type NumberOperator,
   type RegistryField,
   type RegistryFieldMetadata,
   type RegistryValue,
@@ -234,6 +239,7 @@ export function filterLabel(
     return translateMessage(locale, 'filter.query', { query: filter.query });
   if (filter.date_from || filter.date_to)
     return `${filter.date_from?.toDisplayString() ?? '…'} — ${filter.date_to?.toDisplayString() ?? '…'}`;
+  if (filter.number) return numberLabel(filter.number, field?.scale, locale);
   return (
     filter.values
       ?.map((value) =>
@@ -243,6 +249,13 @@ export function filterLabel(
       )
       .join(', ') ?? ''
   );
+}
+function numberLabel(condition: NumberCondition, scale = 0, locale: Locale = 'ru') {
+  const format = (value: number) => formatScaledNumber(value, scale, locale);
+  if (condition.op === 'between')
+    return `${format(condition.value)} — ${format(condition.to ?? condition.value)}`;
+  const sign = { eq: '=', lt: '<', le: '≤', gt: '>', ge: '≥' }[condition.op];
+  return `${sign} ${format(condition.value)}`;
 }
 export function RegistryFilterToolbar({
   controller,
@@ -459,6 +472,14 @@ export function RegistryFilterEditor({
             setFailure(translate('filter.range'));
             return;
           }
+          if (
+            draft.some(
+              (filter) => filter.number?.to !== undefined && filter.number.to < filter.number.value,
+            )
+          ) {
+            setFailure(translate('filter.numberRange'));
+            return;
+          }
           controller.change(
             replaceFilters(
               controller.filters,
@@ -468,6 +489,7 @@ export function RegistryFilterEditor({
                   value.empty !== undefined ||
                   value.values?.length ||
                   value.query?.trim() ||
+                  value.number ||
                   value.date_from ||
                   value.date_to,
               ),
@@ -592,7 +614,8 @@ function FieldEditor({
   const [labels, setLabels] = useState<Record<string, string>>(value?.labels ?? {});
   const valuesScope = controller.scope?.(field);
   useEffect(() => {
-    if (field.kind === 'date' || field.kind === 'boolean' || mode !== 'values') return;
+    if (field.kind === 'date' || field.kind === 'boolean' || field.kind === 'number') return;
+    if (mode !== 'values') return;
     const controllerAbort = new AbortController();
     const timer = setTimeout(() => void load(undefined, controllerAbort.signal), search ? 200 : 0);
     return () => {
@@ -730,6 +753,8 @@ function FieldEditor({
             />
           </label>
         </div>
+      ) : field.kind === 'number' ? (
+        <NumberEditor field={field} value={value?.number} onChange={onChange} />
       ) : mode === 'contains' ? (
         <label>
           {translate('filter.contains')}
@@ -829,7 +854,11 @@ function FieldEditor({
         </>
       )}
       {field.kind !== 'boolean' &&
-        (field.kind === 'date' || field.kind === 'set' || field.lookup || mode !== 'values') && (
+        (field.kind === 'date' ||
+          field.kind === 'number' ||
+          field.kind === 'set' ||
+          field.lookup ||
+          mode !== 'values') && (
           <label className="registry-empty-option">
             <input
               type="checkbox"
@@ -855,5 +884,83 @@ function FieldEditor({
         </button>
       )}
     </fieldset>
+  );
+}
+function NumberEditor({
+  field,
+  value,
+  onChange,
+}: {
+  field: RegistryField;
+  value?: NumberCondition;
+  onChange: (value?: ColumnFilter) => void;
+}) {
+  const { translate, locale } = useLocalization();
+  const scale = field.scale ?? 0;
+  const shown = (number?: number) =>
+    number === undefined
+      ? ''
+      : formatScaledNumber(number, scale, locale).replace(/[\s\u00a0]/g, '');
+  const [op, setOp] = useState<NumberOperator>(value?.op ?? 'eq');
+  const [from, setFrom] = useState(shown(value?.value));
+  const [to, setTo] = useState(shown(value?.to));
+  function update(nextOp: NumberOperator, nextFrom: string, nextTo: string) {
+    setOp(nextOp);
+    setFrom(nextFrom);
+    setTo(nextTo);
+    const lower = parseScaledNumber(nextFrom, scale);
+    const upper = nextOp === 'between' ? parseScaledNumber(nextTo, scale) : undefined;
+    if (lower === undefined || (nextOp === 'between' && upper === undefined)) {
+      onChange(undefined);
+      return;
+    }
+    onChange({
+      field: field.id,
+      number: { op: nextOp, value: lower, ...(upper !== undefined ? { to: upper } : {}) },
+    });
+  }
+  const invalid = (text: string) =>
+    text.trim() !== '' && parseScaledNumber(text, scale) === undefined;
+  return (
+    <div className="registry-number-filter">
+      <label>
+        {translate('filter.condition')}
+        <select
+          value={op}
+          onChange={(event) => update(event.target.value as NumberOperator, from, to)}
+        >
+          {numberOperators.map((operator) => (
+            <option key={operator} value={operator}>
+              {translate(`filter.${operator}`)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        {op === 'between' ? translate('filter.from') : translate('filter.value')}
+        <input
+          inputMode="decimal"
+          value={from}
+          aria-invalid={invalid(from)}
+          onChange={(event) => update(op, event.target.value, to)}
+        />
+      </label>
+      {op === 'between' && (
+        <label>
+          {translate('filter.to')}
+          <input
+            inputMode="decimal"
+            value={to}
+            aria-invalid={invalid(to)}
+            onChange={(event) => update(op, from, event.target.value)}
+          />
+        </label>
+      )}
+      {(invalid(from) || (op === 'between' && invalid(to))) && (
+        <p className="error" role="alert">
+          {translate('filter.numberInvalid')}
+        </p>
+      )}
+    </div>
   );
 }

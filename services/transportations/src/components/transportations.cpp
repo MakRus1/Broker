@@ -200,8 +200,8 @@ models::Transportation TransportationsComponent::CreateTransportation(
     transaction.Execute(sql::kInsertCommand, organization, request.id, helpers::Document(request),
         helpers::Document(result));
 
-    platform::audit::Record(
-        transaction, organization, identity, audit::kCreateTransportation, request, result);
+    platform::audit::Record(transaction, organization, identity, audit::kCreateTransportation,
+        result.id, request, result);
     transaction.Commit();
     return result;
 }
@@ -251,8 +251,8 @@ models::Transportation TransportationsComponent::UpdateTransportation(
         transaction.Execute(sql::kSaveRouteSegments, organization, result.id,
             converters::ToStoredRoute(result.route_segments));
 
-    platform::audit::Record(
-        transaction, organization, identity, audit::kUpdateTransportation, request, result);
+    platform::audit::Record(transaction, organization, identity, audit::kUpdateTransportation,
+        result.id, request, result);
     transaction.Commit();
     return result;
 }
@@ -320,7 +320,7 @@ models::EnsureTransportationsResult TransportationsComponent::CreateTransportati
         sql::kCompleteCommand, organization, request.operation_id, helpers::Document(result));
 
     platform::audit::Record(
-        transaction, organization, identity, audit::kEnsureCreated, request, result);
+        transaction, organization, identity, audit::kEnsureCreated, result.id, request, result);
     transaction.Commit();
     return models::EnsureTransportationsResult{.operation = result};
 }

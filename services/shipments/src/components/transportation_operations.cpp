@@ -81,7 +81,7 @@ models::CreationOperation TransportationOperationsComponent::RequestTransportati
     helpers::SaveReplay(transaction, organization, "create_operation", request, result);
 
     platform::audit::Record(
-        transaction, organization, identity, audit::kCreateOperation, request, result);
+        transaction, organization, identity, audit::kCreateOperation, result.id, request, result);
     transaction.Commit();
     return result;
 }

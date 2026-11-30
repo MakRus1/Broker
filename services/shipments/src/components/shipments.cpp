@@ -183,7 +183,8 @@ models::Shipment ShipmentsComponent::CreateShipmentFromSource(
     transaction.Execute(sql::kLinkSourceShipment, organization, source.Producer, source.Type,
         source.Id, source.ManualIdempotencyKey, result.id, document);
 
-    platform::audit::Record(transaction, organization, actor, audit::kCreateShipment, body, result);
+    platform::audit::Record(
+        transaction, organization, actor, audit::kCreateShipment, result.id, body, result);
     helpers::QueueRouteProjection(transaction, organization, result);
     helpers::QueueShipmentCreated(transaction, organization, actor, result);
     transaction.Commit();
@@ -264,7 +265,7 @@ models::Shipment ShipmentsComponent::UpdateShipment(const boost::uuids::uuid& or
             card.CustomerId != previous.CustomerId)
             RememberCargo(transaction, organization, card.CustomerId, card.CargoDescription);
         platform::audit::Record(
-            transaction, organization, actor, audit::kUpdateShipment, request, result);
+            transaction, organization, actor, audit::kUpdateShipment, result.id, request, result);
         helpers::QueueRouteProjection(transaction, organization, result);
         helpers::QueueRouteChanged(
             transaction, organization, actor, converters::Convert(previous), result);

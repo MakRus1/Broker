@@ -74,14 +74,6 @@ void Record(pg::Transaction& transaction, const boost::uuids::uuid& organization
         userver::formats::json::ValueBuilder(snapshot).ExtractValue());
 }
 
-// То же для моделей с полем id: идентификатор сущности берётся из snapshot.id.
-template <typename Snapshot, typename Request>
-void Record(pg::Transaction& transaction, const boost::uuids::uuid& organization,
-    const platform::auth::Identity& actor, const Action<Snapshot>& action, const Request& request,
-    const Snapshot& snapshot) {
-    Record(transaction, organization, actor, action, snapshot.id, request, snapshot);
-}
-
 // История сущности, новые записи первыми.
 template <typename Snapshot, std::size_t N>
 std::vector<Entry> List(pg::Transaction& transaction, const boost::uuids::uuid& organization,

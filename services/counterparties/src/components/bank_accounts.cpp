@@ -65,8 +65,8 @@ models::BankAccount BankAccountsComponent::SaveBankAccount(const boost::uuids::u
         if (saved.IsEmpty())
             throw ApiError<409>{"id_conflict", "Идентификатор счёта уже занят. Обновите список"};
         const auto result = Convert(saved.AsSingleRow<models::pg::BankAccountRaw>());
-        platform::audit::Record(
-            transaction, organization, identity, audit::kSaveBankAccount, request, result);
+        platform::audit::Record(transaction, organization, identity, audit::kSaveBankAccount,
+            result.id, request, result);
         transaction.Commit();
 
         return result;

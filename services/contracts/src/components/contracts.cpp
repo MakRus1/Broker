@@ -88,8 +88,8 @@ models::Contract ContractsComponent::SaveContract(const boost::uuids::uuid& orga
     if (!result.has_value())
         throw ApiError<409>{"revision_conflict", "Договор изменён. Обновите карточку"};
     platform::audit::Record(transaction, organization, identity,
-        request.expected_revision == 0 ? audit::kCreateContract : audit::kUpdateContract, request,
-        *result);
+        request.expected_revision == 0 ? audit::kCreateContract : audit::kUpdateContract,
+        result->id, request, *result);
     transaction.Commit();
     return *result;
 }

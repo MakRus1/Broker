@@ -86,7 +86,8 @@ models::Transportation RoutesComponent::SaveRoute(const boost::uuids::uuid& orga
     if (updated.IsEmpty())
         throw RevisionConflict{};
     result.revision = updated.AsSingleRow<std::int64_t>();
-    platform::audit::Record(transaction, organization, identity, audit::kSetRoute, request, result);
+    platform::audit::Record(
+        transaction, organization, identity, audit::kSetRoute, result.id, request, result);
     transaction.Commit();
     return result;
 }

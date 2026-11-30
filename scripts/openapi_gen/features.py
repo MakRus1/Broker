@@ -135,20 +135,11 @@ endif()
 '''
     edit('CMakeLists.txt', {'CMAKE': cmake}, '#')
     directory = service / 'postgresql/schemas/db_1'
-    # Таблица библиотеки создаётся из schema.sql, а её изменения — по порядку из
-    # libs/<библиотека>/postgresql/upgrades/NNNN_<имя>.sql миграциями Vxxxx__<таблица>_<имя>.sql.
-    # Каждая сгенерированная миграция появляется у сервиса один раз и потом не меняется.
-    version = max((int(path.name[1:5]) for path in directory.glob('V[0-9][0-9][0-9][0-9]__*.sql')), default=0)
     for library, table in (('outbox', 'outbox'), ('audit', 'change_log')):
-        if library not in libraries:
-            continue
-        source = ROOT / f'libs/{library}/postgresql'
-        steps = [('create_' + table, source / 'schema.sql')] + [
-            (f'{table}_{path.stem.split("_", 1)[1]}', path) for path in sorted(source.glob('upgrades/*.sql'))]
-        for migration, path in steps:
-            if not list(directory.glob(f"V*__{migration}.sql")):
-                version += 1
-                files[directory / f"V{version:04d}__{migration}.sql"] = path.read_text()
+        if library in libraries and not list(directory.glob(f'V*__create_{table}.sql')):
+            versions = [int(path.name[1:5]) for path in directory.glob('V[0-9][0-9][0-9][0-9]__*.sql')]
+            version = max(versions, default=0) + 1
+            files[directory / f'V{version:04d}__create_{table}.sql'] = (ROOT / f'libs/{library}/postgresql/schema.sql').read_text()
     if pg:
         for directory in ('postgresql/schemas/db_1', 'postgresql/queries'):
             if not any((service / directory).glob('*.sql')):

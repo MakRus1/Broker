@@ -205,9 +205,6 @@ class ServicesTest(unittest.TestCase):
         migrations = list((directory / 'postgresql/schemas/db_1').glob('V*__create_change_log.sql'))
         self.assertEqual(len(migrations), 1)
         self.assertEqual(migrations[0].read_bytes(), (self.root / 'libs/audit/postgresql/schema.sql').read_bytes())
-        upgrades = sorted(p.name for p in (directory / 'postgresql/schemas/db_1').glob('V*__change_log_*.sql'))
-        self.assertEqual([name.split('__', 1)[1] for name in upgrades], ['change_log_related_ids.sql'])
-        self.assertGreater(upgrades[0], migrations[0].name)
         self.assertIn('broker_audit', (directory / 'CMakeLists.txt').read_text())
         import audit
         header = audit.outputs(directory, yaml.SafeLoader)['include/audit/actions.hpp']

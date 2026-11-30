@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <domain/invoice.hpp>
+#include <iterator>
 #include <limits>
 #include <models/errors.hpp>
 #include <stdexcept>
@@ -98,5 +99,21 @@ void Invoice::RequireUnpaid() const {
     if (PaidMinor > 0)
         throw ApiError<409>{"invoice_paid_readonly",
             "Счёт частично или полностью оплачен. Сначала снимите распределение оплаты в платеже"};
+}
+
+std::set<boost::uuids::uuid> Invoice::IncludedCharges() const {
+    std::set<boost::uuids::uuid> result;
+    if (!Row.Archived)
+        for (const auto& charge : Charges)
+            result.insert(charge.Id);
+    return result;
+}
+
+std::vector<boost::uuids::uuid> ChangedCharges(
+    const std::set<boost::uuids::uuid>& before, const std::set<boost::uuids::uuid>& after) {
+    std::vector<boost::uuids::uuid> result;
+    std::set_symmetric_difference(
+        before.begin(), before.end(), after.begin(), after.end(), std::back_inserter(result));
+    return result;
 }
 }  // namespace finance::domain

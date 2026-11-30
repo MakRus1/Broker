@@ -1718,18 +1718,25 @@ FinancialHistoryChange:
       $ref: '#/FinancialHistoryValue'
     after:
       $ref: '#/FinancialHistoryValue'
-FinancialHistoryCursor:
+FinancialHistoryEvent:
   type: object
   additionalProperties: false
   required:
-  - occurred_at
+  - id
   - source
   - entity_id
   - revision
+  - occurred_at
+  - actor
+  - action
+  - document
+  - has_previous
+  - changes
   properties:
-    occurred_at:
-      type: string
-      format: date-time
+    id:
+      type: integer
+      format: int64
+      description: Запись журнала; next_before и before — такой id.
     source:
       $ref: '#/FinancialHistorySource'
     entity_id:
@@ -1740,19 +1747,9 @@ FinancialHistoryCursor:
       type: integer
       format: int64
       minimum: 1
-FinancialHistoryEvent:
-  type: object
-  additionalProperties: false
-  required:
-  - cursor
-  - actor
-  - action
-  - document
-  - has_previous
-  - changes
-  properties:
-    cursor:
-      $ref: '#/FinancialHistoryCursor'
+    occurred_at:
+      type: string
+      format: date-time
     actor:
       type: string
     actor_name:
@@ -1781,7 +1778,9 @@ FinancialHistoryRequest:
       format: uuid
       x-cpp-type: uuid
     before:
-      $ref: '#/FinancialHistoryCursor'
+      type: integer
+      format: int64
+      description: id записи, раньше которой читать (next_before предыдущей страницы).
     limit:
       type: integer
       minimum: 1
@@ -1797,7 +1796,8 @@ FinancialHistoryResponse:
       items:
         $ref: '#/FinancialHistoryEvent'
     next_before:
-      $ref: '#/FinancialHistoryCursor'
+      type: integer
+      format: int64
 ReconciliationKind:
   type: string
   enum:

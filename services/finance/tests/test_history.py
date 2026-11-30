@@ -25,7 +25,7 @@ async def test_service_charge_field_values_and_actor_are_snapshots(api, charge):
     body, item = await saved_entry(api, charge)
     await api.post('/api/v1/service-charges/save', {**body, 'expected_revision':1, 'price_minor':12345, 'note':'Уточнён тариф'})
     result = await history(api, 'service-charges', item['id'])
-    assert [e['cursor']['revision'] for e in result['items']] == [2, 1]
+    assert [e['revision'] for e in result['items']] == [2, 1]
     event = result['items'][0]
     assert event['has_previous'] is True
     assert event['actor'].endswith('#author')
@@ -41,7 +41,7 @@ async def test_service_assignment_and_removal_are_visible_from_service(api, char
     document = invoice([item['id']])
     await api.post('/api/v1/invoices/save', document)
     included = (await history(api, 'service-charges', item['id']))['items']
-    assert included[0]['cursor']['source'] == 'invoice'
+    assert included[0]['source'] == 'invoice'
     assert included[0]['action'] == 'invoice_linked'
     assert included[0]['reference'] == dict(source='invoice', id=document['id'], name='ИС-1')
     assert fields(included[0])['invoice']['after'] == dict(value=document['id'], display_name='ИС-1', format='reference')
@@ -51,7 +51,7 @@ async def test_service_assignment_and_removal_are_visible_from_service(api, char
     assert 'after' not in fields(events[0])['invoice']
     assert fields(events[0])['invoice']['before']['value'] == document['id']
     own_only = await api.post('/api/v1/service-charges/history', dict(id=item['id'],limit=50), roles=['finance.read_service_charges','shipments.read','transportations.read','counterparties.read','organizations.read_employees', 'transport_locations.read', 'finance.read_calculation_settings'])
-    assert [e['cursor']['source'] for e in own_only['items']] == ['service_charge']
+    assert [e['source'] for e in own_only['items']] == ['service_charge']
 
 async def test_invoice_lines_have_own_before_after_values(api, charge, invoice_references):
     body, item = await saved_entry(api, charge)
@@ -73,7 +73,7 @@ async def test_payment_allocation_changes_and_archive_appear_in_invoice_history(
     body=payment([allocation(document['id'],5000)],kind=kind)
     await api.post('/api/v1/payments/save',body)
     first=(await history(api,'invoices',document['id']))['items'][0]
-    assert first['cursor']['source']=='payment'
+    assert first['source']=='payment'
     assert fields(first)['allocation']['after']['value']=='5000'
     await api.post('/api/v1/payments/save',{**body,'expected_revision':1,'allocations':[allocation(document['id'],8000)]})
     await api.post('/api/v1/payments/save',{**body,'expected_revision':2,'archived':True,'allocations':[allocation(document['id'],8000)]})
@@ -86,7 +86,7 @@ async def test_payment_allocation_changes_and_archive_appear_in_invoice_history(
     assert fields(payments[0])[f"allocations.{document['id']}"]['before']['value']=='8000'
     assert any(c.get('subject') == dict(source='invoice', id=document['id'], name='ИС-1') for c in payments[0]['changes'])
     own_only=await api.post('/api/v1/invoices/history',dict(id=document['id'],limit=50),roles=['finance.read_invoices','finance.read_service_charges','shipments.read','transportations.read','counterparties.read','organizations.read_employees', 'transport_locations.read', 'finance.read_calculation_settings'])
-    assert [e['cursor']['source'] for e in own_only['items']]==['invoice']
+    assert [e['source'] for e in own_only['items']]==['invoice']
 
 async def test_changes_to_other_allocations_do_not_pollute_invoice_history(api, charge, invoice_references):
     first,_,_=await billed(api,charge)
@@ -95,9 +95,9 @@ async def test_changes_to_other_allocations_do_not_pollute_invoice_history(api, 
     await api.post('/api/v1/payments/save',body)
     await api.post('/api/v1/payments/save',{**body,'expected_revision':1,'allocations':[allocation(first['id'],1000),allocation(second['id'],2000)]})
     events=(await history(api,'invoices',first['id']))['items']
-    assert [(e['cursor']['source'],e['cursor']['revision']) for e in events]==[('payment',1),('invoice',1)]
+    assert [(e['source'],e['revision']) for e in events]==[('payment',1),('invoice',1)]
 
-async def test_composite_cursor_does_not_lose_equal_time_events(api, charge, invoice_references, pgsql):
+async def test_paging_does_not_lose_equal_time_events(api, charge, invoice_references, pgsql):
     document,body,_=await billed(api,charge)
     for revision in range(1,4):
         await api.post('/api/v1/service-charges/save',{**body,'expected_revision':revision,'price_minor':10000+revision})
@@ -253,7 +253,7 @@ async def test_invoice_detach_rolls_back_if_history_write_fails(api, charge, inv
                        dict(invoice_id=document['id'], service_charge_id=item['id']), expected=500)
         assert await api.post('/api/v1/invoices/get', {'id': document['id']}) == saved
         events = (await history(api, 'invoices', document['id']))['items']
-        assert [event['cursor']['revision'] for event in events] == [1]
+        assert [event['revision'] for event in events] == [1]
     finally:
         with pgsql['db_1'].cursor() as cursor:
             cursor.execute('ALTER TABLE change_log DROP CONSTRAINT reject_next_revision')

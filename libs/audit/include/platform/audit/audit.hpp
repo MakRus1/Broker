@@ -28,7 +28,9 @@ template <typename Snapshot> struct Action {
 };
 
 // Действия, которые показываются в истории сущности. Генерируется из service.yaml:
-// по умолчанию все действия сущности, либо список audit.<сущность>.history.
+// по умолчанию все действия сущности, либо списки audit.<сущность>.history. В список можно
+// включить действия других сущностей: тогда в историю попадут их записи, связанные с этой
+// сущностью (related в Record).
 template <typename Snapshot, std::size_t N> struct History {
     std::string_view Entity;
     std::array<std::string_view, N> Actions;
@@ -36,6 +38,9 @@ template <typename Snapshot, std::size_t N> struct History {
 
 struct Entry {
     std::int64_t Id{};
+    // Сущность записи: сама сущность истории или связанная с ней.
+    std::string Entity;
+    boost::uuids::uuid EntityId;
     std::optional<std::int64_t> Revision;
     std::string Action;
     std::string Actor;
@@ -53,7 +58,7 @@ void Record(pg::Transaction& transaction, const boost::uuids::uuid& organization
     std::string_view entity, const boost::uuids::uuid& entity_id,
     std::optional<std::int64_t> revision, std::string_view action,
     const platform::auth::Identity& actor, userver::formats::json::Value request,
-    userver::formats::json::Value snapshot);
+    userver::formats::json::Value snapshot, const std::vector<boost::uuids::uuid>& related);
 
 std::vector<Entry> List(pg::Transaction& transaction, const boost::uuids::uuid& organization,
     std::string_view entity, const boost::uuids::uuid& entity_id,
@@ -62,18 +67,21 @@ std::vector<Entry> List(pg::Transaction& transaction, const boost::uuids::uuid& 
 }  // namespace detail
 
 // Записывает изменение сущности entity_id в транзакции, которая его делает. revision —
-// редакция сущности после изменения (std::nullopt, если у сущности нет редакций).
+// редакция сущности после изменения (std::nullopt, если у сущности нет редакций). related —
+// другие сущности, в историю которых попадает изменение (например, счета, которые оплатил
+// платёж).
 template <typename Snapshot, typename Request>
 void Record(pg::Transaction& transaction, const boost::uuids::uuid& organization,
     const platform::auth::Identity& actor, const Action<Snapshot>& action,
     const boost::uuids::uuid& entity_id, std::optional<std::int64_t> revision,
-    const Request& request, const Snapshot& snapshot) {
+    const Request& request, const Snapshot& snapshot,
+    const std::vector<boost::uuids::uuid>& related = {}) {
     detail::Record(transaction, organization, action.Entity, entity_id, revision, action.Name,
         actor, userver::formats::json::ValueBuilder(request).ExtractValue(),
-        userver::formats::json::ValueBuilder(snapshot).ExtractValue());
+        userver::formats::json::ValueBuilder(snapshot).ExtractValue(), related);
 }
 
-// История сущности, новые записи первыми.
+// История сущности (с записями связанных сущностей), новые записи первыми.
 template <typename Snapshot, std::size_t N>
 std::vector<Entry> List(pg::Transaction& transaction, const boost::uuids::uuid& organization,
     const History<Snapshot, N>& history, const boost::uuids::uuid& entity_id,

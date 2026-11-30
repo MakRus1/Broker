@@ -3,26 +3,6 @@
 #include <openapi/models.hpp>
 
 namespace web_bff::converters {
-inline clients::finance::models::FinancialHistoryCursor Convert(
-    const models::finance::FinancialHistoryCursor& value) {
-    return {.entity_id = value.entity_id,
-        .occurred_at = value.occurred_at,
-        .revision = value.revision,
-        .source =
-            clients::finance::models::ParseEnumScalar(models::finance::EnumValue(value.source),
-                clients::finance::models::FinancialHistorySource{})};
-}
-
-inline models::finance::FinancialHistoryCursor Convert(
-    const clients::finance::models::FinancialHistoryCursor& value) {
-    return {.entity_id = value.entity_id,
-        .occurred_at = value.occurred_at,
-        .revision = value.revision,
-        .source =
-            models::finance::ParseEnumScalar(clients::finance::models::EnumValue(value.source),
-                models::finance::FinancialHistorySource{})};
-}
-
 inline models::finance::FinancialHistoryValue Convert(
     const clients::finance::models::FinancialHistoryValue& value) {
     using namespace models::finance;
@@ -54,17 +34,23 @@ inline models::finance::FinancialHistoryReference Convert(
 
 inline models::finance::FinancialHistoryEvent Convert(
     const clients::finance::models::FinancialHistoryEvent& value) {
-    models::finance::FinancialHistoryEvent result{
-        .action =
-            models::finance::ParseEnumScalar(clients::finance::models::EnumValue(value.action),
-                models::finance::FinancialHistoryAction{}),
-        .actor = value.actor,
-        .actor_name = value.actor_name,
-        .cursor = Convert(value.cursor),
-        .document =
-            models::finance::ParseEnumScalar(clients::finance::models::EnumValue(value.document),
-                models::finance::FinancialHistoryDocument{}),
-        .has_previous = value.has_previous};
+    models::finance::FinancialHistoryEvent result;
+    result.id = value.id;
+    result.source =
+        models::finance::ParseEnumScalar(clients::finance::models::EnumValue(value.source),
+            models::finance::FinancialHistorySource{});
+    result.entity_id = value.entity_id;
+    result.revision = value.revision;
+    result.occurred_at = value.occurred_at;
+    result.action =
+        models::finance::ParseEnumScalar(clients::finance::models::EnumValue(value.action),
+            models::finance::FinancialHistoryAction{});
+    result.actor = value.actor;
+    result.actor_name = value.actor_name;
+    result.document =
+        models::finance::ParseEnumScalar(clients::finance::models::EnumValue(value.document),
+            models::finance::FinancialHistoryDocument{});
+    result.has_previous = value.has_previous;
     if (value.reference.has_value())
         result.reference = Convert(value.reference.value());
     for (const auto& change : value.changes) {

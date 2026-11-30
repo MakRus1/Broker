@@ -82,11 +82,13 @@ models::ServiceCharge ServiceChargesComponent::SaveServiceCharge(
         if (assigned.has_value())
             throw ApiError<409>{"service_charge_invoiced", "Услуга уже включена в счёт"};
         auto invoice = storage::invoices::Lock(transaction, organization, *body.target_invoice_id);
+        const auto included = invoice.IncludedCharges();
         invoice.Include(value, *body.target_invoice_revision);
         invoice.RequireUnpaid();
         const auto details = storage::invoices::Save(transaction, organization, invoice);
         platform::audit::Record(transaction, organization, identity, audit::kIncludeServiceCharge,
-            details.invoice.id, details.invoice.revision, request, details);
+            details.invoice.id, details.invoice.revision, request, details,
+            domain::ChangedCharges(included, invoice.IncludedCharges()));
         storage::invoices::AddCharge(transaction, organization, invoice.Row.Id, value);
     } else if (body.target_invoice_revision.has_value())
         throw ApiError<400>{"invalid_invoice_target", "Укажите счёт для новой услуги"};

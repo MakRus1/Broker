@@ -45,4 +45,24 @@ void RequireAllocatable(const models::pg::PaymentRaw& payment,
         throw ApiError<409>{
             "invoice_overpaid", "Распределение превышает остаток счёта. Обновите данные"};
 }
+
+Allocations EffectiveAllocations(const models::PaymentDetails& payment) {
+    Allocations result;
+    if (!payment.payment.archived)
+        for (const auto& allocation : payment.allocations)
+            result.emplace(allocation.invoice_id, allocation.amount_minor);
+    return result;
+}
+
+std::vector<boost::uuids::uuid> ChangedInvoices(
+    const Allocations& before, const Allocations& after) {
+    std::vector<boost::uuids::uuid> result;
+    for (const auto& [id, amount] : before)
+        if (const auto found = after.find(id); found == after.end() || found->second != amount)
+            result.push_back(id);
+    for (const auto& [id, amount] : after)
+        if (!before.contains(id))
+            result.push_back(id);
+    return result;
+}
 }  // namespace finance::domain

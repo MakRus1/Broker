@@ -55,9 +55,18 @@ audit:
   service_charge:
     model: ServiceCharge
     actions: [create_service_charge, update_service_charge, import_service_charge]
+    history:
+      service_charge: [create_service_charge, update_service_charge, import_service_charge]
+      service_charge_with_invoices: [create_service_charge, update_service_charge, import_service_charge,
+        create_invoice, update_invoice, include_service_charge, detach_service_charge]
   invoice:
     model: InvoiceDetails
     actions: [create_invoice, update_invoice, include_service_charge, detach_service_charge, replace_service_charge]
+    history:
+      invoice: [create_invoice, update_invoice, include_service_charge, detach_service_charge,
+        replace_service_charge]
+      invoice_with_payments: [create_invoice, update_invoice, include_service_charge,
+        detach_service_charge, replace_service_charge, create_payment, update_payment]
   payment:
     model: PaymentDetails
     actions: [create_payment, update_payment]

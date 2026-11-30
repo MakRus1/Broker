@@ -205,12 +205,33 @@ class ServicesTest(unittest.TestCase):
         migrations = list((directory / 'postgresql/schemas/db_1').glob('V*__create_change_log.sql'))
         self.assertEqual(len(migrations), 1)
         self.assertEqual(migrations[0].read_bytes(), (self.root / 'libs/audit/postgresql/schema.sql').read_bytes())
+        upgrades = sorted(p.name for p in (directory / 'postgresql/schemas/db_1').glob('V*__change_log_*.sql'))
+        self.assertEqual([name.split('__', 1)[1] for name in upgrades], ['change_log_related_ids.sql'])
+        self.assertGreater(upgrades[0], migrations[0].name)
         self.assertIn('broker_audit', (directory / 'CMakeLists.txt').read_text())
         import audit
         header = audit.outputs(directory, yaml.SafeLoader)['include/audit/actions.hpp']
         self.assertIn('platform::audit::Action<models::Order> kRouteSet{"order", "route_set"};', header)
         self.assertIn('platform::audit::History<models::Order, 2> kOrderHistory{"order", {"created", "route_set"}};', header)
         run(directory, check=True)
+
+    def test_audit_named_histories_include_other_entities(self):
+        directory = create_service.create('linked', postgres=True)
+        (directory / 'service.yaml').write_text(
+            'version: 1\nlibraries: [common, audit]\npostgresql: {enabled: true}\n'
+            'audit:\n  invoice:\n    model: Invoice\n    actions: [save_invoice]\n'
+            '    history:\n      invoice: [save_invoice]\n      invoice_with_payments: [save_invoice, save_payment]\n'
+            '  payment:\n    model: Payment\n    actions: [save_payment]\n')
+        run(directory)
+        import audit
+        header = audit.outputs(directory, yaml.SafeLoader)['include/audit/actions.hpp']
+        self.assertIn('History<models::Invoice, 1> kInvoiceHistory{"invoice", {"save_invoice"}};', header)
+        self.assertIn('History<models::Invoice, 2> kInvoiceWithPaymentsHistory{"invoice", {"save_invoice", "save_payment"}};', header)
+        (directory / 'service.yaml').write_text(
+            'version: 1\nlibraries: [common, audit]\npostgresql: {enabled: true}\n'
+            'audit:\n  invoice:\n    model: Invoice\n    actions: [save_invoice]\n    history: [save_payment]\n')
+        with self.assertRaisesRegex(ValueError, 'history'):
+            run(directory)
 
     def test_audit_section_requires_library(self):
         directory = create_service.create('unaudited', postgres=True)

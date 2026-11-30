@@ -71,6 +71,7 @@ models::InvoiceDetails RemoveCharge(pg::Transaction& transaction,
     const boost::uuids::uuid& organization, finance::domain::Invoice& invoice,
     const boost::uuids::uuid& service_charge_id, const platform::auth::Identity& identity,
     const auto& request) {
+    const auto included = invoice.IncludedCharges();
     invoice.Remove(service_charge_id);
     finance::storage::invoices::RemoveCharge(
         transaction, organization, invoice.Row.Id, service_charge_id);
@@ -78,7 +79,7 @@ models::InvoiceDetails RemoveCharge(pg::Transaction& transaction,
     auto result = finance::storage::invoices::Save(transaction, organization, invoice);
     platform::audit::Record(transaction, organization, identity,
         finance::audit::kDetachServiceCharge, result.invoice.id, result.invoice.revision, request,
-        result);
+        result, finance::domain::ChangedCharges(included, invoice.IncludedCharges()));
     return result;
 }
 
@@ -156,17 +157,21 @@ models::InvoiceDetails InvoicesComponent::SaveInvoice(const boost::uuids::uuid& 
     invoice.StoredRevision = request.expected_revision;
     invoice.SetCharges(std::move(charges));
 
+    std::set<boost::uuids::uuid> included;
     if (request.expected_revision == 0)
         invoice.PaidMinor = storage::invoices::Paid(transaction, organization, invoice.Row.Id);
     else if (const auto locked =
                  storage::invoices::Lock(transaction, organization, std::vector{invoice.Row.Id});
-             !locked.empty())
+             !locked.empty()) {
         invoice.PaidMinor = locked.front().PaidMinor;
+        included = locked.front().IncludedCharges();
+    }
     invoice.RequireUnpaid();
     auto result = storage::invoices::Save(transaction, organization, invoice);
     platform::audit::Record(transaction, organization, identity,
         request.expected_revision == 0 ? audit::kCreateInvoice : audit::kUpdateInvoice,
-        result.invoice.id, result.invoice.revision, request, result);
+        result.invoice.id, result.invoice.revision, request, result,
+        domain::ChangedCharges(included, invoice.IncludedCharges()));
     storage::invoices::ReplaceCharges(transaction, organization, invoice);
     transaction.Commit();
     return result;
@@ -219,6 +224,7 @@ models::InvoiceDetails InvoicesComponent::IncludeServiceCharge(
         invoice_ids.push_back(*previous_id);
     auto invoices = storage::invoices::Lock(transaction, organization, invoice_ids);
     auto& target = FindLocked(invoices, request.invoice_id);
+    const auto included = target.IncludedCharges();
     target.Include(charge, request.expected_revision);
     if (previous_id.has_value()) {
         if (*previous_id == request.invoice_id)
@@ -229,7 +235,8 @@ models::InvoiceDetails InvoicesComponent::IncludeServiceCharge(
     target.RequireUnpaid();
     auto result = storage::invoices::Save(transaction, organization, target);
     platform::audit::Record(transaction, organization, identity, audit::kIncludeServiceCharge,
-        result.invoice.id, result.invoice.revision, request, result);
+        result.invoice.id, result.invoice.revision, request, result,
+        domain::ChangedCharges(included, target.IncludedCharges()));
     storage::invoices::AddCharge(transaction, organization, target.Row.Id, charge);
     transaction.Commit();
     return result;

@@ -28,10 +28,23 @@ def section(spec):
             if action in names:
                 raise ValueError(f'service.yaml: действие {action} объявлено дважды')
             names.add(action)
-        history = item.get('history', actions)
-        if not isinstance(history, list) or not history or len(set(history)) != len(history) or set(history) - set(actions):
-            raise ValueError(f'service.yaml: audit.{entity}.history — непустой список из actions')
+    histories = set()
+    for entity, item in value.items():
+        for name, history in histories_of(entity, item).items():
+            if not re.fullmatch(r'[a-z][a-z0-9_]*', str(name)) or name in histories:
+                raise ValueError(f'service.yaml: неверное или повторное имя истории {name}')
+            histories.add(name)
+            if not isinstance(history, list) or not history or len(set(history)) != len(history) or set(history) - names:
+                raise ValueError(f'service.yaml: audit.{entity}.history — непустой список действий сервиса')
     return value
+
+
+def histories_of(entity, item):
+    """Истории сущности: имя → действия. history — список (история с именем сущности) или
+    таблица имя: список; по умолчанию все действия сущности. Действия других сущностей в
+    списке добавляют их записи, связанные с этой сущностью."""
+    history = item.get('history', item['actions'])
+    return history if isinstance(history, dict) else {entity: history}
 
 
 def outputs(service, loader):
@@ -54,11 +67,11 @@ def outputs(service, loader):
 
     for entity, item in entities.items():
         model = f'models::{item["model"]}'
-        history = item.get('history', item['actions'])
-        lines.append(
-            f'inline constexpr platform::audit::History<{model}, {len(history)}> k{camel(entity)}History'
-            f'{{{json.dumps(entity)}, {{' + ', '.join(json.dumps(action) for action in history) + '}};'
-        )
+        for name, history in histories_of(entity, item).items():
+            lines.append(
+                f'inline constexpr platform::audit::History<{model}, {len(history)}> k{camel(name)}History'
+                f'{{{json.dumps(entity)}, {{' + ', '.join(json.dumps(action) for action in history) + '}};'
+            )
         for action in item['actions']:
             lines.append(
                 f'inline constexpr platform::audit::Action<{model}> k{camel(action)}'

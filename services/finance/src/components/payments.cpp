@@ -32,6 +32,11 @@ models::PaymentDetails PaymentsComponent::SavePayment(const boost::uuids::uuid& 
     const auto& body = request;
     const auto allocations = domain::ReadAllocations(value.AmountMinor, body.allocations);
     auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
+    // Оплата счетов до изменения: счета, где она поменяется, увидят платёж в своей истории.
+    const auto paid_before = body.expected_revision == 0
+        ? domain::Allocations{}
+        : domain::EffectiveAllocations(
+              storage::payments::Find(transaction, organization, value.Id));
     // Платёж блокируется первым, затем все затронутые счета — в едином порядке.
     if (body.expected_revision == 0)
         storage::payments::Create(transaction, organization, value);
@@ -61,7 +66,8 @@ models::PaymentDetails PaymentsComponent::SavePayment(const boost::uuids::uuid& 
     auto result = storage::payments::Find(transaction, organization, body.id);
     platform::audit::Record(transaction, organization, identity,
         body.expected_revision == 0 ? audit::kCreatePayment : audit::kUpdatePayment,
-        result.payment.id, result.payment.revision, request, result);
+        result.payment.id, result.payment.revision, request, result,
+        domain::ChangedInvoices(paid_before, domain::EffectiveAllocations(result)));
     transaction.Commit();
     return result;
 }

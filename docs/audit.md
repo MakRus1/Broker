@@ -60,8 +60,38 @@ const auto entries = platform::audit::List(
 истории, для показа «было → стало») в JSON; ответ ручки собирает
 конвертер сервиса.
 
-Finance пишет в журнал так же, но историю читает своими запросами
-(`postgresql/queries/list_*_history.sql`): в историю счёта попадают
-изменения распределений платежей, а в историю услуги — её включение в счета.
-Для поиска таких связей есть частичный GIN-индекс по `snapshot` счетов и
-платежей.
+## Связанные сущности
+
+Изменение одной сущности может касаться истории другой: платёж меняет оплату
+счетов, включение услуги в счёт видно в истории услуги. Такие сущности
+передаются последним аргументом `Record` и пишутся в `related_ids`:
+
+```cpp
+platform::audit::Record(transaction, organization, identity, audit::kUpdatePayment,
+    result.payment.id, result.payment.revision, request, result,
+    domain::ChangedInvoices(paid_before, domain::EffectiveAllocations(result)));
+```
+
+Чтобы запись попала в историю связанной сущности, её действие перечисляется
+в истории этой сущности. `history` может быть списком или таблицей именованных
+историй, если их несколько (например, с правами на связанные документы и без):
+
+```yaml
+audit:
+  invoice:
+    model: InvoiceDetails
+    actions: [create_invoice, update_invoice]
+    history:
+      invoice: [create_invoice, update_invoice]
+      invoice_with_payments: [create_invoice, update_invoice, create_payment, update_payment]
+```
+
+`List` возвращает записи самой сущности и связанные с ней; `Entry::Entity` и
+`Entry::EntityId` говорят, чья это запись, а `Before` — предыдущий снимок той же
+сущности.
+
+## Изменения схемы
+
+`schema.sql` — исходная таблица. Её изменения лежат в
+`libs/audit/postgresql/upgrades/NNNN_<имя>.sql`; генератор добавляет каждое
+сервису один раз миграцией `Vxxxx__change_log_<имя>.sql`.

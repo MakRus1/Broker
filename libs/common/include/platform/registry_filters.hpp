@@ -130,6 +130,9 @@ struct RegistryField {
             return Folded(LabelSql(), "\"C\"");
         if (!Codes.empty())
             return CodeOrderSql();
+        // Пустое число идёт первым по возрастанию: курсор не может хранить NULL.
+        if (Kind == FieldKind::Number)
+            return "COALESCE(" + std::string{Column} + ", -9223372036854775807)";
         if (Kind == FieldKind::Flag)
             return "(CASE WHEN " + std::string{Column} + " THEN '1' ELSE '0' END) COLLATE \"C\"";
         return MatchSql();

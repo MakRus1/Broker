@@ -101,8 +101,11 @@ async def test_registry_filters_pagination_archive_restore(api):
     assert page['items'][0]['direction']=='income' and page['next_cursor']
     page=await api.post(BASE+'list',{'sort':'direction','limit':1,'cursor':page['next_cursor']})
     assert page['items'][0]['direction']=='both'
-    page=await api.post(BASE+'list',{'sort':'vat_rate_basis_points','limit':1})
-    assert len(page['items'])==1
+    # Пустая ставка сортируется первой, курсор проходит по всем меткам.
+    page=await api.post(BASE+'list',{'sort':'vat_rate_basis_points','limit':2})
+    assert len(page['items'])==2 and page['next_cursor']
+    page=await api.post(BASE+'list',{'sort':'vat_rate_basis_points','limit':2,'cursor':page['next_cursor']})
+    assert len(page['items'])==1 and not page.get('next_cursor')
     value=saved[0];body={key:item for key,item in value.items() if key!='revision'}
     body.update(expected_revision=1,archived=True)
     await api.post(BASE+'save',body)

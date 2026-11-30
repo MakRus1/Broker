@@ -13,17 +13,5 @@ namespace shipments {
 namespace helpers {
 namespace pg = userver::storages::postgres;
 
-template <typename Request, typename Result, typename Id>
-void WriteAudit(pg::Transaction& transaction, const boost::uuids::uuid& organization,
-    const platform::auth::Identity& identity, const std::string& action, const Id& id,
-    const Request& request, const Result& result) {
-    // Снимок аудита сохраняется атомарно с изменением данных.
-    userver::formats::json::ValueBuilder document;
-    document["request"] = request;
-    document["result"] = result;
-    transaction.Execute(
-        sql::kWriteAudit, organization, identity.ActorId(), action, id, document.ExtractValue());
-}
-
 }  // namespace helpers
 }  // namespace shipments

@@ -1,6 +1,7 @@
 version: 1
 libraries:
 - common
+- audit
 - outbox
 - notifications
 - configs
@@ -66,3 +67,16 @@ configs:
 - SHIPMENT_SETTINGS
 - CONTAINER_CATALOG
 - CARGO_SUGGESTIONS_RETENTION
+audit:
+  shipment:
+    model: Shipment
+    actions: [create_shipment, update_shipment]
+  shipment_item:
+    model: ShipmentItem
+    actions: [add_item, update_item]
+  creation_operation:
+    model: CreationOperation
+    actions: [create_operation]
+  shipment_rules:
+    model: ShipmentBusinessRules
+    actions: [update_shipment_rules]

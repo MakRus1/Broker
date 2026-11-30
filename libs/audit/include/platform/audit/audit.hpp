@@ -60,18 +60,26 @@ std::vector<Entry> List(pg::Transaction& transaction, const boost::uuids::uuid& 
     std::int64_t limit);
 }  // namespace detail
 
-// Записывает изменение в транзакции, которая его делает. Идентификатор и редакция берутся
-// из snapshot.id и snapshot.revision; у моделей без revision редакция не пишется.
+// Записывает изменение сущности entity_id в транзакции, которая его делает. Редакция берётся
+// из snapshot.revision; у моделей без revision она не пишется.
+template <typename Snapshot, typename Request>
+void Record(pg::Transaction& transaction, const boost::uuids::uuid& organization,
+    const platform::auth::Identity& actor, const Action<Snapshot>& action,
+    const boost::uuids::uuid& entity_id, const Request& request, const Snapshot& snapshot) {
+    std::optional<std::int64_t> revision;
+    if constexpr (requires { snapshot.revision; })
+        revision = snapshot.revision;
+    detail::Record(transaction, organization, action.Entity, entity_id, revision, action.Name,
+        actor, userver::formats::json::ValueBuilder(request).ExtractValue(),
+        userver::formats::json::ValueBuilder(snapshot).ExtractValue());
+}
+
+// То же для моделей с полем id: идентификатор сущности берётся из snapshot.id.
 template <typename Snapshot, typename Request>
 void Record(pg::Transaction& transaction, const boost::uuids::uuid& organization,
     const platform::auth::Identity& actor, const Action<Snapshot>& action, const Request& request,
     const Snapshot& snapshot) {
-    std::optional<std::int64_t> revision;
-    if constexpr (requires { snapshot.revision; })
-        revision = snapshot.revision;
-    detail::Record(transaction, organization, action.Entity, snapshot.id, revision, action.Name,
-        actor, userver::formats::json::ValueBuilder(request).ExtractValue(),
-        userver::formats::json::ValueBuilder(snapshot).ExtractValue());
+    Record(transaction, organization, actor, action, snapshot.id, request, snapshot);
 }
 
 // История сущности, новые записи первыми.

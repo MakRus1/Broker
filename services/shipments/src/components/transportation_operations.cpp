@@ -1,3 +1,4 @@
+#include <audit/actions.hpp>
 #include <boost/uuid/random_generator.hpp>
 #include <clients/transportations/client.hpp>
 #include <components/transportation_operations.hpp>
@@ -79,8 +80,8 @@ models::CreationOperation TransportationOperationsComponent::RequestTransportati
         transaction, helpers::kCreateTransportations, payload.operation_id, document);
     helpers::SaveReplay(transaction, organization, "create_operation", request, result);
 
-    helpers::WriteAudit(
-        transaction, organization, identity, "create_operation", result.id, request, result);
+    platform::audit::Record(
+        transaction, organization, identity, audit::kCreateOperation, request, result);
     transaction.Commit();
     return result;
 }

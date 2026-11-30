@@ -45,7 +45,9 @@ platform::audit::Record(transaction, organization, identity, audit::kSetRoute, r
 пишется всегда, даже если почти повторяет снимок: так запись журнала у всех
 сервисов одинаковая.
 Идентификатор сущности берётся из `result.id`, редакция — из `result.revision`,
-если такое поле есть.
+если такое поле есть. У моделей без `id` (например, настройки организации)
+идентификатор передаётся явно:
+`Record(transaction, organization, identity, audit::kUpdateShipmentRules, organization, request, rules)`.
 
 История читается одним общим запросом, новые записи первыми:
 

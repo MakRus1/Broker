@@ -138,11 +138,13 @@ async def test_unknown_catalog_values(api, field, value):
     await api.post('/api/v1/shipments/create', creation(**{field: value}), expected=400)
 
 
-async def test_catalog_is_source_for_validation(api, pgsql):
+async def test_catalog_is_source_for_validation(api, pgsql, service_client):
     with pgsql['db_1'].cursor() as cursor:
         cursor.execute(
             "INSERT INTO shipment_dictionary_values VALUES ('loading','TEST','Тестовая загрузка',99,TRUE)"
         )
+    # Справочники читаются из кеша; таблица меняется миграциями, поэтому кеш обновляем явно.
+    await service_client.invalidate_caches()
     dictionaries = await api.post('/api/v1/shipments/dictionaries', {})
     assert {'code': 'TEST', 'name': 'Тестовая загрузка'} in dictionaries['loading']
     shipment = (await api.post('/api/v1/shipments/create', creation(loading='TEST'), expected=201))[

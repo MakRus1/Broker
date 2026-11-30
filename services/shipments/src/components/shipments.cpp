@@ -54,10 +54,9 @@ void RememberCargo(pg::Transaction& transaction, const boost::uuids::uuid& organ
 
 models::Shipment InsertShipment(pg::Transaction& transaction,
     const boost::uuids::uuid& organization, const models::CreateShipmentRequest& body,
-    const configs::ShipmentSettings& settings, const std::vector<std::string>& container_types) {
+    const configs::ShipmentSettings& settings, const std::vector<std::string>& container_types,
+    const shipments::ShipmentDictionaryValues& dictionaries) {
     auto card = shipments::helpers::CreateShipmentCard(body, settings);
-    const auto dictionaries = transaction.Execute(sql::kListShipmentDictionaries)
-                                  .AsContainer<std::vector<models::pg::ShipmentDictionaryValue>>();
     shipments::helpers::ValidateCard(card, settings, dictionaries);
 
     card.Number = body.number.has_value()
@@ -115,6 +114,7 @@ ShipmentsComponent::ShipmentsComponent(const userver::components::ComponentConfi
       cluster_(
           context.FindComponent<userver::components::Postgres>("postgres-shipments").GetCluster()),
       settings_(context.FindComponent<SettingsComponent>()),
+      dictionaries_(context.FindComponent<DictionariesCache>()),
       counterparties_(context.FindComponent<clients::counterparties::Component>().GetClient()),
       organizations_(context.FindComponent<clients::organizations::Component>().GetClient()) {}
 
@@ -178,8 +178,9 @@ models::Shipment ShipmentsComponent::CreateShipmentFromSource(
         return shipment;
     }
 
+    const auto dictionaries = dictionaries_.Get();
     const auto result = InsertShipment(transaction, organization, body, settings,
-        settings_.GetContainerTypes(/* include_inactive = */ true));
+        settings_.GetContainerTypes(/* include_inactive = */ true), *dictionaries);
     transaction.Execute(sql::kLinkSourceShipment, organization, source.Producer, source.Type,
         source.Id, source.ManualIdempotencyKey, result.id, document);
 
@@ -240,9 +241,7 @@ models::Shipment ShipmentsComponent::UpdateShipment(const boost::uuids::uuid& or
         const auto previous = current.AsSingleRow<models::pg::ShipmentRaw>();
         helpers::CheckRevision(previous.Revision, request.expected_revision);
         const auto card = helpers::UpdateShipmentCard(request, previous);
-        const auto dictionaries =
-            transaction.Execute(sql::kListShipmentDictionaries)
-                .AsContainer<std::vector<models::pg::ShipmentDictionaryValue>>();
+        const auto dictionaries = dictionaries_.Get();
 
         if (route_usage_version.has_value()) {
             const auto current_usage =
@@ -253,8 +252,8 @@ models::Shipment ShipmentsComponent::UpdateShipment(const boost::uuids::uuid& or
                     "Данные участков изменились. Обновите поставку и повторите сохранение"};
         }
 
-        helpers::ValidateCard(
-            card, settings_.Resolve(organization, card.CustomerId, rules), dictionaries, &previous);
+        helpers::ValidateCard(card, settings_.Resolve(organization, card.CustomerId, rules),
+            *dictionaries, &previous);
 
         const auto result =
             converters::Convert(transaction

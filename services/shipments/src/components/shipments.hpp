@@ -1,6 +1,7 @@
 #pragma once
 #include <clients/counterparties/client.hpp>
 #include <clients/organizations/client.hpp>
+#include <components/dictionaries_cache.hpp>
 #include <components/settings.hpp>
 #include <models/errors.hpp>
 #include <models/shipment_route_snapshot.hpp>
@@ -46,6 +47,7 @@ class ShipmentsComponent final : public userver::components::ComponentBase {
   private:
     userver::storages::postgres::ClusterPtr cluster_;
     SettingsComponent& settings_;
+    DictionariesCache& dictionaries_;
     clients::counterparties::Client counterparties_;
     clients::organizations::Client organizations_;
 };

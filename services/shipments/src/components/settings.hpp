@@ -1,4 +1,5 @@
 #pragma once
+#include <components/dictionaries_cache.hpp>
 #include <configs/keys.hpp>
 #include <models/pg/organization_shipment_rules.hpp>
 #include <openapi/models.hpp>
@@ -32,6 +33,7 @@ class SettingsComponent final : public userver::components::ComponentBase {
   private:
     userver::storages::postgres::ClusterPtr cluster_;
     platform::configs::Source configs_;
+    DictionariesCache& dictionaries_;
     models::ShipmentBusinessSettings BuildBusinessSettings(const configs::ShipmentSettings& limits,
         models::ShipmentBusinessRules rules, std::int64_t revision) const;
 };

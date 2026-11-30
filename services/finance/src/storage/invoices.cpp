@@ -1,7 +1,6 @@
 #include <converters/invoice.hpp>
 #include <finance/sql_queries.hpp>
 #include <models/errors.hpp>
-#include <storage/history.hpp>
 #include <storage/invoices.hpp>
 
 namespace finance::storage::invoices {
@@ -82,7 +81,7 @@ std::optional<boost::uuids::uuid> AssignedInvoice(pg::Transaction& transaction,
 }
 
 models::InvoiceDetails Save(pg::Transaction& transaction, const boost::uuids::uuid& organization,
-    domain::Invoice& invoice, const platform::auth::Identity& identity) {
+    domain::Invoice& invoice) {
     const auto saved = invoice.StoredRevision == 0
         ? transaction.Execute(sql::kCreateInvoice, organization, invoice.Row)
         : transaction.Execute(
@@ -91,9 +90,7 @@ models::InvoiceDetails Save(pg::Transaction& transaction, const boost::uuids::uu
         throw ApiError<409>{"revision_conflict", "Счёт изменён. Обновите карточку"};
     invoice.Row = saved.AsSingleRow<models::pg::InvoiceRaw>();
     invoice.StoredRevision = invoice.Row.Revision;
-    auto details = ToDetails(invoice);
-    history::Write(transaction, organization, identity, details);
-    return details;
+    return ToDetails(invoice);
 }
 
 void ReplaceCharges(pg::Transaction& transaction, const boost::uuids::uuid& organization,

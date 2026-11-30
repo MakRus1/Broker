@@ -1,8 +1,8 @@
 #include <array>
+#include <audit/actions.hpp>
 #include <components/financial_history.hpp>
 #include <map>
 #include <models/errors.hpp>
-#include <models/financial_history_row.hpp>
 #include <models/invoice_name_row.hpp>
 #include <openapi/models.hpp>
 #include <platform/db.hpp>
@@ -86,7 +86,6 @@ struct DocumentSnapshot {
 
 struct Snapshot {
     DocumentSnapshot Document;
-    std::optional<std::string> ActorName;
     std::optional<models::PaymentKind> PaymentKind;
     std::map<boost::uuids::uuid, DocumentSnapshot> Charges;
     std::map<boost::uuids::uuid, std::int64_t> Allocations;
@@ -139,7 +138,6 @@ DocumentSnapshot ReadDocumentSnapshot(
 
 Snapshot ReadSnapshot(const Json& snapshot, Source source) {
     Snapshot result;
-    result.ActorName = snapshot["actor_name"].As<std::optional<std::string>>(std::nullopt);
     switch (source) {
     case Source::ServiceCharge:
         result.Document = ReadDocumentSnapshot(snapshot, kChargeFields, "label_name");
@@ -233,49 +231,59 @@ std::optional<Value> PaymentAllocationValue(std::int64_t amount, const Snapshot&
 }
 
 struct HistoryRecord {
-    models::FinancialHistoryCursor Cursor;
+    std::int64_t Id{};
+    Source EventSource{};
+    boost::uuids::uuid EntityId;
+    std::int64_t Revision{};
+    std::chrono::system_clock::time_point OccurredAt;
     std::string Actor;
-    Snapshot Current;
-    std::optional<Snapshot> Previous;
+    std::optional<std::string> ActorName;
+    Snapshot After;
+    std::optional<Snapshot> Before;
 };
 
 models::FinancialHistoryEvent BuildEvent(const HistoryRecord& record, Source requested,
     const boost::uuids::uuid& requested_id,
     const std::map<boost::uuids::uuid, std::string>& invoice_names) {
-    const auto& after = record.Current;
+    const auto& after = record.After;
     const Snapshot empty;
-    const auto& before = record.Previous.has_value() ? record.Previous.value() : empty;
-    const auto source = record.Cursor.source;
+    const auto& before = record.Before.has_value() ? record.Before.value() : empty;
+    const auto source = record.EventSource;
     const auto document_type = source == Source::ServiceCharge
         ? models::FinancialHistoryDocument::ServiceCharge
         : source == Source::Invoice ? models::FinancialHistoryDocument::Invoice
         : after.PaymentKind.value() == models::PaymentKind::Receipt
         ? models::FinancialHistoryDocument::Receipt
         : models::FinancialHistoryDocument::Disbursement;
-    const auto action = record.Cursor.revision == 1            ? Action::Created
-        : !record.Previous.has_value()                         ? Action::Updated
+    const auto action = record.Revision == 1                   ? Action::Created
+        : !record.Before.has_value()                           ? Action::Updated
         : after.Document.Archived && !before.Document.Archived ? Action::Archived
         : !after.Document.Archived && before.Document.Archived ? Action::Restored
                                                                : Action::Updated;
-    models::FinancialHistoryEvent event{.action = action,
-        .actor = record.Actor,
-        .cursor = record.Cursor,
-        .document = document_type,
-        .has_previous = record.Previous.has_value()};
-    event.actor_name = after.ActorName;
+    models::FinancialHistoryEvent event;
+    event.id = record.Id;
+    event.source = record.EventSource;
+    event.entity_id = record.EntityId;
+    event.revision = record.Revision;
+    event.occurred_at = record.OccurredAt;
+    event.actor = record.Actor;
+    event.actor_name = record.ActorName;
+    event.action = action;
+    event.document = document_type;
+    event.has_previous = record.Before.has_value();
     if (source == Source::Invoice && requested == Source::ServiceCharge) {
         const bool was = before.Charges.contains(requested_id) && !before.Document.Archived;
         const bool included = after.Charges.contains(requested_id) && !after.Document.Archived;
         event.action = included ? Action::InvoiceLinked : Action::InvoiceUnlinked;
         event.reference = Reference{
-            .id = record.Cursor.entity_id, .name = after.Document.Name, .source = Source::Invoice};
+            .id = record.EntityId, .name = after.Document.Name, .source = Source::Invoice};
         event.changes.push_back({.after = included
                 ? std::optional{Value{.value = ReferenceValue{.display_name = after.Document.Name,
-                                          .value = record.Cursor.entity_id}}}
+                                          .value = record.EntityId}}}
                 : std::nullopt,
             .before = was
                 ? std::optional{Value{.value = ReferenceValue{.display_name = before.Document.Name,
-                                          .value = record.Cursor.entity_id}}}
+                                          .value = record.EntityId}}}
                 : std::nullopt,
             .field = FieldKey::Invoice});
         return event;
@@ -293,7 +301,7 @@ models::FinancialHistoryEvent BuildEvent(const HistoryRecord& record, Source req
             : old == 0              ? Action::PaymentAllocated
                                     : Action::PaymentReallocated;
         event.reference = Reference{
-            .id = record.Cursor.entity_id, .name = after.Document.Name, .source = Source::Payment};
+            .id = record.EntityId, .name = after.Document.Name, .source = Source::Payment};
         event.changes.push_back({.after = PaymentAllocationValue(current, after),
             .before = PaymentAllocationValue(old, before),
             .field = FieldKey::Allocation});
@@ -348,28 +356,39 @@ models::FinancialHistoryResponse FinancialHistoryComponent::GetHistory(
         cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
     if (!storage::history::Exists(transaction, source, organization, body.id))
         throw ApiError<404>{"not_found", "Документ не найден в организации"};
-    const auto stored_rows = storage::history::List(
-        transaction, source, organization, body, access.IncludeRelatedEvents);
+    // Связанные документы попадают в историю, только если их можно читать.
+    const auto read = [&](const auto& history) {
+        return platform::audit::List(
+            transaction, organization, history, body.id, body.before, body.limit + 1);
+    };
+    const auto entries = source == Source::Payment ? read(audit::kPaymentHistory)
+        : source == Source::Invoice
+        ? (access.IncludeRelatedEvents ? read(audit::kInvoiceWithPaymentsHistory)
+                                       : read(audit::kInvoiceHistory))
+        : (access.IncludeRelatedEvents ? read(audit::kServiceChargeWithInvoicesHistory)
+                                       : read(audit::kServiceChargeHistory));
     std::vector<HistoryRecord> history;
-    history.reserve(stored_rows.size());
+    history.reserve(entries.size());
     std::set<boost::uuids::uuid> invoice_ids;
     const bool load_invoice_names = source == Source::Payment && access.IncludeInvoiceNames;
-    for (const auto& row : stored_rows) {
-        const auto event_source = models::ParseEnumScalar(row.Source, Source{});
-        HistoryRecord record{.Cursor = {.entity_id = row.EntityId,
-                                 .occurred_at = row.OccurredAt.GetUnderlying(),
-                                 .revision = row.Revision,
-                                 .source = event_source},
+    for (const auto& row : entries) {
+        const auto event_source = models::ParseEnumScalar(row.Entity, Source{});
+        HistoryRecord record{.Id = row.Id,
+            .EventSource = event_source,
+            .EntityId = row.EntityId,
+            .Revision = row.Revision.value_or(0),
+            .OccurredAt = row.OccurredAt.GetUnderlying(),
             .Actor = row.Actor,
-            .Current = ReadSnapshot(row.Snapshot, event_source),
-            .Previous = std::nullopt};
-        if (row.Previous.has_value() && !row.Previous.value().IsNull())
-            record.Previous = ReadSnapshot(row.Previous.value(), event_source);
+            .ActorName = row.ActorName.empty() ? std::nullopt : std::optional{row.ActorName},
+            .After = ReadSnapshot(row.After, event_source),
+            .Before = std::nullopt};
+        if (row.Before.has_value() && !row.Before.value().IsNull())
+            record.Before = ReadSnapshot(row.Before.value(), event_source);
         if (load_invoice_names) {
-            for (const auto& [id, amount] : record.Current.Allocations)
+            for (const auto& [id, amount] : record.After.Allocations)
                 invoice_ids.insert(id);
-            if (record.Previous.has_value())
-                for (const auto& [id, amount] : record.Previous.value().Allocations)
+            if (record.Before.has_value())
+                for (const auto& [id, amount] : record.Before.value().Allocations)
                     invoice_ids.insert(id);
         }
         history.push_back(std::move(record));
@@ -384,7 +403,7 @@ models::FinancialHistoryResponse FinancialHistoryComponent::GetHistory(
         result.items.push_back(BuildEvent(record, source, body.id, invoice_names));
     }
     if (history.size() > static_cast<std::size_t>(body.limit))
-        result.next_before = result.items.back().cursor;
+        result.next_before = result.items.back().id;
     return result;
 }
 }  // namespace finance

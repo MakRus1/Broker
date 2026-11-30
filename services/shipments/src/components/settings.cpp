@@ -197,7 +197,7 @@ models::ShipmentBusinessSettings SettingsComponent::SaveBusinessSettings(
         throw ApiError<409>{"revision_conflict", "Настройки уже изменились. Обновите страницу"};
     const auto revision = changed.AsSingleRow<std::int64_t>();
     platform::audit::Record(transaction, organization, actor, audit::kUpdateShipmentRules,
-        organization, requested_rules, requested_rules);
+        organization, revision, requested_rules, requested_rules);
     transaction.Commit();
     result.revision = revision;
     return result;

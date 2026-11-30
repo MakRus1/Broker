@@ -21,7 +21,7 @@ async def test_create_get_update_and_history(api,pgsql):
     assert saved['revision']==2 and saved['unit']=='transportation' and saved['note'] is None
     await api.post(BASE+'save',body,expected=409)
     with pgsql['db_1'].cursor() as cursor:
-        cursor.execute('SELECT revision, snapshot FROM financial_label_history WHERE label_id=%s ORDER BY revision',(body['id'],))
+        cursor.execute('SELECT revision, snapshot FROM change_log WHERE entity_id=%s ORDER BY id',(body['id'],))
         history=cursor.fetchall()
     assert [row[0] for row in history]==[1,2]
     assert history[1][1]['name']=='Доставка'

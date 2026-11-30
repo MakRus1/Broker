@@ -53,7 +53,7 @@ export function FinancialHistory({
     return () => controller.current?.abort();
   }, [kind, id, revision, session, version]);
   async function more() {
-    if (busy || !page.next_before) return;
+    if (busy || page.next_before === undefined) return;
     const pending = new AbortController();
     controller.current = pending;
     setBusy(true);
@@ -87,19 +87,16 @@ export function FinancialHistory({
           {failure}{' '}
           <button
             type="button"
-            onClick={() => (page.next_before ? void more() : setVersion((old) => old + 1))}
+            onClick={() =>
+              page.next_before !== undefined ? void more() : setVersion((old) => old + 1)
+            }
           >
             {translate('filter.retry')}
           </button>
         </p>
       )}
       {page.items.map((event, index) => (
-        <HistoryRecord
-          key={`${event.cursor.source}:${event.cursor.entity_id}:${event.cursor.revision}`}
-          event={event}
-          initiallyOpen={index === 0}
-          session={session}
-        />
+        <HistoryRecord key={event.id} event={event} initiallyOpen={index === 0} session={session} />
       ))}
       {!busy && !failure && !page.items.length && (
         <p className="empty-state">{translate('history.empty')}</p>
@@ -109,7 +106,12 @@ export function FinancialHistory({
           {translate('history.loading')}
         </p>
       )}
-      <AutoLoadMore enabled={!!page.next_before} loading={busy} failed={!!failure} onLoad={more} />
+      <AutoLoadMore
+        enabled={page.next_before !== undefined}
+        loading={busy}
+        failed={!!failure}
+        onLoad={more}
+      />
     </section>
   );
 }
@@ -130,17 +132,17 @@ function HistoryRecord({
       actor={
         <EmployeeName format="login" subject={event.actor.split('#').at(-1)} session={session} />
       }
-      occurredAt={event.cursor.occurred_at}
+      occurredAt={event.occurred_at}
       revision={translate(
-        event.cursor.source === 'service_charge'
+        event.source === 'service_charge'
           ? 'history.chargeRevision'
-          : event.cursor.source === 'invoice'
+          : event.source === 'invoice'
             ? 'history.invoiceRevision'
             : 'history.paymentRevision',
-        { revision: event.cursor.revision },
+        { revision: event.revision },
       )}
     >
-      {!event.has_previous && event.cursor.revision > 1 && (
+      {!event.has_previous && event.revision > 1 && (
         <p className="route-notice">{translate('history.previousMissing')}</p>
       )}
       <RecordHistoryDiff

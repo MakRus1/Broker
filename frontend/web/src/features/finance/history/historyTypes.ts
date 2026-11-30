@@ -70,12 +70,6 @@ export type HistoryValue =
       value: string;
       display_name?: string;
     };
-export interface HistoryCursor {
-  source: 'service_charge' | 'invoice' | 'payment';
-  entity_id: string;
-  revision: number;
-  occurred_at: string;
-}
 export interface HistoryChange {
   field: HistoryField;
   subject?: HistoryReference;
@@ -83,7 +77,12 @@ export interface HistoryChange {
   after?: HistoryValue;
 }
 export interface HistoryEvent {
-  cursor: HistoryCursor;
+  // Запись журнала; next_before и before — такой id.
+  id: number;
+  source: 'service_charge' | 'invoice' | 'payment';
+  entity_id: string;
+  revision: number;
+  occurred_at: string;
   actor: string;
   actor_name?: string;
   action: HistoryAction;
@@ -94,7 +93,7 @@ export interface HistoryEvent {
 }
 export interface HistoryPage {
   items: HistoryEvent[];
-  next_before?: HistoryCursor;
+  next_before?: number;
 }
 export function historyValue(
   value?: HistoryValue,

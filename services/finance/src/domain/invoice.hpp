@@ -4,6 +4,7 @@
 #include <models/pg/invoice_raw.hpp>
 #include <models/pg/service_charge_raw.hpp>
 #include <openapi/models.hpp>
+#include <set>
 #include <vector>
 
 namespace finance::domain {
@@ -30,7 +31,13 @@ struct Invoice {
     void Remove(const boost::uuids::uuid& service_charge_id);
     // Оплаченный счёт менять нельзя: сначала снимается распределение оплаты.
     void RequireUnpaid() const;
+    // Услуги, которые входят в действующий счёт; у архивного счёта таких нет.
+    std::set<boost::uuids::uuid> IncludedCharges() const;
 };
+
+// Услуги, которые вошли в счёт или вышли из него: изменение счёта попадает в их историю.
+std::vector<boost::uuids::uuid> ChangedCharges(
+    const std::set<boost::uuids::uuid>& before, const std::set<boost::uuids::uuid>& after);
 
 // Исходящий счёт собирается из доходов, входящий — из расходов.
 models::ServiceChargeDirection ServiceChargeDirectionFor(models::InvoiceDirection direction);

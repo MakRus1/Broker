@@ -60,8 +60,8 @@ models::ShipmentItem ContainerPlanComponent::AddPlannedContainer(
     const auto result = converters::Convert(row);
     helpers::SaveReplay(transaction, organization, "add_item", request, result);
 
-    platform::audit::Record(
-        transaction, organization, actor, audit::kAddItem, result.id, request, result);
+    platform::audit::Record(transaction, organization, actor, audit::kAddItem, result.id,
+        result.revision, request, result);
     transaction.Commit();
     return result;
 }
@@ -96,8 +96,8 @@ models::ShipmentItem ContainerPlanComponent::UpdatePlannedContainer(
             .AsSingleRow<models::pg::ShipmentItem>();
     const auto result = converters::Convert(row);
 
-    platform::audit::Record(
-        transaction, organization, actor, audit::kUpdateItem, result.id, request, result);
+    platform::audit::Record(transaction, organization, actor, audit::kUpdateItem, result.id,
+        result.revision, request, result);
     transaction.Commit();
     return result;
 }

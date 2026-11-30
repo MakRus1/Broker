@@ -1,3 +1,4 @@
+#include <audit/actions.hpp>
 #include <components/service_charges.hpp>
 #include <converters/invoice.hpp>
 #include <converters/service_charge.hpp>
@@ -17,7 +18,6 @@
 #include <registry/service_charge_query.hpp>
 #include <set>
 #include <storage/financial_labels.hpp>
-#include <storage/history.hpp>
 #include <storage/invoices.hpp>
 #include <storage/service_charges.hpp>
 #include <storage/settings.hpp>
@@ -56,7 +56,9 @@ models::ServiceCharge ServiceChargesComponent::SaveServiceCharge(
     if (!saved.has_value())
         throw ApiError<409>{"revision_conflict", "Услуга изменена. Обновите список"};
     const auto result = converters::Convert(*saved);
-    storage::history::Write(transaction, organization, identity, result);
+    platform::audit::Record(transaction, organization, identity,
+        request.expected_revision == 0 ? audit::kCreateServiceCharge : audit::kUpdateServiceCharge,
+        result.id, result.revision, request, result);
     const auto assigned = storage::invoices::AssignedInvoice(transaction, organization, value.Id);
     if (assigned.has_value()) {
         if (!can_write_invoices)
@@ -66,7 +68,9 @@ models::ServiceCharge ServiceChargesComponent::SaveServiceCharge(
         invoice.Replace(value);
         storage::invoices::UpdateCharge(transaction, organization, invoice.Row.Id, value);
         invoice.RequireUnpaid();
-        storage::invoices::Save(transaction, organization, invoice, identity);
+        const auto details = storage::invoices::Save(transaction, organization, invoice);
+        platform::audit::Record(transaction, organization, identity, audit::kReplaceServiceCharge,
+            details.invoice.id, details.invoice.revision, request, details);
     }
     if (body.target_invoice_id.has_value()) {
         if (!can_write_invoices)
@@ -78,9 +82,13 @@ models::ServiceCharge ServiceChargesComponent::SaveServiceCharge(
         if (assigned.has_value())
             throw ApiError<409>{"service_charge_invoiced", "Услуга уже включена в счёт"};
         auto invoice = storage::invoices::Lock(transaction, organization, *body.target_invoice_id);
+        const auto included = invoice.IncludedCharges();
         invoice.Include(value, *body.target_invoice_revision);
         invoice.RequireUnpaid();
-        storage::invoices::Save(transaction, organization, invoice, identity);
+        const auto details = storage::invoices::Save(transaction, organization, invoice);
+        platform::audit::Record(transaction, organization, identity, audit::kIncludeServiceCharge,
+            details.invoice.id, details.invoice.revision, request, details,
+            domain::ChangedCharges(included, invoice.IncludedCharges()));
         storage::invoices::AddCharge(transaction, organization, invoice.Row.Id, value);
     } else if (body.target_invoice_revision.has_value())
         throw ApiError<400>{"invalid_invoice_target", "Укажите счёт для новой услуги"};
@@ -190,7 +198,8 @@ bool ServiceChargesComponent::ApplyServiceChargeImport(const platform::auth::Ide
         if (!saved.has_value())
             throw ApiError<409>{"charge_conflict", "Услуга уже существует вне переноса"};
         const auto result = converters::Convert(*saved);
-        storage::history::Write(transaction, command.organization_id, actor, result);
+        platform::audit::Record(transaction, command.organization_id, actor,
+            audit::kImportServiceCharge, result.id, result.revision, item, result);
     }
     transaction.Commit();
     return true;

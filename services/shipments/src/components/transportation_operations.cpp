@@ -80,8 +80,8 @@ models::CreationOperation TransportationOperationsComponent::RequestTransportati
         transaction, helpers::kCreateTransportations, payload.operation_id, document);
     helpers::SaveReplay(transaction, organization, "create_operation", request, result);
 
-    platform::audit::Record(
-        transaction, organization, identity, audit::kCreateOperation, result.id, request, result);
+    platform::audit::Record(transaction, organization, identity, audit::kCreateOperation, result.id,
+        std::nullopt, request, result);
     transaction.Commit();
     return result;
 }

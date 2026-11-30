@@ -1,4 +1,5 @@
 #pragma once
+#include <audit/actions.hpp>
 #include <converters/counterparties.hpp>
 #include <platform/audit/audit.hpp>
 #include <userver/formats/parse/common_containers.hpp>
@@ -22,9 +23,9 @@ inline models::CounterpartyEvent Convert(const platform::audit::Entry& row) {
     if (!row.ActorName.empty())
         event.actor_name = row.ActorName;
     event.revision = row.Revision;
-    event.after = ReadSnapshot(row.Snapshot);
-    if (row.Previous.has_value() && event.action != "create_counterparty") {
-        const auto& previous = row.Previous.value();
+    event.after = ReadSnapshot(row.After);
+    if (row.Before.has_value() && event.action != audit::kCreateCounterparty.Name) {
+        const auto& previous = row.Before.value();
         const auto revision = previous["revision"].As<std::optional<std::int64_t>>();
         // Не выдаём снимок через пропуск редакций за достоверное состояние «до».
         if (revision.has_value() && event.revision.has_value() &&

@@ -39,12 +39,11 @@ it('translates enum and boolean codes but leaves user text unchanged', () => {
 it('localizes event titles and nested changes using explicit document context', () => {
   const event: HistoryEvent = {
     actor: 'author',
-    cursor: {
-      source: 'invoice',
-      entity_id: 'invoice',
-      revision: 2,
-      occurred_at: '2026-10-31T12:00:00Z',
-    },
+    id: 1,
+    source: 'invoice',
+    entity_id: 'invoice',
+    revision: 2,
+    occurred_at: '2026-10-31T12:00:00Z',
     action: 'invoice_linked',
     document: 'invoice',
     reference: { source: 'invoice', id: 'invoice', name: 'ИС-123' },
@@ -77,12 +76,11 @@ it('distinguishes references with identical names without modifying their saved 
 it('uses document labels for ordinary invoice and payment revisions', () => {
   const event: HistoryEvent = {
     actor: 'author',
-    cursor: {
-      source: 'invoice',
-      entity_id: 'invoice',
-      revision: 1,
-      occurred_at: '2026-10-31T12:00:00Z',
-    },
+    id: 1,
+    source: 'invoice',
+    entity_id: 'invoice',
+    revision: 1,
+    occurred_at: '2026-10-31T12:00:00Z',
     action: 'created',
     document: 'invoice',
     has_previous: false,

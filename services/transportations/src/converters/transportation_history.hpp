@@ -20,8 +20,8 @@ inline models::TransportationEvent Convert(const platform::audit::Entry& row) {
     if (request.HasMember("event_kind"))
         result.event_kind =
             models::ParseEnumScalar(request["event_kind"].As<std::string>(), models::EventKind{});
-    result.revision = row.Snapshot["revision"].As<std::int64_t>();
-    for (const auto& route_segment : row.Snapshot["route_segments"])
+    result.revision = row.After["revision"].As<std::int64_t>();
+    for (const auto& route_segment : row.After["route_segments"])
         result.route_segments.push_back(Convert(route_segment));
     return result;
 }

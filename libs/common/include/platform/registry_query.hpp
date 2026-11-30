@@ -179,7 +179,7 @@ class QueryBuilder {
             if (value.empty())
                 empty = true;
             else
-                present.push_back(fold ? platform::registry::FoldCase(value) : value);
+                present.push_back(fold ? userver::utils::text::ToLower(value) : value);
         }
         std::string condition;
         if (!present.empty()) {

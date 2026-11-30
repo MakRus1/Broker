@@ -26,17 +26,12 @@ std::string CursorScope(
         userver::formats::json::ToStableString(value.ExtractValue()));
 }
 
-// Нижний регистр по Unicode, как lower(x COLLATE "und-x-icu") в выражениях поиска:
-// не зависит от локали базы, в которой lower() может не сворачивать кириллицу.
-inline std::string FoldCase(std::string_view value) {
-    return userver::utils::text::ToLower(value);
-}
-
-// Шаблон LIKE «содержит» в нижнем регистре с экранированными %, _ и \.
+// Шаблон LIKE «содержит» с экранированными %, _ и \. Нижний регистр по Unicode, как
+// lower(x COLLATE "und-x-icu") в выражениях поиска, не зависит от локали базы.
 inline std::optional<std::string> SearchPattern(const std::optional<std::string>& query) {
     if (!query.has_value())
         return std::nullopt;
-    const auto text = FoldCase(userver::utils::text::Trim(query.value()));
+    const auto text = userver::utils::text::ToLower(userver::utils::text::Trim(query.value()));
     if (text.empty())
         return std::nullopt;
     std::string pattern = "%";

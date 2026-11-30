@@ -177,8 +177,9 @@ models::Shipment ShipmentsComponent::CreateShipmentFromSource(
         return shipment;
     }
 
+    const auto dictionaries = settings_.DictionaryValues();
     const auto result = InsertShipment(transaction, organization, body, settings,
-        settings_.GetContainerTypes(/* include_inactive = */ true), *settings_.DictionaryValues());
+        settings_.GetContainerTypes(/* include_inactive = */ true), *dictionaries);
     transaction.Execute(sql::kLinkSourceShipment, organization, source.Producer, source.Type,
         source.Id, source.ManualIdempotencyKey, result.id, document);
 

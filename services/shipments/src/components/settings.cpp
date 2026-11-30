@@ -103,7 +103,8 @@ SettingsComponent::SettingsComponent(const userver::components::ComponentConfig&
       configs_(context.FindComponent<userver::components::DynamicConfig>().GetSource()),
       dictionaries_(context.FindComponent<DictionariesCache>()) {}
 
-std::shared_ptr<const ShipmentDictionaryValues> SettingsComponent::DictionaryValues() const {
+userver::utils::SharedReadablePtr<ShipmentDictionaryValues>
+SettingsComponent::DictionaryValues() const {
     return dictionaries_.Get();
 }
 

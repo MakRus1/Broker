@@ -12,11 +12,6 @@ DictionariesCache::DictionariesCache(const userver::components::ComponentConfig&
     : CachingComponentBase(config, context),
       cluster_(
           context.FindComponent<userver::components::Postgres>("postgres-shipments").GetCluster()) {
-    StartPeriodicUpdates();
-}
-
-DictionariesCache::~DictionariesCache() {
-    StopPeriodicUpdates();
 }
 
 void DictionariesCache::Update(userver::cache::UpdateType,

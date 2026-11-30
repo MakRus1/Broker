@@ -16,7 +16,6 @@ class DictionariesCache final
     static constexpr std::string_view kName = "shipment-dictionaries-cache";
     DictionariesCache(
         const userver::components::ComponentConfig&, const userver::components::ComponentContext&);
-    ~DictionariesCache() override;
     static userver::yaml_config::Schema GetStaticConfigSchema();
 
   private:

@@ -74,6 +74,7 @@ export const transportationColumns: RegistryColumn<Transportation>[] = [
   {
     id: 'route',
     labelKey: 'routeFilter.route',
+    // Без фильтра колонки: маршрут фильтруется отдельным фильтром маршрута.
     filterFields: false,
     width: 480,
     render: (item) => <RouteRegistrySummary item={item} />,

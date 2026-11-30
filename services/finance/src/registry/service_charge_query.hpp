@@ -15,6 +15,8 @@ using Date = userver::utils::datetime::Date;
 using Kind = registry::FieldKind;
 inline constexpr registry::Field<boost::uuids::uuid> kOrganization{
     "organization_id", "charge.organization_id"};
+// Коды в порядке показа; подписи на нужном языке делает фронт.
+inline constexpr std::array<std::string_view, 2> kDirections{"income", "expense"};
 // Каталог реестра: каждое поле описано один раз, выражения строит библиотека.
 inline constexpr std::array<registry::RegistryField, 16> kFields{{
     {.Name = "id", .Kind = Kind::Ref, .Column = "charge.id", .Visible = false, .Identity = true},
@@ -24,10 +26,7 @@ inline constexpr std::array<registry::RegistryField, 16> kFields{{
         .Column = "charge.counterparty_id",
         .Label = "charge.counterparty_name",
         .Sortable = false},
-    {.Name = "direction",
-        .Kind = Kind::Code,
-        .Column = "charge.direction",
-        .Label = "CASE charge.direction WHEN 'income' THEN 'Доход' ELSE 'Расход' END"},
+    {.Name = "direction", .Kind = Kind::Code, .Column = "charge.direction", .Codes = kDirections},
     {.Name = "service_date", .Kind = Kind::Date, .Column = "charge.service_date"},
     {.Name = "currency", .Kind = Kind::Code, .Column = "charge.currency"},
     {.Name = "invoice_number",

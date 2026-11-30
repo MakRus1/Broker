@@ -56,6 +56,9 @@ struct RegistryField {
     bool SortByLabel = false;
     // Знаков после запятой при показе числа: 2 у сумм в копейках, 3 у тысячных долей.
     int Scale = 0;
+    // Известные коды поля в порядке показа. Сортировка идёт по этому порядку, подписи
+    // кодов и поиск по ним делает фронт, поэтому в SQL нет текстов на одном языке.
+    std::span<const std::string_view> Codes{};
     bool Sortable = true;
     bool Visible = true;
     // Идентификатор строки: сортировка и курсор по нему без отдельного ключа.
@@ -125,15 +128,40 @@ struct RegistryField {
             return std::string{Sort};
         if (SortByLabel)
             return Folded(LabelSql(), "\"C\"");
+        if (!Codes.empty())
+            return CodeOrderSql();
+        // Пустое число идёт первым по возрастанию: курсор не может хранить NULL.
+        if (Kind == FieldKind::Number)
+            return "COALESCE(" + std::string{Column} + ", -9223372036854775807)";
         if (Kind == FieldKind::Flag)
             return "(CASE WHEN " + std::string{Column} + " THEN '1' ELSE '0' END) COLLATE \"C\"";
         return MatchSql();
     }
 
+    // Позиция кода в Codes; неизвестный код идёт последним.
+    std::string CodeOrderSql() const {
+        std::string codes;
+        for (const auto code : Codes) {
+            if (code.find('\'') != std::string_view::npos)
+                throw std::logic_error{"Код поля реестра не может содержать кавычку"};
+            codes += (codes.empty() ? "'" : ", '") + std::string{code} + "'";
+        }
+        return "COALESCE(array_position(ARRAY[" + codes + "]::TEXT[], (" + std::string{Column} +
+            ")::TEXT), " + std::to_string(Codes.size() + 1) + ")::BIGINT";
+    }
+
+    bool SortsAsNumber() const {
+        if (!Sort.empty() || SortByLabel)
+            return false;
+        return Kind == FieldKind::Number || !Codes.empty();
+    }
+
     SqlType SortType() const {
         if (Kind == FieldKind::Date)
             return SqlType::Date;
-        if ((Kind == FieldKind::Number || Kind == FieldKind::Ref) && Sort.empty() && !SortByLabel)
+        if (SortsAsNumber())
+            return SqlType::BigInt;
+        if (Kind == FieldKind::Ref && Sort.empty() && !SortByLabel)
             return ValueType();
         return SqlType::Text;
     }
@@ -141,7 +169,7 @@ struct RegistryField {
     CursorKeyType SortCursor() const {
         if (Kind == FieldKind::Date)
             return CursorKeyType::Date;
-        if (Kind == FieldKind::Number && Sort.empty() && !SortByLabel)
+        if (SortsAsNumber())
             return CursorKeyType::Int64;
         return CursorKeyType::Text;
     }

@@ -14,29 +14,19 @@ namespace registry_fields {
 using Kind = registry::FieldKind;
 inline constexpr registry::Field<boost::uuids::uuid> kOrganization{
     "organization_id", "organization_id"};
-inline constexpr std::string_view kDirectionLabel =
-    R"(CASE direction WHEN 'income' THEN 'Доход' WHEN 'expense' THEN 'Расход' ELSE 'Доход и расход' END)";
-inline constexpr std::string_view kUnitLabel =
-    R"(CASE unit WHEN 'container' THEN 'Контейнер' WHEN 'transportation' THEN 'Перевозка' WHEN 'ton' THEN 'Тонна' WHEN 'day' THEN 'Сутки' ELSE 'Штука' END)";
+// Коды в порядке показа; подписи на нужном языке делает фронт.
+inline constexpr std::array<std::string_view, 3> kDirections{"income", "both", "expense"};
+inline constexpr std::array<std::string_view, 5> kUnits{
+    "container", "transportation", "ton", "day", "piece"};
+inline constexpr std::array<std::string_view, 2> kVatModes{"exempt", "rate"};
 // Каталог реестра: каждое поле описано один раз, выражения строит библиотека.
 inline constexpr std::array<registry::RegistryField, 8> kFields{{
     {.Name = "id", .Kind = Kind::Ref, .Column = "id", .Visible = false, .Identity = true},
     {.Name = "name", .Kind = Kind::Text, .Column = "name"},
-    {.Name = "direction",
-        .Kind = Kind::Code,
-        .Column = "direction",
-        .Label = kDirectionLabel,
-        .SortByLabel = true},
-    {.Name = "unit",
-        .Kind = Kind::Code,
-        .Column = "unit",
-        .Label = kUnitLabel,
-        .SortByLabel = true},
+    {.Name = "direction", .Kind = Kind::Code, .Column = "direction", .Codes = kDirections},
+    {.Name = "unit", .Kind = Kind::Code, .Column = "unit", .Codes = kUnits},
     {.Name = "currency", .Kind = Kind::Code, .Column = "currency"},
-    {.Name = "vat_mode",
-        .Kind = Kind::Code,
-        .Column = "vat_mode",
-        .Label = "CASE vat_mode WHEN 'exempt' THEN 'Без НДС' ELSE 'Ставка НДС' END"},
+    {.Name = "vat_mode", .Kind = Kind::Code, .Column = "vat_mode", .Codes = kVatModes},
     {.Name = "vat_rate_basis_points",
         .Kind = Kind::Number,
         .Column = "vat_rate_basis_points",

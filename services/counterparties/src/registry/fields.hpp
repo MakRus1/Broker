@@ -16,10 +16,7 @@ inline constexpr registry::Field<boost::uuids::uuid> kOrganization{
 inline constexpr std::array<registry::RegistryField, 8> kFields{{
     {.Name = "id", .Kind = Kind::Ref, .Column = "id", .Visible = false, .Identity = true},
     {.Name = "name", .Kind = Kind::Text, .Column = "name"},
-    {.Name = "country_code",
-        .Kind = Kind::Code,
-        .Column = "COALESCE(country_code, '')",
-        .Sort = "lower(COALESCE(country_code, '') COLLATE \"und-x-icu\") COLLATE \"C\""},
+    {.Name = "country_code", .Kind = Kind::Code, .Column = "COALESCE(country_code, '')"},
     {.Name = "tax_id",
         .Kind = Kind::Code,
         .Column = "COALESCE(tax_id, '') COLLATE \"C\"",

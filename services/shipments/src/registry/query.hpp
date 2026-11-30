@@ -27,10 +27,7 @@ inline constexpr std::array<registry::RegistryField, 6> kFields{{
         .Column = "shipments.customer_id",
         .Lookup = "counterparties",
         .Sortable = false},
-    {.Name = "status",
-        .Kind = Kind::Code,
-        .Column = "shipments.status",
-        .Sort = "lower(shipments.status COLLATE \"und-x-icu\") COLLATE \"C\""},
+    {.Name = "status", .Kind = Kind::Code, .Column = "shipments.status"},
     {.Name = "shipment_date", .Kind = Kind::Date, .Column = "shipments.shipment_date"},
 }};
 }  // namespace registry_fields

@@ -29,27 +29,31 @@ models::Inquiry Find(const pg::ClusterPtr& cluster, const boost::uuids::uuid& or
 models::NumberAllocation NextNumber(
     pg::Transaction& transaction, const boost::uuids::uuid& organization, bool reset_yearly);
 
-// Создаёт запрос с номером; false — запрос с таким id уже есть.
-bool Create(pg::Transaction& transaction, const boost::uuids::uuid& organization,
-    const models::SaveInquiryRequest& request, const std::string& number);
-// Обновляет запрос при неизменной редакции; false — редакция другая или запрос
+// Создаёт запрос с номером; nullopt — запрос с таким id уже есть.
+std::optional<models::Inquiry> Create(pg::Transaction& transaction,
+    const boost::uuids::uuid& organization, const models::SaveInquiryRequest& request,
+    const std::string& number);
+// Обновляет запрос при неизменной редакции; nullopt — редакция другая или запрос
 // уже передан в поставку.
-bool Update(pg::Transaction& transaction, const boost::uuids::uuid& organization,
-    const models::SaveInquiryRequest& request);
+std::optional<models::Inquiry> Update(pg::Transaction& transaction,
+    const boost::uuids::uuid& organization, const models::SaveInquiryRequest& request);
 
 // Отмечает начало создания поставки, если оно ещё не начато.
-void StartConversion(pg::Transaction& transaction, const boost::uuids::uuid& organization,
-    const boost::uuids::uuid& id, const clients::shipments::models::EnsureShipmentRequest& command);
+models::Inquiry StartConversion(pg::Transaction& transaction,
+    const boost::uuids::uuid& organization, const boost::uuids::uuid& id,
+    const clients::shipments::models::EnsureShipmentRequest& command);
 
 // Запоминает в запросе согласованную редакцию предложения.
-void AcceptProposal(pg::Transaction& transaction, const boost::uuids::uuid& organization,
+models::Inquiry AcceptProposal(pg::Transaction& transaction, const boost::uuids::uuid& organization,
     const boost::uuids::uuid& id, const boost::uuids::uuid& proposal_id,
     std::int64_t proposal_revision);
 
-// Завершает создание поставки успехом или отказом; false — создание уже завершено.
-bool CompleteConversion(pg::Transaction& transaction, const boost::uuids::uuid& organization,
-    const boost::uuids::uuid& id, const boost::uuids::uuid& shipment_id);
-bool RejectConversion(pg::Transaction& transaction, const boost::uuids::uuid& organization,
-    const boost::uuids::uuid& id, const std::string& reason);
+// Завершает создание поставки успехом или отказом; nullopt — создание уже завершено.
+std::optional<models::Inquiry> CompleteConversion(pg::Transaction& transaction,
+    const boost::uuids::uuid& organization, const boost::uuids::uuid& id,
+    const boost::uuids::uuid& shipment_id);
+std::optional<models::Inquiry> RejectConversion(pg::Transaction& transaction,
+    const boost::uuids::uuid& organization, const boost::uuids::uuid& id,
+    const std::string& reason);
 
 }  // namespace sales::storage::inquiries

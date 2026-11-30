@@ -56,44 +56,43 @@ models::NumberAllocation NextNumber(
         .AsSingleRow<models::NumberAllocation>(pg::kRowTag);
 }
 
-bool Create(pg::Transaction& transaction, const boost::uuids::uuid& organization,
-    const models::SaveInquiryRequest& request, const std::string& number) {
-    return !transaction
-                .Execute(sql::kCreateInquiries, organization,
-                    json::ValueBuilder(request).ExtractValue(), number)
-                .IsEmpty();
+std::optional<models::Inquiry> Create(pg::Transaction& transaction,
+    const boost::uuids::uuid& organization, const models::SaveInquiryRequest& request,
+    const std::string& number) {
+    return Read(transaction.Execute(
+        sql::kCreateInquiries, organization, json::ValueBuilder(request).ExtractValue(), number));
 }
 
-bool Update(pg::Transaction& transaction, const boost::uuids::uuid& organization,
-    const models::SaveInquiryRequest& request) {
-    return !transaction
-                .Execute(sql::kUpdateInquiries, organization,
-                    json::ValueBuilder(request).ExtractValue(), request.expected_revision)
-                .IsEmpty();
+std::optional<models::Inquiry> Update(pg::Transaction& transaction,
+    const boost::uuids::uuid& organization, const models::SaveInquiryRequest& request) {
+    return Read(transaction.Execute(sql::kUpdateInquiries, organization,
+        json::ValueBuilder(request).ExtractValue(), request.expected_revision));
 }
 
-void StartConversion(pg::Transaction& transaction, const boost::uuids::uuid& organization,
-    const boost::uuids::uuid& id,
+models::Inquiry StartConversion(pg::Transaction& transaction,
+    const boost::uuids::uuid& organization, const boost::uuids::uuid& id,
     const clients::shipments::models::EnsureShipmentRequest& command) {
-    transaction.Execute(
-        sql::kStartConversion, organization, id, json::ValueBuilder(command).ExtractValue());
+    return Require(transaction.Execute(
+        sql::kStartConversion, organization, id, json::ValueBuilder(command).ExtractValue()));
 }
 
-void AcceptProposal(pg::Transaction& transaction, const boost::uuids::uuid& organization,
+models::Inquiry AcceptProposal(pg::Transaction& transaction, const boost::uuids::uuid& organization,
     const boost::uuids::uuid& id, const boost::uuids::uuid& proposal_id,
     std::int64_t proposal_revision) {
-    transaction.Execute(
-        sql::kAcceptInquiryProposal, organization, id, proposal_id, proposal_revision);
+    return Require(transaction.Execute(
+        sql::kAcceptInquiryProposal, organization, id, proposal_id, proposal_revision));
 }
 
-bool CompleteConversion(pg::Transaction& transaction, const boost::uuids::uuid& organization,
-    const boost::uuids::uuid& id, const boost::uuids::uuid& shipment_id) {
-    return !transaction.Execute(sql::kCompleteConversion, organization, id, shipment_id).IsEmpty();
+std::optional<models::Inquiry> CompleteConversion(pg::Transaction& transaction,
+    const boost::uuids::uuid& organization, const boost::uuids::uuid& id,
+    const boost::uuids::uuid& shipment_id) {
+    return Read(transaction.Execute(sql::kCompleteConversion, organization, id, shipment_id));
 }
 
-bool RejectConversion(pg::Transaction& transaction, const boost::uuids::uuid& organization,
-    const boost::uuids::uuid& id, const std::string& reason) {
-    return !transaction.Execute(sql::kRejectConversion, organization, id, reason).IsEmpty();
+std::optional<models::Inquiry> RejectConversion(pg::Transaction& transaction,
+    const boost::uuids::uuid& organization, const boost::uuids::uuid& id,
+    const std::string& reason) {
+    return Read(transaction.Execute(sql::kRejectConversion, organization, id, reason));
 }
 
 }  // namespace sales::storage::inquiries

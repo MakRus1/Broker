@@ -205,10 +205,8 @@ models::Proposal ProposalsComponent::ApplyProposalAction(const boost::uuids::uui
         throw ApiError<409>{"revision_conflict", "Предложение изменено. Откройте его заново"};
     storage::history::Write(transaction, organization, identity.ActorId(), value);
     if (value.status == models::ProposalStatus::Accepted) {
-        storage::inquiries::AcceptProposal(
+        const auto inquiry = storage::inquiries::AcceptProposal(
             transaction, organization, value.input.inquiry_id, value.input.id, value.revision);
-        const auto inquiry =
-            storage::inquiries::Find(transaction, organization, value.input.inquiry_id);
         platform::audit::Record(transaction, organization, identity, audit::kSetAcceptedProposal,
             inquiry.id, inquiry.revision, request, inquiry);
     }

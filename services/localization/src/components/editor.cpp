@@ -17,19 +17,18 @@ namespace json = userver::formats::json;
 template <int Status> using ApiError = platform::http::HandlerError<Status>;
 
 // В транзакции записи версия и каталоги читаются из одного снимка.
-models::CatalogEditorState EditorComponent::ReadEditorSnapshot(
-    pg::Transaction& tx, const std::string& scope, const json::Value& source) const {
+models::CatalogEditorState EditorComponent::ReadEditorSnapshot(pg::Transaction& tx,
+    const std::string& scope, const json::Value& source,
+    const std::optional<models::EditorRow>& editor) const {
     models::CatalogEditorState result;
     result.source = converters::DecodeCatalog(source);
     result.version = 0;
     result.revision = 0;
-    const auto state = tx.Execute(sql::kGetEditor, scope);
-    if (!state.IsEmpty()) {
-        const auto row = state.AsSingleRow<models::EditorRow>(pg::kRowTag);
-        result.version = row.Version;
-        result.revision = row.Revision;
-        if (row.Draft.has_value())
-            result.draft = converters::DecodeCatalog(row.Draft.value());
+    if (editor.has_value()) {
+        result.version = editor->Version;
+        result.revision = editor->Revision;
+        if (editor->Draft.has_value())
+            result.draft = converters::DecodeCatalog(editor->Draft.value());
     }
     const auto catalogs = tx.Execute(sql::kGetEditorCatalogs, scope)
                               .AsSingleRow<models::EditorCatalogsRow>(pg::kRowTag);
@@ -50,7 +49,9 @@ models::CatalogEditorState EditorComponent::GetEditorState(
         request.organization_id ? userver::utils::ToString(*request.organization_id) : "global";
     auto tx = cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
     const auto source = tx.Execute(sql::kGetSourceCatalog).AsSingleRow<json::Value>();
-    auto result = ReadEditorSnapshot(tx, scope, source);
+    const auto editor =
+        tx.Execute(sql::kGetEditor, scope).AsOptionalSingleRow<models::EditorRow>(pg::kRowTag);
+    auto result = ReadEditorSnapshot(tx, scope, source, editor);
     tx.Commit();
     return result;
 }
@@ -78,9 +79,10 @@ models::CatalogEditorState EditorComponent::SaveDraft(
 
     const auto source = tx.Execute(sql::kGetSourceCatalog).AsSingleRow<json::Value>();
     const auto encoded = helpers::ValidateAndEncodeCatalog(catalog, source);
-    tx.Execute(sql::kSaveEditor, row.Scope, encoded);
+    const auto saved = tx.Execute(sql::kSaveEditor, row.Scope, encoded)
+                           .AsSingleRow<models::EditorRow>(pg::kRowTag);
 
-    auto result = ReadEditorSnapshot(tx, scope, source);
+    auto result = ReadEditorSnapshot(tx, scope, source, saved);
     tx.Commit();
     return result;
 }
@@ -110,9 +112,10 @@ models::CatalogEditorState EditorComponent::PublishDraft(
             tx.Execute(
                 sql::kPublishOrganizationCatalog, scope, locale, valid[locale], row.Revision + 1);
     }
-    tx.Execute(sql::kPublishEditor, row.Scope);
+    const auto published =
+        tx.Execute(sql::kPublishEditor, row.Scope).AsSingleRow<models::EditorRow>(pg::kRowTag);
 
-    auto result = ReadEditorSnapshot(tx, scope, source);
+    auto result = ReadEditorSnapshot(tx, scope, source, published);
     tx.Commit();
     return result;
 }

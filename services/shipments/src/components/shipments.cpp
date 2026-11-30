@@ -220,7 +220,7 @@ models::ShipmentRouteSnapshot ShipmentsComponent::GetShipmentRouteSnapshot(
 
     const auto row = rows.AsSingleRow<models::ShipmentRouteSnapshotRow>(pg::kRowTag);
     models::ShipmentRouteSnapshot result{
-        .Revision = row.Revision, .UsageVersion = row.UsageVersion};
+        .Revision = row.Revision, .RouteSegments = {}, .UsageVersion = row.UsageVersion};
     result.RouteSegments.reserve(row.RouteSegments.size());
     for (const auto& segment : row.RouteSegments)
         result.RouteSegments.push_back(converters::Convert(segment));

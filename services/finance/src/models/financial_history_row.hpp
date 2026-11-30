@@ -11,6 +11,7 @@ struct FinancialHistoryRow {
     boost::uuids::uuid EntityId;
     std::int64_t Revision;
     std::string Actor;
+    std::string ActorName;
     userver::storages::postgres::TimePointTz OccurredAt;
     userver::formats::json::Value Snapshot;
     std::optional<userver::formats::json::Value> Previous;

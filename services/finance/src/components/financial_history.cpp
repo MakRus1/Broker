@@ -86,7 +86,6 @@ struct DocumentSnapshot {
 
 struct Snapshot {
     DocumentSnapshot Document;
-    std::optional<std::string> ActorName;
     std::optional<models::PaymentKind> PaymentKind;
     std::map<boost::uuids::uuid, DocumentSnapshot> Charges;
     std::map<boost::uuids::uuid, std::int64_t> Allocations;
@@ -139,7 +138,6 @@ DocumentSnapshot ReadDocumentSnapshot(
 
 Snapshot ReadSnapshot(const Json& snapshot, Source source) {
     Snapshot result;
-    result.ActorName = snapshot["actor_name"].As<std::optional<std::string>>(std::nullopt);
     switch (source) {
     case Source::ServiceCharge:
         result.Document = ReadDocumentSnapshot(snapshot, kChargeFields, "label_name");
@@ -235,6 +233,7 @@ std::optional<Value> PaymentAllocationValue(std::int64_t amount, const Snapshot&
 struct HistoryRecord {
     models::FinancialHistoryCursor Cursor;
     std::string Actor;
+    std::optional<std::string> ActorName;
     Snapshot Current;
     std::optional<Snapshot> Previous;
 };
@@ -262,7 +261,7 @@ models::FinancialHistoryEvent BuildEvent(const HistoryRecord& record, Source req
         .cursor = record.Cursor,
         .document = document_type,
         .has_previous = record.Previous.has_value()};
-    event.actor_name = after.ActorName;
+    event.actor_name = record.ActorName;
     if (source == Source::Invoice && requested == Source::ServiceCharge) {
         const bool was = before.Charges.contains(requested_id) && !before.Document.Archived;
         const bool included = after.Charges.contains(requested_id) && !after.Document.Archived;
@@ -361,6 +360,7 @@ models::FinancialHistoryResponse FinancialHistoryComponent::GetHistory(
                                  .revision = row.Revision,
                                  .source = event_source},
             .Actor = row.Actor,
+            .ActorName = row.ActorName.empty() ? std::nullopt : std::optional{row.ActorName},
             .Current = ReadSnapshot(row.Snapshot, event_source),
             .Previous = std::nullopt};
         if (row.Previous.has_value() && !row.Previous.value().IsNull())

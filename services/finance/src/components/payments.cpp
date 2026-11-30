@@ -1,3 +1,4 @@
+#include <audit/actions.hpp>
 #include <components/payments.hpp>
 #include <converters/payment.hpp>
 #include <domain/payment.hpp>
@@ -10,7 +11,6 @@
 #include <platform/db.hpp>
 #include <platform/registry_read.hpp>
 #include <registry/payment_query.hpp>
-#include <storage/history.hpp>
 #include <storage/invoices.hpp>
 #include <storage/payments.hpp>
 #include <userver/components/component_context.hpp>
@@ -59,7 +59,9 @@ models::PaymentDetails PaymentsComponent::SavePayment(const boost::uuids::uuid& 
     }
     storage::payments::ReplaceAllocations(transaction, organization, value.Id, allocations);
     auto result = storage::payments::Find(transaction, organization, body.id);
-    storage::history::Write(transaction, organization, identity, result);
+    platform::audit::Record(transaction, organization, identity,
+        body.expected_revision == 0 ? audit::kCreatePayment : audit::kUpdatePayment,
+        result.payment.id, result.payment.revision, request, result);
     transaction.Commit();
     return result;
 }

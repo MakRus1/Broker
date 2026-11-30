@@ -1,3 +1,4 @@
+#include <audit/actions.hpp>
 #include <components/financial_labels.hpp>
 #include <converters/financial_label.hpp>
 #include <converters/financial_label_input.hpp>
@@ -8,7 +9,6 @@
 #include <platform/registry_read.hpp>
 #include <registry/financial_label_query.hpp>
 #include <storage/financial_labels.hpp>
-#include <storage/history.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/storages/postgres/component.hpp>
 #include <userver/utils/text_light.hpp>
@@ -42,7 +42,10 @@ models::FinancialLabel FinancialLabelsComponent::SaveFinancialLabel(
     if (!saved.has_value())
         throw ApiError<409>{"revision_conflict", "Метка изменена. Обновите карточку"};
     const auto result = converters::Convert(*saved);
-    storage::history::Write(transaction, organization, identity, result);
+    platform::audit::Record(transaction, organization, identity,
+        request.expected_revision == 0 ? audit::kCreateFinancialLabel
+                                       : audit::kUpdateFinancialLabel,
+        result.id, result.revision, request, result);
     transaction.Commit();
     return result;
 }

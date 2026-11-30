@@ -8,35 +8,35 @@
 -- $8 — признак включения истории связанных счетов.
 WITH related_documents AS MATERIALIZED (
     -- GIN ищет только документы, когда-либо связанные с этой карточкой.
-    SELECT DISTINCT invoice_id
-    FROM invoice_history
-    WHERE organization_id = $1::UUID AND $8::BOOLEAN
+    SELECT DISTINCT entity_id
+    FROM change_log
+    WHERE organization_id = $1::UUID AND entity = 'invoice' AND $8::BOOLEAN
       AND snapshot @> jsonb_build_object('charges',
           jsonb_build_array(jsonb_build_object('id', $2::UUID)))
 ), related_revisions AS (
-SELECT 'invoice'::TEXT AS source, event.invoice_id AS entity_id,
-       event.revision, event.actor, event.occurred_at AS occurred_at,
-       event.snapshot, previous.snapshot AS previous
-FROM invoice_history AS event
-LEFT JOIN invoice_history AS previous
+SELECT event.entity AS source, event.entity_id, event.revision, event.actor,
+       event.actor_name, event.occurred_at, event.snapshot, previous.snapshot AS previous
+FROM change_log AS event
+LEFT JOIN change_log AS previous
     ON previous.organization_id = event.organization_id
-   AND previous.invoice_id = event.invoice_id
+   AND previous.entity = event.entity
+   AND previous.entity_id = event.entity_id
    AND previous.revision = event.revision - 1
-WHERE event.organization_id = $1::UUID
-  AND event.invoice_id IN (SELECT invoice_id FROM related_documents)
+WHERE event.organization_id = $1::UUID AND event.entity = 'invoice'
+  AND event.entity_id IN (SELECT entity_id FROM related_documents)
 ), history AS (
-SELECT 'service_charge'::TEXT AS source, event.service_charge_id AS entity_id,
-       event.revision, event.actor, event.occurred_at AS occurred_at,
-       event.snapshot, previous.snapshot AS previous
-FROM service_charge_history AS event
-LEFT JOIN service_charge_history AS previous
+SELECT event.entity AS source, event.entity_id, event.revision, event.actor,
+       event.actor_name, event.occurred_at, event.snapshot, previous.snapshot AS previous
+FROM change_log AS event
+LEFT JOIN change_log AS previous
     ON previous.organization_id = event.organization_id
-   AND previous.service_charge_id = event.service_charge_id
+   AND previous.entity = event.entity
+   AND previous.entity_id = event.entity_id
    AND previous.revision = event.revision - 1
-WHERE event.organization_id = $1::UUID
-  AND event.service_charge_id = $2::UUID
+WHERE event.organization_id = $1::UUID AND event.entity = 'service_charge'
+  AND event.entity_id = $2::UUID
 UNION ALL
-SELECT source, entity_id, revision, actor, occurred_at, snapshot, previous
+SELECT source, entity_id, revision, actor, actor_name, occurred_at, snapshot, previous
 FROM related_revisions
 WHERE (previous IS NOT NULL OR revision = 1)
   AND (
@@ -49,7 +49,7 @@ WHERE (previous IS NOT NULL OR revision = 1)
       AND COALESCE(previous#>>'{invoice,archived}', 'false') <> 'true'
   )
 )
-SELECT source, entity_id, revision, actor, occurred_at, snapshot, previous
+SELECT source, entity_id, revision, actor, actor_name, occurred_at, snapshot, previous
 FROM history
 WHERE $3::TIMESTAMPTZ IS NULL
    OR (occurred_at, source, entity_id, revision)

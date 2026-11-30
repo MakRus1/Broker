@@ -60,15 +60,13 @@ std::vector<Entry> List(pg::Transaction& transaction, const boost::uuids::uuid& 
     std::int64_t limit);
 }  // namespace detail
 
-// Записывает изменение сущности entity_id в транзакции, которая его делает. Редакция берётся
-// из snapshot.revision; у моделей без revision она не пишется.
+// Записывает изменение сущности entity_id в транзакции, которая его делает. revision —
+// редакция сущности после изменения (std::nullopt, если у сущности нет редакций).
 template <typename Snapshot, typename Request>
 void Record(pg::Transaction& transaction, const boost::uuids::uuid& organization,
     const platform::auth::Identity& actor, const Action<Snapshot>& action,
-    const boost::uuids::uuid& entity_id, const Request& request, const Snapshot& snapshot) {
-    std::optional<std::int64_t> revision;
-    if constexpr (requires { snapshot.revision; })
-        revision = snapshot.revision;
+    const boost::uuids::uuid& entity_id, std::optional<std::int64_t> revision,
+    const Request& request, const Snapshot& snapshot) {
     detail::Record(transaction, organization, action.Entity, entity_id, revision, action.Name,
         actor, userver::formats::json::ValueBuilder(request).ExtractValue(),
         userver::formats::json::ValueBuilder(snapshot).ExtractValue());

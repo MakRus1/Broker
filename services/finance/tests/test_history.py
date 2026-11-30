@@ -102,8 +102,7 @@ async def test_composite_cursor_does_not_lose_equal_time_events(api, charge, inv
     for revision in range(1,4):
         await api.post('/api/v1/service-charges/save',{**body,'expected_revision':revision,'price_minor':10000+revision})
     with pgsql['db_1'].cursor() as c:
-        c.execute("UPDATE service_charge_history SET occurred_at = '2026-10-30T12:00:00Z'")
-        c.execute("UPDATE invoice_history SET occurred_at = '2026-10-30T12:00:00Z'")
+        c.execute("UPDATE change_log SET occurred_at = '2026-10-30T12:00:00Z'")
     expected=(await history(api,'invoices',document['id']))['items']
     query=dict(id=document['id'],limit=1)
     collected=[]
@@ -129,8 +128,8 @@ async def test_legacy_missing_previous_snapshot_is_not_invented(api, charge, pgs
     body,item=await saved_entry(api,charge)
     await api.post('/api/v1/service-charges/save',{**body,'expected_revision':1,'note':'Изменено'})
     with pgsql['db_1'].cursor() as c:
-        c.execute('DELETE FROM service_charge_history WHERE service_charge_id=%s::UUID AND revision=1',(item['id'],))
-        c.execute("UPDATE service_charge_history SET snapshot = snapshot - 'actor_name' - 'invoice_rate' WHERE service_charge_id=%s::UUID",(item['id'],))
+        c.execute('DELETE FROM change_log WHERE entity_id=%s::UUID AND revision=1',(item['id'],))
+        c.execute("UPDATE change_log SET actor_name = '', snapshot = snapshot - 'invoice_rate' WHERE entity_id=%s::UUID",(item['id'],))
     event=(await history(api,'service-charges',item['id']))['items'][0]
     assert not event['has_previous']
     assert event['action'] == 'updated'
@@ -189,9 +188,9 @@ async def test_missing_legacy_fields_are_not_filled_with_current_defaults(api, c
         'note': 'Дополнены условия'})
     with pgsql['db_1'].cursor() as cursor:
         cursor.execute("""
-            UPDATE service_charge_history
+            UPDATE change_log
             SET snapshot = snapshot - 'invoice_rate' - 'service_date' - 'price_mode'
-            WHERE service_charge_id = %s::UUID AND revision = 1
+            WHERE entity_id = %s::UUID AND revision = 1
         """, (item['id'],))
     events = (await history(api, 'service-charges', item['id']))['items']
     changed = fields(events[0])
@@ -209,9 +208,9 @@ async def test_reference_name_change_is_visible_without_changing_id(api, charge,
         'note': 'Уточнение'})
     with pgsql['db_1'].cursor() as cursor:
         cursor.execute("""
-            UPDATE service_charge_history
+            UPDATE change_log
             SET snapshot = jsonb_set(snapshot, '{counterparty_name}', to_jsonb(%s::TEXT))
-            WHERE service_charge_id = %s::UUID AND revision = 1
+            WHERE entity_id = %s::UUID AND revision = 1
         """, ('Предыдущее название', item['id']))
     event = (await history(api, 'service-charges', item['id']))['items'][0]
     change = fields(event)['counterparty_id']
@@ -232,11 +231,13 @@ async def test_invoice_history_matches_each_saved_revision(api, charge, invoice_
     detached = await api.post('/api/v1/invoices/detach-service-charge', assignment)
 
     with pgsql['db_1'].cursor() as cursor:
-        cursor.execute('SELECT revision, snapshot FROM invoice_history WHERE invoice_id = %s ORDER BY revision',
-                       (invoice_id,))
+        cursor.execute('SELECT revision, action, actor_name, snapshot FROM change_log '
+                       'WHERE entity = %s AND entity_id = %s ORDER BY id', ('invoice', invoice_id))
         assert cursor.fetchall() == [
-            (revision, {**details, 'actor_name': 'author'})
-            for revision, details in enumerate([saved, added, refreshed, detached], start=1)
+            (revision, action, 'author', details)
+            for revision, (action, details) in enumerate([('create_invoice', saved),
+                ('include_service_charge', added), ('replace_service_charge', refreshed),
+                ('detach_service_charge', detached)], start=1)
         ]
 
 
@@ -245,7 +246,8 @@ async def test_invoice_detach_rolls_back_if_history_write_fails(api, charge, inv
     document = invoice([item['id']])
     saved = await api.post('/api/v1/invoices/save', document)
     with pgsql['db_1'].cursor() as cursor:
-        cursor.execute('ALTER TABLE invoice_history ADD CONSTRAINT reject_next_revision CHECK (revision < 2)')
+        cursor.execute("ALTER TABLE change_log ADD CONSTRAINT reject_next_revision "
+                       "CHECK (entity <> 'invoice' OR revision < 2)")
     try:
         await api.post('/api/v1/invoices/detach-service-charge',
                        dict(invoice_id=document['id'], service_charge_id=item['id']), expected=500)
@@ -254,4 +256,4 @@ async def test_invoice_detach_rolls_back_if_history_write_fails(api, charge, inv
         assert [event['cursor']['revision'] for event in events] == [1]
     finally:
         with pgsql['db_1'].cursor() as cursor:
-            cursor.execute('ALTER TABLE invoice_history DROP CONSTRAINT reject_next_revision')
+            cursor.execute('ALTER TABLE change_log DROP CONSTRAINT reject_next_revision')

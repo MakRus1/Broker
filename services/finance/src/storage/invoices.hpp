@@ -3,7 +3,6 @@
 #include <domain/invoice.hpp>
 #include <openapi/models.hpp>
 #include <optional>
-#include <platform/auth/identity.hpp>
 #include <string>
 #include <userver/storages/postgres/cluster.hpp>
 #include <userver/storages/postgres/transaction.hpp>
@@ -42,10 +41,10 @@ std::int64_t Paid(pg::Transaction& transaction, const boost::uuids::uuid& organi
 std::optional<boost::uuids::uuid> AssignedInvoice(pg::Transaction& transaction,
     const boost::uuids::uuid& organization, const boost::uuids::uuid& service_charge_id);
 
-// Сохраняет новый счёт, если StoredRevision == 0, иначе изменения при неизменной редакции,
-// и пишет редакцию в историю. Если счёт уже есть или изменён — 409 revision_conflict.
-models::InvoiceDetails Save(pg::Transaction& transaction, const boost::uuids::uuid& organization,
-    domain::Invoice& invoice, const platform::auth::Identity& identity);
+// Сохраняет новый счёт, если StoredRevision == 0, иначе изменения при неизменной редакции.
+// Если счёт уже есть или изменён — 409 revision_conflict.
+models::InvoiceDetails Save(
+    pg::Transaction& transaction, const boost::uuids::uuid& organization, domain::Invoice& invoice);
 
 // Следующий номер счёта в последовательности направления и периода.
 std::int64_t NextNumber(pg::Transaction& transaction, const boost::uuids::uuid& organization,

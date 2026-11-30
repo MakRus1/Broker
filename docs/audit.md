@@ -32,21 +32,22 @@ inline constexpr platform::audit::Action<models::Transportation> kSetRoute{
 и `kTransportationHistory` — список действий истории сущности.
 
 Имена действий пишутся только в `service.yaml`. Опечатка в константе или
-запись чужой модели (`Record(..., audit::kSetRoute, payment.id, request, payment)`) —
+запись чужой модели (`Record(..., audit::kSetRoute, payment.id, payment.revision, request, payment)`) —
 ошибка компиляции.
 
 ## Запись и чтение
 
 ```cpp
-platform::audit::Record(
-    transaction, organization, identity, audit::kSetRoute, result.id, request, result);
+platform::audit::Record(transaction, organization, identity, audit::kSetRoute, result.id,
+    result.revision, request, result);
 ```
 
 Инициатор (`Identity::ActorId()` и имя) — обязательный аргумент. Запрос
 пишется всегда, даже если почти повторяет снимок: так запись журнала у всех
 сервисов одинаковая.
-Идентификатор сущности передаётся явно: у настроек организации это сама
-организация. Редакция берётся из `result.revision`, если такое поле есть.
+Идентификатор и редакция сущности передаются явно: у настроек организации
+идентификатор — сама организация, у счёта редакция лежит в `result.invoice.revision`,
+а у сущностей без редакций передаётся `std::nullopt`.
 
 История читается одним общим запросом, новые записи первыми:
 
@@ -58,3 +59,9 @@ const auto entries = platform::audit::List(
 `Entry` содержит `Request`, `Snapshot` и `Previous` (снимок предыдущей записи
 истории, для показа «было → стало») в JSON; ответ ручки собирает
 конвертер сервиса.
+
+Finance пишет в журнал так же, но историю читает своими запросами
+(`postgresql/queries/list_*_history.sql`): в историю счёта попадают
+изменения распределений платежей, а в историю услуги — её включение в счета.
+Для поиска таких связей есть частичный GIN-индекс по `snapshot` счетов и
+платежей.

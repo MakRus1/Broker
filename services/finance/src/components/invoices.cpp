@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <audit/actions.hpp>
 #include <components/invoices.hpp>
 #include <converters/invoice.hpp>
 #include <converters/service_charge.hpp>
@@ -65,14 +66,20 @@ void RequireAssignment(pg::Transaction& transaction, const boost::uuids::uuid& o
         throw ApiError<409>{"service_charge_invoiced", "Услуга уже включена в счёт"};
 }
 
+// Исключает услугу из счёта; request — запрос, ради которого это делается.
 models::InvoiceDetails RemoveCharge(pg::Transaction& transaction,
     const boost::uuids::uuid& organization, finance::domain::Invoice& invoice,
-    const boost::uuids::uuid& service_charge_id, const platform::auth::Identity& identity) {
+    const boost::uuids::uuid& service_charge_id, const platform::auth::Identity& identity,
+    const auto& request) {
     invoice.Remove(service_charge_id);
     finance::storage::invoices::RemoveCharge(
         transaction, organization, invoice.Row.Id, service_charge_id);
     invoice.RequireUnpaid();
-    return finance::storage::invoices::Save(transaction, organization, invoice, identity);
+    auto result = finance::storage::invoices::Save(transaction, organization, invoice);
+    platform::audit::Record(transaction, organization, identity,
+        finance::audit::kDetachServiceCharge, result.invoice.id, result.invoice.revision, request,
+        result);
+    return result;
 }
 
 finance::domain::Invoice& FindLocked(
@@ -140,7 +147,7 @@ models::InvoiceDetails InvoicesComponent::SaveInvoice(const boost::uuids::uuid& 
         RequireAssignment(transaction, organization, ids.front(), request.previous_invoice_id);
         auto previous =
             storage::invoices::Lock(transaction, organization, *request.previous_invoice_id);
-        RemoveCharge(transaction, organization, previous, ids.front(), identity);
+        RemoveCharge(transaction, organization, previous, ids.front(), identity, request);
     }
     if (storage::invoices::AnyChargeInOtherInvoice(transaction, organization, ids, value.Id))
         throw ApiError<409>{"service_charge_invoiced", "Услуга уже включена в другой счёт"};
@@ -156,7 +163,10 @@ models::InvoiceDetails InvoicesComponent::SaveInvoice(const boost::uuids::uuid& 
              !locked.empty())
         invoice.PaidMinor = locked.front().PaidMinor;
     invoice.RequireUnpaid();
-    auto result = storage::invoices::Save(transaction, organization, invoice, identity);
+    auto result = storage::invoices::Save(transaction, organization, invoice);
+    platform::audit::Record(transaction, organization, identity,
+        request.expected_revision == 0 ? audit::kCreateInvoice : audit::kUpdateInvoice,
+        result.invoice.id, result.invoice.revision, request, result);
     storage::invoices::ReplaceCharges(transaction, organization, invoice);
     transaction.Commit();
     return result;
@@ -213,11 +223,13 @@ models::InvoiceDetails InvoicesComponent::IncludeServiceCharge(
     if (previous_id.has_value()) {
         if (*previous_id == request.invoice_id)
             throw ApiError<400>{"same_invoice", "Выберите другой счёт"};
-        RemoveCharge(
-            transaction, organization, FindLocked(invoices, *previous_id), charge.Id, identity);
+        RemoveCharge(transaction, organization, FindLocked(invoices, *previous_id), charge.Id,
+            identity, request);
     }
     target.RequireUnpaid();
-    auto result = storage::invoices::Save(transaction, organization, target, identity);
+    auto result = storage::invoices::Save(transaction, organization, target);
+    platform::audit::Record(transaction, organization, identity, audit::kIncludeServiceCharge,
+        result.invoice.id, result.invoice.revision, request, result);
     storage::invoices::AddCharge(transaction, organization, target.Row.Id, charge);
     transaction.Commit();
     return result;
@@ -234,7 +246,7 @@ models::InvoiceDetails InvoicesComponent::DetachServiceCharge(
     const auto& charge = charges.front();
     RequireAssignment(transaction, organization, charge.Id, std::optional{request.invoice_id});
     auto invoice = storage::invoices::Lock(transaction, organization, request.invoice_id);
-    auto result = RemoveCharge(transaction, organization, invoice, charge.Id, identity);
+    auto result = RemoveCharge(transaction, organization, invoice, charge.Id, identity, request);
     transaction.Commit();
     return result;
 }

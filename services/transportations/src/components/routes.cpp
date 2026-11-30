@@ -62,10 +62,9 @@ models::RouteProjectionResult RoutesComponent::ApplyShipmentRouteProjection(
             sql::kAdvanceRouteProjection, body.organization_id, body.shipment_id, body.revision);
         if (!advanced.IsEmpty()) {
             transaction.Execute(sql::kClearRouteProjection, body.organization_id, body.shipment_id);
-            for (const auto& segment : body.route_segments.value())
-                transaction.Execute(sql::kSaveRouteProjectionSegment, body.organization_id,
-                    body.shipment_id, segment.id, segment.type,
-                    userver::formats::json::ValueBuilder(segment).ExtractValue());
+            transaction.Execute(sql::kSaveRouteProjectionSegments, body.organization_id,
+                body.shipment_id,
+                userver::formats::json::ValueBuilder(body.route_segments.value()).ExtractValue());
             applied = true;
         }
     }

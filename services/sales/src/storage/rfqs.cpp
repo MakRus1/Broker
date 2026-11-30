@@ -1,7 +1,9 @@
 #include <models/errors.hpp>
 #include <sales/sql_queries.hpp>
 #include <storage/rfqs.hpp>
+#include <tuple>
 #include <userver/formats/json.hpp>
+#include <userver/storages/postgres/io/array_types.hpp>
 #include <userver/storages/postgres/io/json_types.hpp>
 #include <userver/storages/postgres/io/uuid.hpp>
 
@@ -31,10 +33,28 @@ models::Rfq Find(const pg::ClusterPtr& cluster, const boost::uuids::uuid& organi
     return Require(cluster->Execute(pg::ClusterHostType::kMaster, sql::kGetRfq, organization, id));
 }
 
-models::Rfq FindRevision(const pg::ClusterPtr& cluster, const boost::uuids::uuid& organization,
-    const boost::uuids::uuid& id, std::int64_t revision) {
-    return Require(cluster->Execute(
-        pg::ClusterHostType::kMaster, sql::kGetRfqRevision, organization, id, revision));
+std::map<RevisionKey, models::Rfq> FindRevisions(const pg::ClusterPtr& cluster,
+    const boost::uuids::uuid& organization, const std::set<RevisionKey>& keys) {
+    std::map<RevisionKey, models::Rfq> result;
+    if (keys.empty())
+        return result;
+    std::vector<boost::uuids::uuid> ids;
+    std::vector<std::int64_t> revisions;
+    for (const auto& [id, revision] : keys) {
+        ids.push_back(id);
+        revisions.push_back(revision);
+    }
+    const auto rows = cluster->Execute(
+        pg::ClusterHostType::kMaster, sql::kGetRfqRevisions, organization, ids, revisions);
+    for (const auto& [id, revision, snapshot] :
+        rows.AsContainer<std::vector<
+            std::tuple<boost::uuids::uuid, std::int64_t, userver::formats::json::Value>>>(
+            pg::kRowTag))
+        result.emplace(RevisionKey{id, revision},
+            models::ParseModelJson(snapshot, std::type_identity<models::Rfq>{}));
+    if (result.size() != keys.size())
+        throw ApiError<404>{"rfq_not_found", "Запрос ставок не найден в организации"};
+    return result;
 }
 
 std::optional<models::Rfq> FindIfExists(pg::Transaction& transaction,

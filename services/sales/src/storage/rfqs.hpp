@@ -1,10 +1,13 @@
 #pragma once
 #include <boost/uuid/uuid.hpp>
 #include <cstdint>
+#include <map>
 #include <openapi/models.hpp>
 #include <optional>
+#include <set>
 #include <userver/storages/postgres/cluster.hpp>
 #include <userver/storages/postgres/transaction.hpp>
+#include <utility>
 #include <vector>
 
 // SQL запроса ставок.
@@ -14,9 +17,11 @@ namespace pg = userver::storages::postgres;
 // Текущая редакция запроса ставок; если его нет — 404 rfq_not_found.
 models::Rfq Find(const pg::ClusterPtr& cluster, const boost::uuids::uuid& organization,
     const boost::uuids::uuid& id);
-// Сохранённая редакция запроса ставок; если её нет — 404 rfq_not_found.
-models::Rfq FindRevision(const pg::ClusterPtr& cluster, const boost::uuids::uuid& organization,
-    const boost::uuids::uuid& id, std::int64_t revision);
+// Сохранённые редакции запросов ставок по парам (id, редакция) одним запросом;
+// если какой-то нет — 404 rfq_not_found.
+using RevisionKey = std::pair<boost::uuids::uuid, std::int64_t>;
+std::map<RevisionKey, models::Rfq> FindRevisions(const pg::ClusterPtr& cluster,
+    const boost::uuids::uuid& organization, const std::set<RevisionKey>& keys);
 
 // Текущая редакция запроса ставок; nullopt — запроса ещё нет.
 std::optional<models::Rfq> FindIfExists(pg::Transaction& transaction,

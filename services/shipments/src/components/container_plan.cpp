@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <audit/actions.hpp>
 #include <components/container_plan.hpp>
 #include <converters/shipments.hpp>
 #include <helpers/database.hpp>
@@ -59,7 +60,8 @@ models::ShipmentItem ContainerPlanComponent::AddPlannedContainer(
     const auto result = converters::Convert(row);
     helpers::SaveReplay(transaction, organization, "add_item", request, result);
 
-    helpers::WriteAudit(transaction, organization, actor, "add_item", result.id, request, result);
+    platform::audit::Record(
+        transaction, organization, actor, audit::kAddItem, result.id, request, result);
     transaction.Commit();
     return result;
 }
@@ -94,8 +96,8 @@ models::ShipmentItem ContainerPlanComponent::UpdatePlannedContainer(
             .AsSingleRow<models::pg::ShipmentItem>();
     const auto result = converters::Convert(row);
 
-    helpers::WriteAudit(
-        transaction, organization, actor, "update_item", result.id, request, result);
+    platform::audit::Record(
+        transaction, organization, actor, audit::kUpdateItem, result.id, request, result);
     transaction.Commit();
     return result;
 }

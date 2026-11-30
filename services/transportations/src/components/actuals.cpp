@@ -41,7 +41,7 @@ models::Transportation ActualsComponent::ApplyActualChange(const boost::uuids::u
 
     platform::audit::Record(transaction, organization, identity,
         change == route_rules::ActualChange::Record ? audit::kRecordActual : audit::kCorrectActual,
-        request, result);
+        result.id, request, result);
     transaction.Commit();
     return result;
 }

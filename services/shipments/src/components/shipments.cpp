@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <audit/actions.hpp>
 #include <boost/uuid/string_generator.hpp>
 #include <components/shipments.hpp>
 #include <configs/keys.hpp>
@@ -182,8 +183,8 @@ models::Shipment ShipmentsComponent::CreateShipmentFromSource(
     transaction.Execute(sql::kLinkSourceShipment, organization, source.Producer, source.Type,
         source.Id, source.ManualIdempotencyKey, result.id, document);
 
-    helpers::WriteAudit(
-        transaction, organization, actor, "create_shipment", result.id, body, result);
+    platform::audit::Record(
+        transaction, organization, actor, audit::kCreateShipment, result.id, body, result);
     helpers::QueueRouteProjection(transaction, organization, result);
     helpers::QueueShipmentCreated(transaction, organization, actor, result);
     transaction.Commit();
@@ -263,8 +264,8 @@ models::Shipment ShipmentsComponent::UpdateShipment(const boost::uuids::uuid& or
         if (card.CargoDescription != previous.CargoDescription ||
             card.CustomerId != previous.CustomerId)
             RememberCargo(transaction, organization, card.CustomerId, card.CargoDescription);
-        helpers::WriteAudit(
-            transaction, organization, actor, "update_shipment", result.id, request, result);
+        platform::audit::Record(
+            transaction, organization, actor, audit::kUpdateShipment, result.id, request, result);
         helpers::QueueRouteProjection(transaction, organization, result);
         helpers::QueueRouteChanged(
             transaction, organization, actor, converters::Convert(previous), result);

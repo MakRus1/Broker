@@ -74,8 +74,8 @@ models::Counterparty CounterpartiesComponent::CreateCounterparty(
         userver::formats::json::ValueBuilder(value).ExtractValue())
         throw ApiError<409>{"id_conflict", "Идентификатор занят другим контрагентом"};
     if (!inserted.IsEmpty())
-        platform::audit::Record(
-            transaction, organization, identity, audit::kCreateCounterparty, request, result);
+        platform::audit::Record(transaction, organization, identity, audit::kCreateCounterparty,
+            result.id, request, result);
     transaction.Commit();
 
     return result;
@@ -103,8 +103,8 @@ models::Counterparty CounterpartiesComponent::UpdateCounterparty(
     const auto updated =
         transaction.Execute(sql::kUpdateCounterparty, organization, Convert(value));
     const auto result = Convert(updated.AsSingleRow<models::pg::CounterpartyRaw>());
-    platform::audit::Record(
-        transaction, organization, identity, audit::kUpdateCounterparty, request, result);
+    platform::audit::Record(transaction, organization, identity, audit::kUpdateCounterparty,
+        result.id, request, result);
     transaction.Commit();
 
     return result;
@@ -137,8 +137,8 @@ models::Counterparty CounterpartiesComponent::SetCounterpartyArchived(
         Convert(transaction.Execute(sql::kSetArchived, organization, request.id, request.archived)
                     .AsSingleRow<models::pg::CounterpartyRaw>());
     platform::audit::Record(transaction, organization, identity,
-        request.archived ? audit::kArchiveCounterparty : audit::kRestoreCounterparty, request,
-        result);
+        request.archived ? audit::kArchiveCounterparty : audit::kRestoreCounterparty, result.id,
+        request, result);
     transaction.Commit();
 
     return result;

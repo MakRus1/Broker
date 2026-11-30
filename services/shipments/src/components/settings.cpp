@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <audit/actions.hpp>
 #include <components/settings.hpp>
 #include <converters/business_rules.hpp>
 #include <helpers/database.hpp>
@@ -195,8 +196,8 @@ models::ShipmentBusinessSettings SettingsComponent::SaveBusinessSettings(
     if (changed.IsEmpty())
         throw ApiError<409>{"revision_conflict", "Настройки уже изменились. Обновите страницу"};
     const auto revision = changed.AsSingleRow<std::int64_t>();
-    helpers::WriteAudit(transaction, organization, actor, "update_shipment_rules", organization,
-        requested_rules, requested_rules);
+    platform::audit::Record(transaction, organization, actor, audit::kUpdateShipmentRules,
+        organization, requested_rules, requested_rules);
     transaction.Commit();
     result.revision = revision;
     return result;

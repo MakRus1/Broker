@@ -177,7 +177,7 @@ async def test_idempotent_replay_has_one_audit_entry(api, pgsql):
     assert await api.post('/api/v1/shipments/create', body, expected=201) == first
     with pgsql['db_1'].cursor() as cursor:
         cursor.execute(
-            'SELECT count(*) FROM business_audit WHERE entity_id = %s', (first['shipment']['id'],)
+            'SELECT count(*) FROM change_log WHERE entity_id = %s', (first['shipment']['id'],)
         )
         assert cursor.fetchone()[0] == 1
 
@@ -194,7 +194,7 @@ async def test_audit_failure_rolls_back_reservation(api, pgsql, service_client, 
     # Ошибка последнего INSERT должна откатить outbox, идемпотентность и освободить блокировки.
     with database.cursor() as cursor:
         cursor.execute("""
-            ALTER TABLE business_audit ADD CONSTRAINT test_reject_operation_audit
+            ALTER TABLE change_log ADD CONSTRAINT test_reject_operation_audit
             CHECK (action <> 'create_operation') NOT VALID
         """)
     try:
@@ -232,7 +232,7 @@ async def test_audit_failure_rolls_back_reservation(api, pgsql, service_client, 
             assert cursor.fetchone()[0] == 0
     finally:
         with database.cursor() as cursor:
-            cursor.execute('ALTER TABLE business_audit DROP CONSTRAINT test_reject_operation_audit')
+            cursor.execute('ALTER TABLE change_log DROP CONSTRAINT test_reject_operation_audit')
     # Тот же ключ и позиция доступны сразу после неудачной транзакции.
     result = await asyncio.wait_for(
         api.post('/api/v1/transportation-operations/create', body, expected=202),

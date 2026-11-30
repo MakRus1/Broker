@@ -59,7 +59,7 @@ template <typename T> struct Field : FieldDefinition {
 };
 
 struct Order {
-    std::string_view Expression;
+    std::string Expression;
     bool ById = false;
     std::string_view PgType = "TEXT";
     CursorKeyType CursorType = CursorKeyType::Text;
@@ -68,7 +68,8 @@ struct Order {
 inline Order OrderBy(std::span<const FieldDefinition> fields, std::string_view name) {
     for (const auto& field : fields) {
         if (field.Name == name)
-            return {field.SortExpression.empty() ? field.Expression : field.SortExpression,
+            return {
+                std::string{field.SortExpression.empty() ? field.Expression : field.SortExpression},
                 field.ById, field.SortPgType.empty() ? field.PgType : field.SortPgType,
                 field.SortExpression.empty() ? field.CursorType : field.SortCursorType};
     }

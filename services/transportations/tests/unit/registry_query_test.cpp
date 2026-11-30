@@ -43,6 +43,22 @@ UTEST(RegistryQuery, ValuesNeverBecomeSqlText) {
     EXPECT_NE(sql.find("FALSE"), std::string::npos);
 }
 
+UTEST(RegistryQuery, TextFieldsIgnoreCaseAndCodesStayExact) {
+    models::ListTransportationsRequest request;
+    request.filters = std::vector<models::RegistryFilter>{
+        {.field = "container_number", .values = std::vector<std::string>{"MSCU1"}},
+        {.field = "container_ownership", .values = std::vector<std::string>{"SOC"}},
+    };
+    const auto sql = Statement(platform::registry::BuildPage(kRegistry, request, kOrganization));
+    EXPECT_NE(sql.find("lower(COALESCE(transportations.container_number, '') COLLATE "
+                       "\"und-x-icu\") COLLATE public.registry_number_order = ANY($2::TEXT[])"),
+        std::string::npos);
+    EXPECT_NE(sql.find("COALESCE(transportations.container_ownership, '') COLLATE \"C\" = "
+                       "ANY($3::TEXT[])"),
+        std::string::npos);
+    EXPECT_EQ(sql.find("lower(lower("), std::string::npos);
+}
+
 UTEST(RegistryQuery, DescendingCursorUsesSameExpressionAsOrdering) {
     models::ListTransportationsRequest request;
     request.sort = "container_number";
@@ -83,12 +99,12 @@ UTEST(RegistryQuery, RegisteringFieldEnablesOrderingWithoutSwitch) {
 
 UTEST(RegistryQuery, RejectsUnregisteredSort) {
     EXPECT_THROW(
-        registry::OrderBy(registry_fields::kSortableFields, "id; DROP TABLE transportations"),
+        registry::RegistryOrderBy(registry_fields::kFields, "id; DROP TABLE transportations"),
         std::logic_error);
 }
 
 UTEST(RegistryQuery, RejectsMissingOrRepeatedTemplateSlots) {
-    const auto order = registry::OrderBy(registry_fields::kSortableFields, "id");
+    const auto order = registry::RegistryOrderBy(registry_fields::kFields, "id");
     EXPECT_THROW(
         (registry::QueryBuilder{pg::Query{"SELECT {sort_key} LIMIT {limit}"}, order, false}),
         std::logic_error);
@@ -165,13 +181,13 @@ UTEST(RegistryQuery, DateSortedAsTextUsesTextCursorProjection) {
 
 UTEST(RegistryQuery, RelatedCollectionReusesParametersAndNativeDates) {
     using Date = userver::utils::datetime::Date;
-    constexpr registry::RegistryField eta{
-        .Field = registry::Field<Date>{"eta", "(segment.document #>> '{rail,eta}')::DATE", "DATE"},
-        .ValueSql = "(segment.document #>> '{rail,eta}')::DATE",
+    constexpr registry::RegistryField eta{.Name = "eta",
+        .Kind = registry::FieldKind::Date,
+        .Column = "(segment.document #>> '{rail,eta}')::DATE",
         .Sortable = false};
     const std::array fields{eta};
     registry::QueryBuilder query{sql::kListTransportations,
-        registry::OrderBy(registry_fields::kSortableFields, "id"), false};
+        registry::RegistryOrderBy(registry_fields::kFields, "id"), false};
     query.WhereEqual(registry_fields::kOrganization, kOrganization);
     query.WhereExists(
         pg::Query{"SELECT 1 FROM segments AS segment WHERE {where}"}, [&](auto& nested) {

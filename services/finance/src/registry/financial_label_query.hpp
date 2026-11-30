@@ -19,7 +19,7 @@ inline constexpr std::string_view kDirectionLabel =
 inline constexpr std::string_view kUnitLabel =
     R"(CASE unit WHEN 'container' THEN 'Контейнер' WHEN 'transportation' THEN 'Перевозка' WHEN 'ton' THEN 'Тонна' WHEN 'day' THEN 'Сутки' ELSE 'Штука' END)";
 // Каталог реестра: каждое поле описано один раз, выражения строит библиотека.
-inline constexpr std::array<registry::RegistryField, 7> kFields{{
+inline constexpr std::array<registry::RegistryField, 8> kFields{{
     {.Name = "id", .Kind = Kind::Ref, .Column = "id", .Visible = false, .Identity = true},
     {.Name = "name", .Kind = Kind::Text, .Column = "name"},
     {.Name = "direction",
@@ -37,6 +37,10 @@ inline constexpr std::array<registry::RegistryField, 7> kFields{{
         .Kind = Kind::Code,
         .Column = "vat_mode",
         .Label = "CASE vat_mode WHEN 'exempt' THEN 'Без НДС' ELSE 'Ставка НДС' END"},
+    {.Name = "vat_rate_basis_points",
+        .Kind = Kind::Number,
+        .Column = "vat_rate_basis_points",
+        .Scale = 2},
     {.Name = "archived", .Kind = Kind::Flag, .Column = "archived"},
 }};
 }  // namespace registry_fields

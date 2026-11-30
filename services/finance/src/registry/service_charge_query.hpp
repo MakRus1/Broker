@@ -16,7 +16,7 @@ using Kind = registry::FieldKind;
 inline constexpr registry::Field<boost::uuids::uuid> kOrganization{
     "organization_id", "charge.organization_id"};
 // Каталог реестра: каждое поле описано один раз, выражения строит библиотека.
-inline constexpr std::array<registry::RegistryField, 13> kFields{{
+inline constexpr std::array<registry::RegistryField, 16> kFields{{
     {.Name = "id", .Kind = Kind::Ref, .Column = "charge.id", .Visible = false, .Identity = true},
     {.Name = "label_name", .Kind = Kind::Text, .Column = "charge.label_name", .Natural = true},
     {.Name = "counterparty_id",
@@ -45,9 +45,15 @@ inline constexpr std::array<registry::RegistryField, 13> kFields{{
         .Lookup = "transportations",
         .Sortable = false},
     {.Name = "archived", .Kind = Kind::Flag, .Column = "charge.archived"},
-    {.Name = "net_minor", .Kind = Kind::Number, .Column = "charge.net_minor", .Visible = false},
-    {.Name = "vat_minor", .Kind = Kind::Number, .Column = "charge.vat_minor", .Visible = false},
-    {.Name = "total_minor", .Kind = Kind::Number, .Column = "charge.total_minor", .Visible = false},
+    {.Name = "quantity_milli", .Kind = Kind::Number, .Column = "charge.quantity_milli", .Scale = 3},
+    {.Name = "price_minor", .Kind = Kind::Number, .Column = "charge.price_minor", .Scale = 2},
+    {.Name = "vat_rate_basis_points",
+        .Kind = Kind::Number,
+        .Column = "charge.vat_rate_basis_points",
+        .Scale = 2},
+    {.Name = "net_minor", .Kind = Kind::Number, .Column = "charge.net_minor", .Scale = 2},
+    {.Name = "vat_minor", .Kind = Kind::Number, .Column = "charge.vat_minor", .Scale = 2},
+    {.Name = "total_minor", .Kind = Kind::Number, .Column = "charge.total_minor", .Scale = 2},
 }};
 }  // namespace fields
 

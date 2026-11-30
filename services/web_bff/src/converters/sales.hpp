@@ -1,5 +1,6 @@
 #pragma once
 #include <clients/sales/client.hpp>
+#include <converters/registry.hpp>
 #include <openapi/models.hpp>
 #include <utility>
 #include <vector>
@@ -227,6 +228,8 @@ inline clients::sales::models::RegistryFilter Convert(const models::sales::Regis
     result.date_to = value.date_to;
     result.empty = value.empty;
     result.field = value.field;
+    result.number =
+        ConvertNumberCondition<clients::sales::models::RegistryNumberCondition>(value.number);
     result.query = value.query;
     result.values = value.values;
     return result;
@@ -730,6 +733,7 @@ inline models::sales::RegistryField Convert(const clients::sales::models::Regist
     result.id = value.id;
     result.kind = Convert(value.kind);
     result.lookup = value.lookup;
+    result.scale = value.scale;
     result.sortable = value.sortable;
     return result;
 }

@@ -4,6 +4,7 @@
 #include <platform/registry_query.hpp>
 #include <set>
 #include <userver/utils/datetime/date.hpp>
+#include <utility>
 
 namespace platform::registry {
 class FilterError : public std::invalid_argument {
@@ -18,8 +19,8 @@ class FilterError : public std::invalid_argument {
 // Date, Number, Flag — дата, число, да/нет. Set — массив текстовых значений.
 enum class FieldKind { Text, Code, Ref, Date, Number, Flag, Set };
 
-// Способ фильтрации поля в API: список значений, набор, диапазон дат, да/нет.
-enum class FilterKind { Values, Set, Date, Boolean };
+// Способ фильтрации поля в API: список значений, набор, диапазон дат, да/нет, число.
+enum class FilterKind { Values, Set, Date, Boolean, Number };
 
 constexpr std::string_view FilterKindName(FilterKind kind) {
     switch (kind) {
@@ -29,6 +30,8 @@ constexpr std::string_view FilterKindName(FilterKind kind) {
         return "date";
     case FilterKind::Boolean:
         return "boolean";
+    case FilterKind::Number:
+        return "number";
     case FilterKind::Values:
         break;
     }
@@ -51,6 +54,8 @@ struct RegistryField {
     bool Natural = false;
     // Сортировка по подписи без учёта регистра (например, роль по её названию).
     bool SortByLabel = false;
+    // Знаков после запятой при показе числа: 2 у сумм в копейках, 3 у тысячных долей.
+    int Scale = 0;
     bool Sortable = true;
     bool Visible = true;
     // Идентификатор строки: сортировка и курсор по нему без отдельного ключа.
@@ -80,6 +85,8 @@ struct RegistryField {
             return FilterKind::Date;
         case FieldKind::Flag:
             return FilterKind::Boolean;
+        case FieldKind::Number:
+            return FilterKind::Number;
         default:
             return FilterKind::Values;
         }
@@ -219,6 +226,38 @@ inline void ApplyCandidates(QueryBuilder& builder, const RegistryField& field,
     WhereFieldValues(builder, field, candidates.value());
 }
 
+// Условие по числу: оператор берётся из фиксированного набора, значения — параметры.
+template <typename Condition>
+void WhereNumber(QueryBuilder& builder, const RegistryField& field, const Condition& condition) {
+    const auto op = std::string{EnumValue(condition.op)};
+    const FieldDefinition definition{
+        .Name = field.Name, .Expression = field.Column, .Type = field.ValueType()};
+    if (op == "between") {
+        if (!condition.to.has_value())
+            throw FilterError{"Для «между» укажите верхнюю границу"};
+        if (condition.to.value() < condition.value)
+            throw FilterError{"Нижняя граница больше верхней"};
+        builder.WhereCompare(definition, ">=", condition.value);
+        builder.WhereCompare(definition, "<=", condition.to.value());
+        return;
+    }
+    if (condition.to.has_value())
+        throw FilterError{"Верхняя граница нужна только для «между»"};
+    static constexpr std::array<std::pair<std::string_view, std::string_view>, 5> kOperators{{
+        {"eq", "="},
+        {"lt", "<"},
+        {"le", "<="},
+        {"gt", ">"},
+        {"ge", ">="},
+    }};
+    for (const auto& [name, sql] : kOperators)
+        if (op == name) {
+            builder.WhereCompare(definition, sql, condition.value);
+            return;
+        }
+    throw FilterError{"Неизвестное условие для числа"};
+}
+
 template <typename Filters>
 void ApplyFilters(QueryBuilder& builder, std::span<const RegistryField> fields,
     const Filters& filters, const std::optional<std::string>& exclude = std::nullopt) {
@@ -230,8 +269,11 @@ void ApplyFilters(QueryBuilder& builder, std::span<const RegistryField> fields,
         if (!used.insert(filter.field).second)
             throw FilterError{"Условия одного поля должны быть объединены"};
         const bool range = filter.date_from.has_value() || filter.date_to.has_value();
-        const int modes =
-            filter.values.has_value() + filter.query.has_value() + filter.empty.has_value() + range;
+        bool number = false;
+        if constexpr (requires { filter.number; })
+            number = filter.number.has_value();
+        const int modes = filter.values.has_value() + filter.query.has_value() +
+            filter.empty.has_value() + range + number;
         if (modes != 1)
             throw FilterError{"Укажите один способ фильтрации поля"};
         const bool date = field.Kind == FieldKind::Date;
@@ -244,6 +286,11 @@ void ApplyFilters(QueryBuilder& builder, std::span<const RegistryField> fields,
             throw FilterError{"Начало периода позже окончания"};
         if (filter.query.has_value() && field.Filter() != FilterKind::Values)
             throw FilterError{"Поиск по вхождению недоступен для этого поля"};
+        const bool numeric = field.Kind == FieldKind::Number;
+        if (number && !numeric)
+            throw FilterError{"Условие по числу доступно только для числа"};
+        if (numeric && filter.values.has_value())
+            throw FilterError{"Для числа укажите условие или заполненность"};
         if (filter.values.has_value())
             for (const auto& value : filter.values.value())
                 ValidateValue(field, value);
@@ -253,6 +300,9 @@ void ApplyFilters(QueryBuilder& builder, std::span<const RegistryField> fields,
             WhereFieldValues(builder, field, filter.values.value());
         if (filter.query.has_value())
             WhereSearch(builder, field, filter.query);
+        if constexpr (requires { filter.number; })
+            if (filter.number.has_value())
+                WhereNumber(builder, field, filter.number.value());
         if (filter.empty.has_value()) {
             const auto match = field.MatchSql();
             builder.WhereEmpty(
@@ -270,6 +320,8 @@ inline BuiltQuery BuildValues(QueryBuilder builder, const pg::Query& selection,
     const std::optional<std::string>& after, int limit, std::string_view value_source = {}) {
     if (field.Kind == FieldKind::Date)
         throw FilterError{"Для даты используйте диапазон"};
+    if (field.Kind == FieldKind::Number)
+        throw FilterError{"Для числа используйте условие"};
     if (after.has_value()) {
         if (field.Kind == FieldKind::Ref && after->empty())
             throw FilterError{"Некорректный идентификатор"};
@@ -319,6 +371,8 @@ template <typename Model> std::vector<Model> DescribeFields(std::span<const Regi
         value.case_insensitive = field.CaseInsensitive();
         if (!field.Lookup.empty())
             value.lookup = field.Lookup;
+        if (field.Scale > 0)
+            value.scale = field.Scale;
         result.push_back(std::move(value));
     }
     return result;

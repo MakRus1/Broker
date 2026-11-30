@@ -209,7 +209,7 @@ export function ServiceChargeRegistry({
       defaultVisible: false,
       labelKey: 'registryField.quantityPrice',
       width: 240,
-      filterFields: [],
+      filterFields: ['quantity_milli', 'price_minor'],
       render: (item) => (
         <>
           {formatFixed(item.quantity_milli, 3)} {registryValueLabel('unit', item.unit, locale)}
@@ -225,7 +225,7 @@ export function ServiceChargeRegistry({
       labelKey: 'ui.noVat',
       width: 170,
       sort: 'net_minor',
-      filterFields: ['currency'],
+      filterFields: ['net_minor', 'currency'],
       render: (item) => `${formatFixed(item.net_minor, 2)} ${item.currency}`,
     },
     {
@@ -234,7 +234,7 @@ export function ServiceChargeRegistry({
       labelKey: 'registryField.vat_minor',
       width: 140,
       sort: 'vat_minor',
-      filterFields: [],
+      filterFields: ['vat_minor', 'vat_rate_basis_points'],
       render: (item) => (
         <>
           {formatFixed(item.vat_minor, 2)}
@@ -247,7 +247,7 @@ export function ServiceChargeRegistry({
       labelKey: 'registryField.total_minor',
       width: 150,
       sort: 'total_minor',
-      filterFields: ['currency'],
+      filterFields: ['total_minor', 'currency'],
       render: (item) => (
         <strong>
           {formatFixed(item.total_minor, 2)} {item.currency}

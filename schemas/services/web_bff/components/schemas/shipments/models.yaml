@@ -802,12 +802,38 @@ ContainerPlanItem:
   - pending_quantity
   - available_quantity
   - excess_quantity
+RegistryNumberCondition:
+  type: object
+  additionalProperties: false
+  description: Условие по числу. Значение в единицах хранения (копейки, тысячные доли).
+  properties:
+    op:
+      type: string
+      enum:
+      - eq
+      - lt
+      - le
+      - gt
+      - ge
+      - between
+    value:
+      type: integer
+      format: int64
+    to:
+      type: integer
+      format: int64
+      description: Верхняя граница для between, включительно.
+  required:
+  - op
+  - value
 RegistryFilter:
   type: object
   additionalProperties: false
   required:
   - field
   properties:
+    number:
+      $ref: '#/RegistryNumberCondition'
     field:
       type: string
       minLength: 1
@@ -839,6 +865,11 @@ RegistryField:
   - sortable
   - case_insensitive
   properties:
+    scale:
+      type: integer
+      minimum: 0
+      maximum: 6
+      description: Число знаков после запятой при показе числа (2 для копеек).
     id:
       type: string
     kind:
@@ -848,6 +879,7 @@ RegistryField:
       - set
       - date
       - boolean
+      - number
     sortable:
       type: boolean
     lookup:

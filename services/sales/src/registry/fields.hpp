@@ -56,7 +56,7 @@ inline constexpr std::array<registry::RegistryField, 8> kCardFields{{
 ))",
         .Sortable = false},
 }};
-inline constexpr std::array<registry::RegistryField, 8> kInquiryFields{{
+inline constexpr std::array<registry::RegistryField, 9> kInquiryFields{{
     kIdField,
     kCustomerField,
     kManagerField,
@@ -68,6 +68,11 @@ inline constexpr std::array<registry::RegistryField, 8> kInquiryFields{{
         .Label = "cargo_description"},
     {.Name = "ready_date", .Kind = Kind::Date, .Column = "ready_date"},
     {.Name = "desired_delivery_date", .Kind = Kind::Date, .Column = "desired_delivery_date"},
+    {.Name = "shipment_id",
+        .Kind = Kind::Ref,
+        .Column = "shipment_id",
+        .Lookup = "shipments",
+        .Sortable = false},
 }};
 
 inline registry::QueryBuilder CardsFilters(const models::ListSalesRequest& body,

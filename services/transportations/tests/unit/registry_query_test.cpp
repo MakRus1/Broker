@@ -59,6 +59,54 @@ UTEST(RegistryQuery, TextFieldsIgnoreCaseAndCodesStayExact) {
     EXPECT_EQ(sql.find("lower(lower("), std::string::npos);
 }
 
+enum class NumberOp { kEq, kLe, kBetween };
+
+std::string_view EnumValue(NumberOp op) {
+    switch (op) {
+    case NumberOp::kEq:
+        return "eq";
+    case NumberOp::kLe:
+        return "le";
+    case NumberOp::kBetween:
+        return "between";
+    }
+    return "";
+}
+
+struct NumberCondition {
+    NumberOp op{};
+    std::int64_t value{};
+    std::optional<std::int64_t> to{};
+};
+
+UTEST(RegistryQuery, NumberConditionsUseFixedOperatorsAndParameters) {
+    const registry::RegistryField amount{
+        .Name = "total_minor", .Kind = registry::FieldKind::Number, .Column = "total_minor"};
+    const std::array<registry::FieldDefinition, 1> fields{
+        registry::Field<std::int64_t>{"total_minor", "total_minor"}};
+    registry::QueryBuilder builder{
+        sql::kListTransportations, registry::OrderBy(fields, "total_minor"), false};
+    registry::WhereNumber(builder, amount, NumberCondition{.op = NumberOp::kLe, .value = 500});
+    registry::WhereNumber(
+        builder, amount, NumberCondition{.op = NumberOp::kBetween, .value = 1, .to = 9});
+    const auto sql = Statement(std::move(builder).Build(51));
+    EXPECT_NE(sql.find("total_minor <= $1::BIGINT"), std::string::npos);
+    EXPECT_NE(sql.find("total_minor >= $2::BIGINT"), std::string::npos);
+    EXPECT_NE(sql.find("total_minor <= $3::BIGINT"), std::string::npos);
+
+    registry::QueryBuilder invalid{
+        sql::kListTransportations, registry::OrderBy(fields, "total_minor"), false};
+    EXPECT_THROW(registry::WhereNumber(invalid, amount,
+                     NumberCondition{.op = NumberOp::kBetween, .value = 9, .to = 1}),
+        registry::FilterError);
+    EXPECT_THROW(registry::WhereNumber(
+                     invalid, amount, NumberCondition{.op = NumberOp::kBetween, .value = 1}),
+        registry::FilterError);
+    EXPECT_THROW(registry::WhereNumber(
+                     invalid, amount, NumberCondition{.op = NumberOp::kEq, .value = 1, .to = 2}),
+        registry::FilterError);
+}
+
 UTEST(RegistryQuery, DescendingCursorUsesSameExpressionAsOrdering) {
     models::ListTransportationsRequest request;
     request.sort = "container_number";

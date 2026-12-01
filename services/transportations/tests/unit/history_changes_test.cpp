@@ -37,6 +37,28 @@ UTEST(HistoryChanges, ComparesOnlyDescribedFieldsAndIgnoresSetOrder) {
     EXPECT_EQ(changes[3].Field->Name, "logist");
 }
 
+constexpr std::array<audit::HistoryField, 2> kMoneyFields{{
+    {.Name = "rate.value", .Kind = audit::ValueKind::Number, .Scale = 6},
+    {.Name = "total_minor", .Kind = audit::ValueKind::Money, .Scale = 2, .Currency = "currency"},
+}};
+
+UTEST(HistoryChanges, MoneyKeepsCurrencyAndNestedFieldsAreRead) {
+    const auto before =
+        FromString(R"({"rate":{"value":1000000},"total_minor":100,"currency":"RUB"})");
+    const auto after = FromString(R"({"rate":{},"total_minor":100,"currency":"USD"})");
+    const auto changes =
+        audit::Diff(kMoneyFields, before, after, audit::Subject{.Entity = "line", .Id = "1"});
+    ASSERT_EQ(changes.size(), 2);
+    EXPECT_EQ(changes[0].Field->Name, "rate.value");
+    EXPECT_EQ(changes[0].Before, std::vector<std::string>{"1000000"});
+    EXPECT_EQ(changes[0].After, std::vector<std::string>{});
+    // Та же сумма в другой валюте — изменение.
+    EXPECT_EQ(changes[1].Before, std::vector<std::string>{"100 RUB"});
+    EXPECT_EQ(changes[1].After, std::vector<std::string>{"100 USD"});
+    ASSERT_TRUE(changes[1].On.has_value());
+    EXPECT_EQ(changes[1].On->Entity, "line");
+}
+
 UTEST(HistoryChanges, CreationShowsOnlyFilledFields) {
     const auto after = FromString(R"({"name":"A","roles":[],"archived":false,"logist":null})");
     const auto changes = audit::Diff(kFields, std::nullopt, after);

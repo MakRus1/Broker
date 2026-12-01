@@ -685,6 +685,7 @@ HistoryValueKind:
   - flag
   - set
   - list
+  - money
 HistoryChange:
   type: object
   additionalProperties: false
@@ -712,6 +713,20 @@ HistoryChange:
       description: Значение после изменения; нет — поле не записано в снимке.
       items:
         type: string
+    subject:
+      $ref: '#/HistorySubject'
   required:
   - field
   - kind
+HistorySubject:
+  type: object
+  additionalProperties: false
+  description: К чему относится изменение внутри события (услуга в счёте, оплаченный счёт); нет — к самой сущности.
+  properties:
+    entity:
+      type: string
+    id:
+      type: string
+  required:
+  - entity
+  - id

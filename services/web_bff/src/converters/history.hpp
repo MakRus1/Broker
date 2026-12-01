@@ -15,6 +15,11 @@ std::vector<Out> ConvertHistoryChanges(const std::vector<In>& changes) {
         value.lookup = change.lookup;
         value.before = change.before;
         value.after = change.after;
+        if (change.subject.has_value()) {
+            value.subject.emplace();
+            value.subject->entity = change.subject->entity;
+            value.subject->id = change.subject->id;
+        }
         result.push_back(std::move(value));
     }
     return result;

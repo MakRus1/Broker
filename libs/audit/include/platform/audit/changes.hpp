@@ -14,7 +14,8 @@ namespace platform::audit {
 
 // Вид значения поля. Совпадает с видами полей реестров, чтобы фронт показывал значения
 // одинаково в реестре и в истории.
-enum class ValueKind { Text, Code, Ref, Date, Number, Flag, Set, List };
+// Money — сумма в минимальных единицах и валюта одним значением: «150000 RUB».
+enum class ValueKind { Text, Code, Ref, Date, Number, Flag, Set, List, Money };
 
 constexpr std::string_view ValueKindName(ValueKind kind) {
     switch (kind) {
@@ -34,13 +35,15 @@ constexpr std::string_view ValueKindName(ValueKind kind) {
         return "set";
     case ValueKind::List:
         return "list";
+    case ValueKind::Money:
+        return "money";
     }
     return "text";
 }
 
 // Поле снимка, изменения которого показываются в истории.
 struct HistoryField {
-    // Ключ в снимке и имя поля в API.
+    // Ключ в снимке и имя поля в API; путь вложенного поля — через точку (invoice_rate.date).
     std::string_view Name{};
     ValueKind Kind = ValueKind::Text;
     // Знаков после запятой у числа в целых единицах: 2 у сумм в копейках.
@@ -49,6 +52,15 @@ struct HistoryField {
     std::string_view Lookup{};
     // Для List: поля элемента, из которых складывается строка значения.
     std::span<const std::string_view> Parts{};
+    // Для Money: ключ снимка с валютой суммы.
+    std::string_view Currency{};
+};
+
+// К чему относится изменение внутри события: например, услуга в счёте или счёт,
+// который оплатил платёж. Нет — к самой сущности события.
+struct Subject {
+    std::string Entity;
+    std::string Id;
 };
 
 struct Change {
@@ -56,6 +68,7 @@ struct Change {
     // Нет — состояние «до» не известно (первая запись или пропуск редакций).
     std::optional<std::vector<std::string>> Before{};
     std::vector<std::string> After{};
+    std::optional<Subject> On{};
 };
 
 namespace detail {
@@ -87,13 +100,30 @@ inline std::string Item(const HistoryField& field, const userver::formats::json:
 
 // Значение поля в снимке; пустой список — поле не заполнено. Поле, которого нет в старом
 // снимке, тоже считается незаполненным.
+namespace detail {
+// Значение по пути через точку; отсутствующее поле — IsMissing.
+inline userver::formats::json::Value At(
+    const userver::formats::json::Value& snapshot, std::string_view path) {
+    auto value = snapshot;
+    while (!path.empty()) {
+        const auto dot = path.find('.');
+        const std::string key{path.substr(0, dot)};
+        if (!value.IsObject() || !value.HasMember(key))
+            return {};
+        value = value[key];
+        path = dot == std::string_view::npos ? std::string_view{} : path.substr(dot + 1);
+    }
+    return value;
+}
+}  // namespace detail
+
 inline std::vector<std::string> FieldValue(
     const HistoryField& field, const userver::formats::json::Value& snapshot) {
     std::vector<std::string> result;
-    if (!snapshot.IsObject() || !snapshot.HasMember(field.Name))
+    if (!snapshot.IsObject())
         return result;
-    const auto value = snapshot[field.Name];
-    if (value.IsNull())
+    const auto value = detail::At(snapshot, field.Name);
+    if (value.IsMissing() || value.IsNull())
         return result;
     if (value.IsArray()) {
         for (const auto& item : value)
@@ -104,6 +134,11 @@ inline std::vector<std::string> FieldValue(
         return result;
     }
     auto text = detail::Scalar(value);
+    if (field.Kind == ValueKind::Money && !field.Currency.empty()) {
+        const auto currency = detail::At(snapshot, field.Currency);
+        if (currency.IsString())
+            text += " " + currency.As<std::string>();
+    }
     // Пустая строка и отсутствие значения показываются одинаково.
     if (!text.empty() || field.Kind == ValueKind::Flag)
         result.push_back(std::move(text));
@@ -114,7 +149,7 @@ inline std::vector<std::string> FieldValue(
 // снимка «после» — так показывается создание и запись после пропуска редакций.
 inline std::vector<Change> Diff(std::span<const HistoryField> fields,
     const std::optional<userver::formats::json::Value>& before,
-    const userver::formats::json::Value& after) {
+    const userver::formats::json::Value& after, const std::optional<Subject>& on = std::nullopt) {
     std::vector<Change> result;
     for (const auto& field : fields) {
         auto now = FieldValue(field, after);
@@ -124,13 +159,14 @@ inline std::vector<Change> Diff(std::span<const HistoryField> fields,
                 (field.Kind == ValueKind::Flag && now == std::vector<std::string>{"false"});
             if (!unset)
                 result.push_back(
-                    {.Field = &field, .Before = std::nullopt, .After = std::move(now)});
+                    {.Field = &field, .Before = std::nullopt, .After = std::move(now), .On = on});
             continue;
         }
         auto previous = FieldValue(field, before.value());
         if (previous == now)
             continue;
-        result.push_back({.Field = &field, .Before = std::move(previous), .After = std::move(now)});
+        result.push_back(
+            {.Field = &field, .Before = std::move(previous), .After = std::move(now), .On = on});
     }
     return result;
 }
@@ -173,6 +209,13 @@ template <typename Model> std::vector<Model> ConvertChanges(const std::vector<Ch
             model.lookup = std::string{change.Field->Lookup};
         model.before = change.Before;
         model.after = change.After;
+        if constexpr (requires { model.subject; }) {
+            if (change.On.has_value()) {
+                model.subject.emplace();
+                model.subject->entity = change.On->Entity;
+                model.subject->id = change.On->Id;
+            }
+        }
         result.push_back(std::move(model));
     }
     return result;

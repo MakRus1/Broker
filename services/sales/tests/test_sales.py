@@ -17,6 +17,13 @@ def references(mockserver):
     def employee(request):
         return {'items': [{'subject': 'author', 'display_name': 'Менеджер'}]}
 
+def changes(event):
+    """Изменения события: поле → (до, после); «до» None — состояние до не известно."""
+    return {
+        change['field']: (change.get('before'), change.get('after'))
+        for change in event['changes']
+    }
+
 async def settings(api, stages=None, revision=0):
     return await api.post('/api/admin/sales/settings/update', {
         'organization_id': ORG, 'expected_revision': revision,
@@ -45,8 +52,13 @@ async def test_card_unique_customer_and_revision(api):
     assert saved['next_action_date'] == '2026-11-11'
     history = await api.post('/api/v1/sales/cards/history', {'id': value['id']})
     assert [item['action'] for item in history['items']] == ['update_card', 'create_card']
-    assert all(item['after']['organization_id'] == ORG for item in history['items'])
-    assert history['items'][0]['before']['revision'] == 1
+    assert changes(history['items'][0]) == {'next_action_date': ([], ['2026-11-11'])}
+    assert changes(history['items'][1]) == {
+        'customer_id': (None, [CUSTOMER]),
+        'manager_subject': (None, ['author']),
+        'stage_id': (None, [STAGE]),
+    }
+    assert history['items'][1]['changes'][0]['lookup'] == 'counterparties'
     await api.post('/api/v1/sales/cards/get', {'id': value['id']}, user='other', expected=404)
 
 async def test_sales_permissions(api):
@@ -70,8 +82,9 @@ async def test_inquiry_dates_and_agreement(api):
     await api.post('/api/v1/sales/inquiries/save', value)
 
     history = await api.post('/api/v1/sales/inquiries/history', {'id': value['id'], 'limit': 2})
-    assert [(item['revision'], item['after']['status']) for item in history['items']] == [
-        (3, 'in_progress'), (2, 'agreed')]
+    assert [(item['revision'], changes(item)['status']) for item in history['items']] == [
+        (3, (['agreed'], ['in_progress'])), (2, (['draft'], ['agreed']))]
+    assert changes(history['items'][0])['cargo_description'][1] == ['Другое']
     older = await api.post('/api/v1/sales/inquiries/history', {
         'id': value['id'], 'before': history['items'][-1]['id']})
     assert [item['action'] for item in older['items']] == ['create_inquiry']
@@ -241,7 +254,7 @@ async def test_contact_history_updates_next_action_once_and_checks_access(api, p
     await api.post('/api/v1/sales/contacts/list', {'card_id': saved['id']}, roles=[], expected=403)
     history = (await api.post('/api/v1/sales/cards/history', {'id': saved['id']}))['items']
     assert [item['action'] for item in history] == ['set_next_action', 'create_card']
-    assert history[0]['after']['next_action'] == contact['next_action']
+    assert changes(history[0])['next_action'] == ([], [contact['next_action']])
 
 async def test_contacts_pagination_and_optional_next_action(api):
     await settings(api)
@@ -283,8 +296,9 @@ async def test_contact_corrections_follow_source_and_preserve_newer_action(api):
     assert current['revision'] == 3
     history = (await api.post('/api/v1/sales/contacts/history', {'id': created['id']}))['items']
     assert [item['revision'] for item in history] == [2, 1]
-    assert history[0]['before']['result'] == 'Опечатка'
-    assert history[0]['after']['result'] == correction['result']
+    assert changes(history[0])['result'] == (['Опечатка'], [correction['result']])
+    assert changes(history[0])['kind'] == (['call'], ['meeting'])
+    assert changes(history[1])['contact_date'] == (None, ['2026-11-08'])
     await api.post('/api/v1/sales/contacts/update', correction, expected=409)
     await api.post('/api/v1/sales/contacts/update', correction, roles=['sales.read', 'transport_locations.read'], expected=403)
     await api.post('/api/v1/sales/contacts/update', correction, user='other', expected=404)
@@ -451,7 +465,7 @@ async def test_inquiry_contact_belongs_to_customer_and_can_be_cleared(api, mocks
     cleared = (await api.post('/api/v1/sales/inquiries/save', {**inquiry(), 'id': body['id'], 'expected_revision': saved['revision']}))['item']
     assert 'contact_id' not in cleared
     history = await api.post('/api/v1/sales/inquiries/history', {'id': body['id']})
-    assert any(entry['after'].get('contact_id') == contact_id for entry in history['items'])
+    assert changes(history['items'][0])['contact_id'] == ([contact_id], [])
 
 
 async def test_inquiry_route_plan_roundtrip_and_dates(api):

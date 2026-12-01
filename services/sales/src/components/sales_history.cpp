@@ -1,5 +1,7 @@
 #include <audit/actions.hpp>
 #include <components/sales_history.hpp>
+#include <converters/history.hpp>
+#include <platform/audit/changes.hpp>
 #include <platform/db.hpp>
 #include <storage/history.hpp>
 #include <userver/components/component_context.hpp>
@@ -9,10 +11,12 @@ namespace sales {
 namespace {
 namespace pg = userver::storages::postgres;
 
-// События истории из журнала: новые первыми; «до» — только соседняя предыдущая редакция.
-template <typename Event, typename Model, std::size_t N>
+// События истории из журнала, новые первыми: изменённые поля относительно соседней
+// предыдущей редакции.
+template <typename Event, typename Model, std::size_t N, std::size_t F>
 std::vector<Event> Read(const pg::ClusterPtr& cluster, const boost::uuids::uuid& organization,
     const platform::audit::History<Model, N>& history,
+    const std::array<platform::audit::HistoryField, F>& fields,
     const models::ChangeHistoryRequest& request) {
     auto transaction =
         cluster->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
@@ -30,12 +34,8 @@ std::vector<Event> Read(const pg::ClusterPtr& cluster, const boost::uuids::uuid&
             event.actor_name = row.ActorName;
         event.occurred_at = row.OccurredAt.GetUnderlying();
         event.revision = row.Revision.value_or(0);
-        event.after = models::ParseModelJson(row.After, std::type_identity<Model>{});
-        if (row.Before.has_value()) {
-            auto before = models::ParseModelJson(row.Before.value(), std::type_identity<Model>{});
-            if (before.revision + 1 == event.revision)
-                event.before = std::move(before);
-        }
+        event.changes = platform::audit::ConvertChanges<models::HistoryChange>(
+            platform::audit::Changes(fields, row));
         result.push_back(std::move(event));
     }
     return result;
@@ -50,17 +50,20 @@ SalesHistoryComponent::SalesHistoryComponent(const userver::components::Componen
 
 std::vector<models::SalesCardEvent> SalesHistoryComponent::GetCardHistory(
     const boost::uuids::uuid& organization, const models::ChangeHistoryRequest& request) const {
-    return Read<models::SalesCardEvent>(cluster_, organization, audit::kCardHistory, request);
+    return Read<models::SalesCardEvent>(
+        cluster_, organization, audit::kCardHistory, converters::history::kCardFields, request);
 }
 
 std::vector<models::SalesContactEvent> SalesHistoryComponent::GetContactHistory(
     const boost::uuids::uuid& organization, const models::ChangeHistoryRequest& request) const {
-    return Read<models::SalesContactEvent>(cluster_, organization, audit::kContactHistory, request);
+    return Read<models::SalesContactEvent>(cluster_, organization, audit::kContactHistory,
+        converters::history::kContactFields, request);
 }
 
 std::vector<models::InquiryEvent> SalesHistoryComponent::GetInquiryHistory(
     const boost::uuids::uuid& organization, const models::ChangeHistoryRequest& request) const {
-    return Read<models::InquiryEvent>(cluster_, organization, audit::kInquiryHistory, request);
+    return Read<models::InquiryEvent>(cluster_, organization, audit::kInquiryHistory,
+        converters::history::kInquiryFields, request);
 }
 
 std::vector<models::ProposalHistoryEntry> SalesHistoryComponent::GetProposalHistory(

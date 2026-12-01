@@ -27,6 +27,11 @@ models::Contract Find(const pg::ClusterPtr& cluster, const boost::uuids::uuid& o
     return std::move(*contract);
 }
 
+bool Exists(pg::Transaction& transaction, const boost::uuids::uuid& organization,
+    const boost::uuids::uuid& id) {
+    return !transaction.Execute(sql::kGetContract, organization, id).IsEmpty();
+}
+
 std::optional<models::Contract> Save(pg::Transaction& transaction,
     const boost::uuids::uuid& organization, const models::pg::ContractRaw& value,
     std::int64_t expected_revision) {

@@ -36,6 +36,45 @@ async def test_create_get_update_and_revision_conflict(api, directory, pgsql):
     assert rows[1][4] == 'Текст'
 
 
+def changes(event):
+    """Изменения события: поле → (до, после); «до» None — состояние до не известно."""
+    return {
+        change['field']: (change.get('before'), change.get('after'))
+        for change in event['changes']
+    }
+
+
+async def test_history_shows_changed_fields(api, directory):
+    body = contract()
+    body.update(payment_delay_days=30, own_bank_account_id=ACCOUNT)
+    await api.post('/api/v1/contracts/save', body)
+    body.update(expected_revision=1, payment_delay_days=0, note='Текст')
+    await api.post('/api/v1/contracts/save', body)
+    history = (await api.post('/api/v1/contracts/history', {'id': body['id']}))['items']
+    assert [(item['revision'], item['action']) for item in history] == [
+        (2, 'update_contract'), (1, 'create_contract')]
+    assert changes(history[0]) == {
+        'payment_delay_days': (['30'], ['0']),
+        'note': ([], ['Текст']),
+    }
+    assert changes(history[1]) == {
+        'number': (None, ['Д-1']),
+        'contract_date': (None, ['2026-10-30']),
+        'own_company_id': (None, [OWN]),
+        'own_bank_account_id': (None, [ACCOUNT]),
+        'counterparty_id': (None, [PARTY]),
+        'currency': (None, ['RUB']),
+        'payment_delay_days': (None, ['30']),
+    }
+    assert history[1]['changes'][2]['lookup'] == 'counterparties'
+    older = await api.post('/api/v1/contracts/history', {
+        'id': body['id'], 'before': history[0]['id'], 'limit': 1})
+    assert [item['revision'] for item in older['items']] == [1]
+    await api.post('/api/v1/contracts/history', {'id': body['id']}, user='other', expected=404)
+    await api.post('/api/v1/contracts/history', {'id': body['id']},
+        roles=['counterparties.read'], expected=403)
+
+
 @pytest.mark.parametrize('field,value',[
     ('number','   '),('contract_date','1111-01-01'),('valid_until','2026-01-01'),
     ('payment_delay_days',-1),('payment_delay_days',1.5),('payment_delay_days',36501),

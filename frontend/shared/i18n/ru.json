@@ -1584,5 +1584,15 @@
   "route.documents.feeder": "Фидерное",
   "route.documents.remove": "Убрать документ",
   "route.documents.addBill": "Добавить коносамент",
-  "route.documents.addAir": "Добавить авианакладную"
+  "route.documents.addAir": "Добавить авианакладную",
+  "shipmentHistory.segment": "Участок",
+  "shipmentHistory.segmentRemoved": "удалён",
+  "shipmentHistory.position": "Номер участка",
+  "shipmentHistory.originName": "Отправление: город",
+  "shipmentHistory.originCountry": "Отправление: страна",
+  "shipmentHistory.originAddress": "Отправление: адрес",
+  "shipmentHistory.destinationName": "Назначение: город",
+  "shipmentHistory.destinationCountry": "Назначение: страна",
+  "shipmentHistory.destinationAddress": "Назначение: адрес",
+  "shipmentHistory.inRoute": "В маршруте"
 }

@@ -25,9 +25,12 @@ export interface HistoryChange {
   subject?: { entity: string; id: string };
 }
 
-/** Подпись предмета изменения: вид («Услуга») и название по id. */
+/** Подпись предмета изменения: вид («Услуга») и название по id; changes — изменения события. */
 export type HistorySubjects = Readonly<
-  Record<string, { label: MessageKey; name: (id: string) => ReactNode }>
+  Record<
+    string,
+    { label: MessageKey; name: (id: string, changes: readonly HistoryChange[]) => ReactNode }
+  >
 >;
 
 /** Своя подпись значения для поля сущности; undefined — общий формат по виду. */
@@ -138,7 +141,7 @@ export function HistoryChanges({
           label: change.subject ? (
             <>
               {subject ? t(subject.label) : change.subject.entity}{' '}
-              {subject ? subject.name(change.subject.id) : change.subject.id}: {field}
+              {subject ? subject.name(change.subject.id, changes) : change.subject.id}: {field}
             </>
           ) : (
             field

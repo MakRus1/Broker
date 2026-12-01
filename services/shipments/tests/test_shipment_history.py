@@ -1,4 +1,6 @@
 """История поставки: изменения её полей и плановых позиций в общем формате."""
+from uuid import uuid4
+from test_shipment_card import creation
 from test_shipments import setup_item
 
 
@@ -53,3 +55,57 @@ async def test_history_checks_access(api):
     body = {'shipment_id': shipment['id']}
     await api.post('/api/v1/shipments/history', body, user='other', expected=404)
     await api.post('/api/v1/shipments/history', body, roles=[], expected=403)
+
+
+def route_changes(event):
+    """Изменения участков: (id участка, поле) → (до, после)."""
+    return {
+        (change['subject']['id'], change['field']): (change.get('before'), change.get('after'))
+        for change in event['changes']
+        if change.get('subject', {}).get('entity') == 'route_segment'
+    }
+
+
+async def test_route_changes_are_shown_by_segment(api):
+    sea = {'id': str(uuid4()), 'type': 'sea', 'sea': {'vessel': 'Альфа', 'voyage': '1'}}
+    road = {'id': str(uuid4()), 'type': 'road'}
+    extra = {'id': str(uuid4()), 'type': 'road'}
+    shipment = (await api.post(
+        '/api/v1/shipments/create', creation(route_segments=[sea, road]), expected=201,
+    ))['shipment']
+    changed = {**sea, 'sea': {'vessel': 'Бета', 'voyage': '1'}}
+    await api.post('/api/v1/shipments/update', {
+        'shipment_id': shipment['id'], 'expected_revision': 1,
+        'route_segments': [road, changed, extra],
+    })
+    await api.post('/api/v1/shipments/update', {
+        'shipment_id': shipment['id'], 'expected_revision': 2,
+        'route_segments': [road, changed],
+    })
+
+    history = (await api.post('/api/v1/shipments/history', {'shipment_id': shipment['id']}))['items']
+    removed, updated, created = history
+    assert route_changes(created) == {
+        (sea['id'], 'included'): (None, ['true']),
+        (sea['id'], 'position'): (None, ['1']),
+        (sea['id'], 'type'): (None, ['sea']),
+        (sea['id'], 'sea.vessel'): (None, ['Альфа']),
+        (sea['id'], 'sea.voyage'): (None, ['1']),
+        (road['id'], 'included'): (None, ['true']),
+        (road['id'], 'position'): (None, ['2']),
+        (road['id'], 'type'): (None, ['road']),
+    }
+    # Перестановка меняет только номера участков, правка — только изменённое поле.
+    assert route_changes(updated) == {
+        (road['id'], 'position'): (['2'], ['1']),
+        (sea['id'], 'position'): (['1'], ['2']),
+        (sea['id'], 'sea.vessel'): (['Альфа'], ['Бета']),
+        (extra['id'], 'included'): (['false'], ['true']),
+        (extra['id'], 'position'): ([], ['3']),
+        (extra['id'], 'type'): ([], ['road']),
+    }
+    assert route_changes(removed) == {
+        (extra['id'], 'included'): (['true'], ['false']),
+        (extra['id'], 'position'): (['3'], []),
+        (extra['id'], 'type'): (['road'], []),
+    }

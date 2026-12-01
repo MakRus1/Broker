@@ -52,7 +52,7 @@ import { ShipmentConditionsFields, type ShipmentDictionaries } from './ShipmentC
 import './shipmentCard.css';
 import { ChangeHistory } from '../../shared/ui/record/ChangeHistory';
 import { SalesCustomerName } from '../sales/SalesCustomerName';
-import { shipmentHistoryFields } from './shipmentHistory';
+import { routeSegmentName, shipmentHistoryFields, shipmentHistoryFormat } from './shipmentHistory';
 
 export interface ShipmentSettings {
   number_template: string;
@@ -134,7 +134,7 @@ function ShipmentCard({
   onSaved,
   ...props
 }: Props & { initial?: Shipment; onSaved: (value: Shipment) => void }) {
-  const { translate } = useLocalization();
+  const { translate, locale } = useLocalization();
   const formId = useId();
   const card = useRef<HTMLElement>(null);
   const validation = useFieldValidation((field) => {
@@ -1116,8 +1116,16 @@ function ShipmentCard({
             `${translate(event.entity === 'shipment_item' ? 'shipment.items' : 'shipment.eyebrow')} · ${translate(event.action === 'create_shipment' || event.action === 'add_item' ? 'history.created' : 'history.updated')}`
           }
           labels={shipmentHistoryFields}
+          format={shipmentHistoryFormat}
           lookups={{
             counterparties: (id) => <SalesCustomerName id={id} session={props.session} />,
+          }}
+          subjects={{
+            route_segment: {
+              label: 'shipmentHistory.segment',
+              name: (id, changes) =>
+                routeSegmentName(id, changes, initial.route_segments ?? [], locale),
+            },
           }}
         />
       )}

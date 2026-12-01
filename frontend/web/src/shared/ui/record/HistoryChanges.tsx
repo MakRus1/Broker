@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { translate, type Locale, type MessageKey } from '../../../../../shared/i18n/catalog';
 import { useLocalization } from '../../../features/localization/Localization';
 import { formatScaledNumber } from '../../../features/registry/registryFilters';
@@ -80,12 +80,15 @@ export function HistoryChanges({
   labels,
   session,
   format,
+  lookups,
 }: {
   changes: HistoryChange[];
   /** Подписи полей сущности; поле без подписи показывается своим именем. */
   labels: Readonly<Record<string, MessageKey>>;
   session: Session;
   format?: HistoryValueFormat;
+  /** Показ ссылок по справочнику поля (lookup); сотрудники показываются всегда. */
+  lookups?: Readonly<Record<string, (value: string) => ReactNode>>;
 }) {
   const { locale, translate: t } = useLocalization();
   const cell = (change: HistoryChange, values: string[] | undefined): ReactNode => {
@@ -93,6 +96,9 @@ export function HistoryChanges({
       return values.map((subject) => (
         <EmployeeName key={subject} subject={subject} session={session} />
       ));
+    const lookup = change.lookup ? lookups?.[change.lookup] : undefined;
+    if (lookup && values?.length)
+      return values.map((value) => <Fragment key={value}>{lookup(value)}</Fragment>);
     return historyValueText(change, values, locale, format);
   };
   return (

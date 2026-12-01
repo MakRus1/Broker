@@ -382,6 +382,7 @@ export function SalesPage({
           id={id}
           session={session}
           settings={settings}
+          customerId={draft.customer_id}
         />
       ) : tab === 'inquiries' && !editing ? (
         <div className="registry-workbench">

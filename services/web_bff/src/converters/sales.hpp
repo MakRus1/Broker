@@ -1,5 +1,6 @@
 #pragma once
 #include <clients/sales/client.hpp>
+#include <converters/history.hpp>
 #include <converters/registry.hpp>
 #include <openapi/models.hpp>
 #include <utility>
@@ -637,9 +638,7 @@ inline models::sales::InquiryEvent Convert(const clients::sales::models::Inquiry
     result.action = value.action;
     result.actor = value.actor;
     result.actor_name = value.actor_name;
-    result.after = Convert(value.after);
-    if (value.before.has_value())
-        result.before = Convert(value.before.value());
+    result.changes = ConvertHistoryChanges<models::sales::HistoryChange>(value.changes);
     result.id = value.id;
     result.occurred_at = value.occurred_at;
     result.revision = value.revision;
@@ -847,9 +846,7 @@ inline models::sales::SalesContactEvent Convert(
     result.action = value.action;
     result.actor = value.actor;
     result.actor_name = value.actor_name;
-    result.after = Convert(value.after);
-    if (value.before.has_value())
-        result.before = Convert(value.before.value());
+    result.changes = ConvertHistoryChanges<models::sales::HistoryChange>(value.changes);
     result.id = value.id;
     result.occurred_at = value.occurred_at;
     result.revision = value.revision;
@@ -861,9 +858,7 @@ inline models::sales::SalesCardEvent Convert(const clients::sales::models::Sales
     result.action = value.action;
     result.actor = value.actor;
     result.actor_name = value.actor_name;
-    result.after = Convert(value.after);
-    if (value.before.has_value())
-        result.before = Convert(value.before.value());
+    result.changes = ConvertHistoryChanges<models::sales::HistoryChange>(value.changes);
     result.id = value.id;
     result.occurred_at = value.occurred_at;
     result.revision = value.revision;

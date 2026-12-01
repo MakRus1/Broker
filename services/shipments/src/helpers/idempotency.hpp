@@ -18,17 +18,24 @@ std::optional<Result> ReadReplay(const pg::ResultSet& rows, const Request& reque
     return models::ParseModelJson(saved.Result, std::type_identity<Result>{});
 }
 
+// Занимает ключ одной вставкой. Если ключ уже занят, возвращает сохранённый результат:
+// вставка того же ключа из параллельной транзакции дожидается её фиксации.
+// Занятый ключ транзакция обязана закрыть через SaveReplay до фиксации.
 template <typename Result, typename Request>
-std::optional<Result> FindReplay(pg::Transaction& transaction,
+std::optional<Result> ClaimReplay(pg::Transaction& transaction,
     const boost::uuids::uuid& organization, const std::string& action, const Request& request) {
-    transaction.Execute(sql::kLockIdempotency, organization, action, request.idempotency_key);
+    if (!transaction
+             .Execute(sql::kClaimIdempotency, organization, action, request.idempotency_key,
+                 Document(request))
+             .IsEmpty())
+        return std::nullopt;
     const auto rows =
         transaction.Execute(sql::kFindIdempotency, organization, action, request.idempotency_key);
     return ReadReplay<Result>(rows, request);
 }
 
 // Быстрый повтор не зависит от доступности внешних справочников. Запись и гонки
-// по-прежнему защищены FindReplay внутри транзакции создания.
+// по-прежнему защищены ClaimReplay внутри транзакции создания.
 template <typename Result, typename Request>
 std::optional<Result> FindSavedReplay(const pg::ClusterPtr& cluster,
     const boost::uuids::uuid& organization, const std::string& action, const Request& request) {
@@ -40,7 +47,7 @@ std::optional<Result> FindSavedReplay(const pg::ClusterPtr& cluster,
 template <typename Request, typename Result>
 void SaveReplay(pg::Transaction& transaction, const boost::uuids::uuid& organization,
     const std::string& action, const Request& request, const Result& result) {
-    transaction.Execute(sql::kSaveIdempotency, organization, action, request.idempotency_key,
-        Document(request), Document(result));
+    transaction.Execute(
+        sql::kSaveIdempotency, organization, action, request.idempotency_key, Document(result));
 }
 }  // namespace shipments::helpers

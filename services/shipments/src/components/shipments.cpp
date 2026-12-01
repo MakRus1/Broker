@@ -164,13 +164,16 @@ models::Shipment ShipmentsComponent::CreateShipmentFromSource(
     const auto settings = settings_.Effective(organization, std::optional{body.customer_id});
 
     auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
-    const auto lock_key = source.Id.has_value() ? userver::utils::ToString(*source.Id)
-                                                : source.ManualIdempotencyKey.value();
-    transaction.Execute(
-        sql::kLockIdempotency, organization, source.Producer + ":" + source.Type, lock_key);
-    const auto saved = transaction.Execute(sql::kFindSourceShipment, organization, source.Producer,
-        source.Type, source.Id, source.ManualIdempotencyKey);
-    if (const auto shipment_id = ValidateShipmentReplay(saved, document); shipment_id.has_value()) {
+    // Источник занимается одной вставкой; повтор того же источника ждёт фиксации первой
+    // транзакции и читает уже привязанную поставку.
+    const auto claimed = transaction.Execute(sql::kClaimSourceShipment, organization,
+        source.Producer, source.Type, source.Id, source.ManualIdempotencyKey, document);
+    if (claimed.IsEmpty()) {
+        const auto saved = transaction.Execute(sql::kFindSourceShipment, organization,
+            source.Producer, source.Type, source.Id, source.ManualIdempotencyKey);
+        const auto shipment_id = ValidateShipmentReplay(saved, document);
+        if (!shipment_id.has_value())
+            throw std::logic_error{"Занятый источник поставки не найден"};
         const auto shipment = converters::Convert(
             transaction.Execute(sql::kGetShipment, organization, shipment_id.value())
                 .AsSingleRow<models::pg::ShipmentRaw>());
@@ -182,7 +185,7 @@ models::Shipment ShipmentsComponent::CreateShipmentFromSource(
     const auto result = InsertShipment(transaction, organization, body, settings,
         settings_.GetContainerTypes(/* include_inactive = */ true), *dictionaries);
     transaction.Execute(sql::kLinkSourceShipment, organization, source.Producer, source.Type,
-        source.Id, source.ManualIdempotencyKey, result.id, document);
+        source.Id, source.ManualIdempotencyKey, result.id);
 
     platform::audit::Record(transaction, organization, actor, audit::kCreateShipment, result.id,
         result.revision, body, result);

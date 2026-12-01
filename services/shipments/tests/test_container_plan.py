@@ -1,4 +1,5 @@
 """План сопоставляется с актуальным фактом, а не с историей создания перевозок."""
+import asyncio
 from uuid import uuid4
 import pytest
 from test_shipments import setup_item
@@ -69,6 +70,23 @@ async def test_identical_plan_rows_merge_with_idempotency(api):
     assert rows[0]['id'] == item['id']
     assert rows[0]['planned_quantity'] == 7
     assert rows[0]['revision'] == 2
+
+
+async def test_failed_add_releases_idempotency_key_and_replay_waits(api):
+    shipment, _ = await setup_item(api, 5)
+    selected = (await api.post('/api/v1/shipments/get', {'shipment_id': shipment['id']}))['shipment']
+    body = {'shipment_id': shipment['id'], 'expected_revision': selected['revision'] + 1,
+        'container_type_code': '40HC', 'container_ownership': 'COC', 'planned_quantity': 2,
+        'idempotency_key': str(uuid4())}
+    # Отклонённый запрос откатывает занятый ключ: тот же ключ можно отправить снова.
+    await api.post('/api/v1/shipment-items/add', body, expected=409)
+    body['expected_revision'] = selected['revision']
+    first, second = await asyncio.gather(
+        api.post('/api/v1/shipment-items/add', body, expected=201),
+        api.post('/api/v1/shipment-items/add', body, expected=201),
+    )
+    assert first == second
+    assert (await plan(api, shipment))['items'][0]['planned_quantity'] == 7
 
 
 async def test_unavailable_fact_does_not_look_like_zero(api, mockserver):

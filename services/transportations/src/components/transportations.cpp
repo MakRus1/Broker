@@ -172,10 +172,13 @@ models::Transportation TransportationsComponent::CreateTransportation(
     }
 
     auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
-    transaction.Execute(sql::kLockCommand, organization, request.id);
-    const auto saved = transaction.Execute(sql::kFindCommand, organization, request.id);
-    if (!saved.IsEmpty()) {
-        auto result = replay(saved);
+    // Ключ команды занимается одной вставкой; повтор ждёт фиксации первой транзакции
+    // и читает её результат. Результат записывается ниже в этой же транзакции.
+    if (transaction
+            .Execute(sql::kClaimCommand, organization, request.id, helpers::Document(request),
+                std::optional<userver::formats::json::Value>{})
+            .IsEmpty()) {
+        auto result = replay(transaction.Execute(sql::kFindCommand, organization, request.id));
         transaction.Commit();
         return result;
     }
@@ -197,8 +200,7 @@ models::Transportation TransportationsComponent::CreateTransportation(
     if (request.route_segments.has_value())
         transaction.Execute(sql::kSaveRouteSegments, organization, result.id,
             converters::ToStoredRoute(result.route_segments));
-    transaction.Execute(sql::kInsertCommand, organization, request.id, helpers::Document(request),
-        helpers::Document(result));
+    transaction.Execute(sql::kCompleteCommand, organization, request.id, helpers::Document(result));
 
     platform::audit::Record(transaction, organization, identity, audit::kCreateTransportation,
         result.id, result.revision, request, result);
@@ -286,27 +288,28 @@ models::EnsureTransportationsResult TransportationsComponent::CreateTransportati
 
     auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
     const auto organization = request.organization_id;
-    transaction.Execute(sql::kLockCommand, organization, request.operation_id);
-    const auto rows = transaction.Execute(sql::kFindCommand, organization, request.operation_id);
-    if (!rows.IsEmpty()) {
-        const auto saved = rows.AsSingleRow<models::pg::SavedCommand>();
-        if (saved.Payload != helpers::Document(request) &&
-            helpers::Document(models::ParseModelJson(saved.Payload,
-                std::type_identity<models::EnsureCreatedRequest>{})) != helpers::Document(request))
-            throw ApiError<409>{"protocol_conflict", "Содержимое операции изменено"};
-        const auto result =
-            models::ParseModelJson(saved.Result, std::type_identity<models::CreationOperation>{});
-        transaction.Commit();
-        return models::EnsureTransportationsResult{.operation = result};
-    }
-
     models::CreationOperation result;
     result.id = request.operation_id;
     result.item_id = request.item_id;
     result.quantity = request.quantity;
     result.status = models::OperationStatus::Pending;
-    transaction.Execute(sql::kInsertCommand, organization, request.operation_id,
-        helpers::Document(request), helpers::Document(result));
+    // Ключ операции занимается одной вставкой; повтор ждёт фиксации первой транзакции.
+    if (transaction
+            .Execute(sql::kClaimCommand, organization, request.operation_id,
+                helpers::Document(request), helpers::Document(result))
+            .IsEmpty()) {
+        const auto saved =
+            transaction.Execute(sql::kFindCommand, organization, request.operation_id)
+                .AsSingleRow<models::pg::SavedCommand>();
+        if (saved.Payload != helpers::Document(request) &&
+            helpers::Document(models::ParseModelJson(saved.Payload,
+                std::type_identity<models::EnsureCreatedRequest>{})) != helpers::Document(request))
+            throw ApiError<409>{"protocol_conflict", "Содержимое операции изменено"};
+        const auto replayed =
+            models::ParseModelJson(saved.Result, std::type_identity<models::CreationOperation>{});
+        transaction.Commit();
+        return models::EnsureTransportationsResult{.operation = replayed};
+    }
     result.transportation_ids =
         transaction
             .Execute(sql::kCreateTransportations, organization, request.shipment_id,

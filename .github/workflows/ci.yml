@@ -121,7 +121,7 @@ jobs:
             preset: debug
     runs-on: ${{ matrix.runner }}
     env:
-      CCACHE_MAXSIZE: 2G
+      CCACHE_MAXSIZE: 1G
       ASAN_OPTIONS: detect_leaks=1
       UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
       CI_SHARED_CONTRACTS: ${{ needs.plan.outputs.shared_contracts }}
@@ -181,8 +181,20 @@ jobs:
           DOCKER_IMAGE: ${{ steps.image.outputs.ref }}
           CI_BUILD_SERVICES: ${{ needs.plan.outputs.build_services }}
         run: |
+          echo "started=$(date +%s)" >> "$GITHUB_OUTPUT"
           docker run --rm -v "$PWD/.ccache:/ccache" -e CCACHE_DIR=/ccache -e CCACHE_MAXSIZE "$DOCKER_IMAGE" ccache --zero-stats
           make "docker-ci-build-$PRESET"
+      # ccache обновляет время записи при попадании. Всё, что старше этой сборки, относится к
+      # прежним версиям кода: без очистки кеш копит их от прогона к прогону и переполняет
+      # лимит GitHub на репозиторий, из-за чего вытесняются свежие кеши main.
+      - name: Оставить в кеше только объекты этой сборки
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && steps.compile-cache.outputs.cache-hit != 'true' }}
+        env:
+          IMAGE: ${{ steps.image.outputs.ref }}
+          STARTED: ${{ steps.compile.outputs.started }}
+        run: |
+          age=$(( $(date +%s) - STARTED + 60 ))
+          docker run --rm -v "$PWD/.ccache:/ccache" -e CCACHE_DIR=/ccache -e CCACHE_MAXSIZE "$IMAGE" ccache --evict-older-than "${age}s"
       - name: Статистика кеша компиляции
         if: ${{ always() && steps.image.outcome == 'success' }}
         env:

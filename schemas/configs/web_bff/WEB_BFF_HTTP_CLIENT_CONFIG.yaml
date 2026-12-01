@@ -96,6 +96,7 @@ paths:
 - /api/v1/shipments/dictionaries
 - /api/v1/shipments/filter-values
 - /api/v1/shipments/get
+- /api/v1/shipments/history
 - /api/v1/shipments/list
 - /api/v1/shipments/settings
 - /api/v1/shipments/update

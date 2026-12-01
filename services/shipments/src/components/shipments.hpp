@@ -25,6 +25,8 @@ class ShipmentsComponent final : public userver::components::ComponentBase {
 
     models::Shipment GetShipment(
         const boost::uuids::uuid& organization, const boost::uuids::uuid& shipment_id) const;
+    std::vector<models::ShipmentEvent> GetHistory(
+        const boost::uuids::uuid& organization, const models::ShipmentHistoryRequest&) const;
     std::vector<models::TransportationContext> GetTransportationContexts(
         const boost::uuids::uuid& organization,
         const std::vector<boost::uuids::uuid>& shipment_ids) const;

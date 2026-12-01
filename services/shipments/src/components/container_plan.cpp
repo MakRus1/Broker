@@ -59,8 +59,9 @@ models::ShipmentItem ContainerPlanComponent::AddPlannedContainer(
     const auto result = converters::Convert(row);
     helpers::SaveReplay(transaction, organization, audit::kAddItem, request, result);
 
+    // Позиция попадает и в историю своей поставки.
     platform::audit::Record(transaction, organization, actor, audit::kAddItem, result.id,
-        result.revision, request, result);
+        result.revision, request, result, {result.shipment_id});
     transaction.Commit();
     return result;
 }
@@ -96,7 +97,7 @@ models::ShipmentItem ContainerPlanComponent::UpdatePlannedContainer(
     const auto result = converters::Convert(row);
 
     platform::audit::Record(transaction, organization, actor, audit::kUpdateItem, result.id,
-        result.revision, request, result);
+        result.revision, request, result, {result.shipment_id});
     transaction.Commit();
     return result;
 }

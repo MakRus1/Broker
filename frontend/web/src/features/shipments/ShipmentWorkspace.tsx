@@ -50,6 +50,9 @@ import { ShipmentOverview } from './ShipmentOverview';
 import { DirectoryLookup } from '../directories/DirectoryLookup';
 import { ShipmentConditionsFields, type ShipmentDictionaries } from './ShipmentConditionsFields';
 import './shipmentCard.css';
+import { ChangeHistory } from '../../shared/ui/record/ChangeHistory';
+import { SalesCustomerName } from '../sales/SalesCustomerName';
+import { shipmentHistoryFields } from './shipmentHistory';
 
 export interface ShipmentSettings {
   number_template: string;
@@ -455,6 +458,7 @@ function ShipmentCard({
     ...(initial && props.session.permissions.includes('finance.read_service_charges')
       ? [['finance', translate('home.finance')]]
       : []),
+    ...(initial ? [['history', translate('forms.changeHistory')]] : []),
   ];
   const openPanel = (key: string) => {
     if (busy) return;
@@ -1101,6 +1105,23 @@ function ShipmentCard({
             customers={props.customers}
           />
         </VisitedPanel>
+      )}
+      {initial && tab === 'history' && (
+        <ChangeHistory
+          url="/api/v1/shipments/history"
+          id={initial.id}
+          idField="shipment_id"
+          version={initial.revision}
+          session={props.session}
+          kind={translate('shipment.eyebrow')}
+          title={(event) =>
+            `${translate(event.entity === 'shipment_item' ? 'shipment.items' : 'shipment.eyebrow')} · ${translate(event.action === 'create_shipment' || event.action === 'add_item' ? 'history.created' : 'history.updated')}`
+          }
+          labels={shipmentHistoryFields}
+          lookups={{
+            counterparties: (id) => <SalesCustomerName id={id} session={props.session} />,
+          }}
+        />
       )}
       {failure && (!editing || !write) && (
         <p role="alert" className="error">

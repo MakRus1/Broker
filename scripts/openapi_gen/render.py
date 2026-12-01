@@ -40,10 +40,10 @@ def struct(name, items, input_metadata=False, scope=''):
 
 
 def preamble(service, op, include_types=True):
-    return (f'#pragma once\n#include <views/{op.rel}/types.hpp>\n' if include_types else '#pragma once\n') + f'''#include <cstdint>
+    from models_render import model_includes, operation_models
+    return (f'#pragma once\n#include <views/{op.rel}/types.hpp>\n' if include_types else '#pragma once\n') + model_includes(operation_models(op)) + f'''#include <cstdint>
 #include <limits>
 #include <openapi/runtime.hpp>
-#include <openapi/models.hpp>
 #include <optional>
 #include <string>
 #include <vector>
@@ -391,9 +391,9 @@ std::string Handler::HandleRequestThrow(const userver::server::http::HttpRequest
 
 def outputs(service, operations, dependencies, logging=None):
     from http_logging import redacted_fields
-    from models_render import render_models, bind_operation
-    result = {'include/openapi/runtime.hpp': COMMON,
-              'include/openapi/models.hpp': render_models(collect_models(operations), f'{service}::models')}
+    from models_render import render_model_headers, bind_operation
+    result = {'include/openapi/runtime.hpp': COMMON}
+    result.update(render_model_headers(collect_models(operations), f'{service}::models'))
     includes = []
     appends = []
     for op in operations:

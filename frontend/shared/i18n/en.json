@@ -1584,5 +1584,14 @@
   "route.documents.feeder": "Feeder",
   "route.documents.remove": "Remove document",
   "route.documents.addBill": "Add bill of lading",
-  "route.documents.addAir": "Add air waybill"
+  "route.documents.addAir": "Add air waybill",
+  "shipmentHistory.segment": "Segment",
+  "shipmentHistory.segmentRemoved": "removed",
+  "shipmentHistory.position": "Segment number",
+  "shipmentHistory.originName": "Origin: city",
+  "shipmentHistory.originCountry": "Origin: country",
+  "shipmentHistory.originAddress": "Origin: address",
+  "shipmentHistory.destinationName": "Destination: city",
+  "shipmentHistory.destinationCountry": "Destination: country",
+  "shipmentHistory.destinationAddress": "Destination: address"
 }

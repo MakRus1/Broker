@@ -180,7 +180,7 @@ export function InvoiceRegistry({
       id: 'total',
       labelKey: 'registryField.totalWithVat',
       width: 200,
-      filterFields: ['total_minor', 'currency'],
+      filterFields: ['total_minor'],
       sort: 'total_minor',
       render: (item) => `${formatFixed(item.total_minor, 2)} ${item.currency}`,
     },

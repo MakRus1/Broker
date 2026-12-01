@@ -225,7 +225,7 @@ export function ServiceChargeRegistry({
       labelKey: 'ui.noVat',
       width: 170,
       sort: 'net_minor',
-      filterFields: ['net_minor', 'currency'],
+      filterFields: ['net_minor'],
       render: (item) => `${formatFixed(item.net_minor, 2)} ${item.currency}`,
     },
     {
@@ -247,7 +247,7 @@ export function ServiceChargeRegistry({
       labelKey: 'registryField.total_minor',
       width: 150,
       sort: 'total_minor',
-      filterFields: ['total_minor', 'currency'],
+      filterFields: ['total_minor'],
       render: (item) => (
         <strong>
           {formatFixed(item.total_minor, 2)} {item.currency}

@@ -7,6 +7,7 @@ export interface ColumnFilter {
   date_to?: CalendarDate;
   empty?: boolean;
   number?: NumberCondition;
+  money?: MoneyCondition[];
   labels?: Record<string, string>;
 }
 export const numberOperators = ['eq', 'lt', 'le', 'gt', 'ge', 'between'] as const;
@@ -17,9 +18,17 @@ export interface NumberCondition {
   value: number;
   to?: number;
 }
+/** Условие по сумме: валюта, условие по сумме или оба. Условия фильтра объединяются через «или». */
+export interface MoneyCondition {
+  currency?: string;
+  number?: NumberCondition;
+}
+export const moneyConditionsLimit = 10;
 export interface RegistryFieldMetadata {
   id: string;
-  kind: 'values' | 'set' | 'date' | 'boolean' | 'number';
+  kind: 'values' | 'set' | 'date' | 'boolean' | 'number' | 'money';
+  /** Поле с валютой суммы (для kind money): из него берутся варианты валюты. */
+  currency_field?: string;
   sortable: boolean;
   /** Знаков после запятой: значение в API хранится как целое, умноженное на 10^scale. */
   scale?: number;
@@ -64,21 +73,37 @@ export function restoreColumnFilters(raw: unknown): ColumnFilter[] | undefined {
     if (typeof value.query === 'string' && value.query.length <= 256) filter.query = value.query;
     if (typeof value.empty === 'boolean') filter.empty = value.empty;
     if (value.number !== undefined) {
-      const number = value.number;
+      const number = restoreNumber(value.number);
+      if (!number) return undefined;
+      filter.number = number;
+    }
+    if (value.money !== undefined) {
       if (
-        !number ||
-        typeof number !== 'object' ||
-        !numberOperators.includes(number.op) ||
-        !Number.isSafeInteger(number.value) ||
-        (number.to !== undefined && !Number.isSafeInteger(number.to)) ||
-        (number.op === 'between') !== (number.to !== undefined)
+        !Array.isArray(value.money) ||
+        !value.money.length ||
+        value.money.length > moneyConditionsLimit
       )
         return undefined;
-      filter.number = {
-        op: number.op,
-        value: number.value,
-        ...(number.to !== undefined ? { to: number.to } : {}),
-      };
+      const money: MoneyCondition[] = [];
+      for (const raw of value.money as unknown[]) {
+        if (!raw || typeof raw !== 'object') return undefined;
+        const { currency, number } = raw as { currency?: unknown; number?: unknown };
+        if (
+          currency !== undefined &&
+          (typeof currency !== 'string' || !/^[A-Z]{3}$/.test(currency))
+        )
+          return undefined;
+        const condition: MoneyCondition = {};
+        if (currency !== undefined) condition.currency = currency as string;
+        if (number !== undefined) {
+          const restored = restoreNumber(number);
+          if (!restored) return undefined;
+          condition.number = restored;
+        }
+        if (!condition.currency && !condition.number) return undefined;
+        money.push(condition);
+      }
+      filter.money = money;
     }
     try {
       if (value.date_from)
@@ -102,6 +127,22 @@ export function restoreColumnFilters(raw: unknown): ColumnFilter[] | undefined {
     result.push(filter);
   }
   return result;
+}
+function restoreNumber(raw: unknown): NumberCondition | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const number = raw as { op?: unknown; value?: unknown; to?: unknown };
+  if (
+    !numberOperators.includes(number.op as NumberOperator) ||
+    !Number.isSafeInteger(number.value) ||
+    (number.to !== undefined && !Number.isSafeInteger(number.to)) ||
+    (number.op === 'between') !== (number.to !== undefined)
+  )
+    return undefined;
+  return {
+    op: number.op as NumberOperator,
+    value: number.value as number,
+    ...(number.to !== undefined ? { to: number.to as number } : {}),
+  };
 }
 export function splitFilterValues(text: string): string[] {
   return [

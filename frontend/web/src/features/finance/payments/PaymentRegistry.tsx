@@ -130,7 +130,7 @@ export function PaymentRegistry({
       labelKey: 'registryField.amount',
       width: 200,
       sort: 'amount_minor',
-      filterFields: ['amount_minor', 'currency'],
+      filterFields: ['amount_minor'],
       render: (item) => `${formatFixed(item.amount_minor, 2)} ${item.currency}`,
     },
     {

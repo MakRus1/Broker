@@ -107,6 +107,48 @@ UTEST(RegistryQuery, NumberConditionsUseFixedOperatorsAndParameters) {
         registry::FilterError);
 }
 
+struct MoneyCondition {
+    std::optional<std::string> currency{};
+    std::optional<NumberCondition> number{};
+};
+
+UTEST(RegistryQuery, MoneyConditionsAreAlternativesWithCurrency) {
+    const std::array<registry::RegistryField, 3> registry_fields{{
+        {.Name = "id",
+            .Kind = registry::FieldKind::Ref,
+            .Column = "id",
+            .Visible = false,
+            .Identity = true},
+        {.Name = "currency", .Kind = registry::FieldKind::Code, .Column = "currency"},
+        {.Name = "total_minor",
+            .Kind = registry::FieldKind::Money,
+            .Column = "total_minor",
+            .Scale = 2,
+            .CurrencyField = "currency"},
+    }};
+    const auto& amount = registry::FindField(registry_fields, "total_minor");
+    registry::QueryBuilder builder{sql::kListTransportations,
+        registry::RegistryOrderBy(registry_fields, "total_minor"), false};
+    const std::vector<MoneyCondition> conditions{
+        {.currency = "RUB", .number = NumberCondition{.op = NumberOp::kLe, .value = 500}},
+        {.currency = "USD"},
+        {.number = NumberCondition{.op = NumberOp::kBetween, .value = 1, .to = 9}},
+    };
+    registry::WhereMoney(builder, registry_fields, amount, conditions);
+    const auto sql = Statement(std::move(builder).Build(51));
+    EXPECT_NE(sql.find("((currency = $1::TEXT\n  AND total_minor <= $2::BIGINT) OR "
+                       "(currency = $3::TEXT) OR "
+                       "(total_minor >= $4::BIGINT\n  AND total_minor <= $5::BIGINT))"),
+        std::string::npos)
+        << sql;
+
+    registry::QueryBuilder invalid{sql::kListTransportations,
+        registry::RegistryOrderBy(registry_fields, "total_minor"), false};
+    EXPECT_THROW(registry::WhereMoney(invalid, registry_fields, amount,
+                     std::vector<MoneyCondition>{MoneyCondition{}}),
+        registry::FilterError);
+}
+
 UTEST(RegistryQuery, CodesSortInDeclaredOrderWithNumericCursor) {
     static constexpr std::array<std::string_view, 3> kCodes{"income", "both", "expense"};
     const std::array<registry::RegistryField, 2> fields{{

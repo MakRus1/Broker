@@ -34,12 +34,11 @@ async def test_import_is_atomic_idempotent_and_service_only(api,service_client,a
         cursor.execute('UPDATE service_charges SET note=%s, revision=2',('Изменено пользователем',))
     assert (await send(batch)).status==200
     # Услуга хранит только id метки: исправленное название сразу видно в услуге.
-    charge=(await api.post('/api/v1/service-charges/get',{'id':item['id']}))['charge']
-    assert charge['label_name']==saved['name']
+    registry=lambda: api.post('/api/v1/service-charges/registry',{'sort':'label_name'})
+    assert [charge['label_name'] for charge in (await registry())['items']]==[saved['name']]
     renamed={key:value for key,value in saved.items() if key!='revision'}
     await api.post('/api/v1/financial-labels/save',{**renamed,'name':'Исправленное имя','expected_revision':1})
-    charge=(await api.post('/api/v1/service-charges/get',{'id':item['id']}))['charge']
-    assert charge['label_name']=='Исправленное имя'
+    assert [charge['label_name'] for charge in (await registry())['items']]==['Исправленное имя']
     changed=copy.deepcopy(batch);changed['items'][0]['price_minor']=500
     assert (await send(changed)).status==409
     forged=auth_key.token('author',roles=['finance.import_service_charges'],claims={'azp':'broker-web'})

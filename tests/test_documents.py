@@ -61,7 +61,8 @@ class DocumentsTest(unittest.TestCase):
         self.write(self.source, self.data)
         operations = load(self.service)
         from render import outputs
-        header = outputs('example', operations, set())['include/openapi/models.hpp']
+        generated = outputs('example', operations, set())
+        header = ''.join(text for name, text in sorted(generated.items()) if name.startswith('include/openapi/models/'))
         for group in ('shipments', 'transportations'):
             self.assertIn(f'namespace {group} {{', header)
             self.assertIn(f'::example::models::{group}::State', header)

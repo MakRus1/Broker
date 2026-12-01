@@ -5,10 +5,11 @@ import { useEffect, useRef, useState } from 'react';
 import { request } from '../../shared/api/http';
 import { type Session } from '../../shared/api/session';
 import { formatDate } from '../transportations/transportation';
+import { HistoryChanges, historyBeforeUnknown } from '../../shared/ui/record/HistoryChanges';
 import {
   counterpartyActions,
-  counterpartyChanges,
-  historyFieldValue,
+  counterpartyHistoryFields,
+  counterpartyHistoryFormat,
   type CounterpartyEvent,
 } from './counterpartyChanges';
 
@@ -30,7 +31,6 @@ export function CounterpartyHistory({
   const [busy, setBusy] = useState(true);
   const [failure, setFailure] = useState('');
   const pending = useRef<AbortController | undefined>(undefined);
-  const [showUnchanged, setShowUnchanged] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
     pending.current?.abort();
@@ -95,7 +95,6 @@ export function CounterpartyHistory({
     }
   }
   if (selected) {
-    const changes = counterpartyChanges(selected, locale);
     const created = selected.action === 'create_counterparty';
     return (
       <section className="counterparty-history">
@@ -115,56 +114,15 @@ export function CounterpartyHistory({
           {selected.revision !== undefined &&
             ` · ${translate('forms.revisionValue', { revision: selected.revision })}`}
         </p>
-        {!selected.before && !created && (
+        {!created && historyBeforeUnknown(selected.changes) && (
           <p className="route-notice">{translate('counterparty.historyMissing')}</p>
         )}
-        <label className="history-unchanged">
-          <input
-            type="checkbox"
-            checked={showUnchanged}
-            onChange={(event) => setShowUnchanged(event.target.checked)}
-          />
-          {translate('counterparty.showUnchangedFields')}
-        </label>
-        <div className="table-scroll">
-          <table className="counterparty-diff">
-            <thead>
-              <tr>
-                <th>{translate('counterparty.field')}</th>
-                <th>{translate('counterparty.before')}</th>
-                <th>{translate('counterparty.after')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {changes
-                .filter((change) => change.changed || showUnchanged)
-                .map((change) => (
-                  <tr key={change.key} className={change.changed ? 'changed' : ''}>
-                    <th scope="row">{change.label}</th>
-                    <td className={change.changed ? 'before' : ''}>
-                      {created ? (
-                        translate('counterparty.counterpartyNotYetCreated')
-                      ) : change.key === 'logist' ? (
-                        <EmployeeName subject={selected.before?.logist} session={session} />
-                      ) : (
-                        historyFieldValue(selected.before, change.key, locale)
-                      )}
-                    </td>
-                    <td className={change.changed ? 'after' : ''}>
-                      {change.key === 'logist' ? (
-                        <EmployeeName subject={selected.after.logist} session={session} />
-                      ) : (
-                        historyFieldValue(selected.after, change.key, locale)
-                      )}
-                    </td>
-                  </tr>
-                ))}
-            </tbody>
-          </table>
-        </div>
-        {!changes.some((change) => change.changed) && (
-          <p className="hint">{translate('counterparty.noFieldValuesChanged')}</p>
-        )}
+        <HistoryChanges
+          changes={selected.changes}
+          labels={counterpartyHistoryFields}
+          format={counterpartyHistoryFormat}
+          session={session}
+        />
       </section>
     );
   }
@@ -181,13 +139,7 @@ export function CounterpartyHistory({
       )}
       {items.map((event) => (
         <article className="history-entry" key={event.id}>
-          <button
-            className="history-row"
-            onClick={() => {
-              setSelected(event);
-              setShowUnchanged(false);
-            }}
-          >
+          <button className="history-row" onClick={() => setSelected(event)}>
             <strong>{counterpartyActions(locale)[event.action] || event.action}</strong>
             <span title={event.actor}>
               <EmployeeName

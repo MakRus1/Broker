@@ -459,8 +459,9 @@ async def test_converted_transportation_with_route(browser, mockserver, mode, ow
                         'route_segment_id': ID,
                         'revision': 4,
                         'route_segments': TRANSPORTATION['route_segments'],
-                        'before': {'type': 'container', 'hazardous': False},
-                        'after': {'type': 'container', 'hazardous': True},
+                        'changes': [
+                            {'field': 'hazardous', 'kind': 'flag', 'before': ['false'], 'after': ['true']}
+                        ],
                     }
                 ]
             },
@@ -499,22 +500,25 @@ async def test_counterparty_patch_presence(browser, mockserver, patch):
 
 
 @pytest.mark.parametrize('legacy', [False, True])
-async def test_counterparty_history_proxy_preserves_snapshots(browser, mockserver, legacy):
+async def test_counterparty_history_proxy_preserves_changes(browser, mockserver, legacy):
     await browser.sign_in()
-    after = (
-        {'name': 'Старое имя'}
-        if legacy
-        else {key: value for key, value in COUNTERPARTY.items() if key not in ('id', 'revision')}
-    )
     event = {
         'id': 42,
         'action': 'update_counterparty',
         'actor': 'issuer#subject',
         'occurred_at': '2026-10-21T12:00:00+00:00',
-        'after': after,
+        'changes': [{'field': 'name', 'kind': 'text', 'after': ['Старое имя']}],
     }
     if not legacy:
-        event.update(actor_name='Автор', revision=2, before={**after, 'name': 'До изменения'})
+        event.update(
+            actor_name='Автор',
+            revision=2,
+            changes=[
+                {'field': 'name', 'kind': 'text', 'before': ['До изменения'], 'after': ['Клиент']},
+                {'field': 'logist', 'kind': 'code', 'lookup': 'employees', 'before': [], 'after': ['subject']},
+                {'field': 'contacts', 'kind': 'list', 'before': [], 'after': ['Иван · ivan@example.com']},
+            ],
+        )
     expected = {'items': [event]}
 
     @mockserver.json_handler('/api/v1/counterparties/history')

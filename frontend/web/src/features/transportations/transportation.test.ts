@@ -1,6 +1,7 @@
+import { historyValueText, type HistoryChange } from '../../shared/ui/record/HistoryChanges';
 import { describe, expect, it } from 'vitest';
 import {
-  cardChanges,
+  transportationHistoryFormat,
   containerNumberWarning,
   currentRouteSegmentId,
   transportationTitle,
@@ -228,19 +229,13 @@ describe('Текущий участок перевозки', () => {
 });
 
 describe('История карточки', () => {
-  it('показывает только изменённые поля', () => {
-    const rows = cardChanges(
-      { type: 'container', hazardous: false, container_type_code: '40HC' },
-      {
-        type: 'container',
-        hazardous: true,
-        container_type_code: '40HC',
-        container_number: 'CSQU3054383',
-      },
-    );
-    expect(rows.map(({ key, before, after }) => [key, before, after])).toEqual([
-      ['container_number', '—', 'CSQU3054383'],
-      ['hazardous', 'Нет', 'Да'],
-    ]);
+  it('подписывает тип и опасный груз, пустое поле — «Не указано»', () => {
+    const text = (change: HistoryChange, values?: string[]) =>
+      historyValueText(change, values, 'ru', transportationHistoryFormat);
+    expect(text({ field: 'hazardous', kind: 'flag' }, ['false'])).toBe('Нет');
+    expect(text({ field: 'hazardous', kind: 'flag' }, ['true'])).toBe('Да');
+    expect(text({ field: 'container_number', kind: 'text' }, [])).toBe('Не указано');
+    expect(text({ field: 'container_number', kind: 'text' }, ['CSQU3054383'])).toBe('CSQU3054383');
+    expect(text({ field: 'type', kind: 'code' }, ['container'])).not.toBe('container');
   });
 });

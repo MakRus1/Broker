@@ -33,7 +33,8 @@ async def test_own_company_is_revisioned_and_filterable(api):
     assert changed['own_company'] is False
     assert changed['revision'] == 2
     history = await api.post('/api/v1/counterparties/history', {'id':party['id']})
-    assert history['items'][0]['after']['own_company'] is False
+    own = [change for change in history['items'][0]['changes'] if change['field'] == 'own_company']
+    assert own == [{'field': 'own_company', 'kind': 'flag', 'before': ['true'], 'after': ['false']}]
 
 async def test_account_lifecycle_and_separate_permissions(api, pgsql):
     party = await owner(api)

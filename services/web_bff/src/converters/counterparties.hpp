@@ -1,5 +1,6 @@
 #pragma once
 #include <clients/counterparties/client.hpp>
+#include <converters/history.hpp>
 #include <converters/registry.hpp>
 #include <openapi/models.hpp>
 #include <stdexcept>
@@ -183,32 +184,6 @@ inline clients::counterparties::ApiV1CounterpartiesHistory::RequestBody Convert(
     return {.before = value.before, .id = value.id, .limit = value.limit};
 }
 
-inline models::counterparties::CounterpartySnapshot Convert(
-    const clients::counterparties::models::CounterpartySnapshot& value) {
-    models::counterparties::CounterpartySnapshot result;
-    result.name = value.name;
-    result.legal_name = value.legal_name;
-    result.country_code = value.country_code;
-    result.tax_id = value.tax_id;
-    result.kpp = value.kpp;
-    result.logist = value.logist;
-    result.own_company = value.own_company;
-    result.registration_id = value.registration_id;
-    result.legal_address = value.legal_address;
-    result.archived = value.archived;
-    if (value.roles.has_value()) {
-        result.roles.emplace();
-        for (const auto role : value.roles.value())
-            result.roles.value().push_back(Convert(role));
-    }
-    if (value.contacts.has_value()) {
-        result.contacts.emplace();
-        for (const auto& contact : value.contacts.value())
-            result.contacts.value().push_back(Convert(contact));
-    }
-    return result;
-}
-
 inline models::counterparties::CounterpartyEvent Convert(
     const clients::counterparties::models::CounterpartyEvent& value) {
     models::counterparties::CounterpartyEvent result;
@@ -218,9 +193,7 @@ inline models::counterparties::CounterpartyEvent Convert(
     result.actor_name = value.actor_name;
     result.occurred_at = value.occurred_at;
     result.revision = value.revision;
-    result.after = Convert(value.after);
-    if (value.before.has_value())
-        result.before = Convert(value.before.value());
+    result.changes = ConvertHistoryChanges<models::counterparties::HistoryChange>(value.changes);
     return result;
 }
 

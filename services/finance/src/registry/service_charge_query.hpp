@@ -20,11 +20,11 @@ inline constexpr std::array<std::string_view, 2> kDirections{"income", "expense"
 // Каталог реестра: каждое поле описано один раз, выражения строит библиотека.
 inline constexpr std::array<registry::RegistryField, 16> kFields{{
     {.Name = "id", .Kind = Kind::Ref, .Column = "charge.id", .Visible = false, .Identity = true},
-    {.Name = "label_name", .Kind = Kind::Text, .Column = "charge.label_name", .Natural = true},
+    {.Name = "label_name", .Kind = Kind::Text, .Column = "label.name", .Natural = true},
     {.Name = "counterparty_id",
         .Kind = Kind::Ref,
         .Column = "charge.counterparty_id",
-        .Label = "charge.counterparty_name",
+        .Lookup = "counterparties",
         .Sortable = false},
     {.Name = "direction", .Kind = Kind::Code, .Column = "charge.direction", .Codes = kDirections},
     {.Name = "service_date", .Kind = Kind::Date, .Column = "charge.service_date"},

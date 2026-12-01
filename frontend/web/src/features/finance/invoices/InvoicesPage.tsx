@@ -25,6 +25,7 @@ import { InvoiceRegistry } from './InvoiceRegistry';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { request } from '../../../shared/api/http';
 import { type Session } from '../../../shared/api/session';
+import { ReferenceName } from '../../../shared/references/referenceNames';
 import { CustomerSelect, type Counterparty } from '../../counterparties/CustomerSelect';
 import type { Contract } from '../../contracts/ContractsPage';
 import { BankAccountSelect } from '../../counterparties/BankAccountSelect';
@@ -65,13 +66,10 @@ function newInvoice(direction: InvoiceDirection): Draft {
     invoice_date: today(),
     due_date: null,
     own_company_id: '',
-    own_company_name: '',
     counterparty_id: '',
-    counterparty_name: '',
     own_bank_account_id: null,
     counterparty_bank_account_id: null,
     contract_id: null,
-    contract_number: null,
     currency: 'RUB',
     note: null,
     archived: false,
@@ -210,10 +208,8 @@ export function InvoicesPage({
           if (charge.archived || (charge.direction === 'income') !== (direction === 'outgoing'))
             throw new Error(translate('forms.thisServiceChargeIsNotEligibleForThisInvoice'));
           d.counterparty_id = charge.counterparty_id;
-          d.counterparty_name = charge.counterparty_name;
           d.currency = charge.invoice_currency;
           d.contract_id = charge.contract_id;
-          d.contract_number = charge.contract_number;
           services = [charge];
         }
         if (d.contract_id) {
@@ -377,16 +373,7 @@ export function InvoicesPage({
     setBusy(true);
     setFailure('');
     try {
-      const {
-        revision,
-        own_company_name,
-        counterparty_name,
-        contract_number,
-        net_minor,
-        vat_minor,
-        total_minor,
-        ...body
-      } = draft;
+      const { revision, net_minor, vat_minor, total_minor, ...body } = draft;
       const r = await request<InvoiceDetails>('/api/v1/invoices/save', session, {
         ...body,
         number: creating && !draft.number.trim() ? null : draft.number,
@@ -601,7 +588,6 @@ export function InvoicesPage({
                         kind="contracts"
                         label={translate('registryField.contract_id')}
                         value={draft.contract_id ?? ''}
-                        name={draft.contract_number ?? ''}
                         session={session}
                         counterparty={draft.counterparty_id}
                         ownCompany={draft.own_company_id}
@@ -619,7 +605,6 @@ export function InvoicesPage({
                                 }
                               : {}),
                             contract_id: contract?.id ?? null,
-                            contract_number: contract?.number ?? null,
                             ...(contract
                               ? {
                                   own_company_id: contract.own_company_id,
@@ -678,9 +663,7 @@ export function InvoicesPage({
                                 draft.direction === 'outgoing' ? 'income' : 'expense',
                               ),
                               counterparty_id: draft.counterparty_id,
-                              counterparty_name: draft.counterparty_name,
                               contract_id: draft.contract_id,
-                              contract_number: draft.contract_number,
                               currency: draft.currency,
                               invoice_currency: draft.currency,
                             })
@@ -695,7 +678,13 @@ export function InvoicesPage({
                       <div className="invoice-charge" key={charge.id}>
                         <div>
                           <strong>{charge.label_name}</strong>
-                          <span>{charge.counterparty_name}</span>
+                          <span>
+                            <ReferenceName
+                              session={session}
+                              kind="counterparties"
+                              id={charge.counterparty_id}
+                            />
+                          </span>
                         </div>
                         <span>
                           {formatFixed(charge.invoice_total_minor, 2)} {charge.invoice_currency}
@@ -726,7 +715,14 @@ export function InvoicesPage({
                                   {charge.transportation_id
                                     ? translate('registryValue.unit.transportation')
                                     : translate('registryField.shipment_id')}{' '}
-                                  · {charge.note ?? charge.counterparty_name}
+                                  ·{' '}
+                                  {charge.note ?? (
+                                    <ReferenceName
+                                      session={session}
+                                      kind="counterparties"
+                                      id={charge.counterparty_id}
+                                    />
+                                  )}
                                 </small>
                               </span>
                               <span>
@@ -820,11 +816,23 @@ export function InvoicesPage({
                 <dl className="invoice-details">
                   <div>
                     <dt>{translate('forms.ownLegalEntityLabel')}</dt>
-                    <dd>{value.own_company_name}</dd>
+                    <dd>
+                      <ReferenceName
+                        session={session}
+                        kind="counterparties"
+                        id={value.own_company_id}
+                      />
+                    </dd>
                   </div>
                   <div>
                     <dt>{translate('registryField.counterparty_id')}</dt>
-                    <dd>{value.counterparty_name}</dd>
+                    <dd>
+                      <ReferenceName
+                        session={session}
+                        kind="counterparties"
+                        id={value.counterparty_id}
+                      />
+                    </dd>
                   </div>
                   <div>
                     <dt>{translate('registryField.invoice_date')}</dt>
@@ -836,7 +844,13 @@ export function InvoicesPage({
                   </div>
                   <div>
                     <dt>{translate('registryField.contract_id')}</dt>
-                    <dd>{value.contract_number ?? '—'}</dd>
+                    <dd>
+                      {value.contract_id ? (
+                        <ReferenceName session={session} kind="contracts" id={value.contract_id} />
+                      ) : (
+                        '—'
+                      )}
+                    </dd>
                   </div>
                   <div>
                     <dt>{translate('registryField.currency')}</dt>
@@ -855,9 +869,7 @@ export function InvoicesPage({
                               value.direction === 'outgoing' ? 'income' : 'expense',
                             ),
                             counterparty_id: value.counterparty_id,
-                            counterparty_name: value.counterparty_name,
                             contract_id: value.contract_id,
-                            contract_number: value.contract_number,
                             currency: value.currency,
                             invoice_currency: value.currency,
                           })

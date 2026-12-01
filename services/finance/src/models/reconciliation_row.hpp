@@ -12,7 +12,7 @@ struct ReconciliationRow {
     std::optional<userver::utils::datetime::Date> DocumentDate;
     std::optional<std::string> Kind;
     std::string Number;
-    std::string OwnCompanyName;
+    std::optional<boost::uuids::uuid> OwnCompanyId;
     std::string DebitMinor;
     std::string CreditMinor;
     std::string BalanceMinor;

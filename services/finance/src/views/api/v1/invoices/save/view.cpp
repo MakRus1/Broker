@@ -16,7 +16,7 @@ Response View::Handle(
     const auto& body = request.body;
     auto value = converters::ToInvoice(body);
     const auto& token = platform::auth::GetAccessToken(context);
-    const auto parties = deps.document_parties->ResolveDocumentParties(token,
+    deps.document_parties->CheckDocumentParties(token,
         {.OwnCompanyId = body.own_company_id,
             .CounterpartyId = body.counterparty_id,
             .OwnBankAccountId = body.own_bank_account_id,
@@ -24,9 +24,6 @@ Response View::Handle(
             .ContractId = body.contract_id,
             .Currency = body.currency,
             .Archived = body.archived});
-    value.OwnCompanyName = parties.OwnCompanyName;
-    value.CounterpartyName = parties.CounterpartyName;
-    value.ContractNumber = parties.ContractNumber;
 
     auto result =
         deps.invoices->SaveInvoice(organization, identity, request.body, std::move(value));

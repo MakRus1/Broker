@@ -41,9 +41,7 @@ inline models::finance::Payment Convert(const clients::finance::models::Payment&
     result.id = value.id;
     result.number = value.number;
     result.own_company_id = value.own_company_id;
-    result.own_company_name = value.own_company_name;
     result.counterparty_id = value.counterparty_id;
-    result.counterparty_name = value.counterparty_name;
     result.own_bank_account_id = value.own_bank_account_id;
     result.counterparty_bank_account_id = value.counterparty_bank_account_id;
     result.currency = value.currency;

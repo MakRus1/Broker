@@ -1,5 +1,7 @@
 SELECT ({key})::TEXT AS value, COALESCE(MIN(({label})::TEXT), '') AS label
 FROM service_charges AS charge
+JOIN financial_labels AS label
+    ON label.organization_id = charge.organization_id AND label.id = charge.label_id
 LEFT JOIN (
     SELECT line.organization_id AS invoice_organization, line.service_charge_id,
         invoice.id AS invoice_id, invoice.number AS invoice_number

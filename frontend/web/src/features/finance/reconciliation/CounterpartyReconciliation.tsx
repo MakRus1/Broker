@@ -2,6 +2,7 @@ import { useLocalization } from '../../localization/Localization';
 import { useEffect, useState } from 'react';
 import { request } from '../../../shared/api/http';
 import type { Session } from '../../../shared/api/session';
+import { cachedReferenceName, loadReferenceNames } from '../../../shared/references/referenceNames';
 import { CalendarDate } from '../../../shared/dates/CalendarDate';
 import { AutoLoadMore } from '../../../shared/ui/AutoLoadMore';
 import { formatFixed } from '../services/serviceCharges';
@@ -71,12 +72,24 @@ export function CounterpartyReconciliation({
             )
           : Promise.resolve(undefined),
       ]);
+      const ownCompanies = data.operations.map((item) => item.own_company_id);
+      // Недоступный справочник не мешает акту: вместо имени будет «Контрагент недоступен».
+      await loadReferenceNames(session, 'counterparties', ownCompanies, controller.signal).catch(
+        () => undefined,
+      );
       if (!controller.signal.aborted)
         setResult({
           data,
           context: {
             counterparty: counterpartyName,
             ownCompany: owner?.counterparty.name ?? translate('forms.allOwnLegalEntities'),
+            ownCompanies: Object.fromEntries(
+              ownCompanies.map((id) => [
+                id,
+                cachedReferenceName(session, 'counterparties', id) ??
+                  translate('lookup.counterpartyUnavailable'),
+              ]),
+            ),
             contract: contractName || translate('forms.allContracts'),
             from: from.toDisplayString(),
             to: to.toDisplayString(),
@@ -227,7 +240,7 @@ export function CounterpartyReconciliation({
                           {translate(reconciliationLabelKeys[item.kind])} № {item.number}
                         </a>
                       </td>
-                      <td>{item.own_company_name}</td>
+                      <td>{context.ownCompanies[item.own_company_id]}</td>
                       <td>{item.currency}</td>
                       <td>{formatFixed(item.debit_minor, 2)}</td>
                       <td>{formatFixed(item.credit_minor, 2)}</td>

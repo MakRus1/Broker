@@ -21,6 +21,7 @@ Response View::Handle(
     }
 
     return Response200{.charges = std::move(result->charges),
+        .contract_number = std::move(result->contract_number),
         .customer = std::move(result->customer),
         .invoice = std::move(result->invoice),
         .supplier = std::move(result->supplier),

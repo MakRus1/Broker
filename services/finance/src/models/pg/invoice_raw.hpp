@@ -16,13 +16,10 @@ struct InvoiceRaw {
     userver::utils::datetime::Date InvoiceDate{};
     std::optional<userver::utils::datetime::Date> DueDate{};
     boost::uuids::uuid OwnCompanyId{};
-    std::string OwnCompanyName{};
     boost::uuids::uuid CounterpartyId{};
-    std::string CounterpartyName{};
     std::optional<boost::uuids::uuid> OwnBankAccountId{};
     std::optional<boost::uuids::uuid> CounterpartyBankAccountId{};
     std::optional<boost::uuids::uuid> ContractId{};
-    std::optional<std::string> ContractNumber{};
     std::string Currency{};
     std::optional<std::string> Note{};
     bool Archived{};

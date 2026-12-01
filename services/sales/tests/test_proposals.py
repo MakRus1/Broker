@@ -131,10 +131,9 @@ async def test_accepted_proposal_transfer_retries_without_changing_import(api,mo
     assert len(deliveries)==2
     assert deliveries[0]==deliveries[1]
     lines=deliveries[0]['items']
-    assert len({line['charge']['id'] for line in lines})==2
-    assert {line['charge']['direction'] for line in lines}=={'income','expense'}
-    assert all(line['charge']['shipment_id']==SHIPMENT for line in lines)
-    assert lines[0]['counterparty_name']=='Клиент'
+    assert len({line['id'] for line in lines})==2
+    assert {line['direction'] for line in lines}=={'income','expense'}
+    assert all(line['shipment_id']==SHIPMENT for line in lines)
 
 
 @pytest.mark.parametrize('rate,price,expected', [(500000, 1, 1), (1499999, 1, 1), (1500000, 1, 2), (90000000, 100000000, 9000000000)])

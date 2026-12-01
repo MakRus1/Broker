@@ -17,10 +17,11 @@ class FilterError : public std::invalid_argument {
 // Code — коды (статус, валюта, страна): точные значения из списка, поиск без учёта регистра.
 // Ref — UUID-идентификатор с подписью (Label) или справочником (Lookup).
 // Date, Number, Flag — дата, число, да/нет. Set — массив текстовых значений.
-enum class FieldKind { Text, Code, Ref, Date, Number, Flag, Set };
+// Money — сумма в минимальных единицах; валюта строки берётся из поля CurrencyField.
+enum class FieldKind { Text, Code, Ref, Date, Number, Flag, Set, Money };
 
-// Способ фильтрации поля в API: список значений, набор, диапазон дат, да/нет, число.
-enum class FilterKind { Values, Set, Date, Boolean, Number };
+// Способ фильтрации поля в API: список значений, набор, диапазон дат, да/нет, число, сумма.
+enum class FilterKind { Values, Set, Date, Boolean, Number, Money };
 
 constexpr std::string_view FilterKindName(FilterKind kind) {
     switch (kind) {
@@ -32,6 +33,8 @@ constexpr std::string_view FilterKindName(FilterKind kind) {
         return "boolean";
     case FilterKind::Number:
         return "number";
+    case FilterKind::Money:
+        return "money";
     case FilterKind::Values:
         break;
     }
@@ -59,6 +62,8 @@ struct RegistryField {
     // Известные коды поля в порядке показа. Сортировка идёт по этому порядку, подписи
     // кодов и поиск по ним делает фронт, поэтому в SQL нет текстов на одном языке.
     std::span<const std::string_view> Codes{};
+    // Поле реестра с валютой суммы (для Money).
+    std::string_view CurrencyField{};
     bool Sortable = true;
     bool Visible = true;
     // Идентификатор строки: сортировка и курсор по нему без отдельного ключа.
@@ -72,6 +77,7 @@ struct RegistryField {
         case FieldKind::Date:
             return SqlType::Date;
         case FieldKind::Number:
+        case FieldKind::Money:
             return SqlType::BigInt;
         case FieldKind::Flag:
             return SqlType::Boolean;
@@ -90,6 +96,8 @@ struct RegistryField {
             return FilterKind::Boolean;
         case FieldKind::Number:
             return FilterKind::Number;
+        case FieldKind::Money:
+            return FilterKind::Money;
         default:
             return FilterKind::Values;
         }
@@ -97,6 +105,10 @@ struct RegistryField {
 
     bool CaseInsensitive() const {
         return Kind == FieldKind::Text;
+    }
+
+    bool Numeric() const {
+        return Kind == FieldKind::Number || Kind == FieldKind::Money;
     }
 
     std::string_view LabelSql() const {
@@ -131,7 +143,7 @@ struct RegistryField {
         if (!Codes.empty())
             return CodeOrderSql();
         // Пустое число идёт первым по возрастанию: курсор не может хранить NULL.
-        if (Kind == FieldKind::Number)
+        if (Numeric())
             return "COALESCE(" + std::string{Column} + ", -9223372036854775807)";
         if (Kind == FieldKind::Flag)
             return "(CASE WHEN " + std::string{Column} + " THEN '1' ELSE '0' END) COLLATE \"C\"";
@@ -153,7 +165,7 @@ struct RegistryField {
     bool SortsAsNumber() const {
         if (!Sort.empty() || SortByLabel)
             return false;
-        return Kind == FieldKind::Number || !Codes.empty();
+        return Numeric() || !Codes.empty();
     }
 
     SqlType SortType() const {
@@ -286,6 +298,23 @@ void WhereNumber(QueryBuilder& builder, const RegistryField& field, const Condit
     throw FilterError{"Неизвестное условие для числа"};
 }
 
+// Условия по сумме через «или»: каждое ограничивает валюту, сумму или и то и другое.
+template <typename Conditions>
+void WhereMoney(QueryBuilder& builder, std::span<const RegistryField> fields,
+    const RegistryField& field, const Conditions& conditions) {
+    if (field.CurrencyField.empty())
+        throw std::logic_error{"У суммы реестра не указано поле валюты"};
+    const auto& currency = FindField(fields, field.CurrencyField);
+    for (const auto& condition : conditions)
+        if (!condition.currency.has_value() && !condition.number.has_value())
+            throw FilterError{"Укажите валюту или условие по сумме"};
+    builder.WhereAnyOf(conditions, [&](QueryBuilder& nested, const auto& condition) {
+        WhereEqual(nested, currency, condition.currency);
+        if (condition.number.has_value())
+            WhereNumber(nested, field, condition.number.value());
+    });
+}
+
 template <typename Filters>
 void ApplyFilters(QueryBuilder& builder, std::span<const RegistryField> fields,
     const Filters& filters, const std::optional<std::string>& exclude = std::nullopt) {
@@ -300,8 +329,11 @@ void ApplyFilters(QueryBuilder& builder, std::span<const RegistryField> fields,
         bool number = false;
         if constexpr (requires { filter.number; })
             number = filter.number.has_value();
+        bool money = false;
+        if constexpr (requires { filter.money; })
+            money = filter.money.has_value();
         const int modes = filter.values.has_value() + filter.query.has_value() +
-            filter.empty.has_value() + range + number;
+            filter.empty.has_value() + range + number + money;
         if (modes != 1)
             throw FilterError{"Укажите один способ фильтрации поля"};
         const bool date = field.Kind == FieldKind::Date;
@@ -314,9 +346,11 @@ void ApplyFilters(QueryBuilder& builder, std::span<const RegistryField> fields,
             throw FilterError{"Начало периода позже окончания"};
         if (filter.query.has_value() && field.Filter() != FilterKind::Values)
             throw FilterError{"Поиск по вхождению недоступен для этого поля"};
-        const bool numeric = field.Kind == FieldKind::Number;
+        const bool numeric = field.Numeric();
         if (number && !numeric)
             throw FilterError{"Условие по числу доступно только для числа"};
+        if (money && field.Kind != FieldKind::Money)
+            throw FilterError{"Условие по сумме доступно только для суммы"};
         if (numeric && filter.values.has_value())
             throw FilterError{"Для числа укажите условие или заполненность"};
         if (filter.values.has_value())
@@ -331,6 +365,9 @@ void ApplyFilters(QueryBuilder& builder, std::span<const RegistryField> fields,
         if constexpr (requires { filter.number; })
             if (filter.number.has_value())
                 WhereNumber(builder, field, filter.number.value());
+        if constexpr (requires { filter.money; })
+            if (filter.money.has_value())
+                WhereMoney(builder, fields, field, filter.money.value());
         if (filter.empty.has_value()) {
             const auto match = field.MatchSql();
             builder.WhereEmpty(
@@ -348,7 +385,7 @@ inline BuiltQuery BuildValues(QueryBuilder builder, const pg::Query& selection,
     const std::optional<std::string>& after, int limit, std::string_view value_source = {}) {
     if (field.Kind == FieldKind::Date)
         throw FilterError{"Для даты используйте диапазон"};
-    if (field.Kind == FieldKind::Number)
+    if (field.Numeric())
         throw FilterError{"Для числа используйте условие"};
     if (after.has_value()) {
         if (field.Kind == FieldKind::Ref && after->empty())
@@ -401,6 +438,9 @@ template <typename Model> std::vector<Model> DescribeFields(std::span<const Regi
             value.lookup = field.Lookup;
         if (field.Scale > 0)
             value.scale = field.Scale;
+        if constexpr (requires { value.currency_field; })
+            if (!field.CurrencyField.empty())
+                value.currency_field = field.CurrencyField;
         result.push_back(std::move(value));
     }
     return result;

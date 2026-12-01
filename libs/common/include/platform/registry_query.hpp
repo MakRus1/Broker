@@ -269,6 +269,20 @@ class QueryBuilder {
         AddCondition("", "EXISTS (" + statement + ")");
     }
 
+    // Хотя бы одна из альтернатив: условия каждой собираются отдельно и объединяются через OR.
+    template <typename Range, typename Apply> void WhereAnyOf(const Range& items, Apply apply) {
+        auto outer = std::move(conditions_);
+        std::string alternatives;
+        for (const auto& item : items) {
+            conditions_.clear();
+            apply(*this, item);
+            alternatives += (alternatives.empty() ? "(" : " OR (") +
+                (conditions_.empty() ? std::string{"TRUE"} : conditions_) + ")";
+        }
+        conditions_ = std::move(outer);
+        AddCondition("", alternatives.empty() ? "FALSE" : "(" + alternatives + ")");
+    }
+
     // Курсорная пагинация
 
     template <typename Id, typename T> void After(const std::optional<Id>& id, const T& key) {

@@ -11,7 +11,7 @@ import {
 } from './registryFilters';
 import { restoreColumns } from './registryPreferences';
 import { RegistryTable } from './RegistryTable';
-import type { ColumnFilterController } from './RegistryColumnFilters';
+import { filterLabel, type ColumnFilterController } from './RegistryColumnFilters';
 describe('фильтры заголовков реестра', () => {
   it('переводит введённое число в целые единицы API и обратно', () => {
     expect(parseScaledNumber('1 234,5', 2)).toBe(123450);
@@ -37,6 +37,29 @@ describe('фильтры заголовков реестра', () => {
     expect(
       restoreColumnFilters([{ field: 'total_minor', number: { op: 'gt', value: 1.5 } }]),
     ).toBeUndefined();
+  });
+  it('восстанавливает условия по сумме с валютой и подписывает их через «или»', () => {
+    const money = [
+      { currency: 'RUB', number: { op: 'gt' as const, value: 10000000 } },
+      { currency: 'USD' },
+      { number: { op: 'between' as const, value: 100, to: 500 } },
+    ];
+    expect(restoreColumnFilters([{ field: 'total_minor', money }])).toEqual([
+      { field: 'total_minor', money },
+    ]);
+    for (const invalid of [[], [{}], [{ currency: 'rub' }], [{ number: { op: 'gt' } }]])
+      expect(restoreColumnFilters([{ field: 'total_minor', money: invalid }])).toBeUndefined();
+    const field = {
+      id: 'total_minor',
+      label: 'Сумма',
+      kind: 'money' as const,
+      sortable: true,
+      scale: 2,
+      currency_field: 'currency',
+    };
+    expect(filterLabel(field, { field: 'total_minor', money }, 'en')).toBe(
+      'RUB > 100,000 or USD or Any currency 1 — 5',
+    );
   });
   it('разбирает вставку из Excel и сохраняет значения со пробелами', () => {
     expect(splitFilterValues('S-1\tS-2\nS-1; ABC 25, S-3')).toEqual([

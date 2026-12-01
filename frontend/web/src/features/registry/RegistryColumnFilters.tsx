@@ -26,7 +26,9 @@ import {
   parseScaledNumber,
   replaceFilters,
   splitFilterValues,
+  moneyConditionsLimit,
   type ColumnFilter,
+  type MoneyCondition,
   type NumberCondition,
   type NumberOperator,
   type RegistryField,
@@ -244,6 +246,7 @@ export function filterLabel(
   if (filter.date_from || filter.date_to)
     return `${filter.date_from?.toDisplayString() ?? '…'} — ${filter.date_to?.toDisplayString() ?? '…'}`;
   if (filter.number) return numberLabel(filter.number, field?.scale, locale);
+  if (filter.money) return moneyLabel(filter.money, field?.scale, locale);
   return (
     filter.values
       ?.map((value) =>
@@ -260,6 +263,18 @@ function numberLabel(condition: NumberCondition, scale = 0, locale: Locale = 'ru
     return `${format(condition.value)} — ${format(condition.to ?? condition.value)}`;
   const sign = { eq: '=', lt: '<', le: '≤', gt: '>', ge: '≥' }[condition.op];
   return `${sign} ${format(condition.value)}`;
+}
+function moneyLabel(conditions: MoneyCondition[], scale = 0, locale: Locale = 'ru') {
+  return conditions
+    .map((condition) =>
+      [
+        condition.currency ?? translateMessage(locale, 'filter.anyCurrency'),
+        condition.number ? numberLabel(condition.number, scale, locale) : '',
+      ]
+        .filter(Boolean)
+        .join(' '),
+    )
+    .join(` ${translateMessage(locale, 'filter.or')} `);
 }
 export function RegistryFilterToolbar({
   controller,
@@ -477,9 +492,12 @@ export function RegistryFilterEditor({
             return;
           }
           if (
-            draft.some(
-              (filter) => filter.number?.to !== undefined && filter.number.to < filter.number.value,
-            )
+            draft
+              .flatMap((filter) => [
+                filter.number,
+                ...(filter.money ?? []).map((condition) => condition.number),
+              ])
+              .some((number) => number?.to !== undefined && number.to < number.value)
           ) {
             setFailure(translate('filter.numberRange'));
             return;
@@ -494,6 +512,7 @@ export function RegistryFilterEditor({
                   value.values?.length ||
                   value.query?.trim() ||
                   value.number ||
+                  value.money?.length ||
                   value.date_from ||
                   value.date_to,
               ),
@@ -621,7 +640,13 @@ function FieldEditor({
   const localSearch = field.kind === 'values' && !field.lookup && hasRegistryValueLabels(field.id);
   const serverSearch = localSearch ? '' : search;
   useEffect(() => {
-    if (field.kind === 'date' || field.kind === 'boolean' || field.kind === 'number') return;
+    if (
+      field.kind === 'date' ||
+      field.kind === 'boolean' ||
+      field.kind === 'number' ||
+      field.kind === 'money'
+    )
+      return;
     if (mode !== 'values') return;
     const controllerAbort = new AbortController();
     const timer = setTimeout(
@@ -771,6 +796,8 @@ function FieldEditor({
         </div>
       ) : field.kind === 'number' ? (
         <NumberEditor field={field} value={value?.number} onChange={onChange} />
+      ) : field.kind === 'money' ? (
+        <MoneyEditor controller={controller} field={field} value={value} onChange={onChange} />
       ) : mode === 'contains' ? (
         <label>
           {translate('filter.contains')}
@@ -872,6 +899,7 @@ function FieldEditor({
       {field.kind !== 'boolean' &&
         (field.kind === 'date' ||
           field.kind === 'number' ||
+          field.kind === 'money' ||
           field.kind === 'set' ||
           field.lookup ||
           mode !== 'values') && (
@@ -976,6 +1004,183 @@ function NumberEditor({
         <p className="error" role="alert">
           {translate('filter.numberInvalid')}
         </p>
+      )}
+    </div>
+  );
+}
+
+interface MoneyRow {
+  key: number;
+  currency: string;
+  op: NumberOperator | '';
+  from: string;
+  to: string;
+}
+/**
+ * Сумма фильтруется строками «валюта + условие»; строки объединяются через «или».
+ * Пустая валюта — любая, пустое условие — любая сумма в выбранной валюте.
+ */
+function MoneyEditor({
+  controller,
+  field,
+  value,
+  onChange,
+}: {
+  controller: ColumnFilterController;
+  field: RegistryField;
+  value?: ColumnFilter;
+  onChange: (value?: ColumnFilter) => void;
+}) {
+  const { translate, locale } = useLocalization();
+  const scale = field.scale ?? 0;
+  const shown = (number?: number) =>
+    number === undefined
+      ? ''
+      : formatScaledNumber(number, scale, locale).replace(/[\s\u00a0]/g, '');
+  const nextKey = useRef(0);
+  const row = (condition: MoneyCondition = {}): MoneyRow => ({
+    key: nextKey.current++,
+    currency: condition.currency ?? '',
+    op: condition.number?.op ?? '',
+    from: shown(condition.number?.value),
+    to: shown(condition.number?.to),
+  });
+  // Условие по числу из старого сохранённого вида открывается как строка без валюты.
+  const [rows, setRows] = useState<MoneyRow[]>(() =>
+    (value?.money ?? (value?.number ? [{ number: value.number }] : [{}])).map((item) => row(item)),
+  );
+  const [currencies, setCurrencies] = useState<string[]>([]);
+  const currencyField = field.currency_field;
+  const currencyScope = currencyField
+    ? controller.scope?.(
+        controller.fields.find((item) => item.id === currencyField) ?? {
+          id: currencyField,
+          kind: 'values',
+          sortable: false,
+          label: '',
+        },
+      )
+    : undefined;
+  useEffect(() => {
+    if (!currencyField) return;
+    const abort = new AbortController();
+    const source = controller.fields.find((item) => item.id === currencyField) ?? {
+      id: currencyField,
+      kind: 'values' as const,
+      sortable: false,
+      label: '',
+    };
+    controller
+      .values(source, '', undefined, abort.signal)
+      .then((result) => {
+        if (!abort.signal.aborted)
+          setCurrencies(result.values.map((item) => item.value).filter(Boolean));
+      })
+      .catch(() => undefined);
+    return () => abort.abort();
+  }, [currencyField, currencyScope]);
+  const invalid = (text: string) =>
+    text.trim() !== '' && parseScaledNumber(text, scale) === undefined;
+  function condition(item: MoneyRow): MoneyCondition | undefined {
+    let number: NumberCondition | undefined;
+    if (item.op) {
+      const lower = parseScaledNumber(item.from, scale);
+      const upper = item.op === 'between' ? parseScaledNumber(item.to, scale) : undefined;
+      if (lower === undefined || (item.op === 'between' && upper === undefined)) return undefined;
+      number = { op: item.op, value: lower, ...(upper !== undefined ? { to: upper } : {}) };
+    }
+    if (!item.currency && !number) return undefined;
+    return { ...(item.currency ? { currency: item.currency } : {}), ...(number ? { number } : {}) };
+  }
+  function update(next: MoneyRow[]) {
+    setRows(next);
+    const money = next.map(condition).filter((item): item is MoneyCondition => !!item);
+    onChange(money.length ? { field: field.id, money } : undefined);
+  }
+  function change(key: number, patch: Partial<MoneyRow>) {
+    update(rows.map((item) => (item.key === key ? { ...item, ...patch } : item)));
+  }
+  const options = [...new Set([...currencies, ...rows.map((item) => item.currency)])]
+    .filter(Boolean)
+    .sort();
+  return (
+    <div className="registry-money-filter">
+      {rows.map((item, index) => (
+        <div className="registry-money-row" key={item.key}>
+          {index > 0 && <span className="registry-money-or">{translate('filter.or')}</span>}
+          <label>
+            {translate('filter.currency')}
+            <select
+              value={item.currency}
+              onChange={(event) => change(item.key, { currency: event.target.value })}
+            >
+              <option value="">{translate('filter.anyCurrency')}</option>
+              {options.map((currency) => (
+                <option key={currency} value={currency}>
+                  {currency}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {translate('filter.condition')}
+            <select
+              value={item.op}
+              onChange={(event) =>
+                change(item.key, { op: event.target.value as NumberOperator | '' })
+              }
+            >
+              <option value="">{translate('filter.anyAmount')}</option>
+              {numberOperators.map((operator) => (
+                <option key={operator} value={operator}>
+                  {translate(`filter.${operator}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+          {item.op && (
+            <label>
+              {item.op === 'between' ? translate('filter.from') : translate('filter.value')}
+              <input
+                inputMode="decimal"
+                value={item.from}
+                aria-invalid={invalid(item.from)}
+                onChange={(event) => change(item.key, { from: event.target.value })}
+              />
+            </label>
+          )}
+          {item.op === 'between' && (
+            <label>
+              {translate('filter.to')}
+              <input
+                inputMode="decimal"
+                value={item.to}
+                aria-invalid={invalid(item.to)}
+                onChange={(event) => change(item.key, { to: event.target.value })}
+              />
+            </label>
+          )}
+          {rows.length > 1 && (
+            <button
+              type="button"
+              className="link"
+              aria-label={translate('filter.removeCondition')}
+              onClick={() => update(rows.filter((other) => other.key !== item.key))}
+            >
+              ×
+            </button>
+          )}
+          {(invalid(item.from) || (item.op === 'between' && invalid(item.to))) && (
+            <p className="error" role="alert">
+              {translate('filter.numberInvalid')}
+            </p>
+          )}
+        </div>
+      ))}
+      {rows.length < moneyConditionsLimit && (
+        <button type="button" onClick={() => setRows([...rows, row()])}>
+          {translate('filter.addCondition')}
+        </button>
       )}
     </div>
   );

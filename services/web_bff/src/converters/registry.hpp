@@ -20,15 +20,27 @@ std::optional<std::vector<Out>> ConvertRegistryFilters(
     if (!filters.has_value())
         return std::nullopt;
     std::vector<Out> result;
-    for (const auto& filter : filters.value())
-        result.push_back({.date_from = filter.date_from,
+    for (const auto& filter : filters.value()) {
+        Out converted{.date_from = filter.date_from,
             .date_to = filter.date_to,
             .empty = filter.empty,
             .field = filter.field,
             .number =
                 ConvertNumberCondition<typename decltype(Out::number)::value_type>(filter.number),
             .query = filter.query,
-            .values = filter.values});
+            .values = filter.values};
+        if constexpr (requires { filter.money; })
+            if (filter.money.has_value()) {
+                using Condition = typename decltype(Out::money)::value_type::value_type;
+                std::vector<Condition> money;
+                for (const auto& condition : filter.money.value())
+                    money.push_back({.currency = condition.currency,
+                        .number = ConvertNumberCondition<
+                            typename decltype(Condition::number)::value_type>(condition.number)});
+                converted.money = std::move(money);
+            }
+        result.push_back(std::move(converted));
+    }
     return result;
 }
 
@@ -38,6 +50,8 @@ template <typename Out, typename In> Out ConvertRegistryField(const In& field) {
     result.case_insensitive = field.case_insensitive;
     result.lookup = field.lookup;
     result.scale = field.scale;
+    if constexpr (requires { field.currency_field; })
+        result.currency_field = field.currency_field;
     result.sortable = field.sortable;
     result.kind = ParseEnumScalar(EnumValue(field.kind), decltype(result.kind){});
     return result;

@@ -153,9 +153,14 @@ RegistryField:
       - date
       - boolean
       - number
+      - money
       type: string
     lookup:
       type: string
+    currency_field:
+      type: string
+      description: Поле валюты для суммы (kind money); его значения — варианты валюты
+        в фильтре.
     sortable:
       type: boolean
   required:
@@ -199,11 +204,28 @@ RegistryNumberCondition:
   required:
   - op
   - value
+RegistryMoneyCondition:
+  type: object
+  additionalProperties: false
+  description: 'Условие по сумме: валюта, условие по сумме в минимальных единицах
+    или оба сразу. Условия одного фильтра объединяются через «или».'
+  properties:
+    currency:
+      type: string
+      pattern: ^[A-Z]{3}$
+    number:
+      $ref: '#/RegistryNumberCondition'
 RegistryFilter:
   additionalProperties: false
   properties:
     number:
       $ref: '#/RegistryNumberCondition'
+    money:
+      type: array
+      minItems: 1
+      maxItems: 10
+      items:
+        $ref: '#/RegistryMoneyCondition'
     date_from:
       format: date
       type: string

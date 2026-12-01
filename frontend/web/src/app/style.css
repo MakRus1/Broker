@@ -2886,6 +2886,25 @@ details[open] > .route-stage-summary::after {
 .registry-number-filter .error {
   grid-column: 1 / -1;
 }
+.registry-money-filter {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+.registry-money-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  align-items: end;
+  gap: 8px 12px;
+  width: 100%;
+}
+.registry-money-or,
+.registry-money-row .error {
+  grid-column: 1 / -1;
+}
+.registry-money-or {
+  font-size: 0.85em;
+}
 @media (max-width: 600px) {
   .registry-filter-toolbar {
     padding: 10px;

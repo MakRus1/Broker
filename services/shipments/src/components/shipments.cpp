@@ -3,6 +3,7 @@
 #include <boost/uuid/string_generator.hpp>
 #include <components/shipments.hpp>
 #include <configs/keys.hpp>
+#include <converters/history.hpp>
 #include <converters/route_details.hpp>
 #include <converters/shipments.hpp>
 #include <helpers/database.hpp>
@@ -18,6 +19,7 @@
 #include <models/shipment_source_record.hpp>
 #include <openapi/models.hpp>
 #include <platform/auth/identity.hpp>
+#include <platform/db.hpp>
 #include <platform/document_number.hpp>
 #include <platform/http_client.hpp>
 #include <set>
@@ -212,6 +214,19 @@ models::Shipment ShipmentsComponent::GetShipment(
     if (rows.IsEmpty())
         throw ApiError<404>{"not_found", "Поставка не найдена"};
     return converters::Convert(rows.AsSingleRow<models::pg::ShipmentRaw>());
+}
+
+std::vector<models::ShipmentEvent> ShipmentsComponent::GetHistory(
+    const boost::uuids::uuid& organization, const models::ShipmentHistoryRequest& request) const {
+    // Поставки не удаляются, поэтому наличие и история читаются в одном снимке.
+    auto transaction =
+        cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
+    if (transaction.Execute(sql::kGetShipment, organization, request.shipment_id).IsEmpty())
+        throw ApiError<404>{"not_found", "Поставка не найдена"};
+    const auto entries = platform::audit::List(transaction, organization, audit::kShipmentHistory,
+        request.shipment_id, request.before, request.limit);
+    transaction.Commit();
+    return converters::ConvertHistory(entries);
 }
 
 models::ShipmentRouteSnapshot ShipmentsComponent::GetShipmentRouteSnapshot(

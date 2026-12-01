@@ -58,9 +58,7 @@ export function SalesHistory({
       url={`/api/v1/sales/${resource}/history`}
       id={id}
       session={session}
-      title={(item) =>
-        `${translate(resource === 'cards' ? 'sales.card' : 'sales.inquiry')} · ${translate(item.revision === 1 ? 'history.created' : 'history.updated')}`
-      }
+      kind={translate(resource === 'cards' ? 'sales.card' : 'sales.inquiry')}
       labels={salesHistoryFields[resource]}
       lookups={{
         counterparties: (value) => <SalesCustomerName id={value} session={session} />,

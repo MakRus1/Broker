@@ -89,6 +89,12 @@ components_manager:
             task_processor: main-task-processor
             request_body_size_log_limit: 32768
             response_data_size_log_limit: 32768
+        handler-api-v1-shipments-history:
+            path: /api/v1/shipments/history
+            method: POST
+            task_processor: main-task-processor
+            request_body_size_log_limit: 32768
+            response_data_size_log_limit: 32768
         handler-api-v1-shipments-list:
             path: /api/v1/shipments/list
             method: POST
@@ -179,6 +185,7 @@ components_manager:
                 /api/v1/shipments/dictionaries: authenticated
                 /api/v1/shipments/filter-values: shipments.read
                 /api/v1/shipments/get: shipments.read
+                /api/v1/shipments/history: shipments.read
                 /api/v1/shipments/list: shipments.read
                 /api/v1/shipments/route-contexts: transportations.read
                 /api/v1/shipments/route-segments/register-usage: transportations.write

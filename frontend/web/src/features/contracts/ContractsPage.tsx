@@ -652,6 +652,7 @@ export function ContractsPage({
       {historyOpen && value && !editing ? (
         <ChangeHistory
           url="/api/v1/contracts/history"
+          kind={translate('forms.contract')}
           id={value.id}
           version={value.revision}
           session={session}

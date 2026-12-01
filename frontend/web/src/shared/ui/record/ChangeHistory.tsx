@@ -16,6 +16,8 @@ import { RecordHistoryEntry } from './RecordHistory';
 /** Событие истории в общем формате: изменённые поля относительно предыдущей редакции. */
 export interface ChangeEvent {
   id: number;
+  /** Сущность записи, когда в историю попадают и связанные (позиции поставки). */
+  entity?: string;
   action: string;
   revision: number;
   actor: string;
@@ -29,7 +31,9 @@ const pageSize = 50;
 export function ChangeHistory({
   url,
   id,
+  idField = 'id',
   session,
+  kind,
   title,
   labels,
   format,
@@ -38,8 +42,12 @@ export function ChangeHistory({
 }: {
   url: string;
   id: string;
+  /** Имя поля идентификатора в запросе. */
+  idField?: string;
   session: Session;
-  /** Заголовок события; по умолчанию «Создание» или «Изменение». */
+  /** Что изменилось, в заголовке события: «Договор · изменение». */
+  kind: string;
+  /** Свой заголовок события вместо «<kind> · создание/изменение». */
   title?: (event: ChangeEvent) => string;
   labels: Readonly<Record<string, MessageKey>>;
   format?: HistoryValueFormat;
@@ -65,7 +73,7 @@ export function ChangeHistory({
     request<{ items: ChangeEvent[] }>(
       url,
       session,
-      { id, before: cursor, limit: pageSize },
+      { [idField]: id, before: cursor, limit: pageSize },
       controller.signal,
     )
       .then((result) => {
@@ -81,7 +89,7 @@ export function ChangeHistory({
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [url, id, session, cursor, attempt, version]);
+  }, [url, id, idField, session, cursor, attempt, version]);
   return (
     <section className="record-history" aria-label={translate('forms.changeHistory')}>
       <div className="section-heading">
@@ -102,7 +110,8 @@ export function ChangeHistory({
         <RecordHistoryEntry
           key={item.id}
           title={
-            title?.(item) ?? translate(item.revision === 1 ? 'history.created' : 'history.updated')
+            title?.(item) ??
+            `${kind} · ${translate(item.revision === 1 ? 'history.created' : 'history.updated')}`
           }
           actor={
             <EmployeeName format="login" subject={item.actor.split('#').at(-1)} session={session} />

@@ -157,6 +157,7 @@ PAYMENT_DETAILS={'payment':PAYMENT,'allocations':PAYMENT_SAVE['allocations'],'al
         ('sales/inquiries/list',{}, {'items':[{'id':ID,'organization_id':ID,'customer_id':CUSTOMER,'manager_subject':'author','number':'ENQ-1','revision':1,'status':'draft','route_segments':[],'converting':False}]},200),
         ('contracts/get', {'id':ID}, {'contract':CONTRACT},200),
         ('contracts/list', {}, {'items':[CONTRACT]},200),
+        ('shipments/history', {'shipment_id':ID,'before':9,'limit':20}, {'items':[{'id':8,'entity':'shipment_item','entity_id':ID,'action':'update_item','actor':'https://issuer.example#author','occurred_at':'2026-11-08T12:00:00+00:00','revision':2,'changes':[{'field':'planned_quantity','kind':'number','before':['5'],'after':['3']}]}]},200),
         ('contracts/history', {'id':ID,'before':5,'limit':20}, {'items':[{'id':4,'action':'update_contract','actor':'https://issuer.example#author','occurred_at':'2026-11-08T12:00:00+00:00','revision':2,'changes':[{'field':'payment_delay_days','kind':'number','before':['30'],'after':['0']},{'field':'counterparty_id','kind':'ref','lookup':'counterparties','before':[ID],'after':[CUSTOMER]}]}]},200),
         ('contracts/save', {**{key:value for key,value in CONTRACT.items() if key != 'revision'},'expected_revision':0}, {'contract':CONTRACT},200),
         ('counterparties/bank-accounts/list', {'counterparty_id': ID}, {'items':[BANK_ACCOUNT]}, 200),

@@ -15,6 +15,7 @@ import { RegistryHeading } from '../../../shared/ui/RegistryHeading';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { request } from '../../../shared/api/http';
 import { type Session } from '../../../shared/api/session';
+import { useReferenceNames } from '../../../shared/references/referenceNames';
 import { CalendarDate } from '../../../shared/dates/CalendarDate';
 import { AutoLoadMore } from '../../../shared/ui/AutoLoadMore';
 import { useColumnFilters } from '../../registry/RegistryColumnFilters';
@@ -96,6 +97,11 @@ export function ServiceChargeRegistry({
     onError: (error) => setFailure((error as Error).message),
   });
   const items = page.items;
+  const counterpartyName = useReferenceNames(
+    session,
+    'counterparties',
+    items.map((item) => item.counterparty_id),
+  );
   const loading = page.loading;
   const cursor = page.more;
   const more = page.loadMore;
@@ -190,7 +196,7 @@ export function ServiceChargeRegistry({
       id: 'counterparty_id',
       labelKey: 'registryField.counterparty_id',
       width: 200,
-      render: (item) => item.counterparty_name,
+      render: (item) => counterpartyName(item.counterparty_id),
     },
     {
       id: 'direction',

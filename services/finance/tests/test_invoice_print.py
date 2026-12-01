@@ -14,6 +14,7 @@ async def test_print_snapshot_survives_reference_changes(api, charge, invoice_re
     assert printed['charges'] == saved['charges']
     assert printed['supplier']['name'] == 'Своя компания'
     assert printed['customer']['name'] == 'Клиент'
+    assert printed['contract_number'] == 'Д-1'
     assert 'supplier_bank' not in printed
 
     @mockserver.json_handler('/api/v1/counterparties/get')

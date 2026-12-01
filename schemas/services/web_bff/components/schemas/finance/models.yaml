@@ -333,15 +333,10 @@ ServiceCharge:
       type: string
       format: uuid
       x-cpp-type: uuid
-    counterparty_name:
-      type: string
     contract_id:
       type: string
       format: uuid
       x-cpp-type: uuid
-      nullable: true
-    contract_number:
-      type: string
       nullable: true
     quantity_milli:
       type: integer
@@ -409,9 +404,7 @@ ServiceCharge:
   - direction
   - unit
   - counterparty_id
-  - counterparty_name
   - contract_id
-  - contract_number
   - quantity_milli
   - price_minor
   - currency
@@ -649,14 +642,10 @@ Invoice:
       type: string
       format: uuid
       x-cpp-type: uuid
-    own_company_name:
-      type: string
     counterparty_id:
       type: string
       format: uuid
       x-cpp-type: uuid
-    counterparty_name:
-      type: string
     own_bank_account_id:
       type: string
       format: uuid
@@ -671,9 +660,6 @@ Invoice:
       type: string
       format: uuid
       x-cpp-type: uuid
-      nullable: true
-    contract_number:
-      type: string
       nullable: true
     currency:
       type: string
@@ -700,13 +686,10 @@ Invoice:
   - invoice_date
   - due_date
   - own_company_id
-  - own_company_name
   - counterparty_id
-  - counterparty_name
   - own_bank_account_id
   - counterparty_bank_account_id
   - contract_id
-  - contract_number
   - currency
   - note
   - archived
@@ -1012,14 +995,10 @@ Payment:
       type: string
       format: uuid
       x-cpp-type: uuid
-    own_company_name:
-      type: string
     counterparty_id:
       type: string
       format: uuid
       x-cpp-type: uuid
-    counterparty_name:
-      type: string
     own_bank_account_id:
       type: string
       format: uuid
@@ -1060,9 +1039,7 @@ Payment:
   - id
   - number
   - own_company_id
-  - own_company_name
   - counterparty_id
-  - counterparty_name
   - own_bank_account_id
   - counterparty_bank_account_id
   - currency
@@ -1634,11 +1611,16 @@ InvoicePrintData:
       $ref: '#/InvoicePrintParty'
     supplier_bank:
       $ref: '#/InvoicePrintBank'
+    contract_number:
+      type: string
+      nullable: true
+      description: Номер договора на момент печати
   required:
   - invoice
   - charges
   - supplier
   - customer
+  - contract_number
 FinancialHistorySource:
   type: string
   enum:
@@ -1847,8 +1829,10 @@ ReconciliationOperation:
       format: date
     number:
       type: string
-    own_company_name:
+    own_company_id:
       type: string
+      format: uuid
+      x-cpp-type: uuid
     currency:
       type: string
     debit_minor:
@@ -1862,7 +1846,7 @@ ReconciliationOperation:
   - kind
   - date
   - number
-  - own_company_name
+  - own_company_id
   - currency
   - debit_minor
   - credit_minor

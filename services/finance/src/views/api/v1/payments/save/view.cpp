@@ -16,7 +16,7 @@ Response View::Handle(
     const auto& body = request.body;
     auto value = converters::ToPayment(body);
     const auto& token = platform::auth::GetAccessToken(context);
-    const auto parties = deps.document_parties->ResolveDocumentParties(token,
+    deps.document_parties->CheckDocumentParties(token,
         {.OwnCompanyId = body.own_company_id,
             .CounterpartyId = body.counterparty_id,
             .OwnBankAccountId = body.own_bank_account_id,
@@ -24,8 +24,6 @@ Response View::Handle(
             .ContractId = std::nullopt,
             .Currency = body.currency,
             .Archived = body.archived});
-    value.OwnCompanyName = parties.OwnCompanyName;
-    value.CounterpartyName = parties.CounterpartyName;
 
     auto result =
         deps.payments->SavePayment(organization, identity, request.body, std::move(value));

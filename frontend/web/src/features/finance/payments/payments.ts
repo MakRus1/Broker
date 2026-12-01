@@ -6,9 +6,7 @@ export type Payment = {
   number: string;
   payment_date: string;
   own_company_id: string;
-  own_company_name: string;
   counterparty_id: string;
-  counterparty_name: string;
   own_bank_account_id: string | null;
   counterparty_bank_account_id: string | null;
   currency: string;

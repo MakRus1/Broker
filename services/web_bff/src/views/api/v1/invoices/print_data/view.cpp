@@ -11,6 +11,7 @@ Response View::Handle(
     const auto value = deps.finance.ApiV1InvoicesPrintData(
         {.body = {.id = request.body.id, .revision = request.body.revision}}, session.Access);
     Response200 result{.charges = Convert(value.charges),
+        .contract_number = value.contract_number,
         .customer = Convert(value.customer),
         .invoice = Convert(value.invoice),
         .supplier = Convert(value.supplier),

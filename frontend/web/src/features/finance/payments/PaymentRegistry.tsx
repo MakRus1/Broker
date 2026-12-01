@@ -5,6 +5,7 @@ import { RegistryHeading } from '../../../shared/ui/RegistryHeading';
 import { useCallback, useState } from 'react';
 import { request } from '../../../shared/api/http';
 import { type Session } from '../../../shared/api/session';
+import { useReferenceNames } from '../../../shared/references/referenceNames';
 import { CalendarDate } from '../../../shared/dates/CalendarDate';
 import { AutoLoadMore } from '../../../shared/ui/AutoLoadMore';
 import { useColumnFilters } from '../../registry/RegistryColumnFilters';
@@ -73,6 +74,11 @@ export function PaymentRegistry({
     onError: (error) => setFailure((error as Error).message),
   });
   const items = page.items;
+  const counterpartyName = useReferenceNames(
+    session,
+    'counterparties',
+    items.flatMap((item) => [item.counterparty_id, item.own_company_id]),
+  );
   const loading = page.loading;
   const cursor = page.more;
   const more = page.loadMore;
@@ -109,14 +115,14 @@ export function PaymentRegistry({
       labelKey: 'registryField.counterparty_id',
       width: 260,
       filterFields: ['counterparty_id'],
-      render: (item) => item.counterparty_name,
+      render: (item) => counterpartyName(item.counterparty_id),
     },
     {
       id: 'own_company',
       labelKey: 'registryField.own_company',
       width: 260,
       filterFields: ['own_company_id'],
-      render: (item) => item.own_company_name,
+      render: (item) => counterpartyName(item.own_company_id),
     },
     {
       id: 'payment_date',

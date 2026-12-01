@@ -38,8 +38,8 @@ ServiceChargesComponent::ServiceChargesComponent(const userver::components::Comp
 
 models::ServiceCharge ServiceChargesComponent::SaveServiceCharge(
     const boost::uuids::uuid& organization, const platform::auth::Identity& identity,
-    const models::SaveServiceChargeRequest& request, const models::ServiceChargeParties& parties,
-    const models::ConversionRate& exchange_rate, bool can_write_invoices) const {
+    const models::SaveServiceChargeRequest& request, const models::ConversionRate& exchange_rate,
+    bool can_write_invoices) const {
     const auto& body = request;
     auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
     // Тот же порядок блокировок, что при включении услуги: услуга, затем счёт.
@@ -49,14 +49,15 @@ models::ServiceCharge ServiceChargesComponent::SaveServiceCharge(
     if (!label.has_value())
         throw ApiError<404>{"label_not_found", "Финансовая метка не найдена"};
     const auto value =
-        converters::ToServiceCharge(request, converters::Convert(*label), parties, exchange_rate);
+        converters::ToServiceCharge(request, converters::Convert(*label), exchange_rate);
     const auto saved = request.expected_revision == 0
         ? storage::service_charges::Create(transaction, organization, value)
         : storage::service_charges::Update(
               transaction, organization, value, request.expected_revision);
     if (!saved.has_value())
         throw ApiError<409>{"revision_conflict", "Услуга изменена. Обновите список"};
-    const auto result = converters::Convert(*saved);
+    auto result = converters::Convert(*saved);
+    result.label_name = label->Name;
     platform::audit::Record(transaction, organization, identity,
         request.expected_revision == 0 ? audit::kCreateServiceCharge : audit::kUpdateServiceCharge,
         result.id, result.revision, request, result);
@@ -146,7 +147,9 @@ models::ServiceCharge ServiceChargesComponent::FindServiceCharge(
     const auto charge = storage::service_charges::Find(cluster_, organization, request.id);
     if (!charge.has_value())
         throw ApiError<404>{"service_charge_not_found", "Услуга не найдена"};
-    return converters::Convert(*charge);
+    std::vector result{converters::Convert(*charge)};
+    storage::financial_labels::NameCharges(cluster_, organization, result);
+    return std::move(result.front());
 }
 
 bool ServiceChargesComponent::ApplyServiceChargeImport(const platform::auth::Identity& identity,
@@ -174,13 +177,12 @@ bool ServiceChargesComponent::ApplyServiceChargeImport(const platform::auth::Ide
         return true;
     }
     std::vector<boost::uuids::uuid> label_ids;
-    for (const auto& item : command.items)
-        label_ids.push_back(item.charge.label_id);
+    for (const auto& charge : command.items)
+        label_ids.push_back(charge.label_id);
     const auto labels =
         storage::financial_labels::Find(transaction, command.organization_id, label_ids);
     std::set<boost::uuids::uuid> ids;
-    for (const auto& item : command.items) {
-        const auto& charge = item.charge;
+    for (const auto& charge : command.items) {
         if (!ids.insert(charge.id).second || charge.expected_revision != 0 || !charge.shipment_id ||
             charge.transportation_id || charge.target_invoice_id || charge.archived ||
             charge.currency != charge.invoice_currency || charge.contract_id ||
@@ -191,20 +193,19 @@ bool ServiceChargesComponent::ApplyServiceChargeImport(const platform::auth::Ide
         if (stored_label == labels.end())
             throw ApiError<404>{"label_not_found", "Метка не найдена в организации"};
         auto label = converters::Convert(stored_label->second);
-        // Названия, суммы и НДС берём из согласованного снимка, а не текущего справочника.
-        label.name = item.label_name;
+        // Суммы и НДС берём из согласованного снимка, а не из текущего справочника.
         label.archived = false;
         label.direction = models::FinancialLabelDirection::Both;
         const auto value = converters::ToServiceCharge(charge, label,
-            {.CounterpartyName = item.counterparty_name, .ContractNumber = std::nullopt},
             {.Millionths = 1000000, .Date = charge.service_date, .Source = "identity"});
         const auto saved =
             storage::service_charges::Create(transaction, command.organization_id, value);
         if (!saved.has_value())
             throw ApiError<409>{"charge_conflict", "Услуга уже существует вне переноса"};
-        const auto result = converters::Convert(*saved);
+        auto result = converters::Convert(*saved);
+        result.label_name = label.name;
         platform::audit::Record(transaction, command.organization_id, actor,
-            audit::kImportServiceCharge, result.id, result.revision, item, result);
+            audit::kImportServiceCharge, result.id, result.revision, charge, result);
     }
     transaction.Commit();
     return true;
@@ -219,6 +220,7 @@ models::ServiceChargeRegistryResult ServiceChargesComponent::ListServiceChargeRe
     models::ServiceChargeRegistryResult response;
     for (const auto& row : page.Rows)
         response.items.push_back(converters::Convert(row.Charge));
+    storage::financial_labels::NameCharges(cluster_, organization, response.items);
     // Привязки к счетам дочитываются отдельным запросом по id строк страницы.
     response.invoices = storage::service_charges::Invoices(cluster_, organization, response.items);
     response.next_cursor = page.NextCursor;

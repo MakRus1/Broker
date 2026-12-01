@@ -121,9 +121,9 @@ async def test_scope_totals_without_double_counting(api, charge, scope):
 async def test_snapshot_archive_and_history(api, charge, scope, pgsql):
     value = await charge()
     saved = (await api.post(BASE + 'save', value))['charge']
-    # Изменение справочника не затрагивает сохранённые суммы и названия строки.
+    # Изменение справочника не затрагивает сохранённые суммы, а название метки берётся текущее.
     await api.post('/api/v1/financial-labels/save', label(id=value['label_id'], name='Новое имя', expected_revision=1, vat_mode='exempt', vat_rate_basis_points=None))
-    assert (await listing(api, scope))['items'][0] == saved
+    assert (await listing(api, scope))['items'][0] == {**saved, 'label_name': 'Новое имя'}
     await api.post(BASE + 'save', {**value, 'archived': True, 'expected_revision': 1})
     result = await listing(api, scope)
     assert result['items'] == [] and result['summary']['combined'] == []

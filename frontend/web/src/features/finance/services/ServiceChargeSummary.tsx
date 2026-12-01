@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { request } from '../../../shared/api/http';
 import type { Session } from '../../../shared/api/session';
+import { ReferenceName } from '../../../shared/references/referenceNames';
 import { RecordSection } from '../../../shared/ui/record/RecordLayout';
 import { CalendarDate } from '../../../shared/dates/CalendarDate';
 import { useLocalization } from '../../localization/Localization';
@@ -79,7 +80,11 @@ export function ServiceChargeSummary({
             <dt>{translate('registryField.counterparty_id')}</dt>
             <dd>
               <a className="link" href={`#/counterparties/${charge.counterparty_id}`}>
-                {charge.counterparty_name}
+                <ReferenceName
+                  session={session}
+                  kind="counterparties"
+                  id={charge.counterparty_id}
+                />
               </a>
             </dd>
           </div>
@@ -88,7 +93,7 @@ export function ServiceChargeSummary({
             <dd>
               {charge.contract_id ? (
                 <a className="link" href={`#/contracts/${charge.contract_id}`}>
-                  {charge.contract_number || translate('entity.contract')}
+                  <ReferenceName session={session} kind="contracts" id={charge.contract_id} />
                 </a>
               ) : (
                 '—'

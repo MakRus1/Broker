@@ -1,6 +1,7 @@
 #include <converters/invoice.hpp>
 #include <finance/sql_queries.hpp>
 #include <models/errors.hpp>
+#include <storage/financial_labels.hpp>
 #include <storage/invoices.hpp>
 
 namespace finance::storage::invoices {
@@ -13,11 +14,13 @@ std::vector<models::pg::ServiceChargeRaw> LoadCharges(pg::Transaction& transacti
         .AsContainer<std::vector<models::pg::ServiceChargeRaw>>();
 }
 
-models::InvoiceDetails ToDetails(const domain::Invoice& invoice) {
+models::InvoiceDetails ToDetails(pg::Transaction& transaction,
+    const boost::uuids::uuid& organization, const domain::Invoice& invoice) {
     models::InvoiceDetails result;
     result.charges.reserve(invoice.Charges.size());
     for (const auto& charge : invoice.Charges)
         result.charges.push_back(converters::Convert(charge));
+    financial_labels::NameCharges(transaction, organization, result.charges);
     result.invoice = converters::Convert(invoice.Row);
     return result;
 }
@@ -65,7 +68,7 @@ models::InvoiceDetails Find(pg::Transaction& transaction, const boost::uuids::uu
     domain::Invoice invoice;
     invoice.Row = rows.AsSingleRow<models::pg::InvoiceRaw>();
     invoice.Charges = LoadCharges(transaction, organization, id);
-    return ToDetails(invoice);
+    return ToDetails(transaction, organization, invoice);
 }
 
 std::int64_t Paid(pg::Transaction& transaction, const boost::uuids::uuid& organization,
@@ -90,7 +93,7 @@ models::InvoiceDetails Save(pg::Transaction& transaction, const boost::uuids::uu
         throw ApiError<409>{"revision_conflict", "Счёт изменён. Обновите карточку"};
     invoice.Row = saved.AsSingleRow<models::pg::InvoiceRaw>();
     invoice.StoredRevision = invoice.Row.Revision;
-    return ToDetails(invoice);
+    return ToDetails(transaction, organization, invoice);
 }
 
 void ReplaceCharges(pg::Transaction& transaction, const boost::uuids::uuid& organization,
@@ -136,10 +139,12 @@ bool AnyChargeInOtherInvoice(pg::Transaction& transaction, const boost::uuids::u
 
 std::vector<models::ServiceCharge> ListChargeCandidates(const pg::ClusterPtr& cluster,
     const boost::uuids::uuid& organization, const models::ListInvoiceCandidatesRequest& request) {
-    return converters::ConvertServiceCharges(
+    auto result = converters::ConvertServiceCharges(
         cluster->Execute(pg::ClusterHostType::kSlave, sql::kListInvoiceCandidates, organization,
             models::EnumValue(domain::ServiceChargeDirectionFor(request.direction)),
             request.counterparty_id, request.currency, request.contract_id, request.invoice_id,
             request.after, static_cast<std::int32_t>(request.limit + 1)));
+    financial_labels::NameCharges(cluster, organization, result);
+    return result;
 }
 }  // namespace finance::storage::invoices

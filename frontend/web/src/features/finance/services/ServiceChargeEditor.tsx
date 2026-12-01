@@ -78,9 +78,7 @@ export function newCharge(scope: ServiceChargeScope, direction: ServiceCharge['d
     direction,
     unit: 'transportation',
     counterparty_id: '',
-    counterparty_name: '',
     contract_id: null,
-    contract_number: null,
     quantity_milli: 1000,
     price_minor: 0,
     price_mode: 'net',
@@ -349,7 +347,6 @@ export function ServiceChargeEditor({
                               vat_mode: label.vat_mode,
                               rate: formatVatRate(label.vat_rate_basis_points ?? 0),
                               contract_id: invoice?.contract_id ?? null,
-                              contract_number: invoice?.contract_number ?? null,
                               ...(invoice || label.direction === 'both'
                                 ? {}
                                 : { direction: label.direction }),
@@ -386,7 +383,6 @@ export function ServiceChargeEditor({
                             ...old,
                             counterparty_id: id,
                             contract_id: null,
-                            contract_number: null,
                           }
                         : old,
                     )
@@ -397,7 +393,6 @@ export function ServiceChargeEditor({
                   kind="contracts"
                   label={translate('registryField.contract_id')}
                   value={draft.contract_id ?? ''}
-                  name={draft.contract_number ?? ''}
                   counterparty={draft.counterparty_id}
                   currency={draft.invoice_currency}
                   disabled={busy || !!invoice || !draft.counterparty_id}
@@ -407,7 +402,6 @@ export function ServiceChargeEditor({
                         ? {
                             ...old,
                             contract_id: contract?.id ?? null,
-                            contract_number: contract?.number ?? null,
                             ...(contract ? { invoice_currency: contract.currency } : {}),
                           }
                         : old,
@@ -557,7 +551,6 @@ export function ServiceChargeEditor({
                           ...old,
                           invoice_currency: value,
                           contract_id: null,
-                          contract_number: null,
                         }
                       : old,
                   )

@@ -1,5 +1,6 @@
 #include <converters/service_charge.hpp>
 #include <finance/sql_queries.hpp>
+#include <storage/financial_labels.hpp>
 #include <storage/service_charges.hpp>
 #include <userver/storages/postgres/io/array_types.hpp>
 #include <userver/storages/postgres/io/uuid.hpp>
@@ -33,9 +34,11 @@ std::optional<models::pg::ServiceChargeRaw> Find(const pg::ClusterPtr& cluster,
 std::vector<models::ServiceCharge> List(pg::Transaction& transaction,
     const boost::uuids::uuid& organization, const models::ListServiceChargesRequest& request) {
     const auto& scope = request.scope;
-    return converters::ConvertServiceCharges(
+    auto result = converters::ConvertServiceCharges(
         transaction.Execute(sql::kListServiceCharges, organization, scope.shipment_id,
             scope.transportation_id, request.after, request.include_archived, request.limit + 1));
+    financial_labels::NameCharges(transaction, organization, result);
+    return result;
 }
 
 std::vector<models::ServiceChargeInvoice> Invoices(pg::Transaction& transaction,

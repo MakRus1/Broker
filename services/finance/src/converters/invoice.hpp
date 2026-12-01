@@ -12,13 +12,10 @@ inline models::Invoice Convert(const models::pg::InvoiceRaw& value) {
     result.invoice_date = value.InvoiceDate;
     result.due_date = value.DueDate;
     result.own_company_id = value.OwnCompanyId;
-    result.own_company_name = value.OwnCompanyName;
     result.counterparty_id = value.CounterpartyId;
-    result.counterparty_name = value.CounterpartyName;
     result.own_bank_account_id = value.OwnBankAccountId;
     result.counterparty_bank_account_id = value.CounterpartyBankAccountId;
     result.contract_id = value.ContractId;
-    result.contract_number = value.ContractNumber;
     result.currency = value.Currency;
     result.note = value.Note;
     result.archived = value.Archived;

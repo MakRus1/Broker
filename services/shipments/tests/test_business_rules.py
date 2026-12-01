@@ -121,7 +121,7 @@ async def test_inactive_catalog_group_preserves_existing_inquiry_plan(api):
         {
             **old_position,
             'shipment_id': shipment['id'],
-            'expected_revision': shipment['revision'],
+            'expected_plan_revision': 1,
             'idempotency_key': str(uuid4()),
         },
         expected=400,

@@ -7,7 +7,7 @@
 #include <helpers/revision.hpp>
 #include <models/pg/pending_container_creation.hpp>
 #include <models/pg/shipment_item.hpp>
-#include <models/pg/shipment_raw.hpp>
+#include <models/shipment_plan_lock.hpp>
 #include <platform/auth/identity.hpp>
 #include <platform/db.hpp>
 #include <userver/components/component_context.hpp>
@@ -35,12 +35,14 @@ models::ShipmentItem ContainerPlanComponent::AddPlannedContainer(
     }
 
     const auto shipment =
-        transaction.Execute(sql::kLockShipment, organization, request.shipment_id);
+        transaction.Execute(sql::kLockShipmentPlan, organization, request.shipment_id);
     if (shipment.IsEmpty())
         throw ApiError<404>{"not_found", "Поставка не найдена"};
 
-    const auto previous = shipment.AsSingleRow<models::pg::ShipmentRaw>();
-    helpers::CheckRevision(previous.Revision, request.expected_revision);
+    // Редакция плана отсекает параллельное добавление тех же строк: иначе количества
+    // молча сложатся. Поля самой поставки и её редакцию добавление не трогает.
+    const auto previous = shipment.AsSingleRow<models::ShipmentPlanLock>(pg::kRowTag);
+    helpers::CheckRevision(previous.PlanRevision, request.expected_plan_revision);
 
     const auto settings = settings_.Resolve(organization, previous.CustomerId, rules);
     if (!settings.PlannedContainers)
@@ -55,7 +57,7 @@ models::ShipmentItem ContainerPlanComponent::AddPlannedContainer(
             .Execute(sql::kAddItem, organization, request.shipment_id, request.container_type_code,
                 models::EnumValue(request.container_ownership), request.planned_quantity)
             .AsSingleRow<models::pg::ShipmentItem>();
-    transaction.Execute(sql::kBumpShipmentRevision, organization, request.shipment_id);
+    transaction.Execute(sql::kBumpPlanRevision, organization, request.shipment_id);
     const auto result = converters::Convert(row);
     helpers::SaveReplay(transaction, organization, audit::kAddItem, request, result);
 
@@ -70,20 +72,29 @@ ContainerPlanSnapshot ContainerPlanComponent::LoadPlan(
     const boost::uuids::uuid& organization, const boost::uuids::uuid& shipment_id) const {
     auto transaction =
         cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
-    if (transaction.Execute(sql::kGetShipment, organization, shipment_id).IsEmpty())
+    const auto plan = transaction.Execute(sql::kGetPlanRevision, organization, shipment_id);
+    if (plan.IsEmpty())
         throw ApiError<404>{"not_found", "Поставка не найдена"};
+    const auto plan_revision = plan.AsSingleRow<std::int64_t>();
     auto rows = transaction.Execute(sql::kListItems, organization, shipment_id)
                     .AsContainer<std::vector<models::pg::ShipmentItem>>();
     auto pending = transaction.Execute(sql::kPendingContainerCreations, organization, shipment_id)
                        .AsContainer<std::vector<models::pg::PendingContainerCreation>>();
     transaction.Commit();
-    return {.Items = std::move(rows), .Pending = std::move(pending)};
+    return {.Items = std::move(rows), .Pending = std::move(pending), .PlanRevision = plan_revision};
 }
 
 models::ShipmentItem ContainerPlanComponent::UpdatePlannedContainer(
     const models::UpdateItemRequest& request, const platform::auth::Identity& actor) const {
     auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
     const auto organization = platform::auth::GetOrganization(actor);
+    // План поставки блокируется раньше позиции, как при добавлении: иначе встречные
+    // добавление и правка одной строки ждали бы друг друга.
+    const auto owner = transaction.Execute(sql::kItemShipment, organization, request.item_id);
+    if (owner.IsEmpty())
+        throw ApiError<404>{"not_found", "Позиция не найдена"};
+    const auto shipment_id = owner.AsSingleRow<boost::uuids::uuid>();
+    transaction.Execute(sql::kLockShipmentPlan, organization, shipment_id);
     const auto rows = transaction.Execute(sql::kLockItem, organization, request.item_id);
     if (rows.IsEmpty())
         throw ApiError<404>{"not_found", "Позиция не найдена"};
@@ -95,6 +106,7 @@ models::ShipmentItem ContainerPlanComponent::UpdatePlannedContainer(
             .Execute(sql::kUpdateItem, organization, request.item_id, request.planned_quantity)
             .AsSingleRow<models::pg::ShipmentItem>();
     const auto result = converters::Convert(row);
+    transaction.Execute(sql::kBumpPlanRevision, organization, shipment_id);
 
     platform::audit::Record(transaction, organization, actor, audit::kUpdateItem, result.id,
         result.revision, request, result, {result.shipment_id});

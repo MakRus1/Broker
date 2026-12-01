@@ -245,7 +245,7 @@ inline clients::shipments::ApiV1ShipmentItemsAdd::RequestBody Convert(
     const models::shipments::AddItemRequest& value) {
     return {.container_ownership = Convert(value.container_ownership),
         .container_type_code = value.container_type_code,
-        .expected_revision = value.expected_revision,
+        .expected_plan_revision = value.expected_plan_revision,
         .idempotency_key = value.idempotency_key,
         .planned_quantity = value.planned_quantity,
         .shipment_id = value.shipment_id};

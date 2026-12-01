@@ -40,7 +40,7 @@ import { Commands } from '../../shared/api/commands';
 import { request } from '../../shared/api/http';
 import { useActivationLoad } from '../../shared/api/useActivationLoad';
 import { type Session } from '../../shared/api/session';
-import { type ContainerFact, type Item, type Shipment } from './types';
+import { type ContainerPlanPage, type Shipment } from './types';
 import { CustomerSelect, type Counterparty } from '../counterparties/CustomerSelect';
 import { Select } from '../../shared/ui/Select';
 import { useDiscardConfirmation } from '../../shared/ui/Dialog';
@@ -798,14 +798,12 @@ function ShipmentCard({
     </form>
   );
   const itemPageRequest = useRef<AbortController | undefined>(undefined);
-  const pendingItemPage = useRef<
-    Promise<{ items: Item[]; unplanned_items: ContainerFact[] }> | undefined
-  >(undefined);
+  const pendingItemPage = useRef<Promise<ContainerPlanPage> | undefined>(undefined);
   const loadFirstItemPage = useCallback(() => {
     if (pendingItemPage.current) return pendingItemPage.current;
     const controller = new AbortController();
     itemPageRequest.current = controller;
-    const pending = request<{ items: Item[]; unplanned_items: ContainerFact[] }>(
+    const pending = request<ContainerPlanPage>(
       '/api/v1/shipment-items/list',
       props.session,
       { shipment_id: shipmentId, limit: 100 },

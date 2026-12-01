@@ -21,7 +21,7 @@ async def setup_item(api, quantity=5):
             '/api/v1/shipment-items/add',
             {
                 'shipment_id': shipment['id'],
-                'expected_revision': shipment['revision'],
+                'expected_plan_revision': 1,
                 'container_type_code': '40HC',
                 'container_ownership': 'COC',
                 'planned_quantity': quantity,

@@ -59,8 +59,8 @@ async def test_plan_can_be_reduced_below_fact_and_to_zero(api, container_facts):
 
 async def test_identical_plan_rows_merge_with_idempotency(api):
     shipment, item = await setup_item(api, 5)
-    selected = (await api.post('/api/v1/shipments/get', {'shipment_id': shipment['id']}))['shipment']
-    body = {'shipment_id': shipment['id'], 'expected_revision': selected['revision'],
+    revision = (await plan(api, shipment))['plan_revision']
+    body = {'shipment_id': shipment['id'], 'expected_plan_revision': revision,
         'container_type_code': '40HC', 'container_ownership': 'COC', 'planned_quantity': 2,
         'idempotency_key': str(uuid4())}
     first = await api.post('/api/v1/shipment-items/add', body, expected=201)
@@ -74,13 +74,13 @@ async def test_identical_plan_rows_merge_with_idempotency(api):
 
 async def test_failed_add_releases_idempotency_key_and_replay_waits(api):
     shipment, _ = await setup_item(api, 5)
-    selected = (await api.post('/api/v1/shipments/get', {'shipment_id': shipment['id']}))['shipment']
-    body = {'shipment_id': shipment['id'], 'expected_revision': selected['revision'] + 1,
+    revision = (await plan(api, shipment))['plan_revision']
+    body = {'shipment_id': shipment['id'], 'expected_plan_revision': revision + 1,
         'container_type_code': '40HC', 'container_ownership': 'COC', 'planned_quantity': 2,
         'idempotency_key': str(uuid4())}
     # Отклонённый запрос откатывает занятый ключ: тот же ключ можно отправить снова.
     await api.post('/api/v1/shipment-items/add', body, expected=409)
-    body['expected_revision'] = selected['revision']
+    body['expected_plan_revision'] = revision
     first, second = await asyncio.gather(
         api.post('/api/v1/shipment-items/add', body, expected=201),
         api.post('/api/v1/shipment-items/add', body, expected=201),
@@ -96,3 +96,34 @@ async def test_unavailable_fact_does_not_look_like_zero(api, mockserver):
         return mockserver.make_response(status=503, json={'error':'unavailable','message':'Retry'})
     result = await api.post('/api/v1/shipment-items/list', {'shipment_id': shipment['id']}, expected=503)
     assert result['error'] == 'dependency_unavailable'
+
+
+async def test_plan_revision_is_separate_from_shipment_revision(api):
+    shipment, item = await setup_item(api, 5)
+    # Создание и первая позиция: план в редакции 2, поставка не изменилась.
+    assert (await plan(api, shipment))['plan_revision'] == 2
+    selected = (await api.post('/api/v1/shipments/get', {'shipment_id': shipment['id']}))['shipment']
+    assert selected['revision'] == shipment['revision']
+
+    # Правка полей поставки не мешает добавлению позиции по прочитанной редакции плана.
+    await api.post('/api/v1/shipments/update', {
+        'shipment_id': shipment['id'], 'expected_revision': selected['revision'], 'reference': 'Новый',
+    })
+    body = {'shipment_id': shipment['id'], 'expected_plan_revision': 2,
+        'container_type_code': '20DC', 'container_ownership': 'SOC', 'planned_quantity': 1,
+        'idempotency_key': str(uuid4())}
+    await api.post('/api/v1/shipment-items/add', body, expected=201)
+    # И наоборот: после добавления поставку можно править по прежней редакции.
+    await api.post('/api/v1/shipments/update', {
+        'shipment_id': shipment['id'], 'expected_revision': selected['revision'] + 1,
+        'reference': 'Ещё новее',
+    })
+
+    # Правка количества тоже меняет план: добавление по старой редакции отклоняется.
+    await api.post('/api/v1/shipment-items/update', {
+        'item_id': item['id'], 'expected_revision': item['revision'], 'planned_quantity': 4,
+    })
+    assert (await plan(api, shipment))['plan_revision'] == 4
+    stale = {**body, 'expected_plan_revision': 3, 'idempotency_key': str(uuid4())}
+    result = await api.post('/api/v1/shipment-items/add', stale, expected=409)
+    assert result['error'] == 'revision_conflict'

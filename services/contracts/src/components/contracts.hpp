@@ -5,6 +5,7 @@
 #include <string_view>
 #include <userver/components/component_base.hpp>
 #include <userver/storages/postgres/cluster.hpp>
+#include <vector>
 
 namespace contracts {
 class ContractsComponent final : public userver::components::ComponentBase {
@@ -19,6 +20,8 @@ class ContractsComponent final : public userver::components::ComponentBase {
         const platform::auth::Identity& identity, const models::SaveContractRequest& request) const;
     models::Contract FindContract(
         const boost::uuids::uuid& organization, const boost::uuids::uuid& id) const;
+    std::vector<models::ContractEvent> GetHistory(
+        const boost::uuids::uuid& organization, const models::ContractHistoryRequest&) const;
 
   private:
     clients::counterparties::Client counterparties_;

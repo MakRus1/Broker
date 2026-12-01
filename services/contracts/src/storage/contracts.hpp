@@ -15,6 +15,10 @@ namespace pg = userver::storages::postgres;
 models::Contract Find(const pg::ClusterPtr& cluster, const boost::uuids::uuid& organization,
     const boost::uuids::uuid& id);
 
+// Есть ли договор у организации; читает в переданной транзакции.
+bool Exists(pg::Transaction& transaction, const boost::uuids::uuid& organization,
+    const boost::uuids::uuid& id);
+
 // Создаёт договор при expected_revision == 0, иначе обновляет при неизменной редакции;
 // nullopt — договор с таким id уже есть или редакция уже другая.
 std::optional<models::Contract> Save(pg::Transaction& transaction,

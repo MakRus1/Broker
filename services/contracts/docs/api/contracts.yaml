@@ -123,6 +123,56 @@ paths:
                 $ref: ../components/schemas/models.yaml#/ContractError
       security:
       - bearerAuth: []
+  /api/v1/contracts/history:
+    post:
+      summary: История изменений договора
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/models.yaml#/ContractHistoryRequest
+      responses:
+        '200':
+          description: События от новых к старым с изменёнными полями
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: ../components/schemas/models.yaml#/ContractEvent
+                required:
+                - items
+        '400':
+          description: Некорректные параметры
+          content:
+            application/json:
+              schema:
+                $ref: ../components/schemas/models.yaml#/ContractError
+        '401':
+          description: Требуется вход
+          content:
+            application/json:
+              schema:
+                $ref: ../components/schemas/models.yaml#/ContractError
+        '403':
+          description: Нет доступа к договорам организации
+          content:
+            application/json:
+              schema:
+                $ref: ../components/schemas/models.yaml#/ContractError
+        '404':
+          description: Договор не найден
+          content:
+            application/json:
+              schema:
+                $ref: ../components/schemas/models.yaml#/ContractError
+      security:
+      - bearerAuth: []
   /api/v1/contracts/list:
     post:
       summary: Реестр договоров

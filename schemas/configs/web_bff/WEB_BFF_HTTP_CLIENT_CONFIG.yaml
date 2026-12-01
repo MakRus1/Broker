@@ -18,6 +18,7 @@ paths:
 - /api/v1/container-catalog
 - /api/v1/contracts/filter-values
 - /api/v1/contracts/get
+- /api/v1/contracts/history
 - /api/v1/contracts/list
 - /api/v1/contracts/save
 - /api/v1/counterparties/bank-accounts/list

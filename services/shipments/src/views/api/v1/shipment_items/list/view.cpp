@@ -25,7 +25,8 @@ Response View::Handle(
         {.body = std::move(fact_request)}, platform::auth::GetAccessToken(context));
 
     auto result = container_plan::BuildPlanPage(snapshot, facts, body.after, body.limit);
-    return Response200{
-        .items = std::move(result.items), .unplanned_items = std::move(result.unplanned_items)};
+    return Response200{.items = std::move(result.items),
+        .plan_revision = result.plan_revision,
+        .unplanned_items = std::move(result.unplanned_items)};
 }
 }  // namespace shipments::views::api::v1::shipment_items::list

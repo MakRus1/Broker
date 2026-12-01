@@ -10,7 +10,7 @@ def changes(event):
     }
 
 
-async def test_history_includes_items_and_survives_revision_gaps(api):
+async def test_history_includes_items_with_shipment_changes(api):
     shipment, item = await setup_item(api, 5)
     await api.post('/api/v1/shipment-items/update', {
         'item_id': item['id'], 'expected_revision': item['revision'], 'planned_quantity': 3,
@@ -28,7 +28,8 @@ async def test_history_includes_items_and_survives_revision_gaps(api):
         ('shipment_item', 'add_item'),
         ('shipment', 'create_shipment'),
     ]
-    # Добавление позиции повысило редакцию поставки, но «до» изменения поставки известно.
+    # Позиции меняют только редакцию плана: у поставки нет пропуска, «до» известно.
+    assert current['revision'] == shipment['revision']
     assert changes(history[0])['reference'] == ([], ['Новый'])
     assert all(change.get('before') is not None for change in history[0]['changes'])
     assert history[1]['entity_id'] == item['id']

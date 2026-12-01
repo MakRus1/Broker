@@ -1623,181 +1623,48 @@ FinancialHistorySource:
   - service_charge
   - invoice
   - payment
-FinancialHistoryAction:
-  type: string
-  enum:
-  - created
-  - updated
-  - archived
-  - restored
-  - invoice_linked
-  - invoice_unlinked
-  - payment_allocated
-  - payment_reallocated
-  - payment_unallocated
-FinancialHistoryDocument:
-  type: string
-  enum:
-  - service_charge
-  - invoice
-  - receipt
-  - disbursement
-FinancialHistoryField:
-  type: string
-  enum:
-  - label_id
-  - direction
-  - counterparty_id
-  - contract_id
-  - shipment_id
-  - transportation_id
-  - quantity_milli
-  - unit
-  - price_minor
-  - currency
-  - service_date
-  - invoice_currency
-  - invoice_rate.rate_millionths
-  - invoice_rate.date
-  - invoice_rate.source
-  - price_mode
-  - vat_mode
-  - vat_rate_basis_points
-  - net_minor
-  - vat_minor
-  - total_minor
-  - invoice_net_minor
-  - invoice_vat_minor
-  - invoice_total_minor
-  - note
-  - archived
-  - number
-  - invoice_date
-  - due_date
-  - own_company_id
-  - own_bank_account_id
-  - counterparty_bank_account_id
-  - kind
-  - payment_date
-  - amount_minor
-  - purpose
-  - charges
-  - invoice
-  - allocation
-FinancialHistoryReference:
-  type: object
-  additionalProperties: false
-  required:
-  - source
-  - id
-  properties:
-    source:
-      $ref: '#/FinancialHistorySource'
-    id:
-      type: string
-      format: uuid
-      x-cpp-type: uuid
-    name:
-      type: string
-      description: Сохранённое имя или номер связанного документа; не локализуется.
-FinancialHistoryValue:
-  oneOf:
-  - $ref: '#/FinancialHistoryScalarValue'
-  - $ref: '#/FinancialHistoryReferenceValue'
-FinancialHistoryScalarValue:
-  type: object
-  additionalProperties: false
-  required:
-  - value
-  - format
-  properties:
-    value:
-      type: string
-      description: Исходное значение. Целые числа передаются строкой для сохранения точности.
-    format:
-      type: string
-      enum: [text, date, money, quantity, percent, rate, boolean, enum]
-    currency:
-      type: string
-FinancialHistoryReferenceValue:
-  type: object
-  additionalProperties: false
-  required:
-  - value
-  - format
-  properties:
-    value:
-      type: string
-      format: uuid
-      x-cpp-type: uuid
-    format:
-      type: string
-      enum: [reference]
-    display_name:
-      type: string
-      description: Сохранённое имя связанного объекта.
-FinancialHistoryChange:
-  type: object
-  additionalProperties: false
-  required:
-  - field
-  properties:
-    field:
-      $ref: '#/FinancialHistoryField'
-    subject:
-      $ref: '#/FinancialHistoryReference'
-    before:
-      $ref: '#/FinancialHistoryValue'
-    after:
-      $ref: '#/FinancialHistoryValue'
 FinancialHistoryEvent:
   type: object
   additionalProperties: false
+  description: Событие истории документа в общем формате изменений. Записи связанных документов
+    (счёт услуги, платёж по счёту) попадают в историю с их entity и entity_id.
   required:
   - id
-  - source
+  - entity
   - entity_id
-  - revision
-  - occurred_at
-  - actor
   - action
-  - document
-  - has_previous
+  - actor
+  - occurred_at
+  - revision
   - changes
   properties:
     id:
       type: integer
       format: int64
-      description: Запись журнала; next_before и before — такой id.
-    source:
+      description: Запись журнала; before следующей страницы — id последнего события.
+    entity:
       $ref: '#/FinancialHistorySource'
     entity_id:
       type: string
       format: uuid
       x-cpp-type: uuid
-    revision:
-      type: integer
-      format: int64
-      minimum: 1
-    occurred_at:
+    action:
       type: string
-      format: date-time
     actor:
       type: string
     actor_name:
       type: string
-    action:
-      $ref: '#/FinancialHistoryAction'
-    document:
-      $ref: '#/FinancialHistoryDocument'
-    reference:
-      $ref: '#/FinancialHistoryReference'
-    has_previous:
-      type: boolean
+    occurred_at:
+      type: string
+      format: date-time
+    revision:
+      type: integer
+      format: int64
+      minimum: 1
     changes:
       type: array
       items:
-        $ref: '#/FinancialHistoryChange'
+        $ref: '#/HistoryChange'
 FinancialHistoryRequest:
   type: object
   additionalProperties: false
@@ -1812,7 +1679,7 @@ FinancialHistoryRequest:
     before:
       type: integer
       format: int64
-      description: id записи, раньше которой читать (next_before предыдущей страницы).
+      description: id записи, раньше которой читать (id последнего события предыдущей страницы).
     limit:
       type: integer
       minimum: 1
@@ -1827,10 +1694,63 @@ FinancialHistoryResponse:
       type: array
       items:
         $ref: '#/FinancialHistoryEvent'
-    next_before:
+HistoryValueKind:
+  type: string
+  description: Вид значения в записи истории; подписи и формат показа выбирает фронт.
+  enum:
+  - text
+  - code
+  - ref
+  - date
+  - number
+  - flag
+  - set
+  - list
+  - money
+HistoryChange:
+  type: object
+  additionalProperties: false
+  description: Изменённое поле. Значения — строки; пустой список — поле не заполнено.
+  properties:
+    field:
+      type: string
+    kind:
+      $ref: '#/HistoryValueKind'
+    scale:
       type: integer
-      format: int64
-
+      minimum: 0
+      maximum: 6
+      description: Знаков после запятой у числа, хранимого в целых единицах.
+    lookup:
+      type: string
+      description: Справочник, по которому фронт показывает подпись ссылки.
+    before:
+      type: array
+      description: Значение до изменения; нет — состояние до изменения не известно.
+      items:
+        type: string
+    after:
+      type: array
+      description: Значение после изменения; нет — поле не записано в снимке.
+      items:
+        type: string
+    subject:
+      $ref: '#/HistorySubject'
+  required:
+  - field
+  - kind
+HistorySubject:
+  type: object
+  additionalProperties: false
+  description: К чему относится изменение внутри события (услуга в счёте, оплаченный счёт); нет — к самой сущности.
+  properties:
+    entity:
+      type: string
+    id:
+      type: string
+  required:
+  - entity
+  - id
 ReconciliationKind:
   type: string
   enum:

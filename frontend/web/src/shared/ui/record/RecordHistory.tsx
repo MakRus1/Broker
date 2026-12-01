@@ -35,7 +35,7 @@ export function RecordHistoryEntry({
   );
 }
 
-export type HistoryDiffRow = { key: string; label: string; before: ReactNode; after: ReactNode };
+export type HistoryDiffRow = { key: string; label: ReactNode; before: ReactNode; after: ReactNode };
 
 export function RecordHistoryDiff({ rows }: { rows: HistoryDiffRow[] }) {
   const { translate } = useLocalization();

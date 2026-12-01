@@ -14,6 +14,6 @@ Response View::Handle(
         models::FinancialHistorySource::Invoice,
         {.IncludeRelatedEvents =
                 platform::auth::HasPermission(context, permissions::FINANCE_READ_PAYMENTS)});
-    return Response200{.items = value.items, .next_before = value.next_before};
+    return Response200{.items = value.items};
 }
 }  // namespace finance::views::api::v1::invoices::history

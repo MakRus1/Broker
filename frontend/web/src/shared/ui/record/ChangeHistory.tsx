@@ -9,6 +9,7 @@ import {
   HistoryChanges,
   historyBeforeUnknown,
   type HistoryChange,
+  type HistorySubjects,
   type HistoryValueFormat,
 } from './HistoryChanges';
 import { RecordHistoryEntry } from './RecordHistory';
@@ -38,6 +39,7 @@ export function ChangeHistory({
   labels,
   format,
   lookups,
+  subjects,
   version,
 }: {
   url: string;
@@ -52,6 +54,7 @@ export function ChangeHistory({
   labels: Readonly<Record<string, MessageKey>>;
   format?: HistoryValueFormat;
   lookups?: Readonly<Record<string, (value: string) => ReactNode>>;
+  subjects?: HistorySubjects;
   /** Смена значения перечитывает историю, например после сохранения. */
   version?: unknown;
 }) {
@@ -129,6 +132,7 @@ export function ChangeHistory({
             session={session}
             format={format}
             lookups={lookups}
+            subjects={subjects}
           />
         </RecordHistoryEntry>
       ))}

@@ -12,6 +12,6 @@ Response View::Handle(
     clients::finance::ApiV1InvoicesHistory::RequestBody body{
         .before = request.body.before, .id = request.body.id, .limit = request.body.limit};
     const auto value = deps.finance.ApiV1InvoicesHistory({.body = body}, session.Access);
-    return Response200{.items = Convert(value.items), .next_before = value.next_before};
+    return Response200{.items = Convert(value.items)};
 }
 }  // namespace web_bff::views::api::v1::invoices::history

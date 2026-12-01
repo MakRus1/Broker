@@ -11,7 +11,7 @@ Response View::Handle(
     platform::auth::CheckPermission(context, permissions::FINANCE_READ_PAYMENTS);
 
     const auto value = deps.history->GetHistory(organization, request.body,
-        models::FinancialHistorySource::Payment, {.IncludeRelatedEvents = true});
+        models::FinancialHistorySource::Payment, /*include_related=*/true);
     return Response200{.items = value.items};
 }
 }  // namespace finance::views::api::v1::payments::history

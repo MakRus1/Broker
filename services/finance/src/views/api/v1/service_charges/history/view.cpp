@@ -12,8 +12,7 @@ Response View::Handle(
 
     const auto value = deps.history->GetHistory(organization, request.body,
         models::FinancialHistorySource::ServiceCharge,
-        {.IncludeRelatedEvents =
-                platform::auth::HasPermission(context, permissions::FINANCE_READ_INVOICES)});
+        platform::auth::HasPermission(context, permissions::FINANCE_READ_INVOICES));
     return Response200{.items = value.items};
 }
 }  // namespace finance::views::api::v1::service_charges::history

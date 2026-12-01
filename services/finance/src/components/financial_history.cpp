@@ -248,7 +248,7 @@ FinancialHistoryComponent::FinancialHistoryComponent(
 
 models::FinancialHistoryResponse FinancialHistoryComponent::GetHistory(
     const boost::uuids::uuid& organization, const models::FinancialHistoryRequest& body,
-    models::FinancialHistorySource source, const models::FinancialHistoryAccess& access) const {
+    models::FinancialHistorySource source, bool include_related) const {
     auto transaction =
         cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
     if (!storage::history::Exists(transaction, source, organization, body.id))
@@ -260,10 +260,10 @@ models::FinancialHistoryResponse FinancialHistoryComponent::GetHistory(
     };
     const auto entries = source == Source::Payment ? read(audit::kPaymentHistory)
         : source == Source::Invoice
-        ? (access.IncludeRelatedEvents ? read(audit::kInvoiceWithPaymentsHistory)
-                                       : read(audit::kInvoiceHistory))
-        : (access.IncludeRelatedEvents ? read(audit::kServiceChargeWithInvoicesHistory)
-                                       : read(audit::kServiceChargeHistory));
+        ? (include_related ? read(audit::kInvoiceWithPaymentsHistory)
+                           : read(audit::kInvoiceHistory))
+        : (include_related ? read(audit::kServiceChargeWithInvoicesHistory)
+                           : read(audit::kServiceChargeHistory));
     transaction.Commit();
     const auto requested_id = Id(body.id);
     models::FinancialHistoryResponse result;

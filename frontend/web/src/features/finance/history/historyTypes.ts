@@ -107,14 +107,14 @@ export function financialHistoryTitle(
     const before = change?.before?.length ?? 0;
     const after = change?.after?.length ?? 0;
     if (entity === 'invoice')
-      return translate(locale, after ? 'history.invoiceLinked' : 'history.invoiceUnlinked');
+      return translate(locale, after ? 'history.invoiceIncluded' : 'history.invoiceExcluded');
     return translate(
       locale,
       !after
-        ? 'history.paymentUnallocated'
+        ? 'history.allocationRemoved'
         : before
-          ? 'history.paymentReallocated'
-          : 'history.paymentAllocated',
+          ? 'history.allocationChanged'
+          : 'history.allocationAdded',
     );
   }
   const archived = event.changes.find((change) => change.field === 'archived' && !change.subject);

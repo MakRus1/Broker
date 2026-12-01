@@ -40,8 +40,8 @@ models::CreationOperation TransportationOperationsComponent::RequestTransportati
 
     auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
     const auto organization = platform::auth::GetOrganization(identity);
-    const auto replay = helpers::ClaimReplay<models::CreationOperation>(
-        transaction, organization, "create_operation", request);
+    const auto replay =
+        helpers::ClaimReplay(transaction, organization, audit::kCreateOperation, request);
     if (replay.has_value()) {
         transaction.Commit();
         return replay.value();
@@ -78,7 +78,7 @@ models::CreationOperation TransportationOperationsComponent::RequestTransportati
     transaction.Execute(sql::kCreateOperation, organization, result.id, item.Id, request.quantity);
     platform::outbox::Enqueue(
         transaction, helpers::kCreateTransportations, payload.operation_id, document);
-    helpers::SaveReplay(transaction, organization, "create_operation", request, result);
+    helpers::SaveReplay(transaction, organization, audit::kCreateOperation, request, result);
 
     platform::audit::Record(transaction, organization, identity, audit::kCreateOperation, result.id,
         std::nullopt, request, result);

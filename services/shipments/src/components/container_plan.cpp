@@ -28,8 +28,7 @@ models::ShipmentItem ContainerPlanComponent::AddPlannedContainer(
     const auto organization = platform::auth::GetOrganization(actor);
     const auto rules = settings_.LoadRules(organization);
     auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
-    const auto replay =
-        helpers::ClaimReplay<models::ShipmentItem>(transaction, organization, "add_item", request);
+    const auto replay = helpers::ClaimReplay(transaction, organization, audit::kAddItem, request);
     if (replay.has_value()) {
         transaction.Commit();
         return replay.value();
@@ -58,7 +57,7 @@ models::ShipmentItem ContainerPlanComponent::AddPlannedContainer(
             .AsSingleRow<models::pg::ShipmentItem>();
     transaction.Execute(sql::kBumpShipmentRevision, organization, request.shipment_id);
     const auto result = converters::Convert(row);
-    helpers::SaveReplay(transaction, organization, "add_item", request, result);
+    helpers::SaveReplay(transaction, organization, audit::kAddItem, request, result);
 
     platform::audit::Record(transaction, organization, actor, audit::kAddItem, result.id,
         result.revision, request, result);

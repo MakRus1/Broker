@@ -14,7 +14,6 @@
 ```text
 services/<service>/
 ├── service.yaml                   # Инфраструктура, клиенты, конфиги и библиотеки
-├── codegen.lock                   # Отпечаток входов OpenAPI-генератора
 ├── client-api.yaml                # include либо exclude для экспорта HTTP API
 ├── CMakeLists.txt
 ├── Makefile                       # Команды из каталога сервиса

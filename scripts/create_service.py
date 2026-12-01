@@ -28,10 +28,6 @@ def _create(name, postgres=False, grpc=False):
     if destination.exists() or destination.is_symlink():
         raise ValueError(f'Сервис уже существует: {destination}')
     registered = [ROOT / 'CMakeLists.txt', ROOT / '.github/service-deps.yaml', ROOT / 'docker-compose.yml']
-    configs_service = services / 'configs'
-    registry_lock = configs_service / 'codegen.lock'
-    if registry_lock.is_file():
-        registered.append(registry_lock)
     before = {p: p.read_bytes() for p in registered}
     auto_schema = ROOT / 'schemas/configs' / name / (name.upper() + '_HTTP_CLIENT_CONFIG.yaml')
     auto_before = auto_schema.read_bytes() if auto_schema.exists() else None
@@ -77,9 +73,6 @@ def _create(name, postgres=False, grpc=False):
             deps = yaml.safe_load(before[ROOT / '.github/service-deps.yaml'])
             deps['libs']['common']['services'] = sorted(set(deps['libs']['common']['services'] + [name]))
             (ROOT / '.github/service-deps.yaml').write_text(yaml.safe_dump(deps, sort_keys=False, indent=2))
-            if registry_lock.exists():
-                from generate import digest, load
-                registry_lock.write_text(digest(configs_service, load(configs_service)))
             if postgres:
                 compose['services'][f'postgres-{name}'] = {
                     'image': 'postgres:16.8-alpine',

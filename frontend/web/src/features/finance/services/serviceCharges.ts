@@ -10,9 +10,7 @@ export interface ServiceCharge extends ServiceChargeScope {
   direction: 'income' | 'expense';
   unit: FinancialLabel['unit'];
   counterparty_id: string;
-  counterparty_name: string;
   contract_id: string | null;
-  contract_number: string | null;
   quantity_milli: number;
   price_minor: number;
   price_mode: 'net' | 'gross';

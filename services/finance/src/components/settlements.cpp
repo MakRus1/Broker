@@ -52,7 +52,7 @@ models::ReconciliationResponse SettlementsComponent::GetReconciliation(
             .id = row.DocumentId.value(),
             .kind = models::ParseEnumScalar(row.Kind.value(), models::ReconciliationKind{}),
             .number = row.Number,
-            .own_company_name = row.OwnCompanyName});
+            .own_company_id = row.OwnCompanyId.value()});
     }
     return response;
 }

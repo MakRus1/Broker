@@ -4,7 +4,6 @@
 #include <models/reporting_charge_row.hpp>
 #include <models/service_charge_filter_values_result.hpp>
 #include <models/service_charge_list_result.hpp>
-#include <models/service_charge_parties.hpp>
 #include <models/service_charge_registry_result.hpp>
 #include <openapi/models.hpp>
 #include <platform/auth/identity.hpp>
@@ -21,8 +20,7 @@ class ServiceChargesComponent final : public userver::components::ComponentBase 
 
     models::ServiceCharge SaveServiceCharge(const boost::uuids::uuid& organization,
         const platform::auth::Identity& identity, const models::SaveServiceChargeRequest& request,
-        const models::ServiceChargeParties& parties, const models::ConversionRate& exchange_rate,
-        bool can_write_invoices) const;
+        const models::ConversionRate& exchange_rate, bool can_write_invoices) const;
     models::ServiceChargeListResult ListServiceCharges(const boost::uuids::uuid& organization,
         const models::ListServiceChargesRequest& request) const;
     models::ServiceCharge FindServiceCharge(const boost::uuids::uuid& organization,

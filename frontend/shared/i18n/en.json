@@ -534,6 +534,7 @@
   "route.departureDate": "Departure date",
   "route.arrivalDate": "Arrival date",
   "lookup.counterpartyUnavailable": "Counterparty unavailable",
+  "lookup.contractUnavailable": "Contract unavailable",
   "route.emptySegment": "Segment details have not been entered yet.",
   "lookup.counterpartyPlaceholder": "Select from the directory or enter a name / tax ID",
   "lookup.minimumQuery": "Enter at least {count} characters to search. You can also enter a value manually.",

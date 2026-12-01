@@ -3,15 +3,13 @@
 #include <domain/money.hpp>
 #include <models/conversion_rate.hpp>
 #include <models/pg/service_charge_raw.hpp>
-#include <models/service_charge_parties.hpp>
 #include <platform/charge_amounts.hpp>
 #include <platform/date_validation.hpp>
 
 namespace finance::converters {
 
 inline models::pg::ServiceChargeRaw ToServiceCharge(const models::SaveServiceChargeRequest& value,
-    const models::FinancialLabel& label, const models::ServiceChargeParties& parties,
-    const models::ConversionRate& exchange_rate) {
+    const models::FinancialLabel& label, const models::ConversionRate& exchange_rate) {
     if (value.expected_revision == std::numeric_limits<std::int64_t>::max())
         throw ApiError<400>{"invalid_revision", "Некорректная редакция услуги"};
     if (label.archived && !value.archived)
@@ -40,13 +38,10 @@ inline models::pg::ServiceChargeRaw ToServiceCharge(const models::SaveServiceCha
         .ShipmentId = value.shipment_id,
         .TransportationId = value.transportation_id,
         .LabelId = value.label_id,
-        .LabelName = label.name,
         .Direction = models::EnumValue(value.direction),
         .Unit = models::EnumValue(value.unit),
         .CounterpartyId = value.counterparty_id,
-        .CounterpartyName = parties.CounterpartyName,
         .ContractId = value.contract_id,
-        .ContractNumber = parties.ContractNumber,
         .QuantityMilli = value.quantity_milli,
         .PriceMinor = value.price_minor,
         .Currency = value.currency,

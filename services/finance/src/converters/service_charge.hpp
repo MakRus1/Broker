@@ -11,13 +11,10 @@ inline models::ServiceCharge Convert(const models::pg::ServiceChargeRaw& value) 
     result.shipment_id = value.ShipmentId;
     result.transportation_id = value.TransportationId;
     result.label_id = value.LabelId;
-    result.label_name = value.LabelName;
     result.direction = models::ParseEnumScalar(value.Direction, models::ServiceChargeDirection{});
     result.unit = models::ParseEnumScalar(value.Unit, models::FinancialLabelUnit{});
     result.counterparty_id = value.CounterpartyId;
-    result.counterparty_name = value.CounterpartyName;
     result.contract_id = value.ContractId;
-    result.contract_number = value.ContractNumber;
     result.quantity_milli = value.QuantityMilli;
     result.price_minor = value.PriceMinor;
     result.currency = value.Currency;

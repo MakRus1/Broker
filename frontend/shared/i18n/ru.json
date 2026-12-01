@@ -534,6 +534,7 @@
   "route.departureDate": "Дата убытия",
   "route.arrivalDate": "Дата прибытия",
   "lookup.counterpartyUnavailable": "Контрагент недоступен",
+  "lookup.contractUnavailable": "Договор недоступен",
   "route.emptySegment": "Данные участка пока не указаны.",
   "lookup.counterpartyPlaceholder": "Выберите из справочника или начните вводить название / ИНН",
   "lookup.minimumQuery": "Для поиска введите не менее {count} символов. Можно указать значение вручную.",

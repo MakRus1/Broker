@@ -84,8 +84,8 @@ FINANCIAL_LABEL = {
 SERVICE_CHARGE = {
     'id': ID, 'shipment_id': ID, 'transportation_id': None, 'label_id': ID,
     'label_name': 'Фрахт', 'direction': 'income', 'unit': 'container',
-    'counterparty_id': CUSTOMER, 'counterparty_name': 'Клиент',
-    'contract_id': None, 'contract_number': None, 'quantity_milli': 1500,
+    'counterparty_id': CUSTOMER,
+    'contract_id': None, 'quantity_milli': 1500,
     'price_minor': 12000, 'price_mode': 'gross', 'currency': 'RUB',
     'vat_mode': 'rate', 'vat_rate_basis_points': 2000,
     'net_minor': 15000, 'vat_minor': 3000, 'total_minor': 18000,
@@ -95,7 +95,7 @@ SERVICE_CHARGE.update(service_date='2026-10-30',invoice_currency='RUB',
     invoice_rate={'date':'2026-10-30','rate_millionths':1000000,'source':'identity'},
     invoice_net_minor=15000,invoice_vat_minor=3000,invoice_total_minor=18000)
 SERVICE_CHARGE_SAVE = {key:value for key,value in SERVICE_CHARGE.items()
-              if key not in ('label_name','counterparty_name','contract_number','net_minor','vat_minor','total_minor','revision','invoice_rate','invoice_net_minor','invoice_vat_minor','invoice_total_minor')}
+              if key not in ('label_name','net_minor','vat_minor','total_minor','revision','invoice_rate','invoice_net_minor','invoice_vat_minor','invoice_total_minor')}
 SERVICE_CHARGE_SAVE['expected_revision'] = 0
 SERVICE_CHARGE_SAVE['manual_invoice_rate_millionths'] = None
 SERVICE_CHARGE_SUMMARY = {'own':[{'currency':'RUB','income_minor':'18000','expense_minor':'0'}],
@@ -104,19 +104,18 @@ SERVICE_CHARGE_SUMMARY = {'own':[{'currency':'RUB','income_minor':'18000','expen
 
 INVOICE = {
     'id':ID,'direction':'outgoing','number':'ИС-1','invoice_date':'2026-10-30',
-    'due_date':None,'own_company_id':ID,'own_company_name':'Своя компания',
-    'counterparty_id':CUSTOMER,'counterparty_name':'Клиент',
+    'due_date':None,'own_company_id':ID,'counterparty_id':CUSTOMER,
     'own_bank_account_id':None,'counterparty_bank_account_id':None,
-    'contract_id':None,'contract_number':None,'currency':'RUB','note':None,
+    'contract_id':None,'currency':'RUB','note':None,
     'archived':False,'revision':1,'net_minor':15000,'vat_minor':3000,'total_minor':18000,
 }
 INVOICE_SAVE={key:value for key,value in INVOICE.items() if key not in
-              ('own_company_name','counterparty_name','contract_number','revision','net_minor','vat_minor','total_minor')}
+              ('revision','net_minor','vat_minor','total_minor')}
 INVOICE_SAVE.update(service_charge_ids=[ID],expected_revision=0)
 
-PAYMENT = {key: value for key,value in INVOICE.items() if key in ('id','number','own_company_id','own_company_name','counterparty_id','counterparty_name','own_bank_account_id','counterparty_bank_account_id','currency','note','archived','revision')}
+PAYMENT = {key: value for key,value in INVOICE.items() if key in ('id','number','own_company_id','counterparty_id','own_bank_account_id','counterparty_bank_account_id','currency','note','archived','revision')}
 PAYMENT.update(kind='receipt',payment_date='2026-10-30',amount_minor=20000,purpose='Оплата услуг')
-PAYMENT_SAVE={key:value for key,value in PAYMENT.items() if key not in ('revision','own_company_name','counterparty_name')}
+PAYMENT_SAVE={key:value for key,value in PAYMENT.items() if key not in ('revision',)}
 PAYMENT_SAVE.update(expected_revision=0,allocations=[{'invoice_id':ID,'amount_minor':18000}])
 PAYMENT_DETAILS={'payment':PAYMENT,'allocations':PAYMENT_SAVE['allocations'],'allocated_minor':18000,'unallocated_minor':2000}
 

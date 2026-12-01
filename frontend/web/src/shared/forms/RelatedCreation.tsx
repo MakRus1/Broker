@@ -15,9 +15,7 @@ export type RelatedDefaults = {
   invoice: {
     direction: InvoiceDirection;
     counterparty_id: string;
-    counterparty_name: string;
     contract_id: string | null;
-    contract_number: string | null;
     currency: string;
   };
 };

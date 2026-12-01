@@ -7,13 +7,10 @@ export interface Invoice {
   invoice_date: string;
   due_date: string | null;
   own_company_id: string;
-  own_company_name: string;
   counterparty_id: string;
-  counterparty_name: string;
   own_bank_account_id: string | null;
   counterparty_bank_account_id: string | null;
   contract_id: string | null;
-  contract_number: string | null;
   currency: string;
   note: string | null;
   archived: boolean;

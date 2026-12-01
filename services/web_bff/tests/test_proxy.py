@@ -224,7 +224,7 @@ PAYMENT_DETAILS={'payment':PAYMENT,'allocations':PAYMENT_SAVE['allocations'],'al
             'shipment-items/add',
             {
                 'shipment_id': ID,
-                'expected_revision': 1,
+                'expected_plan_revision': 1,
                 'container_type_code': '40HC',
                 'container_ownership': 'COC',
                 'planned_quantity': 5,
@@ -278,7 +278,7 @@ PAYMENT_DETAILS={'payment':PAYMENT,'allocations':PAYMENT_SAVE['allocations'],'al
         (
             'shipment-items/list',
             {'shipment_id': ID},
-            {'items': [ITEM], 'unplanned_items': []},
+            {'items': [ITEM], 'unplanned_items': [], 'plan_revision': 3},
             200,
         ),
         (

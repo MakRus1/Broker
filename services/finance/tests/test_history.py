@@ -59,7 +59,7 @@ async def test_invoice_lines_are_changes_with_subject(api, charge, invoice_refer
     changed=fields(events[0])
     assert changed['total_minor']==(['12000 RUB'],['24000 RUB'])
     assert changed[f"service_charge.{item['id']}.price_minor"]==(['10000 RUB'],['20000 RUB'])
-    assert fields(events[1])[f"service_charge.{item['id']}.included"]==(['false'],['true'])
+    assert fields(events[1])[f"service_charge.{item['id']}.included"]==(None,['true'])
 
 @pytest.mark.parametrize('direction,kind', [('outgoing','receipt'),('incoming','disbursement')])
 async def test_payment_allocation_changes_and_archive_appear_in_invoice_history(api, charge, invoice_references, direction, kind):

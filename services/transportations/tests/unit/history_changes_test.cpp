@@ -59,6 +59,43 @@ UTEST(HistoryChanges, MoneyKeepsCurrencyAndNestedFieldsAreRead) {
     EXPECT_EQ(changes[1].On->Entity, "line");
 }
 
+constexpr std::array<audit::HistoryField, 1> kItemFields{{{.Name = "name"}}};
+constexpr audit::HistoryItems kOrdered{
+    .Path = "items", .Entity = "item", .Fields = kItemFields, .Ordered = true};
+constexpr audit::HistoryItems kUnordered{
+    .Path = "items", .Entity = "item", .Fields = kItemFields, .Contents = false};
+
+UTEST(HistoryChanges, ItemsAreMatchedByKey) {
+    const auto before = FromString(R"({"items":[{"id":"a","name":"A"},{"id":"b","name":"B"}]})");
+    const auto after = FromString(R"({"items":[{"id":"b","name":"B"},{"id":"a","name":"A2"},
+        {"id":"c","name":"C"}]})");
+    const auto changes = audit::ItemChanges(kOrdered, before, after);
+    std::vector<std::string> keys;
+    for (const auto& change : changes)
+        keys.push_back(change.On->Id + "." + std::string{change.Field->Name});
+    // Перестановка меняет только номер; новый элемент — included, номер и заполненные поля.
+    EXPECT_EQ(keys,
+        (std::vector<std::string>{
+            "b.position", "a.position", "a.name", "c.included", "c.position", "c.name"}));
+    EXPECT_EQ(changes[0].Before, std::vector<std::string>{"2"});
+    EXPECT_EQ(changes[0].After, std::vector<std::string>{"1"});
+    EXPECT_EQ(changes[3].Before, std::vector<std::string>{"false"});
+    EXPECT_EQ(changes[5].Before, std::vector<std::string>{});
+
+    // Исчезновение без полей элемента; порядок не учитывается.
+    const auto removed = audit::ItemChanges(kUnordered, after, before);
+    ASSERT_EQ(removed.size(), 2);
+    EXPECT_EQ(removed[0].Field->Name, "name");
+    EXPECT_EQ(removed[1].On->Id, "c");
+    EXPECT_EQ(removed[1].Field->Name, "included");
+    EXPECT_EQ(removed[1].After, std::vector<std::string>{"false"});
+
+    // Без снимка «до» состояние «до» не известно.
+    const auto created = audit::ItemChanges(kUnordered, std::nullopt, before);
+    ASSERT_EQ(created.size(), 2);
+    EXPECT_FALSE(created[0].Before.has_value());
+}
+
 UTEST(HistoryChanges, CreationShowsOnlyFilledFields) {
     const auto after = FromString(R"({"name":"A","roles":[],"archived":false,"logist":null})");
     const auto changes = audit::Diff(kFields, std::nullopt, after);

@@ -1593,5 +1593,6 @@
   "shipmentHistory.originAddress": "Отправление: адрес",
   "shipmentHistory.destinationName": "Назначение: город",
   "shipmentHistory.destinationCountry": "Назначение: страна",
-  "shipmentHistory.destinationAddress": "Назначение: адрес"
+  "shipmentHistory.destinationAddress": "Назначение: адрес",
+  "shipmentHistory.inRoute": "В маршруте"
 }

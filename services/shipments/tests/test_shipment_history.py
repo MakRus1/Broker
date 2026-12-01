@@ -86,10 +86,12 @@ async def test_route_changes_are_shown_by_segment(api):
     history = (await api.post('/api/v1/shipments/history', {'shipment_id': shipment['id']}))['items']
     removed, updated, created = history
     assert route_changes(created) == {
+        (sea['id'], 'included'): (None, ['true']),
         (sea['id'], 'position'): (None, ['1']),
         (sea['id'], 'type'): (None, ['sea']),
         (sea['id'], 'sea.vessel'): (None, ['Альфа']),
         (sea['id'], 'sea.voyage'): (None, ['1']),
+        (road['id'], 'included'): (None, ['true']),
         (road['id'], 'position'): (None, ['2']),
         (road['id'], 'type'): (None, ['road']),
     }
@@ -98,10 +100,12 @@ async def test_route_changes_are_shown_by_segment(api):
         (road['id'], 'position'): (['2'], ['1']),
         (sea['id'], 'position'): (['1'], ['2']),
         (sea['id'], 'sea.vessel'): (['Альфа'], ['Бета']),
+        (extra['id'], 'included'): (['false'], ['true']),
         (extra['id'], 'position'): ([], ['3']),
         (extra['id'], 'type'): ([], ['road']),
     }
     assert route_changes(removed) == {
+        (extra['id'], 'included'): (['true'], ['false']),
         (extra['id'], 'position'): (['3'], []),
         (extra['id'], 'type'): (['road'], []),
     }

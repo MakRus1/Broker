@@ -21,6 +21,7 @@ export const shipmentHistoryFields: Readonly<Record<string, MessageKey>> = {
   container_type_code: 'registryField.container_type',
   container_ownership: 'registryField.container_ownership',
   planned_quantity: 'shipment.plannedQuantity',
+  included: 'shipmentHistory.inRoute',
   position: 'shipmentHistory.position',
   type: 'registryField.mode',
   'plan.origin_name': 'shipmentHistory.originName',
@@ -90,4 +91,28 @@ export function shipmentHistoryFormat(
       )
       .join('\n');
   return undefined;
+}
+
+/**
+ * Подпись участка в событии: номер участка из самого события (его position), если он
+ * менялся, иначе — номер в текущем маршруте. Тип участка — из события или маршрута.
+ */
+export function routeSegmentName(
+  id: string,
+  changes: readonly HistoryChange[],
+  route: readonly { id: string; type: string }[],
+  locale: Locale,
+): string {
+  const own = (field: string) =>
+    changes.find((change) => change.subject?.id === id && change.field === field);
+  const value = (field: string) => {
+    const change = own(field);
+    return change?.after?.[0] ?? change?.before?.[0];
+  };
+  const index = route.findIndex((segment) => segment.id === id);
+  const position = value('position') ?? (index < 0 ? undefined : String(index + 1));
+  const type = value('type') ?? (index < 0 ? undefined : route[index].type);
+  const label = type ? (registryValueLabel('mode', type, locale) ?? type) : undefined;
+  if (!position) return label ?? `(${translate(locale, 'shipmentHistory.segmentRemoved')})`;
+  return label ? `${position} · ${label}` : position;
 }

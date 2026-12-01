@@ -4,9 +4,6 @@
 #include <openapi/models.hpp>
 #include <platform/audit/audit.hpp>
 #include <platform/audit/changes.hpp>
-#include <ranges>
-#include <string>
-#include <userver/formats/json/inline.hpp>
 #include <vector>
 
 namespace shipments::converters {
@@ -74,74 +71,9 @@ inline constexpr std::array<Field, 33> kSegmentFields{{
     {.Name = "air.arrival_date", .Kind = Kind::Date},
     {.Name = "air.documents", .Kind = Kind::List, .Parts = kWaybillParts},
 }};
-// Номер участка в маршруте: появление, удаление и перестановка участка.
-inline constexpr Field kPosition{.Name = "position", .Kind = Kind::Number};
-
-using Json = userver::formats::json::Value;
-
-struct Segment {
-    std::string Id;
-    std::int64_t Position = 0;
-    Json Value;
-};
-
-inline std::vector<Segment> Segments(const Json& snapshot) {
-    std::vector<Segment> result;
-    if (!snapshot.IsObject() || !snapshot.HasMember("route_segments"))
-        return result;
-    std::int64_t position = 0;
-    for (const auto& segment : snapshot["route_segments"])
-        result.push_back(
-            {.Id = segment["id"].As<std::string>(), .Position = ++position, .Value = segment});
-    return result;
-}
-
-inline std::vector<std::string> PositionValue(const Segment* segment) {
-    if (segment == nullptr)
-        return {};
-    return {std::to_string(segment->Position)};
-}
-
-// Изменения маршрута по участкам: участок узнаётся по id, поэтому перестановка не выглядит
-// как правка всех полей. Без снимка «до» показываются заполненные поля участков.
-inline std::vector<platform::audit::Change> RouteChanges(
-    const std::optional<Json>& before, const Json& after) {
-    const auto now = Segments(after);
-    const auto old = before.has_value() ? Segments(before.value()) : std::vector<Segment>{};
-    const auto find = [](const std::vector<Segment>& segments,
-                          const std::string& id) -> const Segment* {
-        const auto found = std::ranges::find(segments, id, &Segment::Id);
-        return found == segments.end() ? nullptr : &*found;
-    };
-    const auto empty = userver::formats::json::MakeObject();
-    std::vector<platform::audit::Change> result;
-    const auto append = [&](const Segment* previous, const Segment* current) {
-        const auto& id = current != nullptr ? current->Id : previous->Id;
-        const platform::audit::Subject subject{.Entity = "route_segment", .Id = id};
-        std::optional<std::vector<std::string>> position_before;
-        if (before.has_value())
-            position_before = PositionValue(previous);
-        auto position_after = PositionValue(current);
-        if (position_before != position_after)
-            result.push_back({.Field = &kPosition,
-                .Before = std::move(position_before),
-                .After = std::move(position_after),
-                .On = subject});
-        std::optional<Json> from;
-        if (before.has_value())
-            from = previous != nullptr ? previous->Value : empty;
-        auto fields = platform::audit::Diff(
-            kSegmentFields, from, current != nullptr ? current->Value : empty, subject);
-        result.insert(result.end(), std::make_move_iterator(fields.begin()),
-            std::make_move_iterator(fields.end()));
-    };
-    for (const auto& segment : now)
-        append(find(old, segment.Id), &segment);
-    for (const auto& segment : old)
-        if (find(now, segment.Id) == nullptr)
-            append(&segment, nullptr);
-    return result;
-}
+// Участки узнаются по id: перестановка меняет только номер участка (position).
+inline constexpr platform::audit::HistoryItems kRoute{
+    .Path = "route_segments", .Entity = "route_segment", .Fields = kSegmentFields, .Ordered = true};
 }  // namespace history
 
 inline models::ShipmentEvent ConvertHistory(const platform::audit::Entry& row) {
@@ -165,7 +97,7 @@ inline models::ShipmentEvent ConvertHistory(const platform::audit::Entry& row) {
     // поставки журналируются в той же транзакции, так что предыдущая запись поставки —
     // достоверное состояние «до».
     auto changes = platform::audit::Diff(history::kShipmentFields, row.Before, row.After);
-    auto route = history::RouteChanges(row.Before, row.After);
+    auto route = platform::audit::ItemChanges(history::kRoute, row.Before, row.After);
     changes.insert(changes.end(), std::make_move_iterator(route.begin()),
         std::make_move_iterator(route.end()));
     event.changes = platform::audit::ConvertChanges<models::HistoryChange>(changes);

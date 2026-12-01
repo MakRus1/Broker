@@ -1593,5 +1593,6 @@
   "shipmentHistory.originAddress": "Origin: address",
   "shipmentHistory.destinationName": "Destination: city",
   "shipmentHistory.destinationCountry": "Destination: country",
-  "shipmentHistory.destinationAddress": "Destination: address"
+  "shipmentHistory.destinationAddress": "Destination: address",
+  "shipmentHistory.inRoute": "In route"
 }

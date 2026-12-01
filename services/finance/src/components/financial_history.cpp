@@ -94,7 +94,9 @@ constexpr std::array<Field, 12> kPaymentFields{{
     {.Name = "archived", .Kind = Kind::Flag},
 }};
 // Изменения, которые не являются полем снимка документа.
-constexpr Field kIncluded{.Name = "included", .Kind = Kind::Flag};
+// Услуги счёта: изменения их полей, включение и исключение (included) без полей услуги.
+constexpr platform::audit::HistoryItems kInvoiceCharges{
+    .Path = "charges", .Entity = "service_charge", .Fields = kChargeFields, .Contents = false};
 constexpr Field kInvoice{.Name = "invoice", .Kind = Kind::Ref, .Lookup = "invoices"};
 constexpr Field kAllocation{.Name = "allocation", .Kind = Kind::Money, .Scale = 2};
 
@@ -147,10 +149,6 @@ std::vector<std::string> Money(std::int64_t amount, const Json& snapshot) {
     return {std::to_string(amount) + (currency.empty() ? "" : " " + currency)};
 }
 
-std::vector<std::string> Flag(bool value) {
-    return {value ? "true" : "false"};
-}
-
 // Изменения события: поля документа, а у связанных записей — что изменилось для документа,
 // историю которого читают (включение услуги в счёт, оплата счёта платежом).
 std::vector<Change> EventChanges(const platform::audit::Entry& row, Source source, Source requested,
@@ -190,28 +188,9 @@ std::vector<Change> EventChanges(const platform::audit::Entry& row, Source sourc
                                     : std::span<const Field>{kPaymentFields};
     changes = platform::audit::Diff(fields, document_before, Document(after, source));
     if (source == Source::Invoice) {
-        const auto old = Charges(previous);
-        const auto current = Charges(after);
-        std::set<std::string> ids;
-        for (const auto& [id, charge] : old)
-            ids.insert(id);
-        for (const auto& [id, charge] : current)
-            ids.insert(id);
-        for (const auto& id : ids) {
-            const Subject on{.Entity = "service_charge", .Id = id};
-            const auto was = old.find(id);
-            const auto now = current.find(id);
-            if (was != old.end() && now != current.end()) {
-                auto charge = platform::audit::Diff(kChargeFields, was->second, now->second, on);
-                changes.insert(changes.end(), std::make_move_iterator(charge.begin()),
-                    std::make_move_iterator(charge.end()));
-                continue;
-            }
-            changes.push_back({.Field = &kIncluded,
-                .Before = Flag(was != old.end()),
-                .After = Flag(now != current.end()),
-                .On = on});
-        }
+        auto charges = platform::audit::ItemChanges(kInvoiceCharges, before, after);
+        changes.insert(changes.end(), std::make_move_iterator(charges.begin()),
+            std::make_move_iterator(charges.end()));
     }
     if (source == Source::Payment) {
         const auto old = Allocations(previous);

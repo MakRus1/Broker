@@ -52,8 +52,7 @@ import { ShipmentConditionsFields, type ShipmentDictionaries } from './ShipmentC
 import './shipmentCard.css';
 import { ChangeHistory } from '../../shared/ui/record/ChangeHistory';
 import { SalesCustomerName } from '../sales/SalesCustomerName';
-import { shipmentHistoryFields, shipmentHistoryFormat } from './shipmentHistory';
-import { registryValueLabel } from '../registry/registryLabels';
+import { routeSegmentName, shipmentHistoryFields, shipmentHistoryFormat } from './shipmentHistory';
 
 export interface ShipmentSettings {
   number_template: string;
@@ -1124,13 +1123,8 @@ function ShipmentCard({
           subjects={{
             route_segment: {
               label: 'shipmentHistory.segment',
-              name: (id) => {
-                const route = initial.route_segments ?? [];
-                const index = route.findIndex((segment) => segment.id === id);
-                if (index < 0) return `(${translate('shipmentHistory.segmentRemoved')})`;
-                const type = route[index].type;
-                return `${index + 1} · ${registryValueLabel('mode', type, locale) ?? type}`;
-              },
+              name: (id, changes) =>
+                routeSegmentName(id, changes, initial.route_segments ?? [], locale),
             },
           }}
         />

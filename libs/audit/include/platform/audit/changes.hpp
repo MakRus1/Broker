@@ -1,10 +1,13 @@
 #pragma once
 #include <algorithm>
+#include <cstdint>
+#include <iterator>
 #include <optional>
 #include <platform/audit/audit.hpp>
 #include <span>
 #include <string>
 #include <string_view>
+#include <userver/formats/json/inline.hpp>
 #include <userver/formats/json/value.hpp>
 #include <vector>
 
@@ -168,6 +171,106 @@ inline std::vector<Change> Diff(std::span<const HistoryField> fields,
         result.push_back(
             {.Field = &field, .Before = std::move(previous), .After = std::move(now), .On = on});
     }
+    return result;
+}
+
+// Вложенный список снимка, элементы которого узнаются по ключу (услуги счёта, участки
+// маршрута). Изменения элемента идут с предметом {Entity, ключ элемента}.
+struct HistoryItems {
+    // Путь списка в снимке (через точку).
+    std::string_view Path{};
+    std::string_view Key = "id";
+    std::string_view Entity{};
+    std::span<const HistoryField> Fields{};
+    // Порядок элементов значим: номер элемента (position) меняется при перестановке.
+    bool Ordered = false;
+    // Поля появившегося или исчезнувшего элемента показываются как изменения от пустого
+    // или к пустому. Без них видно только included (и position).
+    bool Contents = true;
+};
+
+// Появление и исчезновение элемента списка: флаг included у предмета изменения.
+inline constexpr HistoryField kItemIncluded{.Name = "included", .Kind = ValueKind::Flag};
+// Номер элемента упорядоченного списка, начиная с 1.
+inline constexpr HistoryField kItemPosition{.Name = "position", .Kind = ValueKind::Number};
+
+namespace detail {
+struct ListItem {
+    std::string Key;
+    std::int64_t Position = 0;
+    userver::formats::json::Value Value;
+};
+
+inline std::vector<ListItem> ListItems(
+    const HistoryItems& items, const userver::formats::json::Value& snapshot) {
+    std::vector<ListItem> result;
+    const auto list = At(snapshot, items.Path);
+    if (!list.IsArray())
+        return result;
+    std::int64_t position = 0;
+    for (const auto& item : list) {
+        ++position;
+        if (item.IsObject() && item.HasMember(items.Key))
+            result.push_back({.Key = Scalar(item[items.Key]), .Position = position, .Value = item});
+    }
+    return result;
+}
+
+inline const ListItem* FindItem(const std::vector<ListItem>& items, const std::string& key) {
+    const auto found = std::ranges::find(items, key, &ListItem::Key);
+    return found == items.end() ? nullptr : &*found;
+}
+}  // namespace detail
+
+// Изменения элементов вложенного списка. Элемент узнаётся по ключу, поэтому перестановка
+// меняет только position, а не все поля. Появление — included «нет» → «да», исчезновение —
+// наоборот. Без снимка «до» состояние «до» не известно ни у одного элемента.
+inline std::vector<Change> ItemChanges(const HistoryItems& items,
+    const std::optional<userver::formats::json::Value>& before,
+    const userver::formats::json::Value& after) {
+    const auto now = detail::ListItems(items, after);
+    const auto old = before.has_value() ? detail::ListItems(items, before.value())
+                                        : std::vector<detail::ListItem>{};
+    const auto empty = userver::formats::json::MakeObject();
+    std::vector<Change> result;
+    const auto append = [&](const detail::ListItem* previous, const detail::ListItem* current) {
+        const Subject on{.Entity = std::string{items.Entity},
+            .Id = current != nullptr ? current->Key : previous->Key};
+        const auto unknown = !before.has_value();
+        if (unknown || (previous == nullptr) != (current == nullptr))
+            result.push_back({.Field = &kItemIncluded,
+                .Before = unknown ? std::nullopt
+                                  : std::optional{std::vector<std::string>{
+                                        previous != nullptr ? "true" : "false"}},
+                .After = {current != nullptr ? "true" : "false"},
+                .On = on});
+        if (items.Ordered) {
+            const auto position = [](const detail::ListItem* item) {
+                return item == nullptr ? std::vector<std::string>{}
+                                       : std::vector<std::string>{std::to_string(item->Position)};
+            };
+            auto was = unknown ? std::nullopt : std::optional{position(previous)};
+            auto is = position(current);
+            if (was != is)
+                result.push_back({.Field = &kItemPosition,
+                    .Before = std::move(was),
+                    .After = std::move(is),
+                    .On = on});
+        }
+        if (!items.Contents && (previous == nullptr || current == nullptr))
+            return;
+        std::optional<userver::formats::json::Value> from;
+        if (!unknown)
+            from = previous != nullptr ? previous->Value : empty;
+        auto fields = Diff(items.Fields, from, current != nullptr ? current->Value : empty, on);
+        result.insert(result.end(), std::make_move_iterator(fields.begin()),
+            std::make_move_iterator(fields.end()));
+    };
+    for (const auto& item : now)
+        append(detail::FindItem(old, item.Key), &item);
+    for (const auto& item : old)
+        if (detail::FindItem(now, item.Key) == nullptr)
+            append(&item, nullptr);
     return result;
 }
 

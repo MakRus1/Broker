@@ -455,26 +455,6 @@ ListHistoryRequest:
       default: 50
   required:
   - transportation_id
-TransportationCard:
-  type: object
-  additionalProperties: false
-  description: Поля карточки перевозки в записи истории.
-  properties:
-    type:
-      $ref: '#/TransportationType'
-    hazardous:
-      type: boolean
-    container_type_code:
-      type: string
-    container_iso_code:
-      type: string
-    container_ownership:
-      $ref: '#/ContainerOwnership'
-    container_number:
-      type: string
-  required:
-  - type
-  - hazardous
 TransportationEvent:
   type: object
   additionalProperties: false
@@ -508,10 +488,10 @@ TransportationEvent:
       type: array
       items:
         $ref: '#/RouteSegment'
-    before:
-      $ref: '#/TransportationCard'
-    after:
-      $ref: '#/TransportationCard'
+    changes:
+      type: array
+      items:
+        $ref: '#/HistoryChange'
   required:
   - id
   - action
@@ -519,7 +499,7 @@ TransportationEvent:
   - occurred_at
   - revision
   - route_segments
-  - after
+  - changes
 TransportationType:
   type: string
   enum:
@@ -1085,3 +1065,45 @@ RouteDocumentEvent:
     date:
       type: string
       format: date
+HistoryValueKind:
+  type: string
+  description: Вид значения в записи истории; подписи и формат показа выбирает фронт.
+  enum:
+  - text
+  - code
+  - ref
+  - date
+  - number
+  - flag
+  - set
+  - list
+HistoryChange:
+  type: object
+  additionalProperties: false
+  description: Изменённое поле. Значения — строки; пустой список — поле не заполнено.
+  properties:
+    field:
+      type: string
+    kind:
+      $ref: '#/HistoryValueKind'
+    scale:
+      type: integer
+      minimum: 0
+      maximum: 6
+      description: Знаков после запятой у числа, хранимого в целых единицах.
+    lookup:
+      type: string
+      description: Справочник, по которому фронт показывает подпись ссылки.
+    before:
+      type: array
+      description: Значение до изменения; нет — состояние до изменения не известно.
+      items:
+        type: string
+    after:
+      type: array
+      description: Значение после изменения; нет — поле не записано в снимке.
+      items:
+        type: string
+  required:
+  - field
+  - kind

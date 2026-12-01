@@ -1,5 +1,6 @@
 #pragma once
 #include <clients/transportations/client.hpp>
+#include <converters/history.hpp>
 #include <converters/registry.hpp>
 #include <converters/transportation_shared_route.hpp>
 #include <openapi/models.hpp>
@@ -429,19 +430,6 @@ inline clients::transportations::ApiV1TransportationsHistory::RequestBody Conver
         .before = value.before, .limit = value.limit, .transportation_id = value.transportation_id};
 }
 
-inline models::transportations::TransportationCard Convert(
-    const clients::transportations::models::TransportationCard& value) {
-    models::transportations::TransportationCard result;
-    result.type = Convert(value.type);
-    result.hazardous = value.hazardous;
-    result.container_type_code = value.container_type_code;
-    result.container_iso_code = value.container_iso_code;
-    if (value.container_ownership.has_value())
-        result.container_ownership = Convert(value.container_ownership.value());
-    result.container_number = value.container_number;
-    return result;
-}
-
 inline models::transportations::TransportationEvent Convert(
     const clients::transportations::models::TransportationEvent& value) {
     models::transportations::TransportationEvent result;
@@ -458,9 +446,7 @@ inline models::transportations::TransportationEvent Convert(
     result.route_segments.reserve(value.route_segments.size());
     for (const auto& route_segment : value.route_segments)
         result.route_segments.push_back(Convert(route_segment));
-    if (value.before.has_value())
-        result.before = Convert(value.before.value());
-    result.after = Convert(value.after);
+    result.changes = ConvertHistoryChanges<models::transportations::HistoryChange>(value.changes);
     return result;
 }
 

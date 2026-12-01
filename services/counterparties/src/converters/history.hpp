@@ -1,18 +1,30 @@
 #pragma once
+#include <array>
 #include <audit/actions.hpp>
-#include <converters/counterparties.hpp>
 #include <platform/audit/audit.hpp>
-#include <userver/formats/parse/common_containers.hpp>
+#include <platform/audit/changes.hpp>
 
 namespace counterparties::converters {
-inline models::CounterpartySnapshot ReadSnapshot(const userver::formats::json::Value& document) {
-    // Старые записи содержат только известные на тот момент поля.
-    userver::formats::json::ValueBuilder snapshot(document);
-    snapshot.Remove("id");
-    snapshot.Remove("revision");
-    return models::ParseModelJson(
-        snapshot.ExtractValue(), std::type_identity<models::CounterpartySnapshot>{});
-}
+namespace history {
+using Kind = platform::audit::ValueKind;
+inline constexpr std::array<std::string_view, 4> kContactParts{
+    "name", "position", "email", "phone"};
+// Поля карточки контрагента в истории; подписи и значения показывает фронт.
+inline constexpr std::array<platform::audit::HistoryField, 12> kFields{{
+    {.Name = "name"},
+    {.Name = "legal_name"},
+    {.Name = "country_code", .Kind = Kind::Code},
+    {.Name = "tax_id"},
+    {.Name = "kpp"},
+    {.Name = "registration_id"},
+    {.Name = "legal_address"},
+    {.Name = "roles", .Kind = Kind::Set},
+    {.Name = "contacts", .Kind = Kind::List, .Parts = kContactParts},
+    {.Name = "logist", .Kind = Kind::Code, .Lookup = "employees"},
+    {.Name = "archived", .Kind = Kind::Flag},
+    {.Name = "own_company", .Kind = Kind::Flag},
+}};
+}  // namespace history
 
 inline models::CounterpartyEvent Convert(const platform::audit::Entry& row) {
     models::CounterpartyEvent event;
@@ -23,15 +35,12 @@ inline models::CounterpartyEvent Convert(const platform::audit::Entry& row) {
     if (!row.ActorName.empty())
         event.actor_name = row.ActorName;
     event.revision = row.Revision;
-    event.after = ReadSnapshot(row.After);
-    if (row.Before.has_value() && event.action != audit::kCreateCounterparty.Name) {
-        const auto& previous = row.Before.value();
-        const auto revision = previous["revision"].As<std::optional<std::int64_t>>();
-        // Не выдаём снимок через пропуск редакций за достоверное состояние «до».
-        if (revision.has_value() && event.revision.has_value() &&
-            revision.value() + 1 == event.revision.value())
-            event.before = ReadSnapshot(previous);
-    }
+    // Создание сравнивается с пустой карточкой, остальное — с достоверным снимком «до».
+    const auto before = row.Action == audit::kCreateCounterparty.Name
+        ? std::nullopt
+        : platform::audit::ReliableBefore(row);
+    event.changes = platform::audit::ConvertChanges<models::HistoryChange>(
+        platform::audit::Diff(history::kFields, before, row.After));
     return event;
 }
 

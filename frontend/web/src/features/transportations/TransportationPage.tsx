@@ -19,7 +19,7 @@ import { RailDetailsView } from '../routes/RailFields';
 import { calendarDate } from '../../shared/dates/calendar';
 import { useRouteCollapse } from '../routes/routeCollapse';
 import { AutoLoadMore } from '../../shared/ui/AutoLoadMore';
-import { RecordHistoryDiff } from '../../shared/ui/record/RecordHistory';
+import { HistoryChanges } from '../../shared/ui/record/HistoryChanges';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { request } from '../../shared/api/http';
 import { modes, transportationTypes } from '../routes/logisticsLabels';
@@ -34,7 +34,8 @@ import {
   formatDate,
   transportationTitle,
   historyActions,
-  cardChanges,
+  transportationHistoryFields,
+  transportationHistoryFormat,
   localDateTime,
   utcDateTime,
   type RouteSegment,
@@ -804,9 +805,13 @@ function History({
                   <strong>{translate('forms.reason')}</strong> {item.reason}
                 </p>
               )}
-              {(item.action === 'create_transportation' ||
-                (item.action === 'update_transportation' && item.before)) && (
-                <RecordHistoryDiff rows={cardChanges(item.before, item.after, locale)} />
+              {item.changes.length > 0 && (
+                <HistoryChanges
+                  changes={item.changes}
+                  labels={transportationHistoryFields}
+                  format={transportationHistoryFormat}
+                  session={session}
+                />
               )}
               <p className="hint">{translate('forms.stateAfterChange')}</p>
               <RouteView route_segments={item.route_segments} customers={customers} />

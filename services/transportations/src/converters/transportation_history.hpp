@@ -1,19 +1,23 @@
 #pragma once
+#include <array>
 #include <converters/transportations.hpp>
 #include <platform/audit/audit.hpp>
+#include <platform/audit/changes.hpp>
 #include <userver/formats/parse/boost_uuid.hpp>
 
 namespace transportations::converters {
-inline models::TransportationCard ReadCard(const userver::formats::json::Value& document) {
-    // Снимок хранит перевозку целиком; в историю идут только поля карточки.
-    userver::formats::json::ValueBuilder card(userver::formats::common::Type::kObject);
-    for (const std::string_view key : {"type", "hazardous", "container_type_code",
-             "container_iso_code", "container_ownership", "container_number"})
-        if (document.HasMember(key))
-            card[std::string{key}] = document[key];
-    return models::ParseModelJson(
-        card.ExtractValue(), std::type_identity<models::TransportationCard>{});
-}
+namespace history {
+using Kind = platform::audit::ValueKind;
+// Поля карточки перевозки в истории; маршрут и фактические даты показываются отдельно.
+inline constexpr std::array<platform::audit::HistoryField, 6> kCardFields{{
+    {.Name = "type", .Kind = Kind::Code},
+    {.Name = "hazardous", .Kind = Kind::Flag},
+    {.Name = "container_type_code", .Kind = Kind::Code},
+    {.Name = "container_iso_code", .Kind = Kind::Code},
+    {.Name = "container_ownership", .Kind = Kind::Code},
+    {.Name = "container_number"},
+}};
+}  // namespace history
 
 inline models::TransportationEvent Convert(const platform::audit::Entry& row) {
     models::TransportationEvent result;
@@ -34,11 +38,9 @@ inline models::TransportationEvent Convert(const platform::audit::Entry& row) {
     result.revision = row.After["revision"].As<std::int64_t>();
     for (const auto& route_segment : row.After["route_segments"])
         result.route_segments.push_back(Convert(route_segment));
-    result.after = ReadCard(row.After);
     // «До» — только если предыдущая запись истории ровно на одну редакцию раньше.
-    if (row.Before.has_value() &&
-        row.Before.value()["revision"].As<std::int64_t>() + 1 == result.revision)
-        result.before = ReadCard(row.Before.value());
+    result.changes = platform::audit::ConvertChanges<models::HistoryChange>(
+        platform::audit::Changes(history::kCardFields, row));
     return result;
 }
 

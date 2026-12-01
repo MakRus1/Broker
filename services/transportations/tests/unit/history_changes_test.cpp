@@ -1,0 +1,73 @@
+#include <array>
+#include <openapi/models.hpp>
+#include <platform/audit/changes.hpp>
+#include <userver/formats/json/serialize.hpp>
+#include <userver/utest/utest.hpp>
+
+namespace transportations {
+namespace {
+namespace audit = platform::audit;
+using userver::formats::json::FromString;
+
+constexpr std::array<std::string_view, 2> kParts{"name", "email"};
+constexpr std::array<audit::HistoryField, 6> kFields{{
+    {.Name = "name"},
+    {.Name = "roles", .Kind = audit::ValueKind::Set},
+    {.Name = "contacts", .Kind = audit::ValueKind::List, .Parts = kParts},
+    {.Name = "archived", .Kind = audit::ValueKind::Flag},
+    {.Name = "amount_minor", .Kind = audit::ValueKind::Number, .Scale = 2},
+    {.Name = "logist", .Kind = audit::ValueKind::Code, .Lookup = "employees"},
+}};
+
+UTEST(HistoryChanges, ComparesOnlyDescribedFieldsAndIgnoresSetOrder) {
+    const auto before = FromString(
+        R"({"revision":1,"name":"A","roles":["b","a"],"contacts":[],"archived":false,
+            "amount_minor":100,"note":"x"})");
+    const auto after = FromString(
+        R"({"revision":2,"name":"A","roles":["a","b"],"contacts":[{"id":"1","name":"Анна",
+            "email":null}],"archived":true,"amount_minor":250,"note":"y","logist":"s"})");
+    const auto changes = audit::Diff(kFields, before, after);
+    ASSERT_EQ(changes.size(), 4);
+    EXPECT_EQ(changes[0].Field->Name, "contacts");
+    EXPECT_EQ(changes[0].Before, std::vector<std::string>{});
+    EXPECT_EQ(changes[0].After, std::vector<std::string>{"Анна"});
+    EXPECT_EQ(changes[1].Field->Name, "archived");
+    EXPECT_EQ(changes[1].After, std::vector<std::string>{"true"});
+    EXPECT_EQ(changes[2].After, std::vector<std::string>{"250"});
+    EXPECT_EQ(changes[3].Field->Name, "logist");
+}
+
+UTEST(HistoryChanges, CreationShowsOnlyFilledFields) {
+    const auto after = FromString(R"({"name":"A","roles":[],"archived":false,"logist":null})");
+    const auto changes = audit::Diff(kFields, std::nullopt, after);
+    ASSERT_EQ(changes.size(), 1);
+    EXPECT_EQ(changes[0].Field->Name, "name");
+    EXPECT_FALSE(changes[0].Before.has_value());
+}
+
+UTEST(HistoryChanges, BeforeIsTrustedOnlyForAdjacentRevision) {
+    audit::Entry entry;
+    entry.After = FromString(R"({"revision":3,"name":"C"})");
+    entry.Before = FromString(R"({"revision":2,"name":"B"})");
+    EXPECT_TRUE(audit::ReliableBefore(entry).has_value());
+    entry.Before = FromString(R"({"revision":1,"name":"A"})");
+    EXPECT_FALSE(audit::ReliableBefore(entry).has_value());
+    entry.Before = FromString(R"({"name":"A"})");
+    EXPECT_FALSE(audit::ReliableBefore(entry).has_value());
+    entry.After = FromString(R"({"name":"C"})");
+    EXPECT_TRUE(audit::ReliableBefore(entry).has_value());
+}
+
+UTEST(HistoryChanges, ConvertsToApiModel) {
+    const auto changes = audit::Diff(kFields, FromString(R"({"amount_minor":1})"),
+        FromString(R"({"amount_minor":2,"logist":"s"})"));
+    const auto models = audit::ConvertChanges<models::HistoryChange>(changes);
+    ASSERT_EQ(models.size(), 2);
+    EXPECT_EQ(models[0].field, "amount_minor");
+    EXPECT_EQ(models[0].kind, models::HistoryValueKind::Number);
+    EXPECT_EQ(models[0].scale, 2);
+    EXPECT_EQ(models[1].lookup, "employees");
+    EXPECT_EQ(models[1].before, std::vector<std::string>{});
+}
+}  // namespace
+}  // namespace transportations

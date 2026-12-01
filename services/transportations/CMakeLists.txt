@@ -53,7 +53,8 @@ if(OPENAPI_VIEW_SRCS)
 endif()
 
 if(BUILD_TESTING)
-    add_executable(transportations_unittest tests/unit/registry_query_test.cpp tests/unit/route_dates_test.cpp)
+    add_executable(transportations_unittest tests/unit/registry_query_test.cpp tests/unit/route_dates_test.cpp
+        tests/unit/history_changes_test.cpp)
     target_link_libraries(transportations_unittest PRIVATE ${PROJECT_NAME}_objs userver::utest)
     broker_openapi_apply(transportations_unittest)
     add_google_tests(transportations_unittest)

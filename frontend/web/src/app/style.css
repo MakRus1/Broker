@@ -1035,50 +1035,6 @@ button.danger:hover:not(:disabled) {
 .counterparty-history > h2 {
   margin-bottom: 18px;
 }
-.history-unchanged {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 18px 0;
-}
-.counterparty-diff {
-  table-layout: fixed;
-  width: 100%;
-}
-.counterparty-diff th:first-child {
-  width: 26%;
-}
-.counterparty-diff td {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  vertical-align: top;
-}
-.counterparty-diff td.before {
-  background: var(--danger-soft);
-}
-.counterparty-diff td.after {
-  background: var(--success-soft);
-}
-
-.history-unchanged input {
-  width: auto;
-  flex: none;
-  margin: 0;
-}
-.counterparty-diff th {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-@media (max-width: 800px) {
-  .counterparty-diff th:first-child {
-    width: 34%;
-  }
-  .counterparty-diff th,
-  .counterparty-diff td {
-    padding: 12px 8px;
-  }
-}
-
 /* Панель раскрывается поверх страницы; закрепление оставляет место для меню. */
 .sidebar-heading {
   display: flex;

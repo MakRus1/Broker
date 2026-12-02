@@ -405,20 +405,21 @@ def render(service, spec):
     return json.dumps(dashboard, ensure_ascii=False, indent=2) + '\n'
 
 
-def provision(root, destination, loader):
-    """Подготовить каталог provisioning, не меняя исходники сервисов."""
+def service_dashboards(root, loader):
+    """Сервисные дашборды по service.yaml: имя файла provisioning → JSON."""
     import yaml
 
+    return {
+        f'service-{manifest.parent.name}.json': render(
+            manifest.parent.name, yaml.load(manifest.read_text(), Loader=loader))
+        for manifest in sorted((root / 'services').glob('*/service.yaml'))
+    }
+
+
+def provision(root, destination, loader):
+    """Подготовить каталог provisioning, не меняя исходники сервисов."""
     planned = {'local.json': (root / 'tools/local/grafana/dashboard.json').read_text()}
-    for manifest in sorted((root / 'services').glob('*/service.yaml')):
-        service = manifest.parent
-        expected = render(service.name, yaml.load(manifest.read_text(), Loader=loader))
-        path = service / 'monitoring/grafana.json'
-        if not path.exists() or path.read_text() != expected:
-            raise ValueError(
-                f'{path}: dashboard устарел; выполните make gen SERVICE={service.name}'
-            )
-        planned[f'service-{service.name}.json'] = expected
+    planned.update(service_dashboards(root, loader))
     destination.mkdir(parents=True, exist_ok=True)
     for name, content in planned.items():
         path = destination / name

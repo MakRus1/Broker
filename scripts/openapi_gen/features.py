@@ -93,7 +93,9 @@ def prepare(service, loader):
     audit_section(spec)
     outbox_include = '#include <platform/outbox/component.hpp>\n' if outbox else ''
     outbox_registration = '    component_list.Append<platform::outbox::Component>();\n' if outbox else ''
-    files = {service / 'monitoring/grafana.json': render_dashboard(name, spec)}
+    # Сервисный дашборд собирается локальным окружением и деплоем; здесь только проверка.
+    render_dashboard(name, spec)
+    files = {}
     def edit(relative, blocks, prefix='//'):
         path = service / relative
         text = path.read_text()

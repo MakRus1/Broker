@@ -277,14 +277,17 @@ def render(root, ns, platform, lan, *, environment='staging'):
     datasources = read_yaml(root / 'tools/local/grafana/datasources/local.yaml')
     # Compose экранирует $, а Kubernetes передаёт содержимое ConfigMap напрямую.
     configs['grafana'] = {'datasources.yaml': yaml.safe_dump(datasources).replace('$$', '$')}
-    dashboards = {
-        f'{name}.json': (root / f'services/{name}/monitoring/grafana.json').read_text()
-        for name in discover_services(root)
-    }
-    for name, text in list(dashboards.items()):
-        owner = name.removesuffix('.json')
+    import sys
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent / 'openapi_gen'))
+    from dashboards import service_dashboards
+
+    dashboards = {}
+    for name, text in service_dashboards(root, yaml.SafeLoader).items():
+        key = name.removeprefix('service-')
+        owner = key.removesuffix('.json')
         manifest = read_yaml(root / f'services/{owner}/service.yaml')
-        dashboards[name] = resources.dashboard(
+        dashboards[key] = resources.dashboard(
             text, postgres=manifest.get('postgresql', {}).get('enabled', False)
         )
     provider = read_yaml(root / 'tools/local/grafana/dashboards/provider.yaml')

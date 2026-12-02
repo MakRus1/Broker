@@ -123,43 +123,26 @@ class DashboardsTest(unittest.TestCase):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 render('example', {'dashboard': value})
 
-    def test_provisioning_is_read_only_and_does_not_publish_stale_files(self):
+    def test_provisioning_renders_service_dashboards(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / 'tools/local/grafana').mkdir(parents=True)
             (root / 'tools/local/grafana/dashboard.json').write_text('{}\n')
             service = root / 'services/example'
-            (service / 'monitoring').mkdir(parents=True)
+            service.mkdir(parents=True)
             (service / 'service.yaml').write_text('version: 1\n')
-            path = service / 'monitoring/grafana.json'
-            path.write_text(render('example', {}))
-            source = path.read_bytes()
             target = root / 'provisioned'
             provision(root, target, UniqueLoader)
-            self.assertEqual((target / 'service-example.json').read_bytes(), source)
-            path.write_text('{}')
-            with self.assertRaisesRegex(ValueError, 'make gen'):
-                provision(root, target, UniqueLoader)
-            self.assertEqual(path.read_text(), '{}')
-            self.assertEqual((target / 'service-example.json').read_bytes(), source)
+            self.assertEqual((target / 'service-example.json').read_text(), render('example', {}))
             (service / 'service.yaml').unlink()
             provision(root, target, UniqueLoader)
             self.assertFalse((target / 'service-example.json').exists())
 
-    def test_check_and_build_do_not_rewrite_dashboard(self):
+    def test_generation_does_not_write_dashboard(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             copy_generator_repository(root)
             copy = root / 'services/broker'
             run(copy)
-            path = copy / 'monitoring/grafana.json'
-            original = path.read_text()
-            path.write_text('{}\n')
-            for arguments in ({'check': True}, {'output': Path(directory) / 'build'}):
-                with self.subTest(arguments=arguments), self.assertRaisesRegex(
-                    ValueError, 'make gen'
-                ):
-                    run(copy, **arguments)
-                self.assertEqual(path.read_text(), '{}\n')
-            run(copy)
-            self.assertEqual(path.read_text(), original)
+            run(copy, check=True)
+            self.assertFalse((copy / 'monitoring/grafana.json').exists())

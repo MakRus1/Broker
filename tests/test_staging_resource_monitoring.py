@@ -9,11 +9,16 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import staging_resource_monitoring as resources
+import yaml
+
+sys.path.insert(0, str(ROOT / 'scripts/openapi_gen'))
+from dashboards import render
 
 
 class ResourceMonitoringTest(unittest.TestCase):
     def test_panels_are_appended_without_changing_existing_ones(self):
-        text = (ROOT / 'services/finance/monitoring/grafana.json').read_text()
+        manifest = yaml.safe_load((ROOT / 'services/finance/service.yaml').read_text())
+        text = render('finance', manifest)
         base = json.loads(text)
         result = json.loads(resources.dashboard(text, postgres=True))
         self.assertEqual(result['panels'][: len(base['panels'])], base['panels'])

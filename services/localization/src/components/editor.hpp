@@ -1,5 +1,7 @@
 #pragma once
+#include <models/editor_row.hpp>
 #include <openapi/models.hpp>
+#include <optional>
 #include <userver/components/component_base.hpp>
 #include <userver/formats/json/value.hpp>
 #include <userver/storages/postgres/cluster.hpp>
@@ -18,7 +20,8 @@ class EditorComponent final : public userver::components::ComponentBase {
   private:
     userver::storages::postgres::ClusterPtr cluster_;
     models::CatalogEditorState ReadEditorSnapshot(userver::storages::postgres::Transaction&,
-        const std::string& scope, const userver::formats::json::Value& source) const;
+        const std::string& scope, const userver::formats::json::Value& source,
+        const std::optional<models::EditorRow>& editor) const;
 };
 }  // namespace localization
 

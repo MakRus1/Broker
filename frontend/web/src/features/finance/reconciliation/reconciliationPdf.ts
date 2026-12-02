@@ -70,7 +70,7 @@ export async function downloadReconciliationPdf(
         ...lines.map((item) => [
           CalendarDate.fromISO(item.date).toDisplayString(),
           `${translate(locale, reconciliationLabelKeys[item.kind])} № ${item.number}`,
-          item.own_company_name,
+          context.ownCompanies[item.own_company_id] ?? '',
           formatFixed(item.debit_minor, 2),
           formatFixed(item.credit_minor, 2),
           formatFixed(item.balance_minor, 2),

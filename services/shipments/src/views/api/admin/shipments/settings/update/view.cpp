@@ -1,12 +1,12 @@
+#include <clients/organizations.hpp>
 #include <components/settings.hpp>
-#include <helpers/organization_admin.hpp>
 #include <utility>
 #include <views/api/admin/shipments/settings/update/view.hpp>
 
 namespace shipments::views::api::admin::shipments::settings::update {
 Response View::Handle(
     Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    helpers::RequireOrganizationAdministrator(
+    clients::organizations::RequireOrganizationAdministrator(
         deps.organizations, context, request.body.organization_id);
 
     const auto organization = request.body.organization_id;

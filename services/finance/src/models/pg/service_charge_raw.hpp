@@ -14,13 +14,10 @@ struct ServiceChargeRaw {
     std::optional<boost::uuids::uuid> ShipmentId{};
     std::optional<boost::uuids::uuid> TransportationId{};
     boost::uuids::uuid LabelId{};
-    std::string LabelName{};
     std::string Direction{};
     std::string Unit{};
     boost::uuids::uuid CounterpartyId{};
-    std::string CounterpartyName{};
     std::optional<boost::uuids::uuid> ContractId{};
-    std::optional<std::string> ContractNumber{};
     std::int64_t QuantityMilli{};
     std::int64_t PriceMinor{};
     std::string Currency{};

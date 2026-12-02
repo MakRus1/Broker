@@ -20,13 +20,10 @@ const invoice: Invoice = {
   invoice_date: '2026-10-30',
   due_date: null,
   own_company_id: 'own',
-  own_company_name: 'Своя компания',
   counterparty_id: 'party',
-  counterparty_name: 'Клиент',
   own_bank_account_id: null,
   counterparty_bank_account_id: null,
   contract_id: null,
-  contract_number: null,
   currency: 'RUB',
   note: null,
   archived: false,
@@ -48,16 +45,7 @@ it('включает существующую услугу по текущей �
   });
 });
 it('создаёт счёт сразу с услугой', async () => {
-  const {
-    own_company_name,
-    counterparty_name,
-    contract_number,
-    revision,
-    net_minor,
-    vat_minor,
-    total_minor,
-    ...body
-  } = invoice;
+  const { revision, net_minor, vat_minor, total_minor, ...body } = invoice;
   vi.mocked(request).mockResolvedValue(saved);
   await attachServiceInvoice('service', { kind: 'new', body }, session);
   expect(request).toHaveBeenCalledExactlyOnceWith('/api/v1/invoices/save', session, {
@@ -86,9 +74,7 @@ it('показывает номер и дату выбранного счёта 
       service={{
         direction: 'income',
         counterparty_id: 'party',
-        counterparty_name: 'Клиент',
         contract_id: null,
-        contract_number: null,
         invoice_currency: 'RUB',
       }}
       session={session}
@@ -106,9 +92,7 @@ it('не предлагает уходить из услуги в другой �
       service={{
         direction: 'income',
         counterparty_id: 'party',
-        counterparty_name: 'Клиент',
         contract_id: null,
-        contract_number: null,
         invoice_currency: 'RUB',
       }}
       session={session}
@@ -135,9 +119,7 @@ it('показывает отвязку и единое поле для уже �
       service={{
         direction: 'income',
         counterparty_id: 'party',
-        counterparty_name: 'Клиент',
         contract_id: null,
-        contract_number: null,
         invoice_currency: 'RUB',
       }}
       session={session}

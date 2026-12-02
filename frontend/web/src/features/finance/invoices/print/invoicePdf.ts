@@ -29,6 +29,8 @@ export interface InvoicePrintData {
   supplier: PrintParty;
   customer: PrintParty;
   supplier_bank?: PrintBank;
+  // Номер договора на момент печати: снимок не меняется вместе со справочником.
+  contract_number: string | null;
 }
 export type PdfFonts = { regular: string; bold: string };
 const text = (value: string) => value.replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ');
@@ -130,8 +132,8 @@ export function createInvoicePdf(
     body: [
       [translate(locale, 'print.supplier'), text(party(data.supplier, locale))],
       [translate(locale, 'print.customer'), text(party(data.customer, locale))],
-      ...(data.invoice.contract_number
-        ? [[translate(locale, 'registryField.contract_id'), text(data.invoice.contract_number)]]
+      ...(data.contract_number
+        ? [[translate(locale, 'registryField.contract_id'), text(data.contract_number)]]
         : []),
       ...(data.invoice.due_date
         ? [[translate(locale, 'print.payBy'), date(data.invoice.due_date)]]

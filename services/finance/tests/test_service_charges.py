@@ -121,15 +121,15 @@ async def test_scope_totals_without_double_counting(api, charge, scope):
 async def test_snapshot_archive_and_history(api, charge, scope, pgsql):
     value = await charge()
     saved = (await api.post(BASE + 'save', value))['charge']
-    # Изменение справочника не затрагивает сохранённые суммы и названия строки.
+    # Изменение справочника не затрагивает сохранённые суммы, а название метки берётся текущее.
     await api.post('/api/v1/financial-labels/save', label(id=value['label_id'], name='Новое имя', expected_revision=1, vat_mode='exempt', vat_rate_basis_points=None))
-    assert (await listing(api, scope))['items'][0] == saved
+    assert (await listing(api, scope))['items'][0] == {**saved, 'label_name': 'Новое имя'}
     await api.post(BASE + 'save', {**value, 'archived': True, 'expected_revision': 1})
     result = await listing(api, scope)
     assert result['items'] == [] and result['summary']['combined'] == []
     assert len((await listing(api, scope, include_archived=True))['items']) == 1
     history = pgsql['db_1'].cursor()
-    history.execute('SELECT revision FROM service_charge_history WHERE service_charge_id=%s ORDER BY revision', (value['id'],))
+    history.execute('SELECT revision FROM change_log WHERE entity=%s AND entity_id=%s ORDER BY id', ('service_charge', value['id']))
     assert history.fetchall() == [(1,), (2,)]
 
 
@@ -185,18 +185,18 @@ async def test_dependency_errors_do_not_create_entry(api, charge, references, sc
     references['status'] = 404
     await api.post(BASE+'save', value, expected=404)
     references['status'] = 503
-    await api.post(BASE+'save', value, expected=502)
+    await api.post(BASE+'save', value, expected=503)
     references['status'] = 200
     assert (await listing(api, scope))['items'] == []
 
 
 @pytest.mark.parametrize('target', ['status', 'transport_status', 'party_status', 'contract_status'])
-@pytest.mark.parametrize('status,expected', [(403,403),(404,404),(503,502)])
+@pytest.mark.parametrize('status,expected', [(403,403),(404,404),(503,503)])
 async def test_shared_http_status_errors(api, charge, references, target, status, expected):
     value = await charge(**({'transportation_id': TRANSPORT} if target == 'transport_status' else {}))
     references[target] = status
     result = await api.post(BASE+'save', value, expected=expected)
-    assert result['error'] == {403:'forbidden_reference',404:'reference_not_found',502:'reference_unavailable'}[expected]
+    assert result['error'] == {403:'forbidden_reference',404:'reference_not_found',503:'dependency_unavailable'}[expected]
 
 @pytest.mark.parametrize('transportation_id', [None, TRANSPORT])
 @pytest.mark.parametrize('direction', ['income', 'expense'])

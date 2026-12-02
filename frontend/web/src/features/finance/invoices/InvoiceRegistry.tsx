@@ -13,6 +13,7 @@ import { RegistryHeading } from '../../../shared/ui/RegistryHeading';
 import { useCallback, useEffect, useState } from 'react';
 import { request } from '../../../shared/api/http';
 import { type Session } from '../../../shared/api/session';
+import { useReferenceNames } from '../../../shared/references/referenceNames';
 import { CalendarDate } from '../../../shared/dates/CalendarDate';
 import { AutoLoadMore } from '../../../shared/ui/AutoLoadMore';
 import { useColumnFilters } from '../../registry/RegistryColumnFilters';
@@ -86,6 +87,11 @@ export function InvoiceRegistry({
     onError: (error) => setFailure((error as Error).message),
   });
   const items = page.items;
+  const counterpartyName = useReferenceNames(
+    session,
+    'counterparties',
+    items.flatMap((item) => [item.counterparty_id, item.own_company_id]),
+  );
   const loading = page.loading;
   const cursor = page.more;
   const more = page.loadMore;
@@ -153,14 +159,14 @@ export function InvoiceRegistry({
       labelKey: 'registryField.counterparty_id',
       width: 260,
       filterFields: ['counterparty_id'],
-      render: (item) => item.counterparty_name,
+      render: (item) => counterpartyName(item.counterparty_id),
     },
     {
       id: 'own_company',
       labelKey: 'registryField.own_company',
       width: 260,
       filterFields: ['own_company_id'],
-      render: (item) => item.own_company_name,
+      render: (item) => counterpartyName(item.own_company_id),
     },
     {
       id: 'invoice_date',
@@ -180,7 +186,7 @@ export function InvoiceRegistry({
       id: 'total',
       labelKey: 'registryField.totalWithVat',
       width: 200,
-      filterFields: ['currency'],
+      filterFields: ['total_minor'],
       sort: 'total_minor',
       render: (item) => `${formatFixed(item.total_minor, 2)} ${item.currency}`,
     },
@@ -189,7 +195,7 @@ export function InvoiceRegistry({
       labelKey: 'registryField.paid_minor',
       width: 180,
       sort: 'paid_minor',
-      filterFields: [],
+      filterFields: ['paid_minor'],
       render: (item) => `${formatFixed(item.paid_minor, 2)} ${item.currency}`,
     },
     {
@@ -197,7 +203,7 @@ export function InvoiceRegistry({
       labelKey: 'registryField.outstanding_minor',
       width: 190,
       sort: 'outstanding_minor',
-      filterFields: [],
+      filterFields: ['outstanding_minor'],
       render: (item) => `${formatFixed(item.outstanding_minor, 2)} ${item.currency}`,
     },
     {

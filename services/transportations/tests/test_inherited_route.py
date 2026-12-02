@@ -118,6 +118,22 @@ async def test_update_details_keeps_facts_and_rejects_old_revision(api, shipment
     assert changed['hazardous'] is True
     assert 'container_type_code' not in changed
     assert 'container_ownership' not in changed
+    history = (
+        await api.post('/api/v1/transportations/history', {'transportation_id': created['id']})
+    )['items']
+    assert [item['action'] for item in history] == ['update_transportation', 'create_transportation']
+    assert history[0]['changes'] == [
+        {'field': 'type', 'kind': 'code', 'before': ['container'], 'after': ['air']},
+        {'field': 'hazardous', 'kind': 'flag', 'before': ['false'], 'after': ['true']},
+        {'field': 'container_type_code', 'kind': 'code', 'before': ['40HC'], 'after': []},
+        {'field': 'container_ownership', 'kind': 'code', 'before': ['SOC'], 'after': []},
+    ]
+    # Создание: только заполненные поля карточки, состояния «до» нет.
+    assert history[1]['changes'] == [
+        {'field': 'type', 'kind': 'code', 'after': ['container']},
+        {'field': 'container_type_code', 'kind': 'code', 'after': ['40HC']},
+        {'field': 'container_ownership', 'kind': 'code', 'after': ['SOC']},
+    ]
     await api.post('/api/v1/transportations/update', update, expected=409)
     await api.post(
         '/api/v1/transportations/update',

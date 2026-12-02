@@ -84,8 +84,8 @@ FINANCIAL_LABEL = {
 SERVICE_CHARGE = {
     'id': ID, 'shipment_id': ID, 'transportation_id': None, 'label_id': ID,
     'label_name': 'Фрахт', 'direction': 'income', 'unit': 'container',
-    'counterparty_id': CUSTOMER, 'counterparty_name': 'Клиент',
-    'contract_id': None, 'contract_number': None, 'quantity_milli': 1500,
+    'counterparty_id': CUSTOMER,
+    'contract_id': None, 'quantity_milli': 1500,
     'price_minor': 12000, 'price_mode': 'gross', 'currency': 'RUB',
     'vat_mode': 'rate', 'vat_rate_basis_points': 2000,
     'net_minor': 15000, 'vat_minor': 3000, 'total_minor': 18000,
@@ -95,7 +95,7 @@ SERVICE_CHARGE.update(service_date='2026-10-30',invoice_currency='RUB',
     invoice_rate={'date':'2026-10-30','rate_millionths':1000000,'source':'identity'},
     invoice_net_minor=15000,invoice_vat_minor=3000,invoice_total_minor=18000)
 SERVICE_CHARGE_SAVE = {key:value for key,value in SERVICE_CHARGE.items()
-              if key not in ('label_name','counterparty_name','contract_number','net_minor','vat_minor','total_minor','revision','invoice_rate','invoice_net_minor','invoice_vat_minor','invoice_total_minor')}
+              if key not in ('label_name','net_minor','vat_minor','total_minor','revision','invoice_rate','invoice_net_minor','invoice_vat_minor','invoice_total_minor')}
 SERVICE_CHARGE_SAVE['expected_revision'] = 0
 SERVICE_CHARGE_SAVE['manual_invoice_rate_millionths'] = None
 SERVICE_CHARGE_SUMMARY = {'own':[{'currency':'RUB','income_minor':'18000','expense_minor':'0'}],
@@ -104,19 +104,18 @@ SERVICE_CHARGE_SUMMARY = {'own':[{'currency':'RUB','income_minor':'18000','expen
 
 INVOICE = {
     'id':ID,'direction':'outgoing','number':'ИС-1','invoice_date':'2026-10-30',
-    'due_date':None,'own_company_id':ID,'own_company_name':'Своя компания',
-    'counterparty_id':CUSTOMER,'counterparty_name':'Клиент',
+    'due_date':None,'own_company_id':ID,'counterparty_id':CUSTOMER,
     'own_bank_account_id':None,'counterparty_bank_account_id':None,
-    'contract_id':None,'contract_number':None,'currency':'RUB','note':None,
+    'contract_id':None,'currency':'RUB','note':None,
     'archived':False,'revision':1,'net_minor':15000,'vat_minor':3000,'total_minor':18000,
 }
 INVOICE_SAVE={key:value for key,value in INVOICE.items() if key not in
-              ('own_company_name','counterparty_name','contract_number','revision','net_minor','vat_minor','total_minor')}
+              ('revision','net_minor','vat_minor','total_minor')}
 INVOICE_SAVE.update(service_charge_ids=[ID],expected_revision=0)
 
-PAYMENT = {key: value for key,value in INVOICE.items() if key in ('id','number','own_company_id','own_company_name','counterparty_id','counterparty_name','own_bank_account_id','counterparty_bank_account_id','currency','note','archived','revision')}
+PAYMENT = {key: value for key,value in INVOICE.items() if key in ('id','number','own_company_id','counterparty_id','own_bank_account_id','counterparty_bank_account_id','currency','note','archived','revision')}
 PAYMENT.update(kind='receipt',payment_date='2026-10-30',amount_minor=20000,purpose='Оплата услуг')
-PAYMENT_SAVE={key:value for key,value in PAYMENT.items() if key not in ('revision','own_company_name','counterparty_name')}
+PAYMENT_SAVE={key:value for key,value in PAYMENT.items() if key not in ('revision',)}
 PAYMENT_SAVE.update(expected_revision=0,allocations=[{'invoice_id':ID,'amount_minor':18000}])
 PAYMENT_DETAILS={'payment':PAYMENT,'allocations':PAYMENT_SAVE['allocations'],'allocated_minor':18000,'unallocated_minor':2000}
 
@@ -138,11 +137,13 @@ PAYMENT_DETAILS={'payment':PAYMENT,'allocations':PAYMENT_SAVE['allocations'],'al
         ('service-charges/registry',{'sort':'service_date','descending':True,'limit':50,'filters':[]},{'items':[SERVICE_CHARGE],'invoices':[]},200),
         ('invoices/filter-values',{'registry':{'direction':'incoming','sort':'id','descending':False,'limit':50}},{'fields':[],'values':[]},200),
         ('invoices/get',{'id':ID},{'invoice':INVOICE,'charges':[SERVICE_CHARGE]},200),
-        ('service-charges/history',{'id':ID,'limit':30},{'items':[{'actor':'issuer#author','actor_name':'Автор','action':'updated','document':'service_charge','has_previous':True,'cursor':{'source':'service_charge','entity_id':ID,'revision':2,'occurred_at':'2026-10-31T12:00:00+00:00'},'changes':[{'field':'note','before':{'format':'text','value':'Было'},'after':{'format':'text','value':'Стало'}}]}]},200),
-        ('invoices/history',{'id':ID,'limit':30},{'items':[{'actor':'issuer#author','actor_name':'Автор','action':'updated','document':'invoice','has_previous':True,'cursor':{'source':'invoice','entity_id':ID,'revision':2,'occurred_at':'2026-10-31T12:00:00+00:00'},'changes':[{'field':'note','before':{'format':'text','value':'Было'},'after':{'format':'text','value':'Стало'}}]}]},200),
-        ('payments/history',{'id':ID,'limit':30},{'items':[{'actor':'issuer#author','actor_name':'Автор','action':'updated','document':'receipt','has_previous':True,'cursor':{'source':'payment','entity_id':ID,'revision':2,'occurred_at':'2026-10-31T12:00:00+00:00'},'changes':[{'field':'note','before':{'format':'text','value':'Было'},'after':{'format':'text','value':'Стало'}}]}]},200),
-        ('invoices/print-data',{'id':ID,'revision':1},{'invoice':INVOICE,'charges':[SERVICE_CHARGE],'supplier':{'name':'Компания','tax_id':None,'kpp':None,'registration_id':None,'legal_address':None},'customer':{'name':'Компания','tax_id':None,'kpp':None,'registration_id':None,'legal_address':None}},200),
+        ('service-charges/history',{'id':ID,'limit':30},{'items':[{'actor':'issuer#author','actor_name':'Автор','action':'update','id':7,'entity':'service_charge','entity_id':ID,'revision':2,'occurred_at':'2026-10-31T12:00:00+00:00','changes':[{'field':'note','kind':'text','before':['Было'],'after':['Стало']}]}]},200),
+        ('invoices/history',{'id':ID,'limit':30},{'items':[{'actor':'issuer#author','actor_name':'Автор','action':'update','id':7,'entity':'invoice','entity_id':ID,'revision':2,'occurred_at':'2026-10-31T12:00:00+00:00','changes':[{'field':'note','kind':'text','before':['Было'],'after':['Стало']}]}]},200),
+        ('payments/history',{'id':ID,'limit':30},{'items':[{'actor':'issuer#author','actor_name':'Автор','action':'update','id':7,'entity':'payment','entity_id':ID,'revision':2,'occurred_at':'2026-10-31T12:00:00+00:00','changes':[{'field':'note','kind':'text','before':['Было'],'after':['Стало']}]}]},200),
+        ('invoices/print-data',{'id':ID,'revision':1},{'invoice':INVOICE,'charges':[SERVICE_CHARGE],'contract_number':'Д-1','supplier':{'name':'Компания','tax_id':None,'kpp':None,'registration_id':None,'legal_address':None},'customer':{'name':'Компания','tax_id':None,'kpp':None,'registration_id':None,'legal_address':None}},200),
         ('invoices/list',{'direction':'outgoing','sort':'invoice_date','limit':50,'filters':[]},{'items':[{'invoice':INVOICE,'paid_minor':0,'outstanding_minor':INVOICE['total_minor'],'payment_status':'unpaid','overdue_days':0}]},200),
+        ('invoices/list',{'direction':'outgoing','sort':'invoice_date','limit':50,'filters':[{'field':'total_minor','money':[{'currency':'RUB','number':{'op':'between','value':100,'to':500}},{'currency':'USD'}]}]},{'items':[]},200),
+        ('invoices/filter-values',{'registry':{'direction':'outgoing','sort':'id','descending':False,'limit':50}},{'fields':[{'id':'total_minor','kind':'money','sortable':True,'case_insensitive':False,'scale':2,'currency_field':'currency'}],'values':[]},200),
         ('invoices/service-charge-candidates',{'direction':'outgoing','counterparty_id':CUSTOMER,'currency':'RUB','contract_id':None,'invoice_id':None,'after':None,'limit':50},{'items':[SERVICE_CHARGE],'next_after':None},200),
         ('service-charges/save', SERVICE_CHARGE_SAVE, {'charge':SERVICE_CHARGE},200),
         ('service-charges/list', {'scope':{'shipment_id':ID,'transportation_id':None},'after':None,'limit':50,'include_archived':False}, {'items':[SERVICE_CHARGE],'next_after':None,'summary':SERVICE_CHARGE_SUMMARY,'invoices':[],'reporting':{'currency':'RUB','summary':SERVICE_CHARGE_SUMMARY,'missing_rates':[]}},200),
@@ -157,6 +158,8 @@ PAYMENT_DETAILS={'payment':PAYMENT,'allocations':PAYMENT_SAVE['allocations'],'al
         ('sales/inquiries/list',{}, {'items':[{'id':ID,'organization_id':ID,'customer_id':CUSTOMER,'manager_subject':'author','number':'ENQ-1','revision':1,'status':'draft','route_segments':[],'converting':False}]},200),
         ('contracts/get', {'id':ID}, {'contract':CONTRACT},200),
         ('contracts/list', {}, {'items':[CONTRACT]},200),
+        ('shipments/history', {'shipment_id':ID,'before':9,'limit':20}, {'items':[{'id':8,'entity':'shipment_item','entity_id':ID,'action':'update_item','actor':'https://issuer.example#author','occurred_at':'2026-11-08T12:00:00+00:00','revision':2,'changes':[{'field':'planned_quantity','kind':'number','before':['5'],'after':['3']}]}]},200),
+        ('contracts/history', {'id':ID,'before':5,'limit':20}, {'items':[{'id':4,'action':'update_contract','actor':'https://issuer.example#author','occurred_at':'2026-11-08T12:00:00+00:00','revision':2,'changes':[{'field':'payment_delay_days','kind':'number','before':['30'],'after':['0']},{'field':'counterparty_id','kind':'ref','lookup':'counterparties','before':[ID],'after':[CUSTOMER]}]}]},200),
         ('contracts/save', {**{key:value for key,value in CONTRACT.items() if key != 'revision'},'expected_revision':0}, {'contract':CONTRACT},200),
         ('counterparties/bank-accounts/list', {'counterparty_id': ID}, {'items':[BANK_ACCOUNT]}, 200),
         ('counterparties/bank-accounts/save', {**{key:value for key,value in BANK_ACCOUNT.items() if key != 'revision'}, 'expected_revision':0}, {'account':BANK_ACCOUNT}, 200),
@@ -220,7 +223,7 @@ PAYMENT_DETAILS={'payment':PAYMENT,'allocations':PAYMENT_SAVE['allocations'],'al
             'shipment-items/add',
             {
                 'shipment_id': ID,
-                'expected_revision': 1,
+                'expected_plan_revision': 1,
                 'container_type_code': '40HC',
                 'container_ownership': 'COC',
                 'planned_quantity': 5,
@@ -274,7 +277,7 @@ PAYMENT_DETAILS={'payment':PAYMENT,'allocations':PAYMENT_SAVE['allocations'],'al
         (
             'shipment-items/list',
             {'shipment_id': ID},
-            {'items': [ITEM], 'unplanned_items': []},
+            {'items': [ITEM], 'unplanned_items': [], 'plan_revision': 3},
             200,
         ),
         (
@@ -453,6 +456,9 @@ async def test_converted_transportation_with_route(browser, mockserver, mode, ow
                         'route_segment_id': ID,
                         'revision': 4,
                         'route_segments': TRANSPORTATION['route_segments'],
+                        'changes': [
+                            {'field': 'hazardous', 'kind': 'flag', 'before': ['false'], 'after': ['true']}
+                        ],
                     }
                 ]
             },
@@ -491,22 +497,25 @@ async def test_counterparty_patch_presence(browser, mockserver, patch):
 
 
 @pytest.mark.parametrize('legacy', [False, True])
-async def test_counterparty_history_proxy_preserves_snapshots(browser, mockserver, legacy):
+async def test_counterparty_history_proxy_preserves_changes(browser, mockserver, legacy):
     await browser.sign_in()
-    after = (
-        {'name': 'Старое имя'}
-        if legacy
-        else {key: value for key, value in COUNTERPARTY.items() if key not in ('id', 'revision')}
-    )
     event = {
         'id': 42,
         'action': 'update_counterparty',
         'actor': 'issuer#subject',
         'occurred_at': '2026-10-21T12:00:00+00:00',
-        'after': after,
+        'changes': [{'field': 'name', 'kind': 'text', 'after': ['Старое имя']}],
     }
     if not legacy:
-        event.update(actor_name='Автор', revision=2, before={**after, 'name': 'До изменения'})
+        event.update(
+            actor_name='Автор',
+            revision=2,
+            changes=[
+                {'field': 'name', 'kind': 'text', 'before': ['До изменения'], 'after': ['Клиент']},
+                {'field': 'logist', 'kind': 'code', 'lookup': 'employees', 'before': [], 'after': ['subject']},
+                {'field': 'contacts', 'kind': 'list', 'before': [], 'after': ['Иван · ivan@example.com']},
+            ],
+        )
     expected = {'items': [event]}
 
     @mockserver.json_handler('/api/v1/counterparties/history')
@@ -836,31 +845,30 @@ async def test_reconciliation_proxy(browser, mockserver):
     assert response.status == 200
     assert response.json() == result
 
-@pytest.mark.parametrize('path,source,document', [
-    ('service-charges', 'service_charge', 'service_charge'),
-    ('invoices', 'invoice', 'invoice'),
-    ('payments', 'payment', 'receipt'),
+@pytest.mark.parametrize('path,source', [
+    ('service-charges', 'service_charge'),
+    ('invoices', 'invoice'),
+    ('payments', 'payment'),
 ])
-async def test_financial_history_keeps_structured_context(browser, mockserver, path, source, document):
+async def test_financial_history_keeps_money_and_subjects(browser, mockserver, path, source):
     await browser.sign_in()
-    cursor = dict(source=source, entity_id=ID, revision=2, occurred_at='2026-10-31T12:00:00+00:00')
-    result = dict(items=[dict(actor='issuer#author', action='updated', document=document,
-        has_previous=True, cursor=cursor,
-        reference=dict(source='invoice', id=ID, name='ИС-1'),
+    result = dict(items=[dict(id=42, entity=source, entity_id=ID, revision=2,
+        occurred_at='2026-10-31T12:00:00+00:00', actor='issuer#author', action='update_invoice',
         changes=[
-            dict(field='direction', before=dict(format='enum', value='income'), after=dict(format='enum', value='expense')),
-            dict(field='archived', after=dict(format='boolean', value='true')),
-            dict(field='counterparty_id', subject=dict(source='service_charge', id=CUSTOMER, name='Фрахт'),
-                 after=dict(format='reference', value=CUSTOMER, display_name='Компания')),
-        ])], next_before=cursor)
+            dict(field='direction', kind='code', before=['income'], after=['expense']),
+            dict(field='archived', kind='flag', before=['false'], after=['true']),
+            dict(field='total_minor', kind='money', scale=2, before=['10000 RUB'], after=['12000 RUB']),
+            dict(field='counterparty_id', kind='ref', lookup='counterparties',
+                 subject=dict(entity='service_charge', id=CUSTOMER), before=[ID], after=[CUSTOMER]),
+        ])])
     endpoint = f'/api/v1/{path}/history'
 
     @mockserver.json_handler(endpoint)
     def upstream(request):
-        assert request.json['before'] == cursor
+        assert request.json['before'] == 100
         return mockserver.make_response(status=200, json=result)
 
-    response = await browser.post(endpoint, dict(id=ID, limit=30, before=cursor))
+    response = await browser.post(endpoint, dict(id=ID, limit=30, before=100))
     assert response.status == 200, response.text
     assert response.json() == result
 

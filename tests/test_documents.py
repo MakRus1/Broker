@@ -8,7 +8,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts/openapi_gen'))
-from generate import load, run, digest, specification_files
+from generate import load, run, specification_files
 from export_clients import export
 
 
@@ -61,7 +61,8 @@ class DocumentsTest(unittest.TestCase):
         self.write(self.source, self.data)
         operations = load(self.service)
         from render import outputs
-        header = outputs('example', operations, set())['include/openapi/models.hpp']
+        generated = outputs('example', operations, set())
+        header = ''.join(text for name, text in sorted(generated.items()) if name.startswith('include/openapi/models/'))
         for group in ('shipments', 'transportations'):
             self.assertIn(f'namespace {group} {{', header)
             self.assertIn(f'::example::models::{group}::State', header)
@@ -107,12 +108,14 @@ class DocumentsTest(unittest.TestCase):
         run(self.service, output=output)
         self.assertEqual(generated, {p: p.read_bytes() for p in output.rglob('*') if p.is_file()})
         self.assertEqual(snapshot(), before)
-        old_digest = digest(self.service, load(self.service))
+        # Правка компонента меняет сгенерированный C++, но не файлы в репозитории.
         child = self.components / 'child.yaml'
         child.write_text(child.read_text().replace('minLength: 1', 'minLength: 2'))
-        self.assertNotEqual(old_digest, digest(self.service, load(self.service)))
-        with self.assertRaisesRegex(ValueError, 'codegen.lock'):
-            run(self.service, check=True)
+        before = snapshot()
+        run(self.service, check=True)
+        run(self.service, output=output)
+        self.assertNotEqual(generated, {p: p.read_bytes() for p in output.rglob('*') if p.is_file()})
+        self.assertEqual(snapshot(), before)
 
     def test_filter_exports_only_needed_component_files(self):
         self.write(self.components / 'private.yaml', {'Private': {'type': 'object', 'properties': {}}})

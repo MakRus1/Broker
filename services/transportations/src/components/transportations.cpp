@@ -1,3 +1,4 @@
+#include <audit/actions.hpp>
 #include <boost/uuid/uuid_io.hpp>
 #include <components/inherited_route.hpp>
 #include <components/routes.hpp>
@@ -9,21 +10,22 @@
 #include <converters/transportation_history.hpp>
 #include <converters/transportations.hpp>
 #include <exception>
-#include <helpers/database.hpp>
 #include <helpers/json.hpp>
 #include <helpers/revision.hpp>
 #include <helpers/route_usage.hpp>
 #include <map>
 #include <models/pg/container_fact.hpp>
 #include <models/pg/saved_command.hpp>
-#include <models/pg/transportation_event.hpp>
 #include <models/pg/transportation_raw.hpp>
 #include <platform/auth/identity.hpp>
+#include <platform/db.hpp>
+#include <platform/http_client.hpp>
 #include <platform/text.hpp>
 #include <set>
 #include <userver/components/component_context.hpp>
 #include <userver/dynamic_config/storage/component.hpp>
 #include <userver/storages/postgres/component.hpp>
+#include <userver/storages/postgres/io/json_types.hpp>
 #include <userver/utils/text.hpp>
 
 namespace {
@@ -104,16 +106,14 @@ models::TransportationHistoryResult TransportationsComponent::GetTransportationH
     // Наличие перевозки и её история проверяются в одном снимке.
 
     auto transaction =
-        cluster_->Begin(pg::ClusterHostType::kMaster, helpers::kReadOnlySnapshotTransaction);
+        cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
     if (transaction.Execute(sql::kGetTransportation, organization, request.transportation_id)
             .IsEmpty())
         throw ApiError<404>{"not_found", "Перевозка не найдена"};
-    const auto rows = transaction.Execute(
-        sql::kListHistory, organization, request.transportation_id, request.before, request.limit);
+    const auto entries = platform::audit::List(transaction, organization,
+        audit::kTransportationHistory, request.transportation_id, request.before, request.limit);
     transaction.Commit();
-    return models::TransportationHistoryResult{
-        .items =
-            converters::Convert(rows.AsContainer<std::vector<models::pg::TransportationEvent>>())};
+    return models::TransportationHistoryResult{.items = converters::Convert(entries)};
 }
 
 models::Transportation TransportationsComponent::CreateTransportation(
@@ -157,16 +157,28 @@ models::Transportation TransportationsComponent::CreateTransportation(
         } else {
             route_rules::InheritRoute(prepared, source);
         }
+    } catch (const platform::http::CancelledError&) {
+        throw;
     } catch (const platform::http::HandlerErrorBase&) {
         // Пока шла подготовка, другой запрос мог сохранить команду с тем же ключом.
+        preparation_error = std::current_exception();
+    } catch (const platform::http::ApiError&) {
+        // Сбой соседа откладывается так же: сохранённая команда важнее ошибки повтора.
+        preparation_error = std::current_exception();
+    } catch (const platform::http::TransportError&) {
+        preparation_error = std::current_exception();
+    } catch (const platform::http::ContractError&) {
         preparation_error = std::current_exception();
     }
 
     auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
-    transaction.Execute(sql::kLockCommand, organization, request.id);
-    const auto saved = transaction.Execute(sql::kFindCommand, organization, request.id);
-    if (!saved.IsEmpty()) {
-        auto result = replay(saved);
+    // Ключ команды занимается одной вставкой; повтор ждёт фиксации первой транзакции
+    // и читает её результат. Результат записывается ниже в этой же транзакции.
+    if (transaction
+            .Execute(sql::kClaimCommand, organization, request.id, helpers::Document(request),
+                std::optional<userver::formats::json::Value>{})
+            .IsEmpty()) {
+        auto result = replay(transaction.Execute(sql::kFindCommand, organization, request.id));
         transaction.Commit();
         return result;
     }
@@ -188,11 +200,10 @@ models::Transportation TransportationsComponent::CreateTransportation(
     if (request.route_segments.has_value())
         transaction.Execute(sql::kSaveRouteSegments, organization, result.id,
             converters::ToStoredRoute(result.route_segments));
-    transaction.Execute(sql::kInsertCommand, organization, request.id, helpers::Document(request),
-        helpers::Document(result));
+    transaction.Execute(sql::kCompleteCommand, organization, request.id, helpers::Document(result));
 
-    helpers::WriteAudit(
-        transaction, organization, identity, "create_transportation", result.id, request, result);
+    platform::audit::Record(transaction, organization, identity, audit::kCreateTransportation,
+        result.id, result.revision, request, result);
     transaction.Commit();
     return result;
 }
@@ -242,8 +253,8 @@ models::Transportation TransportationsComponent::UpdateTransportation(
         transaction.Execute(sql::kSaveRouteSegments, organization, result.id,
             converters::ToStoredRoute(result.route_segments));
 
-    helpers::WriteAudit(
-        transaction, organization, identity, "update_transportation", result.id, request, result);
+    platform::audit::Record(transaction, organization, identity, audit::kUpdateTransportation,
+        result.id, result.revision, request, result);
     transaction.Commit();
     return result;
 }
@@ -277,41 +288,40 @@ models::EnsureTransportationsResult TransportationsComponent::CreateTransportati
 
     auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
     const auto organization = request.organization_id;
-    transaction.Execute(sql::kLockCommand, organization, request.operation_id);
-    const auto rows = transaction.Execute(sql::kFindCommand, organization, request.operation_id);
-    if (!rows.IsEmpty()) {
-        const auto saved = rows.AsSingleRow<models::pg::SavedCommand>();
-        if (saved.Payload != helpers::Document(request) &&
-            helpers::Document(models::ParseModelJson(saved.Payload,
-                std::type_identity<models::EnsureCreatedRequest>{})) != helpers::Document(request))
-            throw ApiError<409>{"protocol_conflict", "Содержимое операции изменено"};
-        const auto result =
-            models::ParseModelJson(saved.Result, std::type_identity<models::CreationOperation>{});
-        transaction.Commit();
-        return models::EnsureTransportationsResult{.operation = result};
-    }
-
     models::CreationOperation result;
     result.id = request.operation_id;
     result.item_id = request.item_id;
     result.quantity = request.quantity;
     result.status = models::OperationStatus::Pending;
-    transaction.Execute(sql::kInsertCommand, organization, request.operation_id,
-        helpers::Document(request), helpers::Document(result));
-    for (std::int64_t ordinal = 1; ordinal <= request.quantity; ++ordinal) {
-        result.transportation_ids.push_back(
-            transaction
-                .Execute(sql::kCreateTransportation, organization, request.shipment_id,
-                    request.item_id, request.operation_id, ordinal, request.container_type_code,
-                    models::EnumValue(request.container_ownership))
-                .AsSingleRow<boost::uuids::uuid>());
+    // Ключ операции занимается одной вставкой; повтор ждёт фиксации первой транзакции.
+    if (transaction
+            .Execute(sql::kClaimCommand, organization, request.operation_id,
+                helpers::Document(request), helpers::Document(result))
+            .IsEmpty()) {
+        const auto saved =
+            transaction.Execute(sql::kFindCommand, organization, request.operation_id)
+                .AsSingleRow<models::pg::SavedCommand>();
+        if (saved.Payload != helpers::Document(request) &&
+            helpers::Document(models::ParseModelJson(saved.Payload,
+                std::type_identity<models::EnsureCreatedRequest>{})) != helpers::Document(request))
+            throw ApiError<409>{"protocol_conflict", "Содержимое операции изменено"};
+        const auto replayed =
+            models::ParseModelJson(saved.Result, std::type_identity<models::CreationOperation>{});
+        transaction.Commit();
+        return models::EnsureTransportationsResult{.operation = replayed};
     }
+    result.transportation_ids =
+        transaction
+            .Execute(sql::kCreateTransportations, organization, request.shipment_id,
+                request.item_id, request.operation_id, request.quantity,
+                request.container_type_code, models::EnumValue(request.container_ownership))
+            .AsContainer<std::vector<boost::uuids::uuid>>();
     result.status = models::OperationStatus::Succeeded;
     transaction.Execute(
         sql::kCompleteCommand, organization, request.operation_id, helpers::Document(result));
 
-    helpers::WriteAudit(
-        transaction, organization, identity, "ensure_created", result.id, request, result);
+    platform::audit::Record(transaction, organization, identity, audit::kEnsureCreated, result.id,
+        std::nullopt, request, result);
     transaction.Commit();
     return models::EnsureTransportationsResult{.operation = result};
 }

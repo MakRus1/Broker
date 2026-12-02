@@ -12,7 +12,8 @@ struct ShipmentSource {
 
     static ShipmentSource Manual(const std::string& key) {
         // Источник описывает пользовательский сценарий, а не приложение или окружение.
-        return {.Producer = "user", .Type = "manual", .ManualIdempotencyKey = key};
+        return {
+            .Producer = "user", .Type = "manual", .Id = std::nullopt, .ManualIdempotencyKey = key};
     }
 };
 

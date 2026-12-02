@@ -27,10 +27,10 @@ inline clients::shipments::models::EnsureShipmentRequest ToShipmentCommand(
         shipment.planned_containers.emplace();
         for (const auto& item : inquiry.planned_containers.value()) {
             shipment.planned_containers.value().push_back({
-                .container_type_code = item.container_type_code,
                 .container_ownership =
                     shipment_models::ParseEnumScalar(models::EnumValue(item.container_ownership),
                         shipment_models::ContainerOwnership{}),
+                .container_type_code = item.container_type_code,
                 .planned_quantity = item.planned_quantity,
             });
         }

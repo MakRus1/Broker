@@ -6,15 +6,51 @@ import { useEffect, useRef, useState } from 'react';
 import type { Session } from '../../../shared/api/session';
 import { request } from '../../../shared/api/http';
 import { RecordHeading, RecordSection } from '../../../shared/ui/record/RecordLayout';
-import { RecordHistoryEntry, RecordHistoryDiff } from '../../../shared/ui/record/RecordHistory';
+import { ChangeHistory } from '../../../shared/ui/record/ChangeHistory';
 import { EmployeeName } from '../../../shared/profile/EmployeeName';
 import { useLocalization } from '../../localization/Localization';
 import type { Inquiry } from '../types';
 import type { Rfq } from './types';
 import { RfqEditor } from './RfqEditor';
 import { RfqDetails } from './RfqDetails';
+import { historySubjectName, rfqHistoryFields, rfqHistoryFormat } from '../SalesHistory';
 import './rfq.css';
-type History = { snapshot: Rfq; actor: string; created_at: string };
+
+/** Редакция запроса ставок из истории: загружается по кнопке. */
+function RfqRevision({
+  id,
+  revision,
+  session,
+}: {
+  id: string;
+  revision: number;
+  session: Session;
+}) {
+  const { translate } = useLocalization();
+  const [value, setValue] = useState<Rfq>();
+  const [error, setError] = useState('');
+  if (value) return <RfqDetails value={value} />;
+  return (
+    <>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <button
+        onClick={() => {
+          setError('');
+          request<{ item: Rfq }>('/api/v1/sales/rfqs/revision', session, { id, revision })
+            .then((result) => setValue(result.item))
+            .catch((e) => setError((e as Error).message));
+        }}
+      >
+        {translate('rfq.openVersion')}
+      </button>
+    </>
+  );
+}
+
 export function RfqPage({
   route,
   session,
@@ -29,7 +65,6 @@ export function RfqPage({
   const [value, setValue] = useState<Rfq>();
   const [inquiry, setInquiry] = useState<Inquiry>();
   const [editing, setEditing] = useState(false);
-  const [history, setHistory] = useState<History[]>([]);
   const [tab, setTab] = useState('main');
   const [error, setError] = useState('');
   const title = useRef(onTitle);
@@ -53,17 +88,7 @@ export function RfqPage({
       });
     return () => c.abort();
   }, [session, id]);
-  async function showHistory() {
-    setTab('history');
-    try {
-      const result = await request<{ items: History[] }>('/api/v1/sales/rfqs/history', session, {
-        id,
-      });
-      setHistory(result.items);
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }
+
   return (
     <RecordPage className="sales-workbench">
       <RecordHeading
@@ -119,7 +144,7 @@ export function RfqPage({
               <button
                 role="tab"
                 aria-selected={tab === 'history'}
-                onClick={() => void showHistory()}
+                onClick={() => setTab('history')}
               >
                 {translate('sales.history')}
               </button>
@@ -152,48 +177,35 @@ export function RfqPage({
                 <RfqDetails value={value} showRoute={false} />
               </RecordSection>
             ) : (
-              history.map((entry, i) => (
-                <RecordHistoryEntry
-                  key={entry.snapshot.revision}
-                  title={translate('rfq.title')}
-                  actor={
-                    <EmployeeName
-                      format="login"
-                      subject={entry.actor.split('#').at(-1)}
-                      session={session}
-                    />
-                  }
-                  occurredAt={entry.created_at}
-                  revision={translate('sales.revision', { revision: entry.snapshot.revision })}
-                  initiallyOpen={i === history.length - 1}
-                >
-                  <RecordHistoryDiff
-                    rows={(['title', 'responsible_subject', 'status', 'answer_by', 'note'] as const)
-                      .filter(
-                        (key) =>
-                          i === 0 ||
-                          entry.snapshot.input[key] !== history[i - 1].snapshot.input[key],
-                      )
-                      .map((key) => ({
-                        key,
-                        label: translate(
-                          key === 'status'
-                            ? 'registryField.status'
-                            : key === 'title'
-                              ? 'proposal.name'
-                              : key === 'responsible_subject'
-                                ? 'rfq.responsible'
-                                : key === 'answer_by'
-                                  ? 'rfq.answerBy'
-                                  : 'sales.note',
-                        ),
-                        before: i > 0 ? (history[i - 1].snapshot.input[key] ?? '—') : '—',
-                        after: entry.snapshot.input[key] ?? '—',
-                      }))}
+              <ChangeHistory
+                url="/api/v1/sales/rfqs/history"
+                id={id}
+                session={session}
+                kind={translate('rfq.kind')}
+                labels={rfqHistoryFields}
+                format={rfqHistoryFormat}
+                subjects={{
+                  rfq_quote: {
+                    label: 'rfq.quote',
+                    name: (quote, changes) =>
+                      historySubjectName(
+                        quote,
+                        changes,
+                        'title',
+                        value.input.quotes.find((item) => item.id === quote)?.title,
+                      ),
+                  },
+                }}
+                details={(event) => (
+                  <RfqRevision
+                    key={event.revision}
+                    id={id}
+                    revision={event.revision}
+                    session={session}
                   />
-                  <RfqDetails value={entry.snapshot} />
-                </RecordHistoryEntry>
-              ))
+                )}
+                version={value.revision}
+              />
             )}
           </>
         ))}

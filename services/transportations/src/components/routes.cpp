@@ -1,3 +1,4 @@
+#include <audit/actions.hpp>
 #include <components/inherited_route.hpp>
 #include <components/rail_route.hpp>
 #include <components/route_integrations.hpp>
@@ -5,7 +6,6 @@
 #include <components/routes.hpp>
 #include <converters/route.hpp>
 #include <converters/transportations.hpp>
-#include <helpers/database.hpp>
 #include <helpers/revision.hpp>
 #include <helpers/route_usage.hpp>
 #include <platform/auth/identity.hpp>
@@ -62,10 +62,9 @@ models::RouteProjectionResult RoutesComponent::ApplyShipmentRouteProjection(
             sql::kAdvanceRouteProjection, body.organization_id, body.shipment_id, body.revision);
         if (!advanced.IsEmpty()) {
             transaction.Execute(sql::kClearRouteProjection, body.organization_id, body.shipment_id);
-            for (const auto& segment : body.route_segments.value())
-                transaction.Execute(sql::kSaveRouteProjectionSegment, body.organization_id,
-                    body.shipment_id, segment.id, segment.type,
-                    userver::formats::json::ValueBuilder(segment).ExtractValue());
+            transaction.Execute(sql::kSaveRouteProjectionSegments, body.organization_id,
+                body.shipment_id,
+                userver::formats::json::ValueBuilder(body.route_segments.value()).ExtractValue());
             applied = true;
         }
     }
@@ -86,8 +85,8 @@ models::Transportation RoutesComponent::SaveRoute(const boost::uuids::uuid& orga
     if (updated.IsEmpty())
         throw RevisionConflict{};
     result.revision = updated.AsSingleRow<std::int64_t>();
-    helpers::WriteAudit(
-        transaction, organization, identity, "set_route", result.id, request, result);
+    platform::audit::Record(transaction, organization, identity, audit::kSetRoute, result.id,
+        result.revision, request, result);
     transaction.Commit();
     return result;
 }

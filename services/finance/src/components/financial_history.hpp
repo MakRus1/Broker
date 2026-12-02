@@ -1,5 +1,4 @@
 #pragma once
-#include <models/financial_history_access.hpp>
 #include <openapi/models.hpp>
 #include <userver/components/component_base.hpp>
 #include <userver/storages/postgres/cluster.hpp>
@@ -12,7 +11,7 @@ class FinancialHistoryComponent final : public userver::components::ComponentBas
         const userver::components::ComponentConfig&, const userver::components::ComponentContext&);
     models::FinancialHistoryResponse GetHistory(const boost::uuids::uuid& organization,
         const models::FinancialHistoryRequest& body, models::FinancialHistorySource source,
-        const models::FinancialHistoryAccess& access) const;
+        bool include_related) const;
 
   private:
     userver::storages::postgres::ClusterPtr cluster_;

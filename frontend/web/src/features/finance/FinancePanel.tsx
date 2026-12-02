@@ -14,6 +14,7 @@ import { CalendarDate } from '../../shared/dates/CalendarDate';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { request } from '../../shared/api/http';
 import { type Session } from '../../shared/api/session';
+import { useReferenceNames } from '../../shared/references/referenceNames';
 import type { Counterparty } from '../counterparties/CustomerSelect';
 import { AutoLoadMore } from '../../shared/ui/AutoLoadMore';
 import { vatLabel, financialLabelUnits } from './labels/financialLabels';
@@ -81,6 +82,16 @@ export function ServiceCharges({
   const read = session.permissions.includes('finance.read_service_charges');
   const write = session.permissions.includes('finance.write_service_charges');
   const [items, setItems] = useState<ServiceCharge[]>([]);
+  const counterpartyName = useReferenceNames(
+    session,
+    'counterparties',
+    items.map((item) => item.counterparty_id),
+  );
+  const contractNumber = useReferenceNames(
+    session,
+    'contracts',
+    items.map((item) => item.contract_id),
+  );
   const [invoices, setInvoices] = useState<ServiceChargeInvoice[]>([]);
   const [summary, setSummary] = useState(emptySummary);
   const [reporting, setReporting] = useState<ReportingSummary>();
@@ -490,9 +501,11 @@ export function ServiceCharges({
                       <td className="service-name-cell">
                         <strong>{item.label_name}</strong>
                         <span className="service-secondary">
-                          {item.counterparty_name}
-                          {item.contract_number
-                            ? translate('finance.contractSuffix', { number: item.contract_number })
+                          {counterpartyName(item.counterparty_id)}
+                          {item.contract_id
+                            ? translate('finance.contractSuffix', {
+                                number: contractNumber(item.contract_id),
+                              })
                             : ''}
                           {item.archived ? translate('finance.archivedSuffix') : ''}
                         </span>

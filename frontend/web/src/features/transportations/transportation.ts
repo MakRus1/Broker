@@ -1,7 +1,8 @@
-import { translate, type Locale } from '../../../../shared/i18n/catalog';
+import { translate, type Locale, type MessageKey } from '../../../../shared/i18n/catalog';
 import { registryValueLabel } from '../registry/registryLabels';
 import { transportationTypes } from '../routes/logisticsLabels';
 import { type Transportation } from './types';
+import type { HistoryValueFormat } from '../../shared/ui/record/HistoryChanges';
 
 export type RouteSegment = Transportation['route_segments'][number];
 export type PlannedRouteSegment = Omit<RouteSegment, 'actual_departure_at' | 'actual_arrival_at'>;
@@ -196,10 +197,38 @@ export function routeRequest(
   };
 }
 export const historyActions = {
+  create_transportation: 'transport.transportationCreated',
+  update_transportation: 'transport.detailsChanged',
   set_route: 'transport.routeChanged',
   record_actual: 'transport.actualRecorded',
   correct_actual: 'transport.actualCorrected',
 } as const;
+
+/** Подписи полей карточки перевозки в истории. */
+export const transportationHistoryFields: Readonly<Record<string, MessageKey>> = {
+  type: 'registryField.type',
+  container_number: 'registryField.container_number',
+  container_type_code: 'registryField.container_type',
+  container_iso_code: 'forms.containerIsoCode',
+  container_ownership: 'forms.containerOwnership',
+  hazardous: 'registryField.hazardous',
+};
+
+/** Тип без перевода берётся из справочника типов, опасный груз — своими словами. */
+export const transportationHistoryFormat: HistoryValueFormat = (change, values, locale) => {
+  if (change.field === 'type' && values.length)
+    return (
+      registryValueLabel('type', values[0], locale) ??
+      transportationTypes[values[0] as keyof typeof transportationTypes] ??
+      values[0]
+    );
+  if (change.field === 'hazardous' && values.length)
+    return translate(
+      locale,
+      values[0] === 'true' ? 'transport.hazardousYes' : 'transport.hazardousNo',
+    );
+  return undefined;
+};
 
 export function transportationTitle(
   value: Pick<Transportation, 'container_number' | 'type'>,

@@ -1,3 +1,4 @@
+#include <audit/actions.hpp>
 #include <components/actual_changes.hpp>
 #include <components/actuals.hpp>
 #include <components/inherited_route.hpp>
@@ -38,9 +39,9 @@ models::Transportation ActualsComponent::ApplyActualChange(const boost::uuids::u
         throw RevisionConflict{};
     result.revision = updated.AsSingleRow<std::int64_t>();
 
-    helpers::WriteAudit(transaction, organization, identity,
-        change == route_rules::ActualChange::Record ? "record_actual" : "correct_actual", result.id,
-        request, result);
+    platform::audit::Record(transaction, organization, identity,
+        change == route_rules::ActualChange::Record ? audit::kRecordActual : audit::kCorrectActual,
+        result.id, result.revision, request, result);
     transaction.Commit();
     return result;
 }

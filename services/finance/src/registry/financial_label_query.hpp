@@ -11,32 +11,28 @@ namespace registry = platform::registry;
 namespace registry_fields {
 
 // SQL-поля и подписи каталога финансовых меток.
-inline constexpr registry::Field<boost::uuids::uuid> kId{"id", "id", "UUID", true};
+using Kind = registry::FieldKind;
 inline constexpr registry::Field<boost::uuids::uuid> kOrganization{
-    "organization_id", "organization_id", "UUID"};
-inline constexpr registry::Field<std::string> kName{"name", "lower(name) COLLATE \"C\""};
-inline constexpr std::string_view kDirectionLabel =
-    R"(CASE direction WHEN 'income' THEN 'Доход' WHEN 'expense' THEN 'Расход' ELSE 'Доход и расход' END COLLATE "C")";
-inline constexpr std::string_view kUnitLabel =
-    R"(CASE unit WHEN 'container' THEN 'Контейнер' WHEN 'transportation' THEN 'Перевозка' WHEN 'ton' THEN 'Тонна' WHEN 'day' THEN 'Сутки' ELSE 'Штука' END COLLATE "C")";
-inline constexpr auto kDirection =
-    registry::Field<std::string>{"direction", "direction"}.SortedAs(kDirectionLabel);
-inline constexpr auto kUnit = registry::Field<std::string>{"unit", "unit"}.SortedAs(kUnitLabel);
-inline constexpr registry::Field<std::string> kCurrency{"currency", "currency"};
-inline constexpr registry::Field<std::string> kVatMode{"vat_mode", "vat_mode"};
-inline constexpr auto kArchived = registry::Field<bool>{"archived", "archived", "BOOLEAN"}.SortedAs(
-    "(CASE WHEN archived THEN '1' ELSE '0' END) COLLATE \"C\"");
-inline constexpr std::array<registry::RegistryField, 7> kFields{{
-    {.Field = kId, .ValueSql = "id", .Visible = false},
-    {.Field = kName, .ValueSql = "name", .FoldValues = true},
-    {.Field = kDirection, .ValueSql = kDirectionLabel},
-    {.Field = kUnit, .ValueSql = kUnitLabel},
-    {.Field = kCurrency, .ValueSql = "currency"},
-    {.Field = kVatMode,
-        .ValueSql = "CASE vat_mode WHEN 'exempt' THEN 'Без НДС' ELSE 'Ставка НДС' END"},
-    {.Field = kArchived, .ValueSql = "archived"},
+    "organization_id", "organization_id"};
+// Коды в порядке показа; подписи на нужном языке делает фронт.
+inline constexpr std::array<std::string_view, 3> kDirections{"income", "both", "expense"};
+inline constexpr std::array<std::string_view, 5> kUnits{
+    "container", "transportation", "ton", "day", "piece"};
+inline constexpr std::array<std::string_view, 2> kVatModes{"exempt", "rate"};
+// Каталог реестра: каждое поле описано один раз, выражения строит библиотека.
+inline constexpr std::array<registry::RegistryField, 8> kFields{{
+    {.Name = "id", .Kind = Kind::Ref, .Column = "id", .Visible = false, .Identity = true},
+    {.Name = "name", .Kind = Kind::Text, .Column = "name"},
+    {.Name = "direction", .Kind = Kind::Code, .Column = "direction", .Codes = kDirections},
+    {.Name = "unit", .Kind = Kind::Code, .Column = "unit", .Codes = kUnits},
+    {.Name = "currency", .Kind = Kind::Code, .Column = "currency"},
+    {.Name = "vat_mode", .Kind = Kind::Code, .Column = "vat_mode", .Codes = kVatModes},
+    {.Name = "vat_rate_basis_points",
+        .Kind = Kind::Number,
+        .Column = "vat_rate_basis_points",
+        .Scale = 2},
+    {.Name = "archived", .Kind = Kind::Flag, .Column = "archived"},
 }};
-inline constexpr auto kSortableFields = registry::SortableFields(kFields);
 }  // namespace registry_fields
 
 // Общие условия страницы и списка вариантов: организация и применённые фильтры.

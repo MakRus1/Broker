@@ -3,13 +3,10 @@ SELECT ROW(
     charge.shipment_id,
     charge.transportation_id,
     charge.label_id,
-    charge.label_name,
     charge.direction,
     charge.unit,
     charge.counterparty_id,
-    charge.counterparty_name,
     charge.contract_id,
-    charge.contract_number,
     charge.quantity_milli,
     charge.price_minor,
     charge.currency,
@@ -34,6 +31,8 @@ SELECT ROW(
     ({sort_key})::TEXT AS text_key,
     {date_key} AS date_key
 FROM service_charges AS charge
+JOIN financial_labels AS label
+    ON label.organization_id = charge.organization_id AND label.id = charge.label_id
 LEFT JOIN (
     SELECT line.organization_id AS invoice_organization, line.service_charge_id,
         invoice.id AS invoice_id, invoice.number AS invoice_number

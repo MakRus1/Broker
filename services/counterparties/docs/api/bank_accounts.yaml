@@ -5,6 +5,7 @@ info:
 paths:
   /api/v1/counterparties/bank-accounts/list:
     post:
+      x-permission: counterparties.read_bank_accounts
       summary: Банковские счета юридического лица
       requestBody:
         required: true
@@ -61,6 +62,7 @@ paths:
       - bearerAuth: []
   /api/v1/counterparties/bank-accounts/save:
     post:
+      x-permission: counterparties.write_bank_accounts
       summary: Создать или изменить банковский счёт
       requestBody:
         required: true

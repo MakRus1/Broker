@@ -1,6 +1,5 @@
 #include <components/shipments.hpp>
 #include <domain/shipment_card.hpp>
-#include <permissions/permissions.hpp>
 #include <platform/auth/identity.hpp>
 #include <platform/text.hpp>
 #include <utility>
@@ -9,7 +8,6 @@
 namespace shipments::views::api::v1::shipments::update {
 Response View::Handle(
     Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    platform::auth::CheckPermission(context, permissions::SHIPMENTS_WRITE);
     const auto& actor = platform::auth::GetIdentity(context);
     const auto organization = platform::auth::GetOrganization(actor);
     const auto& access_token = platform::auth::GetAccessToken(context);

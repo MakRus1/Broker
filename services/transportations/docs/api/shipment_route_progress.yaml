@@ -5,6 +5,7 @@ info:
 paths:
   /api/v1/transportations/shipment-route-progress:
     post:
+      x-permission: transportations.read
       summary: Число перевозок на текущих участках маршрута
       requestBody:
         required: true

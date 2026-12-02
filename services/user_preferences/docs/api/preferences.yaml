@@ -5,6 +5,7 @@ info:
 paths:
   /api/v1/preferences/list:
     post:
+      x-permission: authenticated
       summary: Личные настройки текущего пользователя
       requestBody:
         required: true
@@ -61,6 +62,7 @@ paths:
       - bearerAuth: []
   /api/v1/preferences/save:
     post:
+      x-permission: authenticated
       summary: Сохранить личную настройку
       requestBody:
         required: true

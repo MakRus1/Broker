@@ -2,7 +2,6 @@
 #include <components/container_plan.hpp>
 #include <components/container_plan_calculation.hpp>
 #include <models/errors.hpp>
-#include <permissions/permissions.hpp>
 #include <platform/auth/identity.hpp>
 #include <utility>
 #include <views/api/v1/shipment_items/list/view.hpp>
@@ -10,7 +9,6 @@
 namespace shipments::views::api::v1::shipment_items::list {
 Response View::Handle(
     Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    platform::auth::CheckPermission(context, permissions::SHIPMENTS_READ);
     const auto organization = platform::auth::GetOrganization(platform::auth::GetIdentity(context));
 
     const auto& body = request.body;

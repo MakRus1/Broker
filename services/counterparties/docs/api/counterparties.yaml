@@ -5,6 +5,7 @@ info:
 paths:
   /api/v1/counterparties/create:
     post:
+      x-permission: counterparties.write
       summary: Создать контрагента
       requestBody:
         required: true
@@ -65,6 +66,7 @@ paths:
       - bearerAuth: []
   /api/v1/counterparties/list:
     post:
+      x-permission: counterparties.read
       summary: Поиск контрагентов
       requestBody:
         required: true
@@ -129,6 +131,7 @@ paths:
       - bearerAuth: []
   /api/v1/counterparties/get:
     post:
+      x-permission: counterparties.read
       summary: Карточка контрагента
       requestBody:
         required: true
@@ -189,6 +192,7 @@ paths:
       - bearerAuth: []
   /api/v1/counterparties/update:
     post:
+      x-permission: counterparties.write
       summary: Изменить контрагента
       requestBody:
         required: true
@@ -249,6 +253,7 @@ paths:
       - bearerAuth: []
   /api/v1/counterparties/set-archived:
     post:
+      x-permission: counterparties.write
       summary: Архивировать или восстановить контрагента
       requestBody:
         required: true
@@ -309,6 +314,7 @@ paths:
       - bearerAuth: []
   /api/v1/counterparties/history:
     post:
+      x-permission: counterparties.read
       summary: История изменений контрагента
       requestBody:
         required: true
@@ -365,6 +371,7 @@ paths:
       - bearerAuth: []
   /api/v1/counterparties/lookup:
     post:
+      x-permission: counterparties.write
       summary: Найти реквизиты по российскому ИНН без сохранения
       requestBody:
         required: true

@@ -13,15 +13,4 @@ auth:
   audience: broker-logistics
   roles-client: broker-logistics
   protected-prefix: /admin/
-  permissions:
-    /admin/configs/current: configs.read
-    /admin/configs/drafts/approve: configs.approve
-    /admin/configs/drafts/cancel: configs.write
-    /admin/configs/drafts/create: configs.write
-    /admin/configs/drafts/edit: configs.write
-    /admin/configs/drafts/events: configs.read
-    /admin/configs/drafts/get: configs.read
-    /admin/configs/drafts/list: configs.read
-    /admin/configs/history: configs.read
-    /admin/configs/list: configs.read
   platform-access: true

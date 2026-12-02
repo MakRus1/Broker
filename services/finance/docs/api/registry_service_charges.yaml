@@ -5,6 +5,7 @@ info:
 paths:
   /api/v1/service-charges/registry:
     post:
+      x-permission: finance.read_service_charges
       summary: Реестр услуг организации
       requestBody:
         required: true
@@ -74,6 +75,7 @@ paths:
       - bearerAuth: []
   /api/v1/service-charges/filter-values:
     post:
+      x-permission: finance.read_service_charges
       summary: Поля реестра и значения фильтра с учётом остальных условий
       requestBody:
         required: true

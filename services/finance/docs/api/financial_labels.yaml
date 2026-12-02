@@ -5,6 +5,7 @@ info:
 paths:
   /api/v1/financial-labels/save:
     post:
+      x-permission: finance.write_financial_labels
       summary: Создать или изменить финансовую метку
       requestBody:
         required: true
@@ -59,6 +60,7 @@ paths:
       - bearerAuth: []
   /api/v1/financial-labels/get:
     post:
+      x-permission: finance.read_financial_labels
       summary: Карточка финансовой метки
       requestBody:
         required: true
@@ -113,6 +115,7 @@ paths:
       - bearerAuth: []
   /api/v1/financial-labels/list:
     post:
+      x-permission: finance.read_financial_labels
       summary: Реестр финансовых меток
       requestBody:
         required: true

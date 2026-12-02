@@ -67,7 +67,12 @@ def plan(service):
         if not selected:
             continue
         exported = deepcopy(data)
-        exported['paths'] = selected
+        exported['paths'] = deepcopy(selected)
+        # Право ручки проверяет сам сервис; клиентскому контракту оно не нужно.
+        for item in exported['paths'].values():
+            for operation in item.values():
+                if isinstance(operation, dict):
+                    operation.pop('x-permission', None)
         copied = {path: exported}
         copied.update({dep: documents.document(dep) for dep in documents.dependencies(exported, path)})
         for origin, document in copied.items():

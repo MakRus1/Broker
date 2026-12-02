@@ -10,17 +10,6 @@ auth:
   audience: broker-logistics
   roles-client: broker-logistics
   protected-prefix: /api/
-  permissions:
-    /api/admin/route-locations/list: authenticated
-    /api/admin/route-locations/save: authenticated
-    /api/admin/route-locations/archive: authenticated
-    /api/admin/railway-stations/list: authenticated
-    /api/admin/railway-stations/save: authenticated
-    /api/admin/railway-stations/archive: authenticated
-    /api/v1/route-locations/search: transport_locations.read
-    /api/v1/railway-stations/search: transport_locations.read
-    /api/v1/route-locations/get-batch: transport_locations.read
-    /api/v1/railway-stations/get-batch: transport_locations.read
   organization-access: true
 dashboard:
   title: Транспортные пункты

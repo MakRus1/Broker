@@ -5,6 +5,7 @@ info:
 paths:
   /api/v1/financial-labels/filter-values:
     post:
+      x-permission: finance.read_financial_labels
       summary: Поля реестра и значения фильтра с учётом остальных условий
       requestBody:
         required: true

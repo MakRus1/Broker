@@ -5,6 +5,7 @@ info:
 paths:
   /api/internal/v1/events/publish:
     post:
+      x-permission: notifications.publish
       summary: Надёжно принять событие
       requestBody:
         required: true
@@ -59,6 +60,7 @@ paths:
       - bearerAuth: []
   /api/v1/notifications/list:
     post:
+      x-permission: authenticated
       summary: Уведомления текущего сотрудника
       requestBody:
         required: true
@@ -115,6 +117,7 @@ paths:
       - bearerAuth: []
   /api/v1/notifications/mark-read:
     post:
+      x-permission: authenticated
       summary: Отметить выбранные уведомления прочитанными
       requestBody:
         required: true

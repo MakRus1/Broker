@@ -5,6 +5,7 @@ info:
 paths:
   /api/v1/transportations/history:
     post:
+      x-permission: transportations.read
       summary: История изменений перевозки
       requestBody:
         required: true

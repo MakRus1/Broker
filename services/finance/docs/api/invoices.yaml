@@ -5,6 +5,7 @@ info:
 paths:
   /api/v1/invoices/save:
     post:
+      x-permission: finance.write_invoices
       summary: Создать или изменить счёт
       requestBody:
         required: true
@@ -59,6 +60,7 @@ paths:
       - bearerAuth: []
   /api/v1/invoices/get:
     post:
+      x-permission: finance.read_invoices
       summary: Карточка счёта
       requestBody:
         required: true
@@ -113,6 +115,7 @@ paths:
       - bearerAuth: []
   /api/v1/invoices/list:
     post:
+      x-permission: finance.read_invoices
       summary: Реестр счетов
       requestBody:
         required: true
@@ -177,6 +180,7 @@ paths:
       - bearerAuth: []
   /api/v1/invoices/service-charge-candidates:
     post:
+      x-permission: finance.read_invoices
       summary: Начисления, доступные для включения в счёт
       requestBody:
         required: true
@@ -245,6 +249,7 @@ paths:
       - bearerAuth: []
   /api/v1/invoices/add-service-charge:
     post:
+      x-permission: finance.write_invoices
       summary: Включить услугу в существующий счёт
       requestBody:
         required: true
@@ -299,6 +304,7 @@ paths:
       - bearerAuth: []
   /api/v1/invoices/detach-service-charge:
     post:
+      x-permission: finance.write_invoices
       summary: Исключить услугу из счёта
       requestBody:
         required: true

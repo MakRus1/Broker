@@ -48,22 +48,32 @@ auth:
   audience: broker-logistics
   roles-client: broker-logistics
   protected-prefix: /api/
-  permissions:
-    /api/v1/shipments/create: shipments.create
-    /api/v1/shipments/get: shipments.read
+```
+
+Право ручки задаётся рядом с ней, в OpenAPI-описании операции:
+
+```yaml
+paths:
+  /api/v1/shipments/create:
+    post:
+      x-permission: shipments.create
 ```
 
 Каждая такая ручка должна объявлять Bearer `security` в OpenAPI (на уровне
-документа или операции). После изменения выполните `make gen SERVICE=shipments`
-или `make gen` из каталога сервиса. Генератор автоматически подключает `broker_auth`,
+документа или операции). Middleware проверяет право до вызова обработчика; в коде
+обработчика права не проверяются. У ручки ровно одно право. Если действию нужны
+права нескольких модулей, заводится составное право с `requires`, например
+`sales.create_shipment` требует `sales.write` и `shipments.create`.
+
+После изменения выполните `make gen SERVICE=shipments` или `make gen` из каталога сервиса. Генератор автоматически подключает `broker_auth`,
 регистрирует компонент и `auth-http-client`, добавляет middleware в pipeline и
 формирует таблицу разрешений. Дописывать `auth` в `libraries` не требуется.
 Адреса окружения остаются в `auth-issuer`, `auth-jwks-url`, `auth-allow-http`
 в `config_vars*.yaml`; локальные значения создаются при первом подключении.
 Для HTTPS окружения `auth-allow-http` должен быть false.
 
-Проверка генерации запрещает Bearer-ручки без секции `auth`, пропущенные и
-несуществующие пути в `permissions`, а также публичные или cookie-ручки внутри
+Проверка генерации запрещает Bearer-ручки без секции `auth` и без `x-permission`,
+`x-permission` у ручек без Bearer security, а также публичные или cookie-ручки внутри
 защищаемого префикса. Для каждой ручки задается одно право, без масок и неявных
 значений по умолчанию. Политика использует шаблон OpenAPI, например
 `/api/v1/shipments/{shipment_id}`, а не конкретный UUID из URL.
@@ -165,10 +175,10 @@ auth:
   organization-access: true
   service-clients:
     transportations.create: shipments-dispatcher
-  permissions:
-    /api/internal/v1/transportations/ensure-created: transportations.create
-    /api/v1/transportations/get: transportations.read
 ```
+
+Право `transportations.create` при этом указано в `x-permission` ручки
+`/api/internal/v1/transportations/ensure-created`.
 
 Для указанного служебного разрешения проверяются одновременно роль и `azp` токена;
 центральное членство сотрудника не применяется. Поэтому это настройка доверенного

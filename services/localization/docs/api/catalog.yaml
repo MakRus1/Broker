@@ -5,6 +5,7 @@ info:
 paths:
   /api/v1/localization/catalog:
     post:
+      x-permission: authenticated
       summary: Опубликованный каталог переводов организации
       requestBody:
         required: true

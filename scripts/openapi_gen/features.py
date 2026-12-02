@@ -1,6 +1,6 @@
 """Декларативное подключение инфраструктуры без перезаписи ручного кода."""
 from pathlib import Path
-from auth import policy as auth_policy
+from auth import api_permissions, policy as auth_policy
 from service_accounts import policy as service_accounts_policy, load as load_service_accounts
 import json
 import re
@@ -37,7 +37,7 @@ def prepare(service, loader):
     service_accounts_policy(spec)
     if service.parent.name == 'services':
         load_service_accounts(service.parent.parent, loader)
-    auth = auth_policy(spec)
+    auth = auth_policy(spec, api_permissions(service, loader) if spec.get('auth') else None)
     logging_policy(spec)
     validate_deployment(spec.get('deployment', {}))
     libraries = spec.get('libraries', ['common'])
@@ -190,7 +190,7 @@ def pgsql_local(service_source_dir, pgsql_local_create):
             'issuer': '$auth-issuer', 'audience': auth['audience'],
             'roles-client': auth['roles-client'], 'jwks-url': '$auth-jwks-url',
             'protected-prefix': auth['protected-prefix'], 'allow-http': '$auth-allow-http',
-            'permissions': dict(sorted(auth['permissions'].items())),
+            'permissions': api_permissions(service, loader),
         }
         rights = selected_permissions(service, loader)
         dependencies = {code: value['requires'] for code, value in rights.items() if value['requires']}

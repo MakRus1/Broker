@@ -5,6 +5,7 @@ info:
 paths:
   /api/v1/transportations/get:
     post:
+      x-permission: transportations.read
       summary: Получить перевозку
       requestBody:
         required: true
@@ -58,6 +59,7 @@ paths:
                 $ref: ../components/schemas/models.yaml#/ApiError
   /api/v1/transportations/list:
     post:
+      x-permission: transportations.read
       summary: Список перевозок
       requestBody:
         required: true
@@ -111,6 +113,7 @@ paths:
                 $ref: ../components/schemas/models.yaml#/ApiError
   /api/v1/transportations/create:
     post:
+      x-permission: transportations.write
       summary: Создать перевозку вручную
       requestBody:
         required: true
@@ -164,6 +167,7 @@ paths:
                 $ref: ../components/schemas/models.yaml#/ApiError
   /api/v1/transportations/update:
     post:
+      x-permission: transportations.write
       summary: Изменить основные данные перевозки
       requestBody:
         required: true
@@ -217,6 +221,7 @@ paths:
                 $ref: ../components/schemas/models.yaml#/ApiError
   /api/v1/transportation-routes/usage:
     post:
+      x-permission: shipments.write
       summary: Участки поставки с данными перевозок
       requestBody:
         required: true
@@ -270,6 +275,7 @@ paths:
                 $ref: ../components/schemas/models.yaml#/ApiError
   /api/v1/transportations/container-fact:
     post:
+      x-permission: shipments.read
       summary: Фактические контейнеры поставки и выполнение незавершённых операций
       requestBody:
         required: true

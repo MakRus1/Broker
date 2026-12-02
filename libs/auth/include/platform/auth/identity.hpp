@@ -52,10 +52,4 @@ inline bool HasPermission(
     const userver::server::request::RequestContext& context, std::string_view permission) {
     return GetIdentity(context).Permissions.contains(std::string(permission));
 }
-
-inline void CheckPermission(
-    const userver::server::request::RequestContext& context, std::string_view permission) {
-    if (!HasPermission(context, permission))
-        throw Forbidden{};
-}
 }  // namespace platform::auth

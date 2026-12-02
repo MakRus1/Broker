@@ -5,6 +5,7 @@ info:
 paths:
   /admin/configs/current:
     post:
+      x-permission: configs.read
       summary: Получить конфиг для редактора
       requestBody:
         required: true

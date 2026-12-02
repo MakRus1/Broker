@@ -1,6 +1,7 @@
 """Контракт авторизации одинаков в сервисной и клиентской спецификациях."""
 from pathlib import Path
 import sys
+import tempfile
 import unittest
 import yaml
 
@@ -127,8 +128,8 @@ class ServiceAuthPolicyTest(unittest.TestCase):
             'audience': 'api',
             'roles-client': 'api',
             'protected-prefix': '/api/',
-            'permissions': {'/api/example': 'example.read'},
         }
+        permissions = {'/api/example': 'example.read'}
         invalid = [
             None,
             {},
@@ -143,13 +144,28 @@ class ServiceAuthPolicyTest(unittest.TestCase):
             {**valid, 'roles-client': 10},
             {**valid, 'protected-prefix': '/api'},
             {**valid, 'protected-prefix': '/'},
-            {**valid, 'permissions': {}},
-            {**valid, 'permissions': {'/outside': 'example.read'}},
-            {**valid, 'permissions': {'/api/example': ''}},
+            {**valid, 'permissions': {'/api/example': 'example.read'}},
         ]
         for value in invalid:
             with self.subTest(value=value), self.assertRaises(ValueError):
-                policy({'auth': value})
+                policy({'auth': value}, permissions)
+        self.assertEqual(policy({'auth': valid}, permissions), valid)
+        with self.assertRaises(ValueError):
+            policy({'auth': valid}, {'/outside': 'example.read'})
+
+    def test_permission_is_read_from_operation(self):
+        from auth import api_permissions
+
+        with tempfile.TemporaryDirectory() as temporary:
+            api = Path(temporary) / 'docs/api'
+            api.mkdir(parents=True)
+            operation = {'x-permission': 'example.read', 'responses': {}}
+            (api / 'a.yaml').write_text(yaml.safe_dump({'paths': {'/api/a': {'post': operation}}}))
+            self.assertEqual(api_permissions(Path(temporary)), {'/api/a': 'example.read'})
+            operation['x-permission'] = ''
+            (api / 'a.yaml').write_text(yaml.safe_dump({'paths': {'/api/a': {'post': operation}}}))
+            with self.assertRaises(ValueError):
+                api_permissions(Path(temporary))
 
     def test_central_access_and_service_identity_are_declared_in_manifest(self):
         from auth import policy

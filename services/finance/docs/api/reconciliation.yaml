@@ -5,6 +5,7 @@ info:
 paths:
   /api/v1/counterparty-reconciliation/get:
     post:
+      x-permission: finance.read_payments
       summary: Акт сверки с контрагентом за период
       description: Счета и платежи учитываются по их датам; архивные документы исключены.
         Без договора платёж учитывается целиком, с договором — только распределение

@@ -5,6 +5,7 @@ info:
 paths:
   /api/organizations/profile:
     get:
+      x-permission: authenticated
       summary: Получить отображаемое имя текущего пользователя
       responses:
         '200':
@@ -31,6 +32,7 @@ paths:
                 $ref: ../components/schemas/organizations.yaml#/ApiError
   /api/organizations/access:
     post:
+      x-permission: authenticated
       summary: Получить права пользователя в организации
       description: >
         Пустой объект возвращает действующие права пользователя, если ему доступна
@@ -87,6 +89,7 @@ paths:
                 $ref: ../components/schemas/organizations.yaml#/ApiError
   /api/organizations/me:
     get:
+      x-permission: authenticated
       summary: Доступные организации и права управления
       responses:
         '200':
@@ -133,6 +136,7 @@ paths:
                 $ref: ../components/schemas/organizations.yaml#/ApiError
   /api/admin/organizations/list:
     post:
+      x-permission: authenticated
       summary: Получить организации
       requestBody:
         required: true
@@ -185,6 +189,7 @@ paths:
                 $ref: ../components/schemas/organizations.yaml#/ApiError
   /api/admin/organizations/create:
     post:
+      x-permission: authenticated
       summary: Создать организацию
       requestBody:
         required: true
@@ -237,6 +242,7 @@ paths:
                 $ref: ../components/schemas/organizations.yaml#/ApiError
   /api/admin/organizations/update:
     post:
+      x-permission: authenticated
       summary: Изменить организацию
       requestBody:
         required: true
@@ -289,6 +295,7 @@ paths:
                 $ref: ../components/schemas/organizations.yaml#/ApiError
   /api/admin/organizations/members/list:
     post:
+      x-permission: authenticated
       summary: Получить сотрудников организации
       requestBody:
         required: true
@@ -341,6 +348,7 @@ paths:
                 $ref: ../components/schemas/organizations.yaml#/ApiError
   /api/admin/organizations/members/create:
     post:
+      x-permission: authenticated
       summary: Создать учётную запись и добавить сотрудника
       requestBody:
         required: true
@@ -393,6 +401,7 @@ paths:
                 $ref: ../components/schemas/organizations.yaml#/ApiError
   /api/admin/organizations/members/add:
     post:
+      x-permission: authenticated
       summary: Добавить существующего пользователя
       requestBody:
         required: true
@@ -445,6 +454,7 @@ paths:
                 $ref: ../components/schemas/organizations.yaml#/ApiError
   /api/admin/organizations/members/update:
     post:
+      x-permission: authenticated
       summary: Изменить доступ сотрудника в организации
       requestBody:
         required: true
@@ -497,6 +507,7 @@ paths:
                 $ref: ../components/schemas/organizations.yaml#/ApiError
   /api/admin/organizations/roles/list:
     post:
+      x-permission: authenticated
       summary: Получить роли организации
       requestBody:
         required: true
@@ -549,6 +560,7 @@ paths:
                 $ref: ../components/schemas/organizations.yaml#/ApiError
   /api/admin/organizations/roles/create:
     post:
+      x-permission: authenticated
       summary: Создать роль организации
       requestBody:
         required: true
@@ -601,6 +613,7 @@ paths:
                 $ref: ../components/schemas/organizations.yaml#/ApiError
   /api/admin/organizations/roles/update:
     post:
+      x-permission: authenticated
       summary: Изменить роль организации
       requestBody:
         required: true
@@ -653,6 +666,7 @@ paths:
                 $ref: ../components/schemas/organizations.yaml#/ApiError
   /api/admin/platform-access/get:
     post:
+      x-permission: authenticated
       summary: 'Платформенные права сотрудника: get'
       requestBody:
         required: true
@@ -705,6 +719,7 @@ paths:
                 $ref: ../components/schemas/organizations.yaml#/ApiError
   /api/admin/platform-access/update:
     post:
+      x-permission: authenticated
       summary: 'Платформенные права сотрудника: update'
       requestBody:
         required: true
@@ -757,6 +772,7 @@ paths:
                 $ref: ../components/schemas/organizations.yaml#/ApiError
   /api/platform/access:
     post:
+      x-permission: authenticated
       summary: Проверить платформенное право
       requestBody:
         required: true
@@ -809,6 +825,7 @@ paths:
                 $ref: ../components/schemas/organizations.yaml#/ApiError
   /api/admin/organizations/members/update-profile:
     post:
+      x-permission: authenticated
       summary: Изменить ФИО сотрудника организации
       requestBody:
         required: true
@@ -861,6 +878,7 @@ paths:
                 $ref: ../components/schemas/organizations.yaml#/ApiError
   /api/organizations/employees/list:
     post:
+      x-permission: authenticated
       summary: Поиск действующих сотрудников организации
       requestBody:
         required: true
@@ -901,6 +919,7 @@ paths:
                 $ref: ../components/schemas/organizations.yaml#/ApiError
   /api/organizations/administration/check:
     post:
+      x-permission: authenticated
       summary: Проверить управление выбранной организацией
       requestBody:
         required: true

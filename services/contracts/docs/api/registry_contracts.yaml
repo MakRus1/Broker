@@ -5,6 +5,7 @@ info:
 paths:
   /api/v1/contracts/filter-values:
     post:
+      x-permission: contracts.read
       summary: Поля реестра и значения фильтра с учётом остальных условий
       requestBody:
         required: true

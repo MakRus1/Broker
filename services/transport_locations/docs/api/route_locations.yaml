@@ -5,6 +5,7 @@ info:
 paths:
   /api/v1/route-locations/search:
     post:
+      x-permission: transport_locations.read
       summary: Поиск общих портов или аэропортов
       requestBody:
         required: true
@@ -74,6 +75,7 @@ paths:
                 $ref: ../components/schemas/models.yaml#/ApiError
   /api/admin/route-locations/list:
     post:
+      x-permission: authenticated
       summary: Общий справочник портов и аэропортов
       requestBody:
         required: true
@@ -126,6 +128,7 @@ paths:
                 $ref: ../components/schemas/models.yaml#/ApiError
   /api/admin/route-locations/save:
     post:
+      x-permission: authenticated
       summary: Сохранить порт или аэропорт
       requestBody:
         required: true
@@ -178,6 +181,7 @@ paths:
                 $ref: ../components/schemas/models.yaml#/ApiError
   /api/admin/route-locations/archive:
     post:
+      x-permission: authenticated
       summary: Архивировать порт или аэропорт
       requestBody:
         required: true

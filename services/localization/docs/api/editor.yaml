@@ -5,6 +5,7 @@ info:
 paths:
   /api/admin/localization/get:
     post:
+      x-permission: localization.read
       summary: Переводы и черновик
       requestBody:
         required: true
@@ -53,6 +54,7 @@ paths:
       - bearerAuth: []
   /api/admin/localization/save:
     post:
+      x-permission: localization.write
       summary: Сохранить черновик переводов
       requestBody:
         required: true
@@ -101,6 +103,7 @@ paths:
       - bearerAuth: []
   /api/admin/localization/publish:
     post:
+      x-permission: localization.write
       summary: Опубликовать черновик переводов
       requestBody:
         required: true

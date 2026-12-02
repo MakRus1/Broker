@@ -1,6 +1,5 @@
 #include <components/service_charges.hpp>
 #include <models/errors.hpp>
-#include <permissions/permissions.hpp>
 #include <platform/auth/identity.hpp>
 #include <platform/http_client.hpp>
 #include <utility>
@@ -11,7 +10,6 @@ Response View::Handle(
     Request&& request, userver::server::request::RequestContext& context, Deps deps) {
     const auto& identity = platform::auth::GetIdentity(context);
     const auto organization = platform::auth::GetOrganization(identity);
-    platform::auth::CheckPermission(context, permissions::FINANCE_READ_SERVICE_CHARGES);
 
     const auto charge = deps.service_charges->FindServiceCharge(organization, request.body);
     const models::ServiceChargeScope scope{

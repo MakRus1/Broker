@@ -5,6 +5,7 @@ info:
 paths:
   /api/internal/v1/shipments/route-projection:
     post:
+      x-permission: transportations.create
       summary: Применить версию маршрута поставки для поиска
       requestBody:
         required: true

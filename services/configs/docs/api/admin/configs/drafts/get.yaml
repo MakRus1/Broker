@@ -5,6 +5,7 @@ info:
 paths:
   /admin/configs/drafts/get:
     post:
+      x-permission: configs.read
       summary: Получить драфт
       requestBody:
         required: true

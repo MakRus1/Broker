@@ -5,6 +5,7 @@ info:
 paths:
   /api/organizations/registry-defaults/get:
     post:
+      x-permission: authenticated
       summary: Исходные виды своей роли
       requestBody:
         required: true
@@ -47,6 +48,7 @@ paths:
       - BearerAuth: []
   /api/organizations/registry-defaults/list:
     post:
+      x-permission: authenticated
       summary: Виды реестров и роли организации
       requestBody:
         required: true
@@ -89,6 +91,7 @@ paths:
       - BearerAuth: []
   /api/organizations/registry-defaults/save:
     post:
+      x-permission: authenticated
       summary: Сохранить исходный вид реестра роли
       requestBody:
         required: true

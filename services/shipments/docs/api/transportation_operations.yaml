@@ -5,6 +5,7 @@ info:
 paths:
   /api/v1/transportation-operations/create:
     post:
+      x-permission: shipments.write
       summary: Создать операцию формирования перевозок
       requestBody:
         required: true
@@ -59,6 +60,7 @@ paths:
                 $ref: ../components/schemas/models.yaml#/ApiError
   /api/v1/transportation-operations/get:
     post:
+      x-permission: shipments.read
       summary: Состояние операции формирования перевозок
       requestBody:
         required: true

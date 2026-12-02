@@ -5,6 +5,7 @@ info:
 paths:
   /api/v1/transportation-actuals/record:
     post:
+      x-permission: transportations.write
       summary: Записать факт исполнения плеча
       requestBody:
         required: true
@@ -59,6 +60,7 @@ paths:
                 $ref: ../components/schemas/models.yaml#/ApiError
   /api/v1/transportation-actuals/correct:
     post:
+      x-permission: transportations.write
       summary: Исправить факт исполнения плеча
       requestBody:
         required: true

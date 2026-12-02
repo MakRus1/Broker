@@ -5,6 +5,7 @@ info:
 paths:
   /admin/configs/list:
     get:
+      x-permission: configs.read
       summary: Получить каталог конфигов с версиями и активными драфтами
       responses:
         '200':

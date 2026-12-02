@@ -46,34 +46,6 @@ auth:
   audience: broker-logistics
   roles-client: broker-logistics
   protected-prefix: /api/
-  permissions:
-    /api/v1/sales/cards/save: sales.write
-    /api/v1/sales/cards/get: sales.read
-    /api/v1/sales/cards/list: sales.read
-    /api/v1/sales/cards/history: sales.read
-    /api/v1/sales/inquiries/save: sales.write
-    /api/v1/sales/inquiries/get: sales.read
-    /api/v1/sales/inquiries/list: sales.read
-    /api/v1/sales/inquiries/history: sales.read
-    /api/v1/sales/inquiries/create-shipment: shipments.create
-    /api/v1/sales/settings: sales.read
-    /api/admin/sales/settings/get: authenticated
-    /api/admin/sales/settings/update: authenticated
-    /api/v1/sales/cards/filter-values: sales.read
-    /api/v1/sales/inquiries/filter-values: sales.read
-    /api/v1/sales/contacts/add: sales.write
-    /api/v1/sales/contacts/list: sales.read
-    /api/v1/sales/contacts/update: sales.write
-    /api/v1/sales/contacts/history: sales.read
-    /api/v1/sales/rfqs/save: sales.write
-    /api/v1/sales/rfqs/get: sales.read
-    /api/v1/sales/rfqs/list: sales.read
-    /api/v1/sales/rfqs/history: sales.read
-    /api/v1/sales/proposals/save: sales.write
-    /api/v1/sales/proposals/list: sales.read
-    /api/v1/sales/proposals/suggest: sales.read
-    /api/v1/sales/proposals/action: sales.write
-    /api/v1/sales/proposals/history: sales.read
   organization-access: true
 service_accounts:
   dispatcher:

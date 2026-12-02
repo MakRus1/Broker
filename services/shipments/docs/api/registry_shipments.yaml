@@ -5,6 +5,7 @@ info:
 paths:
   /api/v1/shipments/filter-values:
     post:
+      x-permission: shipments.read
       summary: Поля реестра и значения фильтра с учётом остальных условий
       requestBody:
         required: true

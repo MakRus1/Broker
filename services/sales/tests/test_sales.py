@@ -434,13 +434,19 @@ async def test_create_shipment_requires_sales_write_and_shipment_creation(api):
     )
     forbidden = await api.post(
         '/api/v1/sales/inquiries/create-shipment', command,
-        roles=[*references, 'shipments.create'], expected=403,
+        roles=[*references, 'shipments.create', 'sales.create_shipment'], expected=403,
     )
     assert forbidden['error'] == 'forbidden'
     assert forbidden['message']
+    # Оба права без составного не дают доступа: ручке нужно sales.create_shipment.
     await api.post(
         '/api/v1/sales/inquiries/create-shipment', command,
-        roles=[*references, 'sales.write', 'shipments.create'], expected=404,
+        roles=[*references, 'sales.write', 'shipments.create'], expected=403,
+    )
+    await api.post(
+        '/api/v1/sales/inquiries/create-shipment', command,
+        roles=[*references, 'sales.write', 'shipments.create', 'sales.create_shipment'],
+        expected=404,
     )
 
 

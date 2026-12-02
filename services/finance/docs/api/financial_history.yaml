@@ -5,6 +5,7 @@ info:
 paths:
   /api/v1/service-charges/history:
     post:
+      x-permission: finance.read_service_charges
       summary: История изменений услуги
       requestBody:
         required: true
@@ -41,6 +42,7 @@ paths:
       - bearerAuth: []
   /api/v1/invoices/history:
     post:
+      x-permission: finance.read_invoices
       summary: История изменений счёта
       requestBody:
         required: true
@@ -77,6 +79,7 @@ paths:
       - bearerAuth: []
   /api/v1/payments/history:
     post:
+      x-permission: finance.read_payments
       summary: История изменений платежа
       requestBody:
         required: true

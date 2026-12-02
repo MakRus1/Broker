@@ -75,6 +75,9 @@ class ServicesTest(unittest.TestCase):
             'Bearer': {'type': 'http', 'scheme': 'bearer', 'bearerFormat': 'JWT'}
         }
         document['security'] = [{'Bearer': []}]
+        for item in document['paths'].values():
+            for operation in item.values():
+                operation['x-permission'] = 'configs.read'
         contract.write_text(yaml.safe_dump(document, sort_keys=False))
         manifest = directory / 'service.yaml'
         spec = yaml.safe_load(manifest.read_text())
@@ -82,7 +85,6 @@ class ServicesTest(unittest.TestCase):
             'audience': 'secured-api',
             'roles-client': 'secured-api',
             'protected-prefix': '/api/',
-            'permissions': {path: 'configs.read' for path in document['paths']},
         }
         manifest.write_text(yaml.safe_dump(spec, sort_keys=False))
         run(directory)
@@ -90,7 +92,8 @@ class ServicesTest(unittest.TestCase):
         config = yaml.safe_load((directory / 'configs/static_config.yaml').read_text())[
             'components_manager'
         ]['components']
-        self.assertEqual(config['platform-auth']['permissions'], spec['auth']['permissions'])
+        self.assertEqual(config['platform-auth']['permissions'],
+                         {path: 'configs.read' for path in sorted(document['paths'])})
         self.assertEqual(config['platform-http-pipeline']['extra-middlewares'], ['platform-auth'])
         self.assertEqual(config['platform-auth']['issuer'], '$auth-issuer')
         main = (directory / 'src/main.cpp').read_text()
@@ -101,12 +104,16 @@ class ServicesTest(unittest.TestCase):
         before = {p: p.read_bytes() for p in directory.rglob('*') if p.is_file()}
         run(directory)
         self.assertEqual(before, {p: p.read_bytes() for p in directory.rglob('*') if p.is_file()})
-        for mutation in ('missing', 'unknown', 'no-auth', 'public'):
+        valid_document = yaml.safe_dump(document, sort_keys=False)
+        for mutation in ('missing', 'legacy-table', 'no-auth', 'public'):
             broken = yaml.safe_load(yaml.safe_dump(spec))
+            contract.write_text(valid_document)
             if mutation == 'missing':
-                broken['auth']['permissions'].pop(next(iter(document['paths'])))
-            elif mutation == 'unknown':
-                broken['auth']['permissions']['/api/unknown'] = 'configs.read'
+                changed = yaml.safe_load(valid_document)
+                next(iter(next(iter(changed['paths'].values())).values())).pop('x-permission')
+                contract.write_text(yaml.safe_dump(changed, sort_keys=False))
+            elif mutation == 'legacy-table':
+                broken['auth']['permissions'] = {path: 'configs.read' for path in document['paths']}
             elif mutation == 'no-auth':
                 del broken['auth']
             else:

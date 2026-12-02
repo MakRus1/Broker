@@ -14,3 +14,10 @@ sales.write:
   - sales.read
   - finance.read_financial_labels
   - finance.read_calculation_settings
+sales.create_shipment:
+  name: Создание поставки из входящего запроса
+  group: Продажи
+  scope: organization
+  requires:
+  - sales.write
+  - shipments.create

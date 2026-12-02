@@ -5,6 +5,7 @@ info:
 paths:
   /api/internal/permissions/releases/upsert:
     post:
+      x-permission: organizations.register_permissions
       summary: Зарегистрировать каталог прав версии перед раскаткой
       requestBody:
         required: true
@@ -47,6 +48,7 @@ paths:
       - bearerAuth: []
   /api/internal/permissions/releases/activate:
     post:
+      x-permission: organizations.register_permissions
       summary: Активировать сохранённый каталог перед откатом
       requestBody:
         required: true
@@ -89,6 +91,7 @@ paths:
       - bearerAuth: []
   /api/internal/permissions/releases/reconcile:
     post:
+      x-permission: organizations.register_permissions
       summary: Сверить активные каталоги с работающими версиями
       requestBody:
         required: true

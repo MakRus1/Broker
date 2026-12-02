@@ -5,6 +5,7 @@ info:
 paths:
   /api/v1/railway-stations/search:
     post:
+      x-permission: transport_locations.read
       summary: Поиск железнодорожных станций по названию или коду ЕСР
       requestBody:
         required: true

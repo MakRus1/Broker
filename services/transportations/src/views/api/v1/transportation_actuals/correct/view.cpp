@@ -1,7 +1,6 @@
 #include <components/actuals.hpp>
 #include <components/inherited_route.hpp>
 #include <domain/revision.hpp>
-#include <permissions/permissions.hpp>
 #include <platform/auth/identity.hpp>
 #include <utility>
 #include <views/api/v1/transportation_actuals/correct/view.hpp>
@@ -9,7 +8,6 @@
 namespace transportations::views::api::v1::transportation_actuals::correct {
 Response View::Handle(
     Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    platform::auth::CheckPermission(context, permissions::TRANSPORTATIONS_WRITE);
     const auto& actor = platform::auth::GetIdentity(context);
     const auto organization = platform::auth::GetOrganization(actor);
 

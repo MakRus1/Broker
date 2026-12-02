@@ -157,14 +157,39 @@ jobs:
             grep -q __asan_ /tmp/userver-symbols.txt
             grep -q __ubsan_ /tmp/userver-symbols.txt
           '
-      - name: Кеш компиляции
-        id: compile-cache
+      # main и PR сохраняют кеш с разными префиксами. PR восстанавливает в один каталог
+      # сначала последний кеш main, затем свой: после слияния с main собственный кеш PR
+      # устаревает, а кеш main нет. GitHub отдаёт PR сначала его собственные кеши, поэтому
+      # при общем префиксе кеш main до PR не доходил.
+      - name: Ключи кеша компиляции
+        id: cache-keys
+        env:
+          PREFIX: ccache-v3-${{ runner.os }}-${{ runner.arch }}-${{ matrix.preset }}-${{ hashFiles('tools/container-images.json') }}
+          SCOPE: ${{ github.event_name == 'pull_request' && 'pr' || 'main' }}
+          BASE: ${{ github.event.pull_request.base.sha || github.sha }}
+        run: |
+          {
+            echo "prefix=$PREFIX"
+            echo "main=$PREFIX-main-$BASE"
+            echo "save=$PREFIX-$SCOPE-$GITHUB_SHA"
+          } >> "$GITHUB_OUTPUT"
+      - name: Кеш компиляции main
+        id: main-cache
         uses: actions/cache/restore@v6.1.0
         with:
           path: .ccache
-          key: ccache-v2-${{ runner.os }}-${{ runner.arch }}-${{ matrix.preset }}-${{ hashFiles('tools/container-images.json') }}-${{ github.sha }}
+          key: ${{ steps.cache-keys.outputs.main }}
           restore-keys: |
-            ccache-v2-${{ runner.os }}-${{ runner.arch }}-${{ matrix.preset }}-${{ hashFiles('tools/container-images.json') }}-
+            ${{ steps.cache-keys.outputs.prefix }}-main-
+      - name: Собственный кеш компиляции PR
+        id: pr-cache
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: .ccache
+          key: ${{ steps.cache-keys.outputs.save }}
+          restore-keys: |
+            ${{ steps.cache-keys.outputs.prefix }}-pr-
       - name: Кеш пакетов pip для venv userver
         uses: actions/cache@v6.1.0
         with:
@@ -188,7 +213,7 @@ jobs:
       # прежним версиям кода: без очистки кеш копит их от прогона к прогону и переполняет
       # лимит GitHub на репозиторий, из-за чего вытесняются свежие кеши main.
       - name: Оставить в кеше только объекты этой сборки
-        if: ${{ !cancelled() && steps.compile.outcome == 'success' && steps.compile-cache.outputs.cache-hit != 'true' }}
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && steps.main-cache.outputs.cache-matched-key != steps.cache-keys.outputs.save && steps.pr-cache.outputs.cache-matched-key != steps.cache-keys.outputs.save }}
         env:
           IMAGE: ${{ steps.image.outputs.ref }}
           STARTED: ${{ steps.compile.outputs.started }}
@@ -203,11 +228,11 @@ jobs:
           mkdir -p .ccache
           docker run --rm -v "$PWD/.ccache:/ccache" -e CCACHE_DIR=/ccache -e CCACHE_MAXSIZE "$IMAGE" ccache --show-stats
       - name: Сохранить кеш успешной сборки
-        if: ${{ !cancelled() && steps.compile.outcome == 'success' && steps.compile-cache.outputs.cache-hit != 'true' }}
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && steps.main-cache.outputs.cache-matched-key != steps.cache-keys.outputs.save && steps.pr-cache.outputs.cache-matched-key != steps.cache-keys.outputs.save }}
         uses: actions/cache/save@v6.1.0
         with:
           path: .ccache
-          key: ${{ steps.compile-cache.outputs.cache-primary-key }}
+          key: ${{ steps.cache-keys.outputs.save }}
       - name: Тесты затронутых сервисов
         id: tests
         env:

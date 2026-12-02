@@ -1,6 +1,6 @@
 #pragma once
 #include <openapi/models.hpp>
 
-namespace counterparties::helpers {
+namespace counterparties::domain {
 models::Counterparty NormalizeAndValidateCounterparty(models::Counterparty value);
-}  // namespace counterparties::helpers
+}  // namespace counterparties::domain

@@ -1,7 +1,7 @@
 #include <components/members.hpp>
 #include <converters/organizations.hpp>
-#include <helpers/access.hpp>
-#include <helpers/audit.hpp>
+#include <domain/access.hpp>
+#include <models/errors.hpp>
 #include <models/pg/member_raw.hpp>
 #include <models/provisioning_row.hpp>
 #include <platform/contact_validation.hpp>
@@ -9,13 +9,16 @@
 #include <platform/registry_read.hpp>
 #include <platform/text.hpp>
 #include <registry/admin.hpp>
+#include <storage/access.hpp>
+#include <storage/audit.hpp>
 #include <userver/components/component_context.hpp>
+#include <userver/storages/postgres/cluster.hpp>
 #include <userver/storages/postgres/component.hpp>
 #include <userver/storages/postgres/exceptions.hpp>
 #include <userver/utils/text.hpp>
 
 namespace organizations {
-using namespace helpers;
+namespace pg = userver::storages::postgres;
 using converters::Convert;
 using converters::ConvertRows;
 using namespace registry_query;
@@ -30,7 +33,8 @@ models::MembersListResult MembersComponent::ListMembers(
     const models::ListMembersRequest& request, const platform::auth::Identity& identity) const {
     auto transaction =
         cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
-    RequireAdministrator(transaction, request.organization_id, identity);
+    domain::RequireAdministrator(identity,
+        storage::GetAdministratorPermissions(transaction, request.organization_id, identity));
     const auto scope = registry::CursorScope(request, request.organization_id);
     if (!registry::CursorMatches(request, scope, EnumValue(request.sort) == "subject"))
         throw ApiError<400>{"invalid_cursor", "Курсор не соответствует фильтрам или сортировке"};
@@ -75,8 +79,10 @@ models::MemberResult MembersComponent::CreateMember(
         {
             auto transaction =
                 cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
-            RequireAdministrator(transaction, request.organization_id, identity);
-            RequireRole(transaction, request.organization_id, request.role);
+            domain::RequireAdministrator(identity,
+                storage::GetAdministratorPermissions(
+                    transaction, request.organization_id, identity));
+            storage::GetRole(transaction, request.organization_id, request.role);
             transaction.Execute(sql::kSaveProvisioning, request.request_id, request.organization_id,
                 identity.ActorId(), payload);
             const auto [organization, actor, saved, subject] =
@@ -100,7 +106,8 @@ models::MemberResult MembersComponent::CreateMember(
             last_name, first_name, middle_name, request.temporary_password);
 
         auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
-        RequireAdministrator(transaction, request.organization_id, identity);
+        domain::RequireAdministrator(identity,
+            storage::GetAdministratorPermissions(transaction, request.organization_id, identity));
         const auto [organization, actor, saved, subject] =
             transaction.Execute(sql::kGetProvisioning, request.request_id)
                 .AsSingleRow<models::ProvisioningRow>(pg::kRowTag);
@@ -117,7 +124,7 @@ models::MemberResult MembersComponent::CreateMember(
             transaction.Execute(sql::kGetMembership, organization, identity.Issuer, user.Subject)
                 .AsSingleRow<models::pg::MemberRaw>());
         transaction.Execute(sql::kCompleteProvisioning, request.request_id, user.Subject);
-        WriteAudit(transaction, organization, identity, "member.created", member);
+        storage::WriteAudit(transaction, organization, identity, audit::kMemberCreated, member);
 
         transaction.Commit();
         return models::MemberResult{.member = member};
@@ -132,22 +139,26 @@ models::MemberResult MembersComponent::AddExistingMember(
         {
             auto transaction =
                 cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
-            RequireAdministrator(transaction, request.organization_id, identity);
-            RequireRole(transaction, request.organization_id, request.role);
+            domain::RequireAdministrator(identity,
+                storage::GetAdministratorPermissions(
+                    transaction, request.organization_id, identity));
+            storage::GetRole(transaction, request.organization_id, request.role);
             transaction.Commit();
         }
         // Сетевое обращение выполняется без открытой транзакции и блокировок БД.
         const auto user = keycloak_users_.Find(request.username);
 
         auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
-        RequireAdministrator(transaction, request.organization_id, identity);
+        domain::RequireAdministrator(identity,
+            storage::GetAdministratorPermissions(transaction, request.organization_id, identity));
         transaction.Execute(
             sql::kAddMember, request.organization_id, identity.Issuer, Convert(user, request.role));
         const auto member = Convert(transaction
                                         .Execute(sql::kGetMembership, request.organization_id,
                                             identity.Issuer, user.Subject)
                                         .AsSingleRow<models::pg::MemberRaw>());
-        WriteAudit(transaction, request.organization_id, identity, "member.added", member);
+        storage::WriteAudit(
+            transaction, request.organization_id, identity, audit::kMemberAdded, member);
 
         transaction.Commit();
         return models::MemberResult{.member = member};
@@ -161,8 +172,9 @@ models::MemberResult MembersComponent::UpdateMemberAccess(
     try {
 
         auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
-        LockOrganization(transaction, request.organization_id);
-        RequireAdministrator(transaction, request.organization_id, identity);
+        storage::LockOrganization(transaction, request.organization_id);
+        domain::RequireAdministrator(identity,
+            storage::GetAdministratorPermissions(transaction, request.organization_id, identity));
         const auto rows = transaction.Execute(
             sql::kGetMembership, request.organization_id, identity.Issuer, request.subject);
         if (rows.IsEmpty())
@@ -171,10 +183,11 @@ models::MemberResult MembersComponent::UpdateMemberAccess(
         if (previous.Revision != request.expected_revision)
             throw ApiError<409>{"revision_conflict", "Доступ сотрудника уже изменён"};
         const auto role = request.role;
-        const auto previous_role = RequireRole(transaction, request.organization_id, previous.Role);
-        const auto next_role = RequireRole(transaction, request.organization_id, role);
-        if (previous.Enabled && ManagesOrganization(previous_role.Permissions) &&
-            (!request.enabled || !ManagesOrganization(next_role.Permissions)) &&
+        const auto previous_role =
+            storage::GetRole(transaction, request.organization_id, previous.Role);
+        const auto next_role = storage::GetRole(transaction, request.organization_id, role);
+        if (previous.Enabled && domain::ManagesOrganization(previous_role.Permissions) &&
+            (!request.enabled || !domain::ManagesOrganization(next_role.Permissions)) &&
             transaction.Execute(sql::kCountAdministrators, request.organization_id)
                     .AsSingleRow<std::int64_t>() <= 1)
             throw ApiError<409>{
@@ -183,7 +196,8 @@ models::MemberResult MembersComponent::UpdateMemberAccess(
                                         .Execute(sql::kUpdateMember, request.organization_id,
                                             identity.Issuer, request.subject, role, request.enabled)
                                         .AsSingleRow<models::pg::MemberRaw>());
-        WriteAudit(transaction, request.organization_id, identity, "member.updated", member);
+        storage::WriteAudit(
+            transaction, request.organization_id, identity, audit::kMemberUpdated, member);
 
         transaction.Commit();
         return models::MemberResult{.member = member};
@@ -196,7 +210,8 @@ models::MemberResult MembersComponent::UpdateMemberProfile(
     const models::UpdateMemberProfileRequest& request,
     const platform::auth::Identity& identity) const {
     auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
-    RequireAdministrator(transaction, request.organization_id, identity);
+    domain::RequireAdministrator(identity,
+        storage::GetAdministratorPermissions(transaction, request.organization_id, identity));
 
     const auto last = userver::utils::text::Trim(request.last_name);
     const auto first = userver::utils::text::Trim(request.first_name);
@@ -213,7 +228,8 @@ models::MemberResult MembersComponent::UpdateMemberProfile(
         transaction
             .Execute(sql::kGetMembership, request.organization_id, identity.Issuer, request.subject)
             .AsSingleRow<models::pg::MemberRaw>());
-    WriteAudit(transaction, request.organization_id, identity, "member.profile_updated", member);
+    storage::WriteAudit(
+        transaction, request.organization_id, identity, audit::kMemberProfileUpdated, member);
 
     transaction.Commit();
     return models::MemberResult{.member = member};

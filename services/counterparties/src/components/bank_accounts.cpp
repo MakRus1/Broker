@@ -2,7 +2,7 @@
 #include <components/bank_accounts.hpp>
 #include <converters/bank_accounts.hpp>
 #include <counterparties/sql_queries.hpp>
-#include <helpers/bank_account_validation.hpp>
+#include <domain/bank_account.hpp>
 #include <limits>
 #include <models/errors.hpp>
 #include <models/pg/bank_account_raw.hpp>
@@ -30,7 +30,7 @@ models::BankAccount BankAccountsComponent::SaveBankAccount(const boost::uuids::u
         if (request.expected_revision == std::numeric_limits<std::int64_t>::max())
             throw ApiError<400>{"invalid_revision", "Некорректная редакция счёта"};
         auto value = Convert(request);
-        helpers::NormalizeAndValidateBankAccount(value);
+        domain::NormalizeAndValidateBankAccount(value);
 
         auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
         // Владелец сериализует изменения своих счетов и архивирование карточки.

@@ -1,19 +1,21 @@
 #include <components/locations.hpp>
 #include <converters/locations.hpp>
-#include <helpers/database.hpp>
 #include <models/errors.hpp>
 #include <models/pg/transport_location_raw.hpp>
 #include <platform/db.hpp>
 #include <platform/registry_read.hpp>
 #include <registry/locations.hpp>
+#include <transport_locations/sql_queries.hpp>
 #include <userver/components/component_context.hpp>
+#include <userver/storages/postgres/cluster.hpp>
 #include <userver/storages/postgres/component.hpp>
 #include <userver/storages/postgres/exceptions.hpp>
 #include <userver/storages/postgres/io/uuid.hpp>
+#include <userver/storages/postgres/transaction.hpp>
 #include <userver/utils/text.hpp>
 
 namespace transport_locations {
-using namespace helpers;
+namespace pg = userver::storages::postgres;
 using namespace converters;
 using namespace registry_query;
 

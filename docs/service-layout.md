@@ -146,17 +146,17 @@ models::Shipment ShipmentsComponent::UpdateShipment(...) const {
 
 ## Переход со старой раскладки
 
-Сейчас во многих сервисах есть `helpers/`, где вперемешку лежат SQL
+Раньше в сервисах был каталог `helpers/`, где вперемешку лежали SQL
 с транзакцией, чистые правила, перевод ответов соседей и обёртки outbox.
-Новый код кладите по слоям выше, а `helpers/` разбирайте при изменении
-сервиса. Для Shipments это выглядит так, остальные сервисы так же:
+Теперь он разобран во всех сервисах, новый код сразу кладите по слоям выше.
+Как раскладывали Shipments:
 
-| Сейчас | Куда |
+| Было | Куда |
 | --- | --- |
 | `idempotency.hpp`, `route_projection.hpp`, `route_notifications.hpp`, `outbox.hpp` | `storage/` |
 | `shipment_card.cpp`, `revision.hpp`, `dictionaries.hpp` | `domain/` |
 | `organization_admin.hpp` | `clients/organizations.hpp` |
 | `json.hpp` | `converters/` |
-| `database.hpp` | `libs/common` |
+| `database.hpp` | удалён, псевдоним `pg` и `sql_queries.hpp` подключаются по месту |
 
 Если файл не попадает ни в один слой, это общий код для `libs/common`.

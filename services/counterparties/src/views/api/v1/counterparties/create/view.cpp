@@ -1,6 +1,6 @@
 #include <components/counterparties.hpp>
 #include <converters/counterparties.hpp>
-#include <helpers/counterparty_validation.hpp>
+#include <domain/counterparty.hpp>
 #include <permissions/permissions.hpp>
 #include <platform/auth/identity.hpp>
 #include <utility>
@@ -13,7 +13,7 @@ Response View::Handle(
     const auto& identity = platform::auth::GetIdentity(context);
     const auto organization = platform::auth::GetOrganization(identity);
 
-    const auto value = helpers::NormalizeAndValidateCounterparty(converters::Convert(request.body));
+    const auto value = domain::NormalizeAndValidateCounterparty(converters::Convert(request.body));
     if (request.body.logist.has_value())
         deps.counterparties->ValidateLogist(
             organization, platform::auth::GetAccessToken(context), request.body.logist.value());

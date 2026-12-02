@@ -3,7 +3,7 @@
 #include <boost/uuid/name_generator_sha1.hpp>
 #include <boost/uuid/string_generator.hpp>
 #include <charconv>
-#include <helpers/csv.hpp>
+#include <converters/csv.hpp>
 #include <map>
 #include <models/pg/airport_source.hpp>
 #include <set>
@@ -24,7 +24,7 @@ inline std::vector<models::pg::AirportSource> ParseAirports(
     if (csv.starts_with("\xEF\xBB\xBF"))
         csv.remove_prefix(3);
     std::size_t offset = 0;
-    const auto header = helpers::ReadCsvRow(csv, offset);
+    const auto header = ReadCsvRow(csv, offset);
     std::map<std::string, std::size_t> columns;
     for (std::size_t index = 0; index < header.size(); ++index) {
         if (!columns.emplace(header[index], index).second)
@@ -42,7 +42,7 @@ inline std::vector<models::pg::AirportSource> ParseAirports(
     std::vector<models::pg::AirportSource> result;
     std::size_t count = 0;
     while (offset < csv.size()) {
-        const auto row = helpers::ReadCsvRow(csv, offset);
+        const auto row = ReadCsvRow(csv, offset);
         if (++count > 200000 || row.size() != header.size())
             throw std::runtime_error("Некорректное количество строк или полей OurAirports");
         const auto get = [&](const char* key) -> const std::string& {

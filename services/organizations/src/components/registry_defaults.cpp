@@ -1,13 +1,17 @@
 #include <components/registry_defaults.hpp>
 #include <converters/organizations.hpp>
 #include <converters/registry_defaults.hpp>
-#include <helpers/access.hpp>
-#include <helpers/audit.hpp>
+#include <domain/access.hpp>
+#include <models/errors.hpp>
 #include <models/pg/organization_role_raw.hpp>
 #include <models/registry_default_row.hpp>
 #include <platform/db.hpp>
+#include <storage/access.hpp>
+#include <storage/audit.hpp>
 #include <userver/components/component_context.hpp>
+#include <userver/storages/postgres/cluster.hpp>
 #include <userver/storages/postgres/component.hpp>
+#include <userver/storages/postgres/io/json_types.hpp>
 
 namespace {
 using namespace organizations;
@@ -25,7 +29,7 @@ void ValidateRegistryDefault(const userver::formats::json::Value& value) {
 }  // namespace
 
 namespace organizations {
-using namespace helpers;
+namespace pg = userver::storages::postgres;
 
 RegistryDefaultsComponent::RegistryDefaultsComponent(
     const userver::components::ComponentConfig& config,
@@ -51,7 +55,8 @@ models::RegistryDefaultsListResult RegistryDefaultsComponent::ListRoleRegistryDe
     const models::OrganizationIdentity& request, const platform::auth::Identity& identity) const {
     auto transaction =
         cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
-    RequireAdministrator(transaction, request.organization_id, identity);
+    domain::RequireAdministrator(identity,
+        storage::GetAdministratorPermissions(transaction, request.organization_id, identity));
     models::RegistryDefaultsListResult response{
         .items = converters::ConvertRegistryDefaults(
             transaction.Execute(sql::kListRoleRegistryDefaults, request.organization_id))};
@@ -69,8 +74,9 @@ models::RegistryDefaultsSaveResult RegistryDefaultsComponent::SaveRoleRegistryDe
     ValidateRegistryDefault(request.value);
 
     auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
-    RequireAdministrator(transaction, request.organization_id, identity);
-    RequireRole(transaction, request.organization_id, request.role);
+    domain::RequireAdministrator(identity,
+        storage::GetAdministratorPermissions(transaction, request.organization_id, identity));
+    storage::GetRole(transaction, request.organization_id, request.role);
     const auto rows =
         transaction.Execute(request.expected_revision == 0 ? sql::kSaveRoleRegistryDefault
                                                            : sql::kUpdateRoleRegistryDefault,
@@ -80,8 +86,8 @@ models::RegistryDefaultsSaveResult RegistryDefaultsComponent::SaveRoleRegistryDe
         throw ApiError<409>{"registry_default_changed", "Вид роли уже изменён. Обновите данные"};
     const auto item =
         converters::Convert(rows.AsSingleRow<models::RegistryDefaultRow>(pg::kRowTag));
-    WriteAudit(
-        transaction, request.organization_id, identity, "role.registry_default.updated", item);
+    storage::WriteAudit(
+        transaction, request.organization_id, identity, audit::kRoleRegistryDefaultUpdated, item);
 
     transaction.Commit();
     return models::RegistryDefaultsSaveResult{.item = item};

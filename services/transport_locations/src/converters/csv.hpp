@@ -4,7 +4,7 @@
 #include <string_view>
 #include <vector>
 
-namespace transport_locations::helpers {
+namespace transport_locations::converters {
 // CSV допускает запятые, переносы строк и удвоенные кавычки внутри поля.
 inline std::vector<std::string> ReadCsvRow(std::string_view csv, std::size_t& offset) {
     std::vector<std::string> fields;
@@ -56,4 +56,4 @@ inline std::vector<std::string> ReadCsvRow(std::string_view csv, std::size_t& of
     return fields;
 }
 
-}  // namespace transport_locations::helpers
+}  // namespace transport_locations::converters

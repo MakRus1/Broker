@@ -21,8 +21,8 @@ GetCounterpartyFilterValues, SaveBankAccount и ListBankAccounts.
 итоговой карточки остаются под блокировкой текущей записи, поскольку требуют
 сохранённых значений. HTTP-вызовов внутри транзакции нет.
 
-Чистые правила карточки и банковского счёта находятся в helpers/counterparty_validation
-и helpers/bank_account_validation. Это свободные функции, а не DI-компоненты.
+Чистые правила карточки и банковского счёта находятся в domain/counterparty
+и domain/bank_account. Это свободные функции, а не DI-компоненты.
 Конвертеры карточек, счетов, истории и DaData находятся в converters.
 ConvertDaDataResponse проверяет структуру ответа, число результатов и соответствие
 ИНН запросу. DaData обрабатывает ожидаемые исключения HTTP-клиента и JSON; отмена

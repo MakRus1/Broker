@@ -123,25 +123,17 @@ class DashboardsTest(unittest.TestCase):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 render('example', {'dashboard': value})
 
-    def test_provisioning_renders_service_and_passes_manual_dashboards(self):
+    def test_provisioning_renders_service_dashboards(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / 'tools/local/grafana').mkdir(parents=True)
             (root / 'tools/local/grafana/dashboard.json').write_text('{}\n')
             service = root / 'services/example'
-            (service / 'monitoring').mkdir(parents=True)
+            service.mkdir(parents=True)
             (service / 'service.yaml').write_text('version: 1\n')
-            manual = '{"uid": "product-example", "title": "Продукт"}\n'
-            (service / 'monitoring/product.json').write_text(manual)
             target = root / 'provisioned'
             provision(root, target, UniqueLoader)
             self.assertEqual((target / 'service-example.json').read_text(), render('example', {}))
-            self.assertEqual((target / 'service-example-product.json').read_text(), manual)
-            for broken in ('{', '{"title": "Без uid"}', json.dumps({'uid': json.loads(render('example', {}))['uid']})):
-                (service / 'monitoring/product.json').write_text(broken)
-                with self.subTest(broken=broken), self.assertRaises(ValueError):
-                    provision(root, target, UniqueLoader)
-            (service / 'monitoring/product.json').unlink()
             (service / 'service.yaml').unlink()
             provision(root, target, UniqueLoader)
             self.assertFalse((target / 'service-example.json').exists())

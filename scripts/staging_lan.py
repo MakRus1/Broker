@@ -282,15 +282,10 @@ def render(root, ns, platform, lan, *, environment='staging'):
     sys.path.insert(0, str(Path(__file__).resolve().parent / 'openapi_gen'))
     from dashboards import service_dashboards
 
-    services = set(discover_services(root))
     dashboards = {}
     for name, text in service_dashboards(root, yaml.SafeLoader).items():
         key = name.removeprefix('service-')
         owner = key.removesuffix('.json')
-        if owner not in services:
-            # Ручной дашборд services/<сервис>/monitoring/*.json передаётся как есть.
-            dashboards[key] = text
-            continue
         manifest = read_yaml(root / f'services/{owner}/service.yaml')
         dashboards[key] = resources.dashboard(
             text, postgres=manifest.get('postgresql', {}).get('enabled', False)

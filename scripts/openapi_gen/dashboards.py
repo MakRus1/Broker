@@ -406,32 +406,14 @@ def render(service, spec):
 
 
 def service_dashboards(root, loader):
-    """Дашборды сервисов: сгенерированный по service.yaml и ручные monitoring/*.json.
-
-    Возвращает имя файла provisioning → JSON. Ручные дашборды (например, продуктовые,
-    экспортированные из Grafana) передаются как есть; uid должен быть уникальным."""
+    """Сервисные дашборды по service.yaml: имя файла provisioning → JSON."""
     import yaml
 
-    result = {}
-    uids = {}
-    for manifest in sorted((root / 'services').glob('*/service.yaml')):
-        service = manifest.parent
-        result[f'service-{service.name}.json'] = render(
-            service.name, yaml.load(manifest.read_text(), Loader=loader))
-        for path in sorted((service / 'monitoring').glob('*.json')):
-            try:
-                value = json.loads(path.read_text())
-            except ValueError as error:
-                raise ValueError(f'{path}: некорректный JSON дашборда: {error}') from error
-            if not isinstance(value, dict) or not isinstance(value.get('uid'), str) or not value['uid']:
-                raise ValueError(f'{path}: у дашборда должен быть непустой uid')
-            result[f'service-{service.name}-{path.stem}.json'] = path.read_text()
-    for name, text in result.items():
-        uid = json.loads(text)['uid']
-        if uid in uids:
-            raise ValueError(f'Повторяющийся uid дашборда {uid}: {uids[uid]} и {name}')
-        uids[uid] = name
-    return result
+    return {
+        f'service-{manifest.parent.name}.json': render(
+            manifest.parent.name, yaml.load(manifest.read_text(), Loader=loader))
+        for manifest in sorted((root / 'services').glob('*/service.yaml'))
+    }
 
 
 def provision(root, destination, loader):

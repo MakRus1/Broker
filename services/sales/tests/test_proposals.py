@@ -3,7 +3,7 @@ import asyncio
 import copy
 from uuid import uuid4
 import pytest
-from test_sales import inquiry, references, ORG, CUSTOMER, SHIPMENT
+from test_sales import changes, inquiry, references, ORG, CUSTOMER, SHIPMENT
 
 BASE = '/api/v1/sales/proposals/'
 LABEL = '66666666-6666-4666-8666-666666666666'
@@ -57,8 +57,18 @@ async def test_proposal_rounding_history_and_frozen_snapshot(api,finance):
     assert current['accepted_proposal_id']==value['id']
     assert current['accepted_proposal_revision']==4
     history=(await api.post(BASE+'history',{'id':value['id']}))['items']
-    assert [v['snapshot']['revision'] for v in history]==[1,2,3,4]
-    assert history[0]['snapshot']['input']['title']=='Морем'
+    assert [(v['revision'],v['action']) for v in history]==[
+        (4,'accept_proposal'),(3,'offer_proposal'),(2,'update_proposal'),(1,'create_proposal')]
+    assert changes(history[1])=={'status':(['draft'],['offered'])}
+    assert changes(history[2])=={'input.title':(['Морем'],['Вариант 2'])}
+    created=history[3]['changes']
+    assert {'field':'included','kind':'flag','after':['true'],
+            'subject':{'entity':'proposal_line','id':value['lines'][0]['id']}} in created
+    assert next(c for c in created if c['field']=='reporting.sale.net_minor')['after']==['17250030 RUB']
+    first=(await api.post(BASE+'revision',{'id':value['id'],'revision':1}))['item']
+    assert first['input']['title']=='Морем' and first['revision']==1
+    await api.post(BASE+'revision',{'id':value['id'],'revision':5},expected=404)
+    await api.post(BASE+'revision',{'id':value['id'],'revision':1},user='other',expected=404)
     assert (await api.post(BASE+'list',{'id':incoming['id']},user='other'))['items']==[]
     await api.post(BASE+'action',{'id':value['id'],'expected_revision':4,'action':'accept'},user='other',expected=404)
     await api.post(BASE+'save',value,roles=['sales.read', 'transport_locations.read'],expected=403)
@@ -131,10 +141,9 @@ async def test_accepted_proposal_transfer_retries_without_changing_import(api,mo
     assert len(deliveries)==2
     assert deliveries[0]==deliveries[1]
     lines=deliveries[0]['items']
-    assert len({line['charge']['id'] for line in lines})==2
-    assert {line['charge']['direction'] for line in lines}=={'income','expense'}
-    assert all(line['charge']['shipment_id']==SHIPMENT for line in lines)
-    assert lines[0]['counterparty_name']=='Клиент'
+    assert len({line['id'] for line in lines})==2
+    assert {line['direction'] for line in lines}=={'income','expense'}
+    assert all(line['shipment_id']==SHIPMENT for line in lines)
 
 
 @pytest.mark.parametrize('rate,price,expected', [(500000, 1, 1), (1499999, 1, 1), (1500000, 1, 2), (90000000, 100000000, 9000000000)])
@@ -176,9 +185,9 @@ async def test_calculation_dependency_failure_does_not_save_proposal(api, mockse
             return mockserver.make_response('invalid-response', status=status)
         return mockserver.make_response(status=status, json={'error': 'unavailable', 'message': 'Ошибка справочника'})
 
-    expected = status if status in (403, 404) else 502
+    expected = status if status in (403, 404) else 503
     result = await api.post(BASE + 'save', value, expected=expected)
-    assert result['error'] in ('reference_forbidden', 'reference_not_found', 'reference_unavailable')
+    assert result['error'] in ('reference_forbidden', 'reference_not_found', 'dependency_unavailable')
     assert (await api.post(BASE + 'list', {'id': incoming['id']}))['items'] == []
 
 async def test_repeated_lines_load_each_reference_once(api, finance, mockserver):

@@ -34,6 +34,12 @@ components_manager:
             task_processor: main-task-processor
             request_body_size_log_limit: 32768
             response_data_size_log_limit: 32768
+        handler-api-v1-contracts-history:
+            path: /api/v1/contracts/history
+            method: POST
+            task_processor: main-task-processor
+            request_body_size_log_limit: 32768
+            response_data_size_log_limit: 32768
         handler-api-v1-contracts-list:
             path: /api/v1/contracts/list
             method: POST
@@ -78,6 +84,7 @@ components_manager:
                 /api/admin/contracts/numbering/update: authenticated
                 /api/v1/contracts/filter-values: contracts.read
                 /api/v1/contracts/get: contracts.read
+                /api/v1/contracts/history: contracts.read
                 /api/v1/contracts/list: contracts.read
                 /api/v1/contracts/save: contracts.write
             permission-dependencies:

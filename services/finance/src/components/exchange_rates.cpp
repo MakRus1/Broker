@@ -1,13 +1,13 @@
 #include <components/exchange_rates.hpp>
 #include <converters/cbr_exchange_rates.hpp>
-#include <finance/sql_queries.hpp>
+#include <domain/money.hpp>
 #include <fmt/chrono.h>
-#include <helpers/exchange_amounts.hpp>
 #include <map>
 #include <models/cached_exchange_quote.hpp>
 #include <models/errors.hpp>
 #include <platform/date_validation.hpp>
 #include <platform/http_client.hpp>
+#include <storage/exchange_rates.hpp>
 #include <userver/clients/http/component.hpp>
 #include <userver/clients/http/request.hpp>
 #include <userver/clients/http/response.hpp>
@@ -35,7 +35,7 @@ ExchangeRates::ExchangeRates(const userver::components::ComponentConfig& config,
 }
 
 void ExchangeRates::LoadRatesForDate(userver::utils::datetime::Date date) const {
-    if (!pg_->Execute(pg::ClusterHostType::kMaster, sql::kGetExchangeDay, date).IsEmpty())
+    if (storage::exchange_rates::HasDay(pg_, date))
         return;
     try {
         const auto response =
@@ -48,17 +48,8 @@ void ExchangeRates::LoadRatesForDate(userver::utils::datetime::Date date) const 
         if (response->status_code() != 200)
             throw std::runtime_error("Недоступен ответ ЦБ");
         const auto rates = converters::ParseCbrExchangeRates(response->body(), date);
-        std::vector<std::string> codes;
-        std::vector<std::int64_t> values, nominals;
-        for (const auto& quote : rates.Quotes) {
-            codes.push_back(quote.Currency);
-            values.push_back(quote.Value);
-            nominals.push_back(quote.Nominal);
-        }
-
         auto transaction = pg_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
-        transaction.Execute(sql::kCreateExchangeDay, date, rates.EffectiveDate);
-        transaction.Execute(sql::kCreateExchangeRates, date, codes, values, nominals);
+        storage::exchange_rates::SaveDay(transaction, date, rates);
         transaction.Commit();
     } catch (const platform::http::CancelledError&) {
         throw;
@@ -75,27 +66,20 @@ models::ConversionRate ExchangeRates::GetConversionRate(
     if (!platform::IsCalendarDateInRange(
             date, std::chrono::year{1900} / 1 / 1, std::chrono::year{9999} / 12 / 31))
         throw ApiError<400>{"invalid_rate_date", "Дата курса должна быть не раньше 01.01.1900"};
-    helpers::ValidateCurrency(from);
-    helpers::ValidateCurrency(to);
+    domain::ValidateCurrency(from);
+    domain::ValidateCurrency(to);
     if (from == to)
         return {.Millionths = 1000000, .Date = date, .Source = "identity"};
     LoadRatesForDate(date);
-    const auto rows = pg_->Execute(
-        pg::ClusterHostType::kMaster, sql::kGetExchangeRates, date, std::vector{from, to});
-    std::map<std::string, models::CachedExchangeQuote> quotes;
-    for (const auto& row : rows) {
-        const auto quote = row.As<models::CachedExchangeQuote>(pg::kRowTag);
-        quotes.emplace(quote.Currency, quote);
-    }
+    const auto quotes = storage::exchange_rates::Quotes(pg_, date, std::vector{from, to});
     if (!quotes.contains(from) || !quotes.contains(to))
         throw ApiError<503>{"exchange_rate_missing",
             "ЦБ не публикует курс выбранной валюты на эту дату. Укажите курс вручную"};
     const auto& from_quote = quotes.at(from);
     const auto& to_quote = quotes.at(to);
-    const helpers::WideAmount denominator =
-        helpers::WideAmount{from_quote.Nominal} * to_quote.Value;
-    const helpers::WideAmount rate =
-        (helpers::WideAmount{from_quote.Value} * to_quote.Nominal * 1000000 + denominator / 2) /
+    const domain::WideAmount denominator = domain::WideAmount{from_quote.Nominal} * to_quote.Value;
+    const domain::WideAmount rate =
+        (domain::WideAmount{from_quote.Value} * to_quote.Nominal * 1000000 + denominator / 2) /
         denominator;
     if (rate <= 0 || rate > 1000000000000LL)
         throw ApiError<503>{

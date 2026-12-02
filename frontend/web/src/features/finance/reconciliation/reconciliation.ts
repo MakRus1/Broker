@@ -21,7 +21,7 @@ export type ReconciliationOperation = {
   kind: ReconciliationKind;
   date: string;
   number: string;
-  own_company_name: string;
+  own_company_id: string;
   currency: string;
   debit_minor: string;
   credit_minor: string;
@@ -34,6 +34,8 @@ export type Reconciliation = {
 export type ReconciliationContext = {
   counterparty: string;
   ownCompany: string;
+  // Названия своих юрлиц по id: акт показывает текущие имена из справочника.
+  ownCompanies: Record<string, string>;
   contract: string;
   from: string;
   to: string;
@@ -89,7 +91,7 @@ export function reconciliationCsv(
       item.currency,
       CalendarDate.fromISO(item.date).toDisplayString(),
       `${translate(locale, reconciliationLabelKeys[item.kind])} № ${item.number}`,
-      item.own_company_name,
+      context.ownCompanies[item.own_company_id] ?? '',
       formatFixed(item.debit_minor, 2),
       formatFixed(item.credit_minor, 2),
       formatFixed(item.balance_minor, 2),

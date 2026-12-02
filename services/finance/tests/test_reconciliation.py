@@ -1,6 +1,6 @@
 """Акт сверки: остатки по датам документов и авансы отдельно от распределений."""
 import pytest
-from test_service_charges import references, scope, charge, PARTY, CONTRACT
+from test_service_charges import references, scope, charge, PARTY, CONTRACT, SHIPMENT
 from test_invoices import invoice_references
 from test_settlements import create_invoice
 from test_payments import payment, allocation
@@ -20,6 +20,7 @@ async def test_opening_turnover_and_advances(api, charge, invoice_references):
     assert result['totals'] == [dict(currency='RUB', opening_minor='9000', debit_minor='12000', credit_minor='17000', closing_minor='4000')]
     assert len(result['operations']) == 3
     assert [item['balance_minor'] for item in result['operations']] == ['21000', '16000', '4000']
+    assert {item['own_company_id'] for item in result['operations']} == {SHIPMENT}
     assert (await api.post(BASE, PERIOD, user='other')) == dict(totals=[], operations=[])
 
 

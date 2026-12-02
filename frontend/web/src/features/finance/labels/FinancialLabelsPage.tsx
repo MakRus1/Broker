@@ -261,7 +261,7 @@ export function FinancialLabelsPage({
       id: 'vat',
       labelKey: 'registryField.vat_minor',
       width: 160,
-      filterFields: ['vat_mode'],
+      filterFields: ['vat_mode', 'vat_rate_basis_points'],
       render: (item) => vatLabel(item, locale),
     },
     {

@@ -1,18 +1,22 @@
+#include <audit/actions.hpp>
 #include <boost/uuid/random_generator.hpp>
 #include <clients/transportations/client.hpp>
 #include <components/transportation_operations.hpp>
 #include <converters/shipments.hpp>
-#include <helpers/database.hpp>
-#include <helpers/idempotency.hpp>
-#include <helpers/outbox.hpp>
-#include <helpers/revision.hpp>
+#include <domain/shipment_card.hpp>
 #include <models/errors.hpp>
 #include <models/pg/creation_operation.hpp>
 #include <models/pg/shipment_item.hpp>
 #include <platform/auth/identity.hpp>
 #include <platform/outbox/component.hpp>
+#include <shipments/sql_queries.hpp>
+#include <storage/idempotency.hpp>
+#include <storage/outbox.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/storages/postgres/component.hpp>
+#include <userver/storages/postgres/io/json_types.hpp>
+#include <userver/storages/postgres/io/uuid.hpp>
+#include <userver/storages/postgres/transaction.hpp>
 
 namespace shipments {
 namespace pg = userver::storages::postgres;
@@ -39,8 +43,8 @@ models::CreationOperation TransportationOperationsComponent::RequestTransportati
 
     auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
     const auto organization = platform::auth::GetOrganization(identity);
-    const auto replay = helpers::FindReplay<models::CreationOperation>(
-        transaction, organization, "create_operation", request);
+    const auto replay = storage::idempotency::ClaimReplay(
+        transaction, organization, audit::kCreateOperation, request);
     if (replay.has_value()) {
         transaction.Commit();
         return replay.value();
@@ -51,7 +55,7 @@ models::CreationOperation TransportationOperationsComponent::RequestTransportati
     if (rows.IsEmpty())
         throw ApiError<404>{"not_found", "Позиция не найдена"};
     const auto item = rows.AsSingleRow<models::pg::ShipmentItem>();
-    helpers::CheckRevision(item.Revision, request.expected_revision);
+    domain::CheckRevision(item.Revision, request.expected_revision);
 
     models::CreationOperation result;
     result.id = boost::uuids::random_generator{}();
@@ -76,11 +80,12 @@ models::CreationOperation TransportationOperationsComponent::RequestTransportati
     const auto document = userver::formats::json::FromString(api::ToJson(payload));
     transaction.Execute(sql::kCreateOperation, organization, result.id, item.Id, request.quantity);
     platform::outbox::Enqueue(
-        transaction, helpers::kCreateTransportations, payload.operation_id, document);
-    helpers::SaveReplay(transaction, organization, "create_operation", request, result);
+        transaction, storage::outbox::kCreateTransportations, payload.operation_id, document);
+    storage::idempotency::SaveReplay(
+        transaction, organization, audit::kCreateOperation, request, result);
 
-    helpers::WriteAudit(
-        transaction, organization, identity, "create_operation", result.id, request, result);
+    platform::audit::Record(transaction, organization, identity, audit::kCreateOperation, result.id,
+        std::nullopt, request, result);
     transaction.Commit();
     return result;
 }

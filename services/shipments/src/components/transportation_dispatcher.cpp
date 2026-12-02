@@ -1,8 +1,8 @@
 #include <components/transportation_dispatcher.hpp>
-#include <helpers/outbox.hpp>
 #include <models/pg/creation_operation.hpp>
 #include <set>
 #include <shipments/sql_queries.hpp>
+#include <storage/outbox.hpp>
 #include <userver/components/component_config.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/formats/json.hpp>
@@ -22,14 +22,14 @@ TransportationDispatcher::TransportationDispatcher(
       tokens_(context.FindComponent<platform::auth::ServiceTokenProvider>()) {
     auto& outbox = context.FindComponent<platform::outbox::Component>();
     outbox.RegisterHandler(
-        std::string{helpers::kCreateTransportations},
+        std::string{storage::outbox::kCreateTransportations},
         [this](const auto& message) { return SendOperation(message); },
         [](pg::Transaction& transaction, const platform::outbox::Message& message,
             const models::pg::CreationOperation& result) {
             const auto organization = message.Payload["organization_id"].As<boost::uuids::uuid>();
             transaction.Execute(sql::kCompleteOperation, organization, result);
         });
-    outbox.RegisterHandler(std::string{helpers::kProjectShipmentRoute},
+    outbox.RegisterHandler(std::string{storage::outbox::kProjectShipmentRoute},
         [this](const auto& message) { SendRouteProjection(message); });
 }
 

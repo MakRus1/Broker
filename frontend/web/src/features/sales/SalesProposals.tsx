@@ -8,8 +8,8 @@ import { replaceQuotedServices } from './rfq/quotationImport';
 import { RfqQuotePicker } from './rfq/RfqQuotePicker';
 import { registryValueLabel } from '../registry/registryLabels';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { EmployeeName } from '../../shared/profile/EmployeeName';
-import { RecordHistoryEntry, RecordHistoryDiff } from '../../shared/ui/record/RecordHistory';
+import { ChangeHistory } from '../../shared/ui/record/ChangeHistory';
+import { historySubjectName, proposalHistoryFields, proposalHistoryFormat } from './SalesHistory';
 import { useFieldValidation } from '../../shared/forms/fieldValidation';
 import { request } from '../../shared/api/http';
 import type { Session } from '../../shared/api/session';
@@ -49,8 +49,7 @@ export function SalesProposals({
   const [quoteUpdateCount, setQuoteUpdateCount] = useState(0);
   const [names, setNames] = useState<Record<string, string>>({});
   const initial = useRef('');
-  const [history, setHistory] =
-    useState<{ actor: string; created_at: string; snapshot: Proposal }[]>();
+  const [historyOpen, setHistoryOpen] = useState(false);
   const { confirmDiscard, confirmation } = useDiscardConfirmation();
   const write =
     session.permissions.includes('sales.write') && !inquiry.shipment_id && !inquiry.converting;
@@ -90,7 +89,7 @@ export function SalesProposals({
   });
   function edit(value: ProposalInput, rev: number) {
     setSelected(undefined);
-    setHistory(undefined);
+    setHistoryOpen(false);
     setDraft(value);
     setRevision(rev);
     initial.current = JSON.stringify(value);
@@ -140,7 +139,7 @@ export function SalesProposals({
           ? [...previous, item]
           : previous.map((value, position) => (position === index ? item : value));
       });
-      setHistory(undefined);
+      setHistoryOpen(false);
       setVersion((v) => v + 1);
     } catch (e) {
       setFailure((e as Error).message);
@@ -161,7 +160,7 @@ export function SalesProposals({
       setItems((previous) =>
         previous.map((value) => (value.input.id === item.input.id ? item : value)),
       );
-      setHistory(undefined);
+      setHistoryOpen(false);
       setVersion((v) => v + 1);
       onChanged();
     } catch (e) {
@@ -177,23 +176,23 @@ export function SalesProposals({
       (item) => item.input.id === selected.input.id && item.revision === selected.revision,
     );
   const validation = useFieldValidation();
-  async function loadHistory(append = false) {
-    if (!selected) return;
+  async function openRevision(id: string, revision: number) {
     setFailure('');
     try {
-      const result = await request<{ items: NonNullable<typeof history> }>(
-        '/api/v1/sales/proposals/history',
+      const result = await request<{ item: Proposal }>(
+        '/api/v1/sales/proposals/revision',
         session,
         {
-          id: selected.input.id,
-          after_revision: append ? history?.at(-1)?.snapshot.revision : undefined,
+          id,
+          revision,
         },
       );
-      setHistory((old) => (append ? [...(old ?? []), ...result.items] : result.items));
+      setSelected(result.item);
     } catch (e) {
       setFailure((e as Error).message);
     }
   }
+
   return (
     <div className="sales-proposals">
       {confirmation}
@@ -596,7 +595,7 @@ export function SalesProposals({
               items={items}
               onOpen={(item) => {
                 setSelected(item);
-                setHistory(undefined);
+                setHistoryOpen(false);
                 setComparing(false);
               }}
             />
@@ -609,7 +608,7 @@ export function SalesProposals({
                   aria-pressed={selected?.input.id === value.input.id}
                   onClick={() => {
                     setSelected(value);
-                    setHistory(undefined);
+                    setHistoryOpen(false);
                   }}
                 >
                   <strong>{value.input.title}</strong>
@@ -662,7 +661,9 @@ export function SalesProposals({
                   >
                     {translate('proposal.pdf')}
                   </button>
-                  <button onClick={() => void loadHistory()}>{translate('sales.history')}</button>
+                  <button aria-pressed={historyOpen} onClick={() => setHistoryOpen(!historyOpen)}>
+                    {translate('sales.history')}
+                  </button>
                 </div>
               </div>
               <p className="hint">
@@ -746,71 +747,33 @@ export function SalesProposals({
                     })}
                   </p>
                 ))}
-              {history && (
-                <RecordSection title={translate('sales.history')}>
-                  {history.map((entry, index) => {
-                    const previous = history[index - 1]?.snapshot;
-                    const total = entry.snapshot.reporting;
-                    return (
-                      <RecordHistoryEntry
-                        key={entry.snapshot.revision}
-                        title={translate(`proposal.status.${entry.snapshot.status}`)}
-                        actor={
-                          <EmployeeName
-                            format="login"
-                            subject={entry.actor.split('#').at(-1)}
-                            session={session}
-                          />
-                        }
-                        occurredAt={entry.created_at}
-                        revision={translate('sales.revision', {
-                          revision: entry.snapshot.revision,
-                        })}
-                        initiallyOpen={false}
-                      >
-                        <RecordHistoryDiff
-                          rows={[
-                            {
-                              key: 'title',
-                              label: translate('proposal.name'),
-                              before: previous?.input.title ?? '—',
-                              after: entry.snapshot.input.title,
-                            },
-                            {
-                              key: 'sale',
-                              label: translate('proposal.sale'),
-                              before: previous
-                                ? formatFixed(previous.reporting.sale.net_minor, 2) +
-                                  ' ' +
-                                  previous.reporting_currency
-                                : '—',
-                              after: formatFixed(total.sale.net_minor, 2) + ' ' + total.currency,
-                            },
-                            {
-                              key: 'purchase',
-                              label: translate('proposal.purchase'),
-                              before: previous
-                                ? formatFixed(previous.reporting.purchase.net_minor, 2) +
-                                  ' ' +
-                                  previous.reporting_currency
-                                : '—',
-                              after:
-                                formatFixed(total.purchase.net_minor, 2) + ' ' + total.currency,
-                            },
-                          ]}
-                        />
-                        <button onClick={() => setSelected(entry.snapshot)}>
-                          {translate('proposal.openVersion')}
-                        </button>
-                      </RecordHistoryEntry>
-                    );
-                  })}
-                  {!!history.length && history.length % 100 === 0 && (
-                    <button onClick={() => void loadHistory(true)}>
-                      {translate('proposal.more')}
+              {historyOpen && (
+                <ChangeHistory
+                  url="/api/v1/sales/proposals/history"
+                  id={show.input.id}
+                  session={session}
+                  kind={translate('proposal.customerOffer')}
+                  labels={proposalHistoryFields}
+                  format={proposalHistoryFormat}
+                  subjects={{
+                    proposal_line: {
+                      label: 'proposal.service',
+                      name: (id, changes) =>
+                        historySubjectName(
+                          id,
+                          changes,
+                          'label_name',
+                          show.lines.find((line) => line.input.id === id)?.label_name,
+                        ),
+                    },
+                  }}
+                  details={(event) => (
+                    <button onClick={() => void openRevision(show.input.id, event.revision)}>
+                      {translate('proposal.openVersion')}
                     </button>
                   )}
-                </RecordSection>
+                  version={items.find((item) => item.input.id === show.input.id)?.revision}
+                />
               )}
             </>
           )}

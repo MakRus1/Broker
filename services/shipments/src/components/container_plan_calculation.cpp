@@ -62,6 +62,7 @@ models::ContainerPlanListResult BuildPlanPage(const ContainerPlanSnapshot& snaps
     const std::optional<boost::uuids::uuid>& after, std::int64_t limit) {
     auto plan = ReconcileContainerPlan(snapshot, facts);
     models::ContainerPlanListResult result;
+    result.plan_revision = snapshot.PlanRevision;
     result.unplanned_items = std::move(plan.Unplanned);
 
     for (const auto& row : snapshot.Items) {

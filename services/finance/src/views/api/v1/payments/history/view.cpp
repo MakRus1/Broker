@@ -10,11 +10,10 @@ Response View::Handle(
     const auto organization = platform::auth::GetOrganization(identity);
     platform::auth::CheckPermission(context, permissions::FINANCE_READ_PAYMENTS);
 
+    // В истории платежа нет записей других документов: распределение по счетам
+    // хранится в самом платеже, а номера счетов Web получает отдельно по своим правам.
     const auto value = deps.history->GetHistory(organization, request.body,
-        models::FinancialHistorySource::Payment,
-        {.IncludeRelatedEvents = true,
-            .IncludeInvoiceNames =
-                platform::auth::HasPermission(context, permissions::FINANCE_READ_INVOICES)});
-    return Response200{.items = value.items, .next_before = value.next_before};
+        models::FinancialHistorySource::Payment, /*include_related=*/false);
+    return Response200{.items = value.items};
 }
 }  // namespace finance::views::api::v1::payments::history

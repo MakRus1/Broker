@@ -23,6 +23,6 @@ inline models::finance::ReconciliationOperation Convert(
         .kind = models::finance::ParseEnumScalar(
             clients::finance::models::EnumValue(value.kind), models::finance::ReconciliationKind{}),
         .number = value.number,
-        .own_company_name = value.own_company_name};
+        .own_company_id = value.own_company_id};
 }
 }  // namespace web_bff::converters

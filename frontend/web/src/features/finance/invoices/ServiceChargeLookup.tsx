@@ -4,6 +4,10 @@ import { useCallback } from 'react';
 import { request } from '../../../shared/api/http';
 import { type Session } from '../../../shared/api/session';
 import { LookupField } from '../../../shared/ui/LookupField';
+import {
+  rememberReferenceName,
+  useReferenceNames,
+} from '../../../shared/references/referenceNames';
 import type { FinancialLabel } from '../labels/financialLabels';
 import type { Contract } from '../../contracts/ContractsPage';
 
@@ -26,7 +30,8 @@ export function ServiceChargeLookup<T extends FinancialLabel | Contract>({
   kind: 'labels' | 'contracts';
   label: string;
   value: string;
-  name: string;
+  // Название метки; номер договора поле находит само по id.
+  name?: string;
   counterparty?: string;
   ownCompany?: string;
   currency?: string;
@@ -36,6 +41,15 @@ export function ServiceChargeLookup<T extends FinancialLabel | Contract>({
   onChange: (value: T | null) => void;
 }) {
   const { translate } = useLocalization();
+  const contractNumber = useReferenceNames(
+    session,
+    'contracts',
+    kind === 'contracts' ? [value] : [],
+  );
+  const choose = (item: T | null) => {
+    if (item && 'number' in item) rememberReferenceName(session, 'contracts', item.id, item.number);
+    onChange(item);
+  };
   const create = useRelatedCreate({
     kind: 'contract',
     defaults: { counterparty_id: counterparty, own_company_id: ownCompany, currency },
@@ -53,7 +67,7 @@ export function ServiceChargeLookup<T extends FinancialLabel | Contract>({
       session.permissions.includes('contracts.write') &&
       session.permissions.includes('contracts.read'),
     onCreated(item) {
-      onChange(item as T);
+      choose(item as T);
     },
   });
   const createLabel = useRelatedCreate({
@@ -97,7 +111,7 @@ export function ServiceChargeLookup<T extends FinancialLabel | Contract>({
     <LookupField
       label={label}
       value={value}
-      selectedLabel={name}
+      selectedLabel={kind === 'contracts' ? contractNumber(value) : (name ?? '')}
       placeholder={translate('finance.lookupPlaceholder')}
       load={load}
       onCreate={kind === 'labels' ? createLabel : create}
@@ -106,7 +120,7 @@ export function ServiceChargeLookup<T extends FinancialLabel | Contract>({
       disabled={disabled}
       required={required}
       validationMessage={translate('finance.chooseLookup')}
-      onChange={onChange}
+      onChange={choose}
     />
   );
 }

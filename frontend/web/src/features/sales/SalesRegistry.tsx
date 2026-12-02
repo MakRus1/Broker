@@ -217,7 +217,7 @@ export function SalesRegistry({
           },
           {
             id: 'shipment',
-            filterFields: false as const,
+            filterFields: ['shipment_id'],
             labelKey: 'registryField.shipmentNumber' as const,
             width: 160,
             render: (item: SalesRegistryItem) =>

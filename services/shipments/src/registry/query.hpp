@@ -10,40 +10,26 @@ namespace registry = platform::registry;
 
 namespace registry_fields {
 
-// SQL-поля: выражения фильтрации и, при необходимости, отдельный порядок сортировки.
-using Date = userver::utils::datetime::Date;
-
-inline constexpr registry::Field<boost::uuids::uuid> kId{"id", "shipments.id", "UUID", true};
+using Kind = registry::FieldKind;
 
 inline constexpr registry::Field<boost::uuids::uuid> kOrganization{
-    "organization_id", "shipments.organization_id", "UUID"};
+    "organization_id", "shipments.organization_id"};
 
-inline constexpr auto kNumber =
-    registry::Field<std::string>{"number", "lower(shipments.number) COLLATE \"C\""}.SortedAs(
-        "lower(shipments.number) COLLATE public.registry_number_order");
-
-inline constexpr registry::Field<std::string> kCargo{
-    "cargo_description", "lower(COALESCE(shipments.cargo_description, '')) COLLATE \"C\""};
-
-inline constexpr registry::Field<boost::uuids::uuid> kCustomer{
-    "customer_id", "shipments.customer_id", "UUID"};
-
-inline constexpr auto kStatus = registry::Field<std::string>{"status", "shipments.status"}.SortedAs(
-    "lower(shipments.status) COLLATE \"C\"");
-
-inline constexpr registry::Field<Date> kDate{"shipment_date", "shipments.shipment_date", "DATE"};
-
-// Каталог API: доступные операции и источники отображаемых значений.
+// Каталог реестра: каждое поле описано один раз, выражения строит библиотека.
 inline constexpr std::array<registry::RegistryField, 6> kFields{{
-    {.Field = kId, .ValueSql = "id", .Visible = false},
-    {.Field = kNumber, .ValueSql = "number", .FoldValues = true},
-    {.Field = kCargo, .ValueSql = "COALESCE(shipments.cargo_description, '')", .FoldValues = true},
-    {.Field = kCustomer, .ValueSql = "customer_id", .Sortable = false, .Lookup = "counterparties"},
-    {.Field = kStatus, .ValueSql = "status"},
-    {.Field = kDate, .ValueSql = "shipment_date"},
+    {.Name = "id", .Kind = Kind::Ref, .Column = "shipments.id", .Visible = false, .Identity = true},
+    {.Name = "number", .Kind = Kind::Text, .Column = "shipments.number", .Natural = true},
+    {.Name = "cargo_description",
+        .Kind = Kind::Text,
+        .Column = "COALESCE(shipments.cargo_description, '')"},
+    {.Name = "customer_id",
+        .Kind = Kind::Ref,
+        .Column = "shipments.customer_id",
+        .Lookup = "counterparties",
+        .Sortable = false},
+    {.Name = "status", .Kind = Kind::Code, .Column = "shipments.status"},
+    {.Name = "shipment_date", .Kind = Kind::Date, .Column = "shipments.shipment_date"},
 }};
-
-inline constexpr auto kSortableFields = registry::SortableFields(kFields);
 }  // namespace registry_fields
 
 // Общие условия страницы и списка вариантов: организация и применённые фильтры.

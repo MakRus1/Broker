@@ -2,6 +2,7 @@ import { CalendarDate } from '../../shared/dates/CalendarDate';
 import type { MessageKey } from '../../../../shared/i18n/catalog';
 import type { Session } from '../../shared/api/session';
 import { request } from '../../shared/api/http';
+import { cachedReferenceName, loadReferenceNames } from '../../shared/references/referenceNames';
 import type { Shipment } from '../shipments/types';
 import type { Transportation } from '../transportations/types';
 import type { Counterparty } from '../counterparties/counterparties';
@@ -31,8 +32,10 @@ function source<T>(
   field: string,
   sort: string,
   endpoint: string,
-  map: (value: T) => SearchHit,
+  map: (value: T, session: Session) => SearchHit,
   extra = {},
+  // Дочитывает подписи по id до построения результатов.
+  prepare?: (session: Session, items: T[], signal: AbortSignal) => Promise<void>,
 ): SearchSource {
   return {
     id,
@@ -47,7 +50,8 @@ function source<T>(
         { ...searchRequest({ id, field, sort }, query), ...extra, limit: 5 },
         signal,
       );
-      return result.items.map(map);
+      await prepare?.(session, result.items, signal);
+      return result.items.map((item) => map(item, session));
     },
   };
 }
@@ -136,15 +140,27 @@ export const searchSources: SearchSource[] = [
       'number',
       'invoice_date',
       '/api/v1/invoices/list',
-      ({ invoice: v }) => ({
+      ({ invoice: v }, session) => ({
         id: v.id,
         title: v.number,
-        detail: [dateLabel(v.invoice_date), v.counterparty_name, v.own_company_name, v.currency]
+        detail: [
+          dateLabel(v.invoice_date),
+          cachedReferenceName(session, 'counterparties', v.counterparty_id),
+          cachedReferenceName(session, 'counterparties', v.own_company_id),
+          v.currency,
+        ]
           .filter(Boolean)
           .join(' · '),
         route: `/${direction}-invoices/${v.id}`,
       }),
       { direction },
+      (session, items, signal) =>
+        loadReferenceNames(
+          session,
+          'counterparties',
+          items.flatMap(({ invoice }) => [invoice.counterparty_id, invoice.own_company_id]),
+          signal,
+        ).catch(() => undefined),
     ),
   ),
 ];

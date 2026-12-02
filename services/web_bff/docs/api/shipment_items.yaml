@@ -88,9 +88,15 @@ paths:
                     type: array
                     items:
                       $ref: ../components/schemas/shipments/models.yaml#/ContainerFact
+                  plan_revision:
+                    type: integer
+                    format: int64
+                    minimum: 1
+                    description: Редакция плана контейнеров; передаётся при добавлении позиции.
                 required:
                 - items
                 - unplanned_items
+                - plan_revision
         '400':
           description: Некорректное тело запроса, значения полей или последовательность дат
           content:

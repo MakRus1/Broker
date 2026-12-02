@@ -43,10 +43,7 @@ inline clients::finance::ApiInternalV1ServiceChargesApplyImport::RequestBody ToS
             charge.archived = false;
             charge.expected_revision = 0;
             charge.service_date = proposal.input.calculation_date;
-            batch.items.push_back({.charge = charge,
-                .counterparty_name =
-                    income ? proposal.customer_name : line.supplier_name.value_or(""),
-                .label_name = line.label_name});
+            batch.items.push_back(std::move(charge));
         };
         add(line.input.sale, true);
         if (line.input.purchase)

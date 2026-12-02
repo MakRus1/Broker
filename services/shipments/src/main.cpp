@@ -95,6 +95,7 @@ int main(int argc, char* argv[]) {
     component_list.Append<shipments::ShipmentsComponent>();
     component_list.Append<shipments::VoyagesComponent>();
     component_list.Append<shipments::ShipmentRegistryComponent>();
+    component_list.Append<shipments::DictionariesCache>();
     component_list.Append<shipments::SettingsComponent>();
     component_list.Append<shipments::ContainerPlanComponent>();
     component_list.Append<shipments::TransportationOperationsComponent>();

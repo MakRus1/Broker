@@ -1,4 +1,4 @@
-"""История сохраняет снимки и изолирована так же, как карточка контрагента."""
+"""История показывает изменённые поля и изолирована так же, как карточка контрагента."""
 
 import json
 from uuid import uuid4
@@ -8,8 +8,12 @@ import pytest
 from conftest import ORGANIZATION
 
 
-def snapshot(counterparty):
-    return {key: value for key, value in counterparty.items() if key not in ('id', 'revision')}
+def changes(event):
+    """Изменения события: поле → (до, после); «до» None — состояние до не известно."""
+    return {
+        change['field']: (change.get('before'), change.get('after'))
+        for change in event['changes']
+    }
 
 
 async def create_card(api, name='Клиент'):
@@ -70,34 +74,38 @@ async def test_history_records_actor_and_snapshots(api):
         assert event['actor'].endswith('#author')
         assert event['actor_name'] == 'author'
         assert event['occurred_at'].endswith('+00:00')
-    assert events[0]['before'] == snapshot(archived)
-    assert events[0]['after'] == snapshot(restored)
-    assert events[1]['before'] == snapshot(updated)
-    assert events[1]['after'] == snapshot(archived)
-    assert events[2]['before'] == snapshot(created)
-    assert events[2]['after'] == snapshot(updated)
-    assert events[3]['after'] == snapshot(created)
-    assert 'before' not in events[3]
+    assert changes(events[0]) == {'archived': (['true'], ['false'])}
+    assert changes(events[1]) == {'archived': (['false'], ['true'])}
+    assert changes(events[2]) == {
+        'name': (['Клиент'], ['Новое имя']),
+        'legal_name': ([], ['ООО Новое имя']),
+        'roles': ([], ['customer']),
+        'contacts': ([], ['Анна · anna@example.test']),
+    }
+    # Создание: только заполненные поля, состояния «до» нет.
+    assert changes(events[3]) == {'name': (None, ['Клиент'])}
+    kinds = {change['field']: change['kind'] for change in events[2]['changes']}
+    assert kinds == {'name': 'text', 'legal_name': 'text', 'roles': 'set', 'contacts': 'list'}
+    assert archived['archived'] is True and restored['archived'] is False
+    assert updated['revision'] == 2
 
 
 async def test_history_cursor_keeps_previous_snapshot_outside_page(api):
     created = await create_card(api)
-    updated = (
-        await api.post(
-            '/api/v1/counterparties/update',
-            {
-                'id': created['id'],
-                'expected_revision': 1,
-                'name': 'Обновлённый клиент',
-            },
-        )
-    )['counterparty']
+    await api.post(
+        '/api/v1/counterparties/update',
+        {
+            'id': created['id'],
+            'expected_revision': 1,
+            'name': 'Обновлённый клиент',
+        },
+    )
     first = (await api.post('/api/v1/counterparties/history', {'id': created['id'], 'limit': 1}))[
         'items'
     ]
     assert len(first) == 1
-    assert first[0]['after'] == snapshot(updated)
-    assert first[0]['before'] == snapshot(created)
+    # Снимок «до» берётся из записи за пределами страницы.
+    assert changes(first[0]) == {'name': (['Клиент'], ['Обновлённый клиент'])}
     second = (
         await api.post(
             '/api/v1/counterparties/history',
@@ -126,7 +134,7 @@ async def test_history_does_not_leak_other_organizations_or_entities(api):
     card = await create_card(api)
     other_card = await create_card(api, name='Другой контрагент')
     response = await api.post('/api/v1/counterparties/history', {'id': card['id']})
-    assert [event['after']['name'] for event in response['items']] == ['Клиент']
+    assert [changes(event) for event in response['items']] == [{'name': (None, ['Клиент'])}]
     await api.post('/api/v1/counterparties/history', {'id': card['id']}, user='other', expected=404)
     await api.post(
         '/api/v1/counterparties/history',
@@ -163,44 +171,35 @@ async def test_failed_update_and_replayed_create_do_not_add_history(api):
     )
     events = (await api.post('/api/v1/counterparties/history', {'id': created['id']}))['items']
     assert len(events) == 1
-    assert events[0]['after'] == snapshot(created)
+    assert changes(events[0]) == {'name': (None, [created['name']])}
 
 
 async def test_legacy_history_preserves_unknown_fields_and_infers_adjacent_snapshot(api, pgsql):
     created = await create_card(api)
-    # Имитируем старые снимки: только название и более поздние полные записи без before.
+    # Имитируем перенесённые записи: исходный снимок только с названием и редакции с пропуском.
     with pgsql['db_1'].cursor() as cursor:
         cursor.execute(
-            "UPDATE business_audit SET document=%s::jsonb WHERE entity_id=%s",
-            (
-                json.dumps({'result': {'id': created['id'], 'name': 'Старое имя'}}),
-                created['id'],
-            ),
+            "UPDATE change_log SET snapshot=%s::jsonb, revision=NULL, actor_name='' "
+            "WHERE entity_id=%s",
+            (json.dumps({'id': created['id'], 'name': 'Старое имя'}), created['id']),
         )
         for revision in (2, 3, 5):
+            snapshot = json.dumps({**created, 'revision': revision, 'name': f'Редакция {revision}'})
             cursor.execute(
-                """INSERT INTO business_audit (organization_id, actor, action, entity_id, document)
-                VALUES (%s, 'legacy#user', 'update_counterparty', %s, %s::jsonb)""",
-                (
-                    ORGANIZATION,
-                    created['id'],
-                    json.dumps(
-                        {
-                            'result': {
-                                **created,
-                                'revision': revision,
-                                'name': f'Редакция {revision}',
-                            }
-                        }
-                    ),
-                ),
+                """INSERT INTO change_log (organization_id, entity, entity_id, revision, action,
+                    actor, actor_name, request, snapshot)
+                VALUES (%s, 'counterparty', %s, %s, 'update_counterparty', 'legacy#user', '',
+                    %s::jsonb, %s::jsonb)""",
+                (ORGANIZATION, created['id'], revision, snapshot, snapshot),
             )
     events = (await api.post('/api/v1/counterparties/history', {'id': created['id']}))['items']
-    assert 'before' not in events[0]  # Между редакциями 3 и 5 есть пропуск.
-    assert events[1]['before']['name'] == 'Редакция 2'
+    # Между редакциями 3 и 5 есть пропуск: состояние «до» не известно.
+    assert changes(events[0])['name'] == (None, ['Редакция 5'])
+    assert changes(events[1]) == {'name': (['Редакция 2'], ['Редакция 3'])}
     assert 'actor_name' not in events[1]
-    assert 'before' not in events[2]  # У исходного снимка неизвестна редакция.
-    assert events[3]['after'] == {'name': 'Старое имя'}
+    # У исходного снимка неизвестна редакция.
+    assert changes(events[2])['name'] == (None, ['Редакция 2'])
+    assert changes(events[3]) == {'name': (None, ['Старое имя'])}
     assert 'revision' not in events[3]
     # Даже при лимите 1 предыдущий снимок берётся из более раннего события.
     page = (
@@ -213,4 +212,4 @@ async def test_legacy_history_preserves_unknown_fields_and_infers_adjacent_snaps
             },
         )
     )['items']
-    assert page[0]['before'] == events[1]['before']
+    assert page[0]['changes'] == events[1]['changes']

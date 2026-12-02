@@ -9,47 +9,54 @@ namespace registry = platform::registry;
 namespace pg = userver::storages::postgres;
 
 // Фильтры участка используют те же операторы, что поля основного реестра.
-inline constexpr std::array<registry::RegistryField, 7> kFields{{
-    {.Field = registry::Field<boost::uuids::uuid>{"mode", "shared.mode COLLATE \"C\"", "TEXT"},
-        .ValueSql = "shared.mode",
-        .Sortable = false},
-    {.Field = registry::Field<boost::uuids::uuid>{"origin_station",
-         "(local.document #>> '{rail,origin_station,id}')::UUID", "UUID"},
-        .ValueSql = "concat_ws(' · ', local.document #>> '{rail,origin_station,name}', "
-                    "local.document #>> '{rail,origin_station,esr_code}')",
-        .Sortable = false,
-        .Lookup = "route_locations"},
-    {.Field = registry::Field<boost::uuids::uuid>{"destination_station",
-         "(local.document #>> '{rail,destination_station,id}')::UUID", "UUID"},
-        .ValueSql = "concat_ws(' · ', local.document #>> '{rail,destination_station,name}', "
-                    "local.document #>> '{rail,destination_station,esr_code}')",
-        .Sortable = false,
-        .Lookup = "route_locations"},
-    {.Field = registry::Field<boost::uuids::uuid>{"pol",
-         "(shared.document #>> '{sea,pol,id}')::UUID", "UUID"},
-        .ValueSql = "concat_ws(' · ', shared.document #>> '{sea,pol,name}', shared.document #>> "
-                    "'{sea,pol,code}')",
-        .Sortable = false,
-        .Lookup = "route_locations"},
-    {.Field = registry::Field<boost::uuids::uuid>{"pod",
-         "(shared.document #>> '{sea,pod,id}')::UUID", "UUID"},
-        .ValueSql = "concat_ws(' · ', shared.document #>> '{sea,pod,name}', shared.document #>> "
-                    "'{sea,pod,code}')",
-        .Sortable = false,
-        .Lookup = "route_locations"},
-    {.Field = registry::Field<boost::uuids::uuid>{"origin_airport",
-         "(shared.document #>> '{air,origin_airport,id}')::UUID", "UUID"},
-        .ValueSql = "concat_ws(' · ', shared.document #>> '{air,origin_airport,name}', "
-                    "shared.document #>> '{air,origin_airport,code}')",
-        .Sortable = false,
-        .Lookup = "route_locations"},
-    {.Field = registry::Field<boost::uuids::uuid>{"destination_airport",
-         "(shared.document #>> '{air,destination_airport,id}')::UUID", "UUID"},
-        .ValueSql = "concat_ws(' · ', shared.document #>> '{air,destination_airport,name}', "
-                    "shared.document #>> '{air,destination_airport,code}')",
-        .Sortable = false,
-        .Lookup = "route_locations"},
-}};
+inline constexpr std::array<registry::RegistryField, 7> kFields{
+    {{.Name = "mode",
+         .Kind = registry::FieldKind::Code,
+         .Column = "shared.mode COLLATE \"C\"",
+         .Label = "shared.mode",
+         .Sortable = false},
+        {.Name = "origin_station",
+            .Kind = registry::FieldKind::Ref,
+            .Column = "(local.document #>> '{rail,origin_station,id}')::UUID",
+            .Label = "concat_ws(' · ', local.document #>> '{rail,origin_station,name}', "
+                     "local.document #>> '{rail,origin_station,esr_code}')",
+            .Lookup = "route_locations",
+            .Sortable = false},
+        {.Name = "destination_station",
+            .Kind = registry::FieldKind::Ref,
+            .Column = "(local.document #>> '{rail,destination_station,id}')::UUID",
+            .Label = "concat_ws(' · ', local.document #>> '{rail,destination_station,name}', "
+                     "local.document #>> '{rail,destination_station,esr_code}')",
+            .Lookup = "route_locations",
+            .Sortable = false},
+        {.Name = "pol",
+            .Kind = registry::FieldKind::Ref,
+            .Column = "(shared.document #>> '{sea,pol,id}')::UUID",
+            .Label = "concat_ws(' · ', shared.document #>> '{sea,pol,name}', "
+                     "shared.document #>> '{sea,pol,code}')",
+            .Lookup = "route_locations",
+            .Sortable = false},
+        {.Name = "pod",
+            .Kind = registry::FieldKind::Ref,
+            .Column = "(shared.document #>> '{sea,pod,id}')::UUID",
+            .Label = "concat_ws(' · ', shared.document #>> '{sea,pod,name}', "
+                     "shared.document #>> '{sea,pod,code}')",
+            .Lookup = "route_locations",
+            .Sortable = false},
+        {.Name = "origin_airport",
+            .Kind = registry::FieldKind::Ref,
+            .Column = "(shared.document #>> '{air,origin_airport,id}')::UUID",
+            .Label = "concat_ws(' · ', shared.document #>> '{air,origin_airport,name}', "
+                     "shared.document #>> '{air,origin_airport,code}')",
+            .Lookup = "route_locations",
+            .Sortable = false},
+        {.Name = "destination_airport",
+            .Kind = registry::FieldKind::Ref,
+            .Column = "(shared.document #>> '{air,destination_airport,id}')::UUID",
+            .Label = "concat_ws(' · ', shared.document #>> '{air,destination_airport,name}', "
+                     "shared.document #>> '{air,destination_airport,code}')",
+            .Lookup = "route_locations",
+            .Sortable = false}}};
 
 inline const pg::Query& Relation() {
     static const pg::Query relation{
@@ -74,7 +81,7 @@ void ApplyStationCandidates(registry::QueryBuilder& query, const Filters& filter
         const auto expression =
             "public.transportation_route_station_ids(transportations.route_segments, '" +
             filter.field + "')";
-        query.WhereValues(registry::Field<boost::uuids::uuid>{filter.field, expression, "UUID"},
+        query.WhereValues(registry::Field<boost::uuids::uuid>{filter.field, expression},
             *filter.values, false, true);
     }
 }
@@ -101,9 +108,9 @@ inline registry::BuiltQuery BuildValues(const models::ListTransportationsRequest
     ApplyMain apply_main) {
     const auto& definition = registry::FindField(kFields, field);
     registry::QueryBuilder query{sql::kListTransportations,
-        registry::Order{.Expression = "id", .ById = true, .PgType = "UUID"}, false};
-    query.WhereEqual(registry::Field<boost::uuids::uuid>{"organization_id",
-                         "transportations.organization_id", "UUID"},
+        registry::Order{.Expression = "id", .ById = true, .Type = registry::SqlType::Uuid}, false};
+    query.WhereEqual(
+        registry::Field<boost::uuids::uuid>{"organization_id", "transportations.organization_id"},
         organization);
     apply_main(query);
     ApplyGroups(query, request.route_filters, group);
@@ -111,8 +118,9 @@ inline registry::BuiltQuery BuildValues(const models::ListTransportationsRequest
         group < static_cast<int>(request.route_filters->size()))
         registry::ApplyFilters(
             query, kFields, std::optional{request.route_filters.value()[group].filters}, field);
-    if (definition.Field.PgType == "UUID")
-        query.WhereEmpty(definition.Field, false);
+    if (definition.Kind == registry::FieldKind::Ref)
+        query.WhereEmpty(
+            registry::Field<boost::uuids::uuid>{definition.Name, definition.Column}, false);
     const auto join = fmt::format(fmt::runtime(sql::kRegistryRouteJoin.GetStatementView()),
         fmt::arg("owner", "transportations"));
     const pg::Query selection{

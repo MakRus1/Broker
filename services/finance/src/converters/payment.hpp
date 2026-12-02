@@ -11,9 +11,7 @@ inline models::Payment Convert(const models::pg::PaymentRaw& value) {
     result.number = value.Number;
     result.payment_date = value.PaymentDate;
     result.own_company_id = value.OwnCompanyId;
-    result.own_company_name = value.OwnCompanyName;
     result.counterparty_id = value.CounterpartyId;
-    result.counterparty_name = value.CounterpartyName;
     result.own_bank_account_id = value.OwnBankAccountId;
     result.counterparty_bank_account_id = value.CounterpartyBankAccountId;
     result.currency = value.Currency;

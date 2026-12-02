@@ -1,17 +1,22 @@
 #include <algorithm>
+#include <audit/actions.hpp>
 #include <components/settings.hpp>
 #include <converters/business_rules.hpp>
-#include <helpers/database.hpp>
-#include <helpers/dictionaries.hpp>
+#include <domain/dictionaries.hpp>
+#include <models/errors.hpp>
 #include <models/pg/organization_shipment_rules.hpp>
 #include <models/pg/shipment_business_rules.hpp>
 #include <models/pg/shipment_dictionary_value.hpp>
 #include <platform/auth/identity.hpp>
 #include <platform/document_number.hpp>
 #include <set>
+#include <shipments/sql_queries.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/dynamic_config/storage/component.hpp>
 #include <userver/storages/postgres/component.hpp>
+#include <userver/storages/postgres/io/json_types.hpp>
+#include <userver/storages/postgres/io/uuid.hpp>
+#include <userver/storages/postgres/transaction.hpp>
 #include <userver/utils/boost_uuid4.hpp>
 #include <userver/utils/text.hpp>
 
@@ -99,9 +104,10 @@ SettingsComponent::SettingsComponent(const userver::components::ComponentConfig&
     : ComponentBase(config, context),
       cluster_(
           context.FindComponent<userver::components::Postgres>("postgres-shipments").GetCluster()),
-      configs_(context.FindComponent<userver::components::DynamicConfig>().GetSource()) {}
+      configs_(context.FindComponent<userver::components::DynamicConfig>().GetSource()),
+      dictionaries_(context.FindComponent<DictionariesCache>()) {}
 
-std::optional<models::pg::OrganizationShipmentRules> SettingsComponent::LoadRules(
+SettingsComponent::StoredRules SettingsComponent::LoadRules(
     const boost::uuids::uuid& organization) const {
     return ReadStoredRules(cluster_->Execute(
         pg::ClusterHostType::kMaster, sql::kGetOrganizationShipmentRules, organization));
@@ -109,28 +115,24 @@ std::optional<models::pg::OrganizationShipmentRules> SettingsComponent::LoadRule
 
 configs::ShipmentSettings SettingsComponent::Effective(const boost::uuids::uuid& organization,
     const std::optional<boost::uuids::uuid>& customer) const {
-    return ResolveEffectiveSettings(
-        configs_.GetSnapshot(), organization, customer, LoadRules(organization));
+    return Resolve(organization, customer, LoadRules(organization));
 }
 
-configs::ShipmentSettings SettingsComponent::Effective(pg::Transaction& transaction,
-    const boost::uuids::uuid& organization,
-    const std::optional<boost::uuids::uuid>& customer) const {
-    return ResolveEffectiveSettings(configs_.GetSnapshot(), organization, customer,
-        ReadStoredRules(transaction.Execute(sql::kGetOrganizationShipmentRules, organization)));
+configs::ShipmentSettings SettingsComponent::Resolve(const boost::uuids::uuid& organization,
+    const std::optional<boost::uuids::uuid>& customer, const StoredRules& rules) const {
+    return ResolveEffectiveSettings(configs_.GetSnapshot(), organization, customer, rules);
 }
 
 models::ShipmentBusinessSettings SettingsComponent::BuildBusinessSettings(
     const configs::ShipmentSettings& limits, models::ShipmentBusinessRules rules,
     std::int64_t revision) const {
-    const auto rows =
-        cluster_->Execute(pg::ClusterHostType::kSlave, sql::kListShipmentDictionaries);
+    const auto dictionaries = dictionaries_.Get();
     models::ShipmentBusinessSettings result;
     result.revision = revision;
     result.rules = std::move(rules);
     result.planned_containers_allowed = limits.PlannedContainers;
-    for (const auto& entry : rows.AsSetOf<models::pg::ShipmentDictionaryValue>())
-        if (helpers::ParseDictionary(entry.Dictionary) == helpers::ShipmentDictionary::kRouteType &&
+    for (const auto& entry : *dictionaries)
+        if (domain::ParseDictionary(entry.Dictionary) == domain::ShipmentDictionary::kRouteType &&
             std::find(limits.RouteTypes.begin(), limits.RouteTypes.end(), entry.Code) !=
                 limits.RouteTypes.end())
             result.allowed_route_types.push_back({.code = entry.Code, .name = entry.Name});
@@ -148,22 +150,21 @@ std::vector<std::string> SettingsComponent::GetContainerTypes(bool include_inact
 }
 
 models::ShipmentDictionaries SettingsComponent::GetDictionaries() const {
-    const auto rows =
-        cluster_->Execute(pg::ClusterHostType::kSlave, sql::kListShipmentDictionaries);
+    const auto dictionaries = dictionaries_.Get();
     models::ShipmentDictionaries result;
-    for (const auto& entry : rows.AsSetOf<models::pg::ShipmentDictionaryValue>()) {
+    for (const auto& entry : *dictionaries) {
         const models::DictionaryValue value{.code = entry.Code, .name = entry.Name};
-        switch (helpers::ParseDictionary(entry.Dictionary)) {
-        case helpers::ShipmentDictionary::kIncoterms:
+        switch (domain::ParseDictionary(entry.Dictionary)) {
+        case domain::ShipmentDictionary::kIncoterms:
             result.incoterms.push_back(value);
             break;
-        case helpers::ShipmentDictionary::kCarriageTerms:
+        case domain::ShipmentDictionary::kCarriageTerms:
             result.carriage_terms.push_back(value);
             break;
-        case helpers::ShipmentDictionary::kLoading:
+        case domain::ShipmentDictionary::kLoading:
             result.loading.push_back(value);
             break;
-        case helpers::ShipmentDictionary::kRouteType:
+        case domain::ShipmentDictionary::kRouteType:
             result.route_types.push_back(value);
             break;
         }
@@ -198,8 +199,8 @@ models::ShipmentBusinessSettings SettingsComponent::SaveBusinessSettings(
     if (changed.IsEmpty())
         throw ApiError<409>{"revision_conflict", "Настройки уже изменились. Обновите страницу"};
     const auto revision = changed.AsSingleRow<std::int64_t>();
-    helpers::WriteAudit(transaction, organization, actor, "update_shipment_rules", organization,
-        requested_rules, requested_rules);
+    platform::audit::Record(transaction, organization, actor, audit::kUpdateShipmentRules,
+        organization, revision, requested_rules, requested_rules);
     transaction.Commit();
     result.revision = revision;
     return result;

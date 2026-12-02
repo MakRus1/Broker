@@ -3,14 +3,64 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { CalendarDate } from '../../shared/dates/CalendarDate';
 import {
   filterRequest,
+  formatScaledNumber,
+  parseScaledNumber,
   restoreColumnFilters,
   splitFilterValues,
   replaceFilters,
 } from './registryFilters';
 import { restoreColumns } from './registryPreferences';
 import { RegistryTable } from './RegistryTable';
-import type { ColumnFilterController } from './RegistryColumnFilters';
+import { filterLabel, type ColumnFilterController } from './RegistryColumnFilters';
 describe('фильтры заголовков реестра', () => {
+  it('переводит введённое число в целые единицы API и обратно', () => {
+    expect(parseScaledNumber('1 234,5', 2)).toBe(123450);
+    expect(parseScaledNumber('0.125', 3)).toBe(125);
+    expect(parseScaledNumber('-7', 0)).toBe(-7);
+    expect(parseScaledNumber('1,234', 2)).toBeUndefined();
+    expect(parseScaledNumber('abc', 2)).toBeUndefined();
+    expect(parseScaledNumber('', 2)).toBeUndefined();
+    expect(formatScaledNumber(123450, 2, 'en')).toBe('1,234.5');
+    expect(formatScaledNumber(5, 2, 'en')).toBe('0.05');
+    expect(formatScaledNumber(-2000, 3, 'en')).toBe('-2');
+  });
+  it('восстанавливает только корректные условия по числу', () => {
+    expect(
+      restoreColumnFilters([{ field: 'total_minor', number: { op: 'between', value: 1, to: 5 } }]),
+    ).toEqual([{ field: 'total_minor', number: { op: 'between', value: 1, to: 5 } }]);
+    expect(
+      restoreColumnFilters([{ field: 'total_minor', number: { op: 'between', value: 1 } }]),
+    ).toBeUndefined();
+    expect(
+      restoreColumnFilters([{ field: 'total_minor', number: { op: 'like', value: 1 } }]),
+    ).toBeUndefined();
+    expect(
+      restoreColumnFilters([{ field: 'total_minor', number: { op: 'gt', value: 1.5 } }]),
+    ).toBeUndefined();
+  });
+  it('восстанавливает условия по сумме с валютой и подписывает их через «или»', () => {
+    const money = [
+      { currency: 'RUB', number: { op: 'gt' as const, value: 10000000 } },
+      { currency: 'USD' },
+      { number: { op: 'between' as const, value: 100, to: 500 } },
+    ];
+    expect(restoreColumnFilters([{ field: 'total_minor', money }])).toEqual([
+      { field: 'total_minor', money },
+    ]);
+    for (const invalid of [[], [{}], [{ currency: 'rub' }], [{ number: { op: 'gt' } }]])
+      expect(restoreColumnFilters([{ field: 'total_minor', money: invalid }])).toBeUndefined();
+    const field = {
+      id: 'total_minor',
+      label: 'Сумма',
+      kind: 'money' as const,
+      sortable: true,
+      scale: 2,
+      currency_field: 'currency',
+    };
+    expect(filterLabel(field, { field: 'total_minor', money }, 'en')).toBe(
+      'RUB > 100,000 or USD or Any currency 1 — 5',
+    );
+  });
   it('разбирает вставку из Excel и сохраняет значения со пробелами', () => {
     expect(splitFilterValues('S-1\tS-2\nS-1; ABC 25, S-3')).toEqual([
       'S-1',

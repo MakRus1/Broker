@@ -1,7 +1,6 @@
 #pragma once
 #include <clients/contracts/client.hpp>
 #include <clients/counterparties/client.hpp>
-#include <models/document_parties.hpp>
 #include <models/document_parties_input.hpp>
 #include <openapi/models.hpp>
 #include <string_view>
@@ -14,7 +13,8 @@ class DocumentPartiesComponent final : public userver::components::ComponentBase
     DocumentPartiesComponent(
         const userver::components::ComponentConfig&, const userver::components::ComponentContext&);
 
-    models::DocumentParties ResolveDocumentParties(
+    // Проверяет, что стороны, счета и договор документа существуют и подходят друг другу.
+    void CheckDocumentParties(
         std::string_view access_token, const models::DocumentPartiesInput& input) const;
 
     models::InvoicePrintData PrepareInvoicePrintData(

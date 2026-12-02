@@ -41,16 +41,24 @@ async def test_contact_update_and_history_proxy(browser, mockserver):
         assert request.headers['Authorization'].startswith('Bearer ')
         assert request.json['expected_revision'] == 1
         return {'item': contact}
+    changes = [
+        {'field': 'result', 'kind': 'text', 'before': ['Опечатка'], 'after': ['Исправлено']},
+        {'field': 'next_action_date', 'kind': 'date', 'before': [], 'after': ['2026-11-20']},
+    ]
     @mockserver.json_handler('/api/v1/sales/contacts/history')
     def history(request):
-        assert request.json['id'] == contact['id']
-        return {'items': [{'revision': 2, 'actor': 'https://issuer.example#author',
-            'created_at': contact['created_at'], 'snapshot': contact}]}
+        assert request.json == {'id': contact['id'], 'before': 10, 'limit': 20}
+        return {'items': [{'id': 9, 'action': 'update_contact', 'revision': 2,
+            'actor': 'https://issuer.example#author', 'actor_name': 'Автор',
+            'occurred_at': contact['created_at'], 'changes': changes}]}
     response = await browser.post('/api/v1/sales/contacts/update', {
         'id': contact['id'], 'card_id': contact['card_id'], 'expected_revision': 1,
         'kind': 'email', 'contact_date': '2026-11-08', 'result': 'Исправлено'})
     assert response.status == 200
     assert response.json()['item'] == contact
-    response = await browser.post('/api/v1/sales/contacts/history', {'id': contact['id']})
+    response = await browser.post('/api/v1/sales/contacts/history',
+        {'id': contact['id'], 'before': 10, 'limit': 20})
     assert response.status == 200
-    assert response.json()['items'][0]['snapshot'] == contact
+    item = response.json()['items'][0]
+    assert item['changes'] == changes and item['revision'] == 2
+    assert item['action'] == 'update_contact' and item['actor_name'] == 'Автор'

@@ -135,6 +135,7 @@ export function ShipmentRegistry({
     },
     {
       id: 'route',
+      // Без фильтра колонки: маршрут фильтруется отдельным фильтром маршрута.
       filterFields: false,
       labelKey: 'shipment.routeTitle',
       width: 320,

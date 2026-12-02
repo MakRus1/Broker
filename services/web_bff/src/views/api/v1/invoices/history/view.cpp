@@ -10,13 +10,8 @@ Response View::Handle(
     Request&& request, userver::server::request::RequestContext& context, Deps deps) {
     const auto& session = platform::browser::GetBrowserSession(context);
     clients::finance::ApiV1InvoicesHistory::RequestBody body{
-        .id = request.body.id, .limit = request.body.limit};
-    if (request.body.before.has_value())
-        body.before = Convert(request.body.before.value());
+        .before = request.body.before, .id = request.body.id, .limit = request.body.limit};
     const auto value = deps.finance.ApiV1InvoicesHistory({.body = body}, session.Access);
-    Response200 result{.items = Convert(value.items)};
-    if (value.next_before.has_value())
-        result.next_before = Convert(value.next_before.value());
-    return result;
+    return Response200{.items = Convert(value.items)};
 }
 }  // namespace web_bff::views::api::v1::invoices::history

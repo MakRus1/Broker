@@ -1,9 +1,8 @@
 #include <components/settings.hpp>
-#include <helpers/settings.hpp>
 #include <models/errors.hpp>
 #include <platform/document_number.hpp>
-#include <sales/sql_queries.hpp>
 #include <set>
+#include <storage/settings.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/storages/postgres/component.hpp>
 #include <userver/utils/text_light.hpp>
@@ -29,7 +28,6 @@ void ValidateStages(
 
 namespace sales {
 namespace pg = userver::storages::postgres;
-namespace json = userver::formats::json;
 
 SettingsComponent::SettingsComponent(const userver::components::ComponentConfig& config,
     const userver::components::ComponentContext& context)
@@ -38,29 +36,24 @@ SettingsComponent::SettingsComponent(const userver::components::ComponentConfig&
           context.FindComponent<userver::components::Postgres>("postgres-sales").GetCluster()) {}
 
 models::SalesSettings SettingsComponent::GetSettings(const boost::uuids::uuid& organization) const {
-    return helpers::ReadSalesSettings(
-        cluster_->Execute(pg::ClusterHostType::kMaster, sql::kGetSettings, organization));
+    return storage::settings::Find(cluster_, organization);
 }
 
 models::SalesSettings SettingsComponent::UpdateSettings(
     const models::UpdateSalesSettingsRequest& request) const {
     const auto& value = request;
     auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
-    transaction.Execute(sql::kLockSettings, value.organization_id);
-    const auto previous =
-        helpers::ReadSalesSettings(transaction.Execute(sql::kGetSettings, value.organization_id));
+    storage::settings::Lock(transaction, value.organization_id);
+    const auto previous = storage::settings::Find(transaction, value.organization_id);
     if (previous.revision != value.expected_revision)
         throw ApiError<409>{"revision_conflict", "Настройки изменены. Обновите страницу"};
     ValidateStages(value, previous);
     platform::ValidateNumberTemplate(value.inquiry_number_template);
-    const auto rows = transaction.Execute(sql::kSaveSettings, value.organization_id,
-        value.expected_revision, json::ValueBuilder(value.stages).ExtractValue(),
-        value.inquiry_number_template, value.reset_number_yearly);
-    if (rows.IsEmpty())
+    const auto saved = storage::settings::Save(transaction, value);
+    if (!saved.has_value())
         throw ApiError<409>{"revision_conflict", "Настройки изменены"};
-    const auto result = helpers::ReadSalesSettings(rows);
     transaction.Commit();
-    return result;
+    return *saved;
 }
 
 }  // namespace sales

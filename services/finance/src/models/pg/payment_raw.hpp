@@ -15,9 +15,7 @@ struct PaymentRaw {
     std::string Number{};
     userver::utils::datetime::Date PaymentDate{};
     boost::uuids::uuid OwnCompanyId{};
-    std::string OwnCompanyName{};
     boost::uuids::uuid CounterpartyId{};
-    std::string CounterpartyName{};
     std::optional<boost::uuids::uuid> OwnBankAccountId{};
     std::optional<boost::uuids::uuid> CounterpartyBankAccountId{};
     std::string Currency{};

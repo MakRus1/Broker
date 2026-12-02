@@ -1,9 +1,10 @@
 #include <audit/actions.hpp>
 #include <components/sales_history.hpp>
 #include <converters/history.hpp>
+#include <iterator>
 #include <platform/audit/changes.hpp>
 #include <platform/db.hpp>
-#include <storage/history.hpp>
+#include <span>
 #include <userver/components/component_context.hpp>
 #include <userver/storages/postgres/component.hpp>
 
@@ -11,13 +12,14 @@ namespace sales {
 namespace {
 namespace pg = userver::storages::postgres;
 
-// События истории из журнала, новые первыми: изменённые поля относительно соседней
-// предыдущей редакции.
-template <typename Event, typename Model, std::size_t N, std::size_t F>
+// События истории из журнала, новые первыми: изменённые поля и элементы списков (items)
+// относительно соседней предыдущей редакции.
+template <typename Event, typename Model, std::size_t N>
 std::vector<Event> Read(const pg::ClusterPtr& cluster, const boost::uuids::uuid& organization,
     const platform::audit::History<Model, N>& history,
-    const std::array<platform::audit::HistoryField, F>& fields,
-    const models::ChangeHistoryRequest& request) {
+    std::span<const platform::audit::HistoryField> fields,
+    const models::ChangeHistoryRequest& request,
+    std::span<const platform::audit::HistoryItems> items = {}) {
     auto transaction =
         cluster->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
     const auto entries = platform::audit::List(
@@ -34,8 +36,14 @@ std::vector<Event> Read(const pg::ClusterPtr& cluster, const boost::uuids::uuid&
             event.actor_name = row.ActorName;
         event.occurred_at = row.OccurredAt.GetUnderlying();
         event.revision = row.Revision.value_or(0);
-        event.changes = platform::audit::ConvertChanges<models::HistoryChange>(
-            platform::audit::Changes(fields, row));
+        const auto before = platform::audit::ReliableBefore(row);
+        auto changes = platform::audit::Diff(fields, before, row.After);
+        for (const auto& list : items) {
+            auto changed = platform::audit::ItemChanges(list, before, row.After);
+            changes.insert(changes.end(), std::make_move_iterator(changed.begin()),
+                std::make_move_iterator(changed.end()));
+        }
+        event.changes = platform::audit::ConvertChanges<models::HistoryChange>(changes);
         result.push_back(std::move(event));
     }
     return result;
@@ -66,14 +74,16 @@ std::vector<models::InquiryEvent> SalesHistoryComponent::GetInquiryHistory(
         converters::history::kInquiryFields, request);
 }
 
-std::vector<models::ProposalHistoryEntry> SalesHistoryComponent::GetProposalHistory(
-    const boost::uuids::uuid& organization, const models::HistoryRequest& request) const {
-    return storage::history::Proposals(cluster_, organization, request);
+std::vector<models::ProposalEvent> SalesHistoryComponent::GetProposalHistory(
+    const boost::uuids::uuid& organization, const models::ChangeHistoryRequest& request) const {
+    return Read<models::ProposalEvent>(cluster_, organization, audit::kProposalHistory,
+        converters::history::kProposalFields, request, converters::history::kProposalItems);
 }
 
-std::vector<models::RfqHistoryEntry> SalesHistoryComponent::GetRfqHistory(
-    const boost::uuids::uuid& organization, const models::HistoryRequest& request) const {
-    return storage::history::Rfqs(cluster_, organization, request);
+std::vector<models::RfqEvent> SalesHistoryComponent::GetRfqHistory(
+    const boost::uuids::uuid& organization, const models::ChangeHistoryRequest& request) const {
+    return Read<models::RfqEvent>(cluster_, organization, audit::kRfqHistory,
+        converters::history::kRfqFields, request, converters::history::kRfqItems);
 }
 
 }  // namespace sales

@@ -18,7 +18,7 @@ Response View::Handle(
 
     deps.rfq->PrepareRfq(organization, token, inquiry, input);
 
-    return Response200{.item = deps.rfq->SaveRfq(
-                           organization, actor, request.body.expected_revision, std::move(input))};
+    return Response200{
+        .item = deps.rfq->SaveRfq(organization, actor, request.body, std::move(input))};
 }
 }  // namespace sales::views::api::v1::sales::rfqs::save

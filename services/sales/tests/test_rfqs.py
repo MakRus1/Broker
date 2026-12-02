@@ -2,7 +2,7 @@ from datetime import datetime
 import copy
 from uuid import uuid4
 import pytest
-from test_sales import inquiry, references
+from test_sales import changes, inquiry, references
 from test_proposals import LABEL, CUSTOMER, finance
 
 BASE = '/api/v1/sales/rfqs/'
@@ -42,8 +42,16 @@ async def test_rfq_permissions_isolation_revision_and_history(api):
     assert saved['input']['quotes'][0]['supplier_name'] == 'Клиент'
     assert saved['input']['quotes'][0]['lines'][0]['label_name'] == 'Фрахт'
     history = (await api.post(BASE+'history', {'id':value['id']}))['items']
-    assert [v['snapshot']['revision'] for v in history] == [1, 2]
-    assert history[0]['snapshot']['input']['quotes'] == []
+    assert [(v['revision'], v['action']) for v in history] == [(2, 'update_rfq'), (1, 'create_rfq')]
+    update = history[0]['changes']
+    assert changes(history[0])['input.status'] == (['in_progress'], ['ready'])
+    assert sorted(c['subject']['id'] for c in update if c['field'] == 'included') == sorted(
+        q['id'] for q in value['quotes'])
+    assert {'field': 'supplier_name', 'kind': 'text', 'before': [], 'after': ['Клиент'],
+            'subject': {'entity': 'rfq_quote', 'id': value['quotes'][0]['id']}} in update
+    first = (await api.post(BASE+'revision', {'id': value['id'], 'revision': 1}))['item']
+    assert first['input']['quotes'] == []
+    await api.post(BASE+'revision', {'id': value['id'], 'revision': 3}, expected=404)
     bad = {**value, 'inquiry_id':str(uuid4()), 'expected_revision':2}
     await api.post(BASE+'save', bad, expected=404)
 

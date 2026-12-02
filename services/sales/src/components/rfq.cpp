@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <audit/actions.hpp>
 #include <components/rfq.hpp>
 #include <components/rfq_rules.hpp>
 #include <domain/inquiry.hpp>
@@ -7,7 +8,6 @@
 #include <models/errors.hpp>
 #include <platform/http_client.hpp>
 #include <set>
-#include <storage/history.hpp>
 #include <storage/inquiries.hpp>
 #include <storage/rfqs.hpp>
 #include <userver/components/component_context.hpp>
@@ -29,6 +29,12 @@ RfqComponent::RfqComponent(const userver::components::ComponentConfig& config,
 models::Rfq RfqComponent::FindRfq(
     const boost::uuids::uuid& organization, const boost::uuids::uuid& id) const {
     return storage::rfqs::Find(cluster_, organization, id);
+}
+
+models::Rfq RfqComponent::GetRfqRevision(
+    const boost::uuids::uuid& organization, const models::RevisionRequest& request) const {
+    const storage::rfqs::RevisionKey key{request.id, request.revision};
+    return storage::rfqs::FindRevisions(cluster_, organization, {key}).at(key);
 }
 
 std::vector<models::Rfq> RfqComponent::ListRfqs(
@@ -83,7 +89,9 @@ void RfqComponent::PrepareRfq(const boost::uuids::uuid& organization, std::strin
 }
 
 models::Rfq RfqComponent::SaveRfq(const boost::uuids::uuid& organization,
-    const platform::auth::Identity& identity, std::int64_t expected, models::RfqInput input) const {
+    const platform::auth::Identity& identity, const models::SaveRfqRequest& request,
+    models::RfqInput input) const {
+    const auto expected = request.expected_revision;
 
     auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
     const auto inquiry = storage::inquiries::Lock(transaction, organization, input.inquiry_id);
@@ -105,7 +113,9 @@ models::Rfq RfqComponent::SaveRfq(const boost::uuids::uuid& organization,
 
     if (!storage::rfqs::Save(transaction, organization, value, expected))
         throw ApiError<409>{"revision_conflict", "Запрос ставок изменён"};
-    storage::history::Write(transaction, organization, identity.ActorId(), value);
+    platform::audit::Record(transaction, organization, identity,
+        previous ? audit::kUpdateRfq : audit::kCreateRfq, value.input.id, value.revision, request,
+        value);
     namespace events = clients::notifications::models;
     const auto payload = [&](const std::string& recipient) {
         return events::RfqNotificationPayload{.actor_subject = identity.Subject,

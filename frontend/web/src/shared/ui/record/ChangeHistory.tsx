@@ -40,6 +40,7 @@ export function ChangeHistory({
   format,
   lookups,
   subjects,
+  details,
   version,
 }: {
   url: string;
@@ -55,6 +56,8 @@ export function ChangeHistory({
   format?: HistoryValueFormat;
   lookups?: Readonly<Record<string, (value: string) => ReactNode>>;
   subjects?: HistorySubjects;
+  /** Дополнение под изменениями события, например кнопка открытия редакции. */
+  details?: (event: ChangeEvent) => ReactNode;
   /** Смена значения перечитывает историю, например после сохранения. */
   version?: unknown;
 }) {
@@ -134,6 +137,7 @@ export function ChangeHistory({
             lookups={lookups}
             subjects={subjects}
           />
+          {details?.(item)}
         </RecordHistoryEntry>
       ))}
       <AutoLoadMore

@@ -20,8 +20,11 @@ class ProposalsComponent final : public userver::components::ComponentBase {
         models::ProposalInput& input) const;
 
     models::Proposal SaveProposal(const boost::uuids::uuid& organization,
-        const platform::auth::Identity& identity, std::int64_t expected_revision,
+        const platform::auth::Identity& identity, const models::SaveProposalRequest& request,
         models::Proposal value) const;
+    // Сохранённая редакция предложения; если её нет — 404 proposal_not_found.
+    models::Proposal GetProposalRevision(
+        const boost::uuids::uuid& organization, const models::RevisionRequest& request) const;
     std::vector<models::Proposal> ListProposals(
         const boost::uuids::uuid& organization, const boost::uuids::uuid& inquiry_id) const;
     models::Proposal ApplyProposalAction(const boost::uuids::uuid& organization,

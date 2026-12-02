@@ -20,7 +20,6 @@ add_library(
     src/domain/inquiry.cpp
     src/storage/cards.cpp
     src/storage/contacts.cpp
-    src/storage/history.cpp
     src/storage/inquiries.cpp
     src/storage/proposals.cpp
     src/storage/rfqs.cpp

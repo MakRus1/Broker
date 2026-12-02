@@ -30,6 +30,12 @@ models::Proposal Find(const pg::ClusterPtr& cluster, const boost::uuids::uuid& o
         cluster->Execute(pg::ClusterHostType::kMaster, sql::kGetProposal, organization, id));
 }
 
+models::Proposal FindRevision(const pg::ClusterPtr& cluster, const boost::uuids::uuid& organization,
+    const boost::uuids::uuid& id, std::int64_t revision) {
+    return Require(cluster->Execute(
+        pg::ClusterHostType::kMaster, sql::kGetProposalRevision, organization, id, revision));
+}
+
 std::vector<models::Proposal> List(const pg::ClusterPtr& cluster,
     const boost::uuids::uuid& organization, const boost::uuids::uuid& inquiry_id) {
     const auto rows = cluster->Execute(
@@ -50,7 +56,7 @@ std::int64_t Count(pg::Transaction& transaction, const boost::uuids::uuid& organ
 bool Save(pg::Transaction& transaction, const boost::uuids::uuid& organization,
     const models::Proposal& proposal, std::int64_t expected) {
     return !transaction
-                .Execute(expected == 0 ? sql::kSaveProposal : sql::kUpdateProposal, organization,
+                .Execute(sql::kSaveProposal, organization,
                     userver::formats::json::ValueBuilder(proposal).ExtractValue(), expected)
                 .IsEmpty();
 }

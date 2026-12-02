@@ -8,7 +8,6 @@
 #include <platform/calendar_date.hpp>
 #include <platform/http_client.hpp>
 #include <set>
-#include <storage/history.hpp>
 #include <storage/inquiries.hpp>
 #include <storage/proposals.hpp>
 #include <storage/rfqs.hpp>
@@ -113,8 +112,9 @@ models::ProposalCalculation ProposalsComponent::PrepareProposalCalculation(
 }
 
 models::Proposal ProposalsComponent::SaveProposal(const boost::uuids::uuid& organization,
-    const platform::auth::Identity& identity, std::int64_t expected_revision,
+    const platform::auth::Identity& identity, const models::SaveProposalRequest& request,
     models::Proposal value) const {
+    const auto expected_revision = request.expected_revision;
 
     auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
     const auto inquiry =
@@ -138,10 +138,17 @@ models::Proposal ProposalsComponent::SaveProposal(const boost::uuids::uuid& orga
     value.revision = expected_revision + 1;
     if (!storage::proposals::Save(transaction, organization, value, expected_revision))
         throw ApiError<409>{"revision_conflict", "Предложение изменено. Откройте его заново"};
-    storage::history::Write(transaction, organization, identity.ActorId(), value);
+    platform::audit::Record(transaction, organization, identity,
+        expected_revision == 0 ? audit::kCreateProposal : audit::kUpdateProposal, value.input.id,
+        value.revision, request, value);
 
     transaction.Commit();
     return value;
+}
+
+models::Proposal ProposalsComponent::GetProposalRevision(
+    const boost::uuids::uuid& organization, const models::RevisionRequest& request) const {
+    return storage::proposals::FindRevision(cluster_, organization, request.id, request.revision);
 }
 
 std::vector<models::Proposal> ProposalsComponent::ListProposals(
@@ -203,7 +210,10 @@ models::Proposal ProposalsComponent::ApplyProposalAction(const boost::uuids::uui
     ++value.revision;
     if (!storage::proposals::Save(transaction, organization, value, request.expected_revision))
         throw ApiError<409>{"revision_conflict", "Предложение изменено. Откройте его заново"};
-    storage::history::Write(transaction, organization, identity.ActorId(), value);
+    platform::audit::Record(transaction, organization, identity,
+        value.status == models::ProposalStatus::Accepted ? audit::kAcceptProposal
+                                                         : audit::kOfferProposal,
+        value.input.id, value.revision, request, value);
     if (value.status == models::ProposalStatus::Accepted) {
         const auto inquiry = storage::inquiries::AcceptProposal(
             transaction, organization, value.input.inquiry_id, value.input.id, value.revision);

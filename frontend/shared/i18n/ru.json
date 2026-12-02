@@ -1467,6 +1467,8 @@
   "rfq.quote": "Котировка",
   "rfq.quotes": "Котировки поставщиков",
   "rfq.variant": "Вариант поставщика",
+  "rfq.kind": "Запрос ставок",
+  "rfq.openVersion": "Показать версию",
   "rfq.status.in_progress": "В работе",
   "rfq.status.ready": "Готов",
   "rfq.status.cancelled": "Отменён",

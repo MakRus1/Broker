@@ -136,11 +136,11 @@ Result Convert(const models::sales::ChangeHistoryRequest& value) {
     return result;
 }
 
-template <typename Result = clients::sales::models::HistoryRequest>
-Result Convert(const models::sales::HistoryRequest& value) {
+template <typename Result = clients::sales::models::RevisionRequest>
+Result Convert(const models::sales::RevisionRequest& value) {
     Result result;
-    result.after_revision = value.after_revision;
     result.id = value.id;
+    result.revision = value.revision;
     return result;
 }
 
@@ -711,12 +711,15 @@ inline models::sales::Proposal Convert(const clients::sales::models::Proposal& v
     return result;
 }
 
-inline models::sales::ProposalHistoryEntry Convert(
-    const clients::sales::models::ProposalHistoryEntry& value) {
-    models::sales::ProposalHistoryEntry result;
+inline models::sales::ProposalEvent Convert(const clients::sales::models::ProposalEvent& value) {
+    models::sales::ProposalEvent result;
+    result.action = value.action;
     result.actor = value.actor;
-    result.created_at = value.created_at;
-    result.snapshot = Convert(value.snapshot);
+    result.actor_name = value.actor_name;
+    result.changes = ConvertHistoryChanges<models::sales::HistoryChange>(value.changes);
+    result.id = value.id;
+    result.occurred_at = value.occurred_at;
+    result.revision = value.revision;
     return result;
 }
 
@@ -800,12 +803,15 @@ inline models::sales::Rfq Convert(const clients::sales::models::Rfq& value) {
     return result;
 }
 
-inline models::sales::RfqHistoryEntry Convert(
-    const clients::sales::models::RfqHistoryEntry& value) {
-    models::sales::RfqHistoryEntry result;
+inline models::sales::RfqEvent Convert(const clients::sales::models::RfqEvent& value) {
+    models::sales::RfqEvent result;
+    result.action = value.action;
     result.actor = value.actor;
-    result.created_at = value.created_at;
-    result.snapshot = Convert(value.snapshot);
+    result.actor_name = value.actor_name;
+    result.changes = ConvertHistoryChanges<models::sales::HistoryChange>(value.changes);
+    result.id = value.id;
+    result.occurred_at = value.occurred_at;
+    result.revision = value.revision;
     return result;
 }
 

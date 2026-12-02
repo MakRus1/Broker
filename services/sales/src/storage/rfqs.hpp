@@ -34,7 +34,8 @@ std::vector<models::Rfq> List(const pg::ClusterPtr& cluster, const boost::uuids:
 std::int64_t Count(pg::Transaction& transaction, const boost::uuids::uuid& organization,
     const boost::uuids::uuid& inquiry_id);
 
-// Сохраняет запрос ставок при ожидаемой редакции (0 — новый); false — редакция другая.
+// Сохраняет запрос ставок и его редакцию при ожидаемой редакции (0 — новый); false —
+// редакция другая.
 bool Save(pg::Transaction& transaction, const boost::uuids::uuid& organization,
     const models::Rfq& rfq, std::int64_t expected);
 

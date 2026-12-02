@@ -179,6 +179,7 @@ inline std::vector<Change> Diff(std::span<const HistoryField> fields,
 struct HistoryItems {
     // Путь списка в снимке (через точку).
     std::string_view Path{};
+    // Ключ элемента; путь вложенного ключа — через точку (input.id).
     std::string_view Key = "id";
     std::string_view Entity{};
     std::span<const HistoryField> Fields{};
@@ -210,8 +211,9 @@ inline std::vector<ListItem> ListItems(
     std::int64_t position = 0;
     for (const auto& item : list) {
         ++position;
-        if (item.IsObject() && item.HasMember(items.Key))
-            result.push_back({.Key = Scalar(item[items.Key]), .Position = position, .Value = item});
+        const auto key = At(item, items.Key);
+        if (!key.IsMissing() && !key.IsNull())
+            result.push_back({.Key = Scalar(key), .Position = position, .Value = item});
     }
     return result;
 }

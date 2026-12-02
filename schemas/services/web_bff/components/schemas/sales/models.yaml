@@ -487,7 +487,71 @@ InquiryEvent:
   - occurred_at
   - revision
   - changes
-HistoryRequest:
+ProposalEvent:
+  type: object
+  additionalProperties: false
+  properties:
+    id:
+      type: integer
+      format: int64
+      minimum: 1
+    action:
+      type: string
+    actor:
+      type: string
+    actor_name:
+      type: string
+    occurred_at:
+      type: string
+      format: date-time
+    revision:
+      type: integer
+      format: int64
+      minimum: 1
+    changes:
+      type: array
+      items:
+        $ref: '#/HistoryChange'
+  required:
+  - id
+  - action
+  - actor
+  - occurred_at
+  - revision
+  - changes
+RfqEvent:
+  type: object
+  additionalProperties: false
+  properties:
+    id:
+      type: integer
+      format: int64
+      minimum: 1
+    action:
+      type: string
+    actor:
+      type: string
+    actor_name:
+      type: string
+    occurred_at:
+      type: string
+      format: date-time
+    revision:
+      type: integer
+      format: int64
+      minimum: 1
+    changes:
+      type: array
+      items:
+        $ref: '#/HistoryChange'
+  required:
+  - id
+  - action
+  - actor
+  - occurred_at
+  - revision
+  - changes
+RevisionRequest:
   type: object
   additionalProperties: false
   properties:
@@ -495,12 +559,13 @@ HistoryRequest:
       type: string
       format: uuid
       x-cpp-type: uuid
-    after_revision:
+    revision:
       type: integer
       format: int64
-      minimum: 0
+      minimum: 1
   required:
   - id
+  - revision
 UpdateSalesSettingsRequest:
   type: object
   additionalProperties: false
@@ -1304,22 +1369,6 @@ ProposalActionRequest:
   - id
   - expected_revision
   - action
-ProposalHistoryEntry:
-  type: object
-  additionalProperties: false
-  properties:
-    actor:
-      type: string
-      maxLength: 256
-    created_at:
-      type: string
-      format: date-time
-    snapshot:
-      $ref: '#/Proposal'
-  required:
-  - actor
-  - created_at
-  - snapshot
 RfqStatus:
   type: string
   enum:
@@ -1462,21 +1511,6 @@ Rfq:
   - revision
   - route_segment
   - inquiry_number
-RfqHistoryEntry:
-  type: object
-  additionalProperties: false
-  properties:
-    snapshot:
-      $ref: '#/Rfq'
-    actor:
-      type: string
-    created_at:
-      type: string
-      format: date-time
-  required:
-  - snapshot
-  - actor
-  - created_at
 ProposalQuoteSource:
   type: object
   additionalProperties: false

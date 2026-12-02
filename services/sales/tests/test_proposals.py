@@ -3,7 +3,7 @@ import asyncio
 import copy
 from uuid import uuid4
 import pytest
-from test_sales import inquiry, references, ORG, CUSTOMER, SHIPMENT
+from test_sales import changes, inquiry, references, ORG, CUSTOMER, SHIPMENT
 
 BASE = '/api/v1/sales/proposals/'
 LABEL = '66666666-6666-4666-8666-666666666666'
@@ -57,8 +57,18 @@ async def test_proposal_rounding_history_and_frozen_snapshot(api,finance):
     assert current['accepted_proposal_id']==value['id']
     assert current['accepted_proposal_revision']==4
     history=(await api.post(BASE+'history',{'id':value['id']}))['items']
-    assert [v['snapshot']['revision'] for v in history]==[1,2,3,4]
-    assert history[0]['snapshot']['input']['title']=='Морем'
+    assert [(v['revision'],v['action']) for v in history]==[
+        (4,'accept_proposal'),(3,'offer_proposal'),(2,'update_proposal'),(1,'create_proposal')]
+    assert changes(history[1])=={'status':(['draft'],['offered'])}
+    assert changes(history[2])=={'input.title':(['Морем'],['Вариант 2'])}
+    created=history[3]['changes']
+    assert {'field':'included','kind':'flag','after':['true'],
+            'subject':{'entity':'proposal_line','id':value['lines'][0]['id']}} in created
+    assert next(c for c in created if c['field']=='reporting.sale.net_minor')['after']==['17250030 RUB']
+    first=(await api.post(BASE+'revision',{'id':value['id'],'revision':1}))['item']
+    assert first['input']['title']=='Морем' and first['revision']==1
+    await api.post(BASE+'revision',{'id':value['id'],'revision':5},expected=404)
+    await api.post(BASE+'revision',{'id':value['id'],'revision':1},user='other',expected=404)
     assert (await api.post(BASE+'list',{'id':incoming['id']},user='other'))['items']==[]
     await api.post(BASE+'action',{'id':value['id'],'expected_revision':4,'action':'accept'},user='other',expected=404)
     await api.post(BASE+'save',value,roles=['sales.read', 'transport_locations.read'],expected=403)

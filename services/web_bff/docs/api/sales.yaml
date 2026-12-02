@@ -1088,7 +1088,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: ../components/schemas/sales/models.yaml#/HistoryRequest
+              $ref: ../components/schemas/sales/models.yaml#/ChangeHistoryRequest
         required: true
       responses:
         '200':
@@ -1099,7 +1099,7 @@ paths:
                 properties:
                   items:
                     items:
-                      $ref: ../components/schemas/sales/models.yaml#/ProposalHistoryEntry
+                      $ref: ../components/schemas/sales/models.yaml#/ProposalEvent
                     type: array
                 required:
                 - items
@@ -1141,7 +1141,65 @@ paths:
               schema:
                 $ref: ../components/schemas/sales/models.yaml#/ApiError
           description: Ошибка запроса
-      summary: Версии предложения
+      summary: История предложения
+  /api/v1/sales/proposals/revision:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/sales/models.yaml#/RevisionRequest
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  item:
+                    $ref: ../components/schemas/sales/models.yaml#/Proposal
+                required:
+                - item
+                type: object
+          description: Успех
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: ../components/schemas/sales/models.yaml#/ApiError
+          description: Ошибка запроса
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: ../components/schemas/sales/models.yaml#/ApiError
+          description: Ошибка запроса
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: ../components/schemas/sales/models.yaml#/ApiError
+          description: Ошибка запроса
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: ../components/schemas/sales/models.yaml#/ApiError
+          description: Ошибка запроса
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: ../components/schemas/sales/models.yaml#/ApiError
+          description: Ошибка запроса
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: ../components/schemas/sales/models.yaml#/ApiError
+          description: Ошибка запроса
+      summary: Редакция предложения
   /api/v1/sales/rfqs/save:
     post:
       requestBody:
@@ -1324,7 +1382,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: ../components/schemas/sales/models.yaml#/HistoryRequest
+              $ref: ../components/schemas/sales/models.yaml#/ChangeHistoryRequest
         required: true
       responses:
         '200':
@@ -1337,7 +1395,7 @@ paths:
                   items:
                     type: array
                     items:
-                      $ref: ../components/schemas/sales/models.yaml#/RfqHistoryEntry
+                      $ref: ../components/schemas/sales/models.yaml#/RfqEvent
                 required:
                 - items
           description: Успех
@@ -1378,6 +1436,64 @@ paths:
                 $ref: ../components/schemas/sales/models.yaml#/ApiError
           description: Ошибка запроса
       summary: История запроса ставок
+  /api/v1/sales/rfqs/revision:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/sales/models.yaml#/RevisionRequest
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  item:
+                    $ref: ../components/schemas/sales/models.yaml#/Rfq
+                required:
+                - item
+          description: Успех
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: ../components/schemas/sales/models.yaml#/ApiError
+          description: Ошибка запроса
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: ../components/schemas/sales/models.yaml#/ApiError
+          description: Ошибка запроса
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: ../components/schemas/sales/models.yaml#/ApiError
+          description: Ошибка запроса
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: ../components/schemas/sales/models.yaml#/ApiError
+          description: Ошибка запроса
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: ../components/schemas/sales/models.yaml#/ApiError
+          description: Ошибка запроса
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: ../components/schemas/sales/models.yaml#/ApiError
+          description: Ошибка запроса
+      summary: Редакция запроса ставок
   /api/v1/sales/proposals/suggest:
     post:
       requestBody:

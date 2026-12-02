@@ -15,6 +15,9 @@ models::Proposal Find(pg::Transaction& transaction, const boost::uuids::uuid& or
     const boost::uuids::uuid& id);
 models::Proposal Find(const pg::ClusterPtr& cluster, const boost::uuids::uuid& organization,
     const boost::uuids::uuid& id);
+// Сохранённая редакция предложения; если её нет — 404 proposal_not_found.
+models::Proposal FindRevision(const pg::ClusterPtr& cluster, const boost::uuids::uuid& organization,
+    const boost::uuids::uuid& id, std::int64_t revision);
 
 // Предложения входящего запроса.
 std::vector<models::Proposal> List(const pg::ClusterPtr& cluster,
@@ -23,8 +26,8 @@ std::vector<models::Proposal> List(const pg::ClusterPtr& cluster,
 std::int64_t Count(pg::Transaction& transaction, const boost::uuids::uuid& organization,
     const boost::uuids::uuid& inquiry_id);
 
-// Создаёт предложение, если expected == 0, иначе обновляет при неизменной редакции;
-// false — предложение уже есть или изменено.
+// Создаёт предложение, если expected == 0, иначе обновляет при неизменной редакции, и
+// сохраняет его редакцию; false — предложение уже есть или изменено.
 bool Save(pg::Transaction& transaction, const boost::uuids::uuid& organization,
     const models::Proposal& proposal, std::int64_t expected);
 

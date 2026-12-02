@@ -1467,6 +1467,8 @@
   "rfq.quote": "Quotation",
   "rfq.quotes": "Supplier quotations",
   "rfq.variant": "Supplier option",
+  "rfq.kind": "RFQ",
+  "rfq.openVersion": "Show version",
   "rfq.status.in_progress": "In progress",
   "rfq.status.ready": "Ready",
   "rfq.status.cancelled": "Cancelled",

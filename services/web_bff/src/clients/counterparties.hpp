@@ -31,10 +31,7 @@ inline std::optional<std::vector<models::Counterparty>> ListByIds(const Client& 
     throw;
 } catch (const ::platform::http::ErrorByStatus<403>&) {
     return std::vector<models::Counterparty>{};
-} catch (const ::platform::http::ApiError& error) {
-    // Неожиданный 4xx не маскируется: middleware Web BFF передаёт его браузеру как есть.
-    if (error.GetStatus() < 500)
-        throw;
+} catch (const ::platform::http::ServerError& error) {
     LOG_WARNING() << "counterparties unavailable for registry, HTTP " << error.GetStatus();
     return std::nullopt;
 } catch (const ::platform::http::TransportError& error) {

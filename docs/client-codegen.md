@@ -113,10 +113,14 @@ try {
     DenyAccess();
 } catch (const platform::http::ErrorByStatus<404>&) {
     ReportMissingReference();
-} catch (const platform::http::ApiError& error) {
+} catch (const platform::http::ServerError& error) {
     ReportDependencyFailure(error.GetStatus());
 }
 ```
+
+`ErrorByStatus<5xx>` наследует `platform::http::ServerError`, поэтому сбой соседа
+ловится одним `catch` без проверки статуса. Неожиданный 4xx в такой `catch`
+не попадает и уходит выше.
 
 Конкретные исключения операций сохраняют поле `response`; для доступа к DTO ловите
 конкретный тип операции перед общей категорией статуса. `ApiError` сохраняет `GetStatus()`

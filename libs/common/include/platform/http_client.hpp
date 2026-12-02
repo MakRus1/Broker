@@ -44,12 +44,21 @@ class ApiError : public std::runtime_error {
     std::string body_;
 };
 
+// Ответ 5xx: сбой соседнего сервиса, а не ошибка нашего запроса.
+class ServerError : public ApiError {
+  public:
+    using ApiError::ApiError;
+};
+
 // Общая категория статуса сохраняет ApiError и не зависит от DTO конкретной операции.
-template <int Status> class ErrorByStatus : public ApiError {
+// Статусы 5xx дополнительно наследуют ServerError.
+template <int Status>
+class ErrorByStatus : public std::conditional_t<(Status >= 500), ServerError, ApiError> {
     static_assert(Status >= 300 && Status <= 599);
+    using Base = std::conditional_t<(Status >= 500), ServerError, ApiError>;
 
   public:
-    explicit ErrorByStatus(std::string body = {}) : ApiError(Status, std::move(body)) {}
+    explicit ErrorByStatus(std::string body = {}) : Base(Status, std::move(body)) {}
 };
 
 class ContractError : public std::runtime_error {

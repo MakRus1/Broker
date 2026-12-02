@@ -1,9 +1,8 @@
-import { translate, type Locale } from '../../../../shared/i18n/catalog';
+import { translate, type Locale, type MessageKey } from '../../../../shared/i18n/catalog';
 import { registryValueLabel } from '../registry/registryLabels';
-import { counterpartyRoles, type Counterparty } from './counterparties';
+import type { HistoryChange, HistoryValueFormat } from '../../shared/ui/record/HistoryChanges';
+import { counterpartyRoles } from './counterparties';
 
-export type CounterpartySnapshot = Pick<Counterparty, 'name'> &
-  Partial<Omit<Counterparty, 'id' | 'name' | 'revision'>>;
 export interface CounterpartyEvent {
   id: number;
   action: string;
@@ -11,8 +10,7 @@ export interface CounterpartyEvent {
   actor_name?: string;
   occurred_at: string;
   revision?: number;
-  before?: CounterpartySnapshot;
-  after: CounterpartySnapshot;
+  changes: HistoryChange[];
 }
 export function counterpartyActions(locale: Locale = 'ru'): Record<string, string> {
   return {
@@ -22,7 +20,8 @@ export function counterpartyActions(locale: Locale = 'ru'): Record<string, strin
     restore_counterparty: translate(locale, 'counterparty.counterpartyRestored'),
   };
 }
-const fields = {
+/** Подписи полей карточки контрагента в истории. */
+export const counterpartyHistoryFields: Readonly<Record<string, MessageKey>> = {
   name: 'registryField.name',
   legal_name: 'counterparty.legalName',
   country_code: 'registryField.country_code',
@@ -35,52 +34,21 @@ const fields = {
   logist: 'shipment.logist',
   archived: 'registryField.archived',
   own_company: 'registryField.own_company_id',
-} as const;
-export type HistoryField = keyof typeof fields;
-function comparable(snapshot: CounterpartySnapshot | undefined, key: HistoryField): unknown {
-  if (key === 'contacts') return snapshot?.contacts?.map(({ id: _id, ...contact }) => contact);
-  const value = snapshot?.[key];
-  // Порядок ролей не является изменением; null и неизвестное значение различаются.
-  return key === 'roles' && Array.isArray(value) ? [...value].sort() : value;
-}
-export function counterpartyChanges(event: CounterpartyEvent, locale: Locale = 'ru') {
-  return Object.entries(fields).map(([key, label]) => ({
-    key: key as HistoryField,
-    label: translate(locale, label),
-    changed:
-      JSON.stringify(comparable(event.before, key as HistoryField)) !==
-      JSON.stringify(comparable(event.after, key as HistoryField)),
-  }));
-}
-export function historyFieldValue(
-  snapshot: CounterpartySnapshot | undefined,
-  key: HistoryField,
-  locale: Locale = 'ru',
-): string {
-  if (!snapshot || !Object.hasOwn(snapshot, key))
-    return translate(locale, 'counterparty.notRecorded');
-  if (key === 'own_company')
-    return snapshot.own_company ? translate(locale, 'filter.yes') : translate(locale, 'filter.no');
-  if (key === 'archived')
-    return snapshot.archived
-      ? translate(locale, 'filter.archived')
-      : translate(locale, 'filter.active');
-  if (key === 'roles')
+};
+/** Пустые роли и контакты подписываются по-своему, роли без перевода — по справочнику. */
+export const counterpartyHistoryFormat: HistoryValueFormat = (change, values, locale) => {
+  if (change.field === 'roles')
     return (
-      snapshot.roles
-        ?.map((role) => registryValueLabel('roles', role, locale) ?? counterpartyRoles[role])
+      values
+        .map(
+          (role) =>
+            registryValueLabel('roles', role, locale) ??
+            (counterpartyRoles as Record<string, string>)[role] ??
+            role,
+        )
         .join(', ') || translate(locale, 'counterparty.notAssigned')
     );
-  if (key === 'contacts') {
-    return (
-      snapshot.contacts
-        ?.map((contact) =>
-          [contact.name, contact.position, contact.email, contact.phone]
-            .filter(Boolean)
-            .join(' · '),
-        )
-        .join('\n') || translate(locale, 'counterparty.noContacts')
-    );
-  }
-  return snapshot[key] || translate(locale, 'shipment.notSpecified');
-}
+  if (change.field === 'contacts' && !values.length)
+    return translate(locale, 'counterparty.noContacts');
+  return undefined;
+};

@@ -10,7 +10,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts/openapi_gen'))
 from clients import client_specs, client_outputs, operation_code
-from generate import UniqueLoader, load, digest
+from generate import UniqueLoader, load
 from model import parse_spec
 
 

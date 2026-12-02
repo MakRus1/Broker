@@ -13,6 +13,7 @@ from dashboards import render as render_dashboard
 from http_logging import policy as logging_policy
 from deployment import validate as validate_deployment
 from permissions import selected as selected_permissions
+from audit import section as audit_section
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -31,8 +32,8 @@ def prepare(service, loader):
     if not manifest.exists():
         return {}
     spec = yaml.load(manifest.read_text(), Loader=loader)
-    if not isinstance(spec, dict) or set(spec) - {'version', 'postgresql', 'grpc', 'libraries', 'clients', 'configs', 'dashboard', 'http_logging', 'deployment', 'auth', 'service_accounts'} or type(spec.get('version')) is not int or spec['version'] != 1:
-        raise ValueError('service.yaml: ожидается version: 1 и секции postgresql/grpc/libraries/clients/configs/dashboard/http_logging/deployment/auth/service_accounts')
+    if not isinstance(spec, dict) or set(spec) - {'version', 'postgresql', 'grpc', 'libraries', 'clients', 'configs', 'dashboard', 'http_logging', 'deployment', 'auth', 'service_accounts', 'audit'} or type(spec.get('version')) is not int or spec['version'] != 1:
+        raise ValueError('service.yaml: ожидается version: 1 и секции postgresql/grpc/libraries/clients/configs/dashboard/http_logging/deployment/auth/service_accounts/audit')
     service_accounts_policy(spec)
     if service.parent.name == 'services':
         load_service_accounts(service.parent.parent, loader)
@@ -86,6 +87,10 @@ def prepare(service, loader):
     outbox = 'outbox' in libraries
     if outbox and not pg:
         raise ValueError('service.yaml: библиотека outbox требует postgresql.enabled: true')
+    audit = 'audit' in libraries
+    if audit and not pg:
+        raise ValueError('service.yaml: библиотека audit требует postgresql.enabled: true')
+    audit_section(spec)
     outbox_include = '#include <platform/outbox/component.hpp>\n' if outbox else ''
     outbox_registration = '    component_list.Append<platform::outbox::Component>();\n' if outbox else ''
     files = {service / 'monitoring/grafana.json': render_dashboard(name, spec)}
@@ -129,12 +134,12 @@ target_link_libraries(${PROJECT_NAME}_objs PUBLIC ${PROJECT_NAME}_proto)
 endif()
 '''
     edit('CMakeLists.txt', {'CMAKE': cmake}, '#')
-    if outbox:
-        directory = service / 'postgresql/schemas/db_1'
-        if not list(directory.glob('V*__create_outbox.sql')):
+    directory = service / 'postgresql/schemas/db_1'
+    for library, table in (('outbox', 'outbox'), ('audit', 'change_log')):
+        if library in libraries and not list(directory.glob(f'V*__create_{table}.sql')):
             versions = [int(path.name[1:5]) for path in directory.glob('V[0-9][0-9][0-9][0-9]__*.sql')]
             version = max(versions, default=0) + 1
-            files[directory / f'V{version:04d}__create_outbox.sql'] = (ROOT / 'libs/outbox/postgresql/schema.sql').read_text()
+            files[directory / f'V{version:04d}__create_{table}.sql'] = (ROOT / f'libs/{library}/postgresql/schema.sql').read_text()
     if pg:
         for directory in ('postgresql/schemas/db_1', 'postgresql/queries'):
             if not any((service / directory).glob('*.sql')):

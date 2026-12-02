@@ -46,7 +46,7 @@ paths:
                 $ref: components/schemas/models.yaml#/ApiError
         '409':
           description: Ключ идемпотентности уже использован с другим запросом или
-            изменена редакция родительской поставки
+            изменена редакция плана контейнеров
           content:
             application/json:
               schema:

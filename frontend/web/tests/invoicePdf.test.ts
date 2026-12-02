@@ -22,10 +22,10 @@ function fixture(count: number): InvoicePrintData {
       vat_minor: 20000 * count,
       total_minor: 120000 * count,
       due_date: '2026-11-10',
-      contract_number: 'Д-1/2026',
       note: 'Оплата услуг по договору',
       archived: false,
     },
+    contract_number: 'Д-1/2026',
     supplier: {
       name: 'ООО «Логистическая компания»',
       tax_id: '7707083893',

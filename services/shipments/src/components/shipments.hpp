@@ -1,6 +1,7 @@
 #pragma once
 #include <clients/counterparties/client.hpp>
 #include <clients/organizations/client.hpp>
+#include <components/dictionaries_cache.hpp>
 #include <components/settings.hpp>
 #include <models/errors.hpp>
 #include <models/shipment_route_snapshot.hpp>
@@ -26,6 +27,8 @@ class ShipmentsComponent final : public userver::components::ComponentBase {
 
     models::Shipment GetShipment(const boost::uuids::uuid& organization,
         const boost::uuids::uuid& shipment_id, bool include_voyages) const;
+    std::vector<models::ShipmentEvent> GetHistory(
+        const boost::uuids::uuid& organization, const models::ShipmentHistoryRequest&) const;
     std::vector<models::TransportationContext> GetTransportationContexts(
         const boost::uuids::uuid& organization,
         const std::vector<boost::uuids::uuid>& shipment_ids) const;
@@ -48,6 +51,7 @@ class ShipmentsComponent final : public userver::components::ComponentBase {
   private:
     userver::storages::postgres::ClusterPtr cluster_;
     SettingsComponent& settings_;
+    DictionariesCache& dictionaries_;
     const VoyagesComponent& voyages_;
     clients::counterparties::Client counterparties_;
     clients::organizations::Client organizations_;

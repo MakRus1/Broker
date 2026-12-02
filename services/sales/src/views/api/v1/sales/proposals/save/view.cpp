@@ -20,7 +20,7 @@ Response View::Handle(
         deps.proposals->PrepareProposalCalculation(organization, token, inquiry, input);
     auto value = proposal_rules::CalculateProposal(std::move(input), data);
 
-    return Response200{.item = deps.proposals->SaveProposal(
-                           organization, actor, request.body.expected_revision, std::move(value))};
+    return Response200{
+        .item = deps.proposals->SaveProposal(organization, actor, request.body, std::move(value))};
 }
 }  // namespace sales::views::api::v1::sales::proposals::save

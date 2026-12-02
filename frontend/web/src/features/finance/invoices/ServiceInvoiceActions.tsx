@@ -4,6 +4,7 @@ import { useRelatedCreate } from '../../../shared/forms/RelatedCreation';
 import { LookupField } from '../../../shared/ui/LookupField';
 import { request } from '../../../shared/api/http';
 import type { Session } from '../../../shared/api/session';
+import { cachedReferenceName, loadReferenceNames } from '../../../shared/references/referenceNames';
 import { Dialog } from '../../../shared/ui/Dialog';
 import { CalendarDate } from '../../../shared/dates/CalendarDate';
 import { formatFixed, type ServiceCharge } from '../services/serviceCharges';
@@ -11,12 +12,7 @@ import type { Invoice, InvoiceDetails, InvoiceRegistryItem, InvoiceDirection } f
 
 type ServiceContext = Pick<
   ServiceCharge,
-  | 'direction'
-  | 'counterparty_id'
-  | 'counterparty_name'
-  | 'contract_id'
-  | 'contract_number'
-  | 'invoice_currency'
+  'direction' | 'counterparty_id' | 'contract_id' | 'invoice_currency'
 >;
 type Creation = {
   id: string;
@@ -114,9 +110,7 @@ export function ServiceInvoiceActions({
     defaults: {
       direction,
       counterparty_id: service.counterparty_id,
-      counterparty_name: service.counterparty_name,
       contract_id: service.contract_id,
-      contract_number: service.contract_number,
       currency: service.invoice_currency,
     },
     scope: JSON.stringify([
@@ -166,7 +160,14 @@ export function ServiceInvoiceActions({
         },
         signal,
       );
-      return { items: result.items.map((item) => item.invoice), hasMore: !!result.next_cursor };
+      const items = result.items.map((item) => item.invoice);
+      await loadReferenceNames(
+        session,
+        'counterparties',
+        items.map((item) => item.own_company_id),
+        signal,
+      ).catch(() => undefined);
+      return { items, hasMore: !!result.next_cursor };
     },
     [session, direction, service.counterparty_id, service.invoice_currency, service.contract_id],
   );
@@ -190,7 +191,7 @@ export function ServiceInvoiceActions({
       load={load}
       itemLabel={label}
       itemDescription={(invoice) =>
-        `${invoice.own_company_name} · ${formatFixed(invoice.total_minor, 2)} ${invoice.currency}`
+        `${cachedReferenceName(session, 'counterparties', invoice.own_company_id) ?? translate('lookup.counterpartyUnavailable')} · ${formatFixed(invoice.total_minor, 2)} ${invoice.currency}`
       }
       disabled={busy || !service.counterparty_id || !service.invoice_currency}
       error={failure}

@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tests'))
 from support.generator_repository import copy_generator_repository
 sys.path.insert(0, str(ROOT / 'scripts/openapi_gen'))
-from generate import load, run
+from generate import run
 from model import parse_spec
 from render import outputs
 
@@ -45,15 +45,32 @@ class CodegenTest(unittest.TestCase):
         self.assertNotIn('HandlerError<404>', source)
         self.assertNotIn('catch (const std::exception&)', source.split('const auto response')[1])
 
-    def test_unrelated_permission_does_not_change_generated_header_or_lock(self):
+    def test_declared_503_maps_dependency_failures(self):
+        data = spec()
+        responses = data['paths']['/items/{id}/create']['post']['responses']
+        error = {'type': 'object', 'required': ['error', 'message'],
+                 'properties': {'error': {'type': 'string', 'maxLength': 128},
+                                'message': {'type': 'string', 'maxLength': 1000}}}
+        responses['503'] = {'description': 'Зависимость недоступна',
+                            'content': {'application/json': {'schema': error}}}
+        source = outputs('demo', parse_spec(data), {})['src/views/items/by_id/create/handler.cpp']
+        handled = source.split('const auto response')[1]
+        self.assertIn('#include <platform/http_client.hpp>', source)
+        self.assertIn('"dependency_unavailable"', handled)
+        # Отмена проходит дальше, неожиданный 4xx соседа уходит наружу как 500.
+        self.assertLess(handled.index('CancelledError'), handled.index('TransportError'))
+        self.assertRegex(handled, r'if \(error.GetStatus\(\) < 500\)\s+throw;')
+
+        without = outputs('demo', parse_spec(spec()), {})['src/views/items/by_id/create/handler.cpp']
+        self.assertNotIn('dependency_unavailable', without)
+
+    def test_unrelated_permission_does_not_change_generated_header(self):
         from unittest.mock import patch
         import generate
         import permissions
 
         service = ROOT / 'services/shipments'
-        operations = load(service)
         before_header = permissions.outputs(service, generate.UniqueLoader)
-        before_lock = generate.digest(service, operations)
         values = permissions.catalog(ROOT, generate.UniqueLoader)
         values['unrelated.read'] = dict(
             name='Чтение', group='Другой сервис', scope='organization',
@@ -61,7 +78,6 @@ class CodegenTest(unittest.TestCase):
         )
         with patch('permissions.catalog', return_value=values):
             self.assertEqual(before_header, permissions.outputs(service, generate.UniqueLoader))
-            self.assertEqual(before_lock, generate.digest(service, operations))
 
     def test_distinct_paths_and_response_statuses(self):
         ops = parse_spec(spec())
@@ -203,7 +219,12 @@ class CodegenTest(unittest.TestCase):
             self.assertFalse(obsolete.exists())
             self.assertEqual(first, self.snapshot(base / 'generated'))
             spec_path = service / 'docs/api/api.yaml'
+            # Комментарий не меняет файлы в репозитории, новая ручка требует make gen.
             spec_path.write_text(spec_path.read_text() + '\n# Изменение контракта\n')
+            run(service, check=True)
+            contract = yaml.safe_load(spec_path.read_text())
+            contract['paths']['/fresh'] = {'get': {'responses': {'204': {'description': 'Нет тела'}}}}
+            spec_path.write_text(yaml.safe_dump(contract))
             with self.assertRaises(ValueError):
                 run(service, check=True)
 

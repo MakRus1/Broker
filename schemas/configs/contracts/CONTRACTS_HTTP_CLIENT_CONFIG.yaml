@@ -6,6 +6,7 @@ paths:
 - /api/admin/contracts/numbering/update
 - /api/v1/contracts/filter-values
 - /api/v1/contracts/get
+- /api/v1/contracts/history
 - /api/v1/contracts/list
 - /api/v1/contracts/save
 default:

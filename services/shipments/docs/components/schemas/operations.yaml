@@ -200,9 +200,15 @@ ContainerPlanListResult:
       type: array
       items:
         $ref: models.yaml#/ContainerFact
+    plan_revision:
+      type: integer
+      format: int64
+      minimum: 1
+      description: Редакция плана контейнеров; передаётся при добавлении позиции.
   required:
   - items
   - unplanned_items
+  - plan_revision
 ContainerPlanUpdateResult:
   type: object
   additionalProperties: false

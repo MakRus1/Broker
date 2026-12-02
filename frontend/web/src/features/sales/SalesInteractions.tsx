@@ -1,5 +1,11 @@
 import { RecordFields } from '../../shared/ui/record/RecordLayout';
-import { RecordHistoryEntry, RecordHistoryDiff } from '../../shared/ui/record/RecordHistory';
+import { RecordHistoryEntry } from '../../shared/ui/record/RecordHistory';
+import {
+  HistoryChanges,
+  type HistoryChange,
+  type HistoryValueFormat,
+} from '../../shared/ui/record/HistoryChanges';
+import { translate as translateMessage } from '../../../../shared/i18n/catalog';
 import { useEffect, useState, type FormEvent } from 'react';
 import { request } from '../../shared/api/http';
 import type { Session } from '../../shared/api/session';
@@ -29,6 +35,25 @@ interface Interaction {
 }
 const interactionPageSize = 3;
 const kinds: InteractionKind[] = ['call', 'email', 'meeting', 'other'];
+/** Подписи полей записи контакта в истории. */
+export const interactionHistoryFields = {
+  kind: 'sales.interaction.kind',
+  contact_date: 'sales.interaction.date',
+  result: 'sales.interaction.result',
+  next_action: 'sales.interaction.nextAction',
+  next_action_date: 'sales.interaction.nextDate',
+} as const;
+/** Вид контакта показывается подписью; остальные поля — общим форматом. */
+export const interactionHistoryFormat: HistoryValueFormat = (change, values, locale) =>
+  change.field === 'kind' && values.length
+    ? values
+        .map((kind) =>
+          kinds.includes(kind as InteractionKind)
+            ? translateMessage(locale, `sales.interaction.${kind as InteractionKind}`)
+            : kind,
+        )
+        .join(', ')
+    : undefined;
 export function SalesInteractions({
   card,
   session,
@@ -54,8 +79,15 @@ export function SalesInteractions({
     next_action: string;
     next_action_date: string;
   }>();
+  // События от новых к старым; changes — поля, изменённые относительно предыдущей редакции.
   const [history, setHistory] = useState<
-    { revision: number; actor: string; created_at: string; snapshot: Interaction }[]
+    {
+      id: number;
+      revision: number;
+      actor: string;
+      occurred_at: string;
+      changes: HistoryChange[];
+    }[]
   >([]);
   const [historyError, setHistoryError] = useState('');
   const original = form?.revision ? items.find((item) => item.id === form.id) : undefined;
@@ -317,8 +349,8 @@ export function SalesInteractions({
           )}
           {history.map((entry, index) => (
             <RecordHistoryEntry
-              key={entry.revision}
-              initiallyOpen={index === history.length - 1}
+              key={entry.id}
+              initiallyOpen={index === 0}
               title={translate(entry.revision === 1 ? 'history.created' : 'history.updated')}
               actor={
                 <EmployeeName
@@ -327,40 +359,14 @@ export function SalesInteractions({
                   session={session}
                 />
               }
-              occurredAt={entry.created_at}
+              occurredAt={entry.occurred_at}
               revision={translate('sales.revision', { revision: entry.revision })}
             >
-              <RecordHistoryDiff
-                rows={(
-                  ['kind', 'contact_date', 'result', 'next_action', 'next_action_date'] as const
-                )
-                  .filter(
-                    (field) =>
-                      index === 0 || history[index - 1].snapshot[field] !== entry.snapshot[field],
-                  )
-                  .map((field) => ({
-                    key: field,
-                    label: translate(
-                      (
-                        {
-                          kind: 'sales.interaction.kind',
-                          contact_date: 'sales.interaction.date',
-                          result: 'sales.interaction.result',
-                          next_action: 'sales.interaction.nextAction',
-                          next_action_date: 'sales.interaction.nextDate',
-                        } as const
-                      )[field],
-                    ),
-                    before: index
-                      ? field === 'kind'
-                        ? translate(`sales.interaction.${history[index - 1].snapshot.kind}`)
-                        : (history[index - 1].snapshot[field] ?? '—')
-                      : '—',
-                    after:
-                      field === 'kind'
-                        ? translate(`sales.interaction.${entry.snapshot.kind}`)
-                        : (entry.snapshot[field] ?? '—'),
-                  }))}
+              <HistoryChanges
+                changes={entry.changes}
+                labels={interactionHistoryFields}
+                session={session}
+                format={interactionHistoryFormat}
               />
             </RecordHistoryEntry>
           ))}

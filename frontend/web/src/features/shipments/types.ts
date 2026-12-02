@@ -43,6 +43,12 @@ export interface ContainerFact {
   container_ownership?: 'SOC' | 'COC';
   quantity: number;
 }
+/** Страница плана контейнеров; plan_revision передаётся при добавлении позиции. */
+export interface ContainerPlanPage {
+  items: Item[];
+  unplanned_items: ContainerFact[];
+  plan_revision: number;
+}
 export interface Operation {
   id: string;
   item_id: string;

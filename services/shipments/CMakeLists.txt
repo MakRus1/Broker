@@ -7,11 +7,12 @@ add_library(
     ${PROJECT_NAME}_objs OBJECT
     src/components/voyages.cpp
     src/components/shipments.cpp
-    src/helpers/shipment_card.cpp
+    src/domain/shipment_card.cpp
     src/components/shipment_routes.cpp
     src/components/route_details.cpp
     src/components/shipment_registry.cpp
     src/components/settings.cpp
+    src/components/dictionaries_cache.cpp
     src/components/container_plan_calculation.cpp
     src/components/container_plan.cpp
     src/components/transportation_operations.cpp
@@ -26,12 +27,12 @@ target_link_libraries(
 )
 
 # SERVICE_CMAKE_BEGIN
-foreach(service_library IN ITEMS broker_common broker_outbox broker_notifications broker_configs broker_auth)
+foreach(service_library IN ITEMS broker_common broker_audit broker_outbox broker_notifications broker_configs broker_auth)
     if(NOT TARGET ${service_library})
         message(FATAL_ERROR "Не найден target библиотеки: ${service_library}")
     endif()
 endforeach()
-target_link_libraries(${PROJECT_NAME}_objs PUBLIC broker_common broker_outbox broker_notifications broker_configs broker_auth)
+target_link_libraries(${PROJECT_NAME}_objs PUBLIC broker_common broker_audit broker_outbox broker_notifications broker_configs broker_auth)
 target_link_libraries(${PROJECT_NAME}_objs PUBLIC userver::postgresql)
 file(GLOB_RECURSE service_sql CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/postgresql/queries/*.sql")
 if(service_sql)

@@ -3,10 +3,13 @@
 #include <components/draft_policy.hpp>
 #include <configs/keys.hpp>
 #include <configs/sql_queries.hpp>
+#include <string>
 #include <userver/components/component_context.hpp>
 #include <userver/storages/postgres/component.hpp>
+#include <userver/storages/postgres/io/array_types.hpp>
 #include <userver/storages/postgres/io/json_types.hpp>
 #include <userver/storages/postgres/transaction.hpp>
+#include <vector>
 
 namespace {
 namespace pg = userver::storages::postgres;
@@ -55,14 +58,17 @@ Revision ConfigStore::PublishLocked(pg::Transaction& transaction, const Revision
         ValidateConfig(it.GetName(), *it);
     const auto published =
         transaction.Execute(sql::kInsertRevision, values).AsSingleRow<Revision>(pg::kRowTag);
+    std::vector<std::string> changed;
     for (auto it = values.begin(); it != values.end(); ++it) {
         if (!current.Values.HasMember(it.GetName()) || current.Values[it.GetName()] != *it)
-            transaction.Execute(sql::kSetConfigVersion, it.GetName(), published.Id);
+            changed.push_back(it.GetName());
     }
     for (auto it = current.Values.begin(); it != current.Values.end(); ++it) {
         if (!values.HasMember(it.GetName()))
-            transaction.Execute(sql::kSetConfigVersion, it.GetName(), published.Id);
+            changed.push_back(it.GetName());
     }
+    if (!changed.empty())
+        transaction.Execute(sql::kSetConfigVersions, changed, published.Id);
     return published;
 }
 

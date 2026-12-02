@@ -1,5 +1,5 @@
 #include <components/service_charges.hpp>
-#include <helpers/exchange_amounts.hpp>
+#include <domain/money.hpp>
 #include <models/errors.hpp>
 #include <permissions/permissions.hpp>
 #include <platform/auth/identity.hpp>
@@ -21,7 +21,6 @@ Response View::Handle(
         throw ApiError<400>{"shipment_required", "Для услуги перевозки нужна поставка"};
 
     const auto& token = platform::auth::GetAccessToken(context);
-    models::ServiceChargeParties parties;
     try {
         if (scope.transportation_id.has_value()) {
             const auto transportation =
@@ -42,7 +41,6 @@ Response View::Handle(
                 .counterparty;
         if (party.archived && !body.archived)
             throw ApiError<409>{"archived_party", "Выберите действующего контрагента"};
-        parties.CounterpartyName = party.name;
         if (body.contract_id.has_value()) {
             const auto contract =
                 deps.contracts.ApiV1ContractsGet({.body = {.id = body.contract_id.value()}}, token)
@@ -54,25 +52,15 @@ Response View::Handle(
                     "contract_currency", "Валюта счёта должна совпадать с валютой договора"};
             if (contract.archived && !body.archived)
                 throw ApiError<409>{"archived_contract", "Выберите действующий договор"};
-            parties.ContractNumber = contract.number;
         }
     } catch (const platform::http::ErrorByStatus<403>&) {
         throw ApiError<403>{"forbidden_reference", "Нет доступа к связанным данным услуги"};
     } catch (const platform::http::ErrorByStatus<404>&) {
         throw ApiError<404>{"reference_not_found", "Связанный объект не найден в организации"};
-    } catch (const platform::http::ApiError&) {
-        throw ApiError<502>{
-            "reference_unavailable", "Не удалось проверить связанные данные услуги"};
-    } catch (const platform::http::CancelledError&) {
-        throw;
-    } catch (const platform::http::TransportError&) {
-        throw ApiError<502>{"reference_unavailable", "Сервис связанных данных недоступен"};
-    } catch (const platform::http::ContractError&) {
-        throw ApiError<502>{"reference_unavailable", "Некорректный ответ сервиса связанных данных"};
     }
 
-    helpers::ValidateCurrency(body.currency);
-    helpers::ValidateCurrency(body.invoice_currency);
+    domain::ValidateCurrency(body.currency);
+    domain::ValidateCurrency(body.invoice_currency);
     const models::ConversionRate exchange_rate = body.manual_invoice_rate_millionths.has_value()
         ? models::ConversionRate{.Millionths = body.manual_invoice_rate_millionths.value(),
               .Date = body.service_date,
@@ -84,8 +72,8 @@ Response View::Handle(
             "identity_exchange_rate", "Для одинаковых валют курс должен быть равен 1"};
 
     return Response200{
-        .charge = deps.service_charges->SaveServiceCharge(organization, identity, body, parties,
-            exchange_rate,
-            platform::auth::HasPermission(context, permissions::FINANCE_WRITE_INVOICES))};
+        .charge =
+            deps.service_charges->SaveServiceCharge(organization, identity, body, exchange_rate,
+                platform::auth::HasPermission(context, permissions::FINANCE_WRITE_INVOICES))};
 }
 }  // namespace finance::views::api::v1::service_charges::save

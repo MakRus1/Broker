@@ -14,6 +14,7 @@ async def test_print_snapshot_survives_reference_changes(api, charge, invoice_re
     assert printed['charges'] == saved['charges']
     assert printed['supplier']['name'] == 'Своя компания'
     assert printed['customer']['name'] == 'Клиент'
+    assert printed['contract_number'] == 'Д-1'
     assert 'supplier_bank' not in printed
 
     @mockserver.json_handler('/api/v1/counterparties/get')
@@ -60,7 +61,7 @@ async def test_print_captures_selected_bank_and_retries_failed_lookup(api, invoi
     await api.post(BASE + 'save', body)
     query = dict(id=body['id'], revision=1)
     state['status'] = 503
-    await api.post(BASE + 'print-data', query, expected=502)
+    await api.post(BASE + 'print-data', query, expected=503)
     state['status'] = 200
     printed = await api.post(BASE + 'print-data', query)
     assert printed['supplier_bank']['number'] == bank['number']

@@ -1,7 +1,7 @@
 -- $1 — организация.
 -- $2 — данные входящего запроса в JSON.
 -- $3 — номер входящего запроса.
-INSERT INTO sales_inquiries (
+INSERT INTO sales_inquiries AS target (
     organization_id,
     id,
     number,
@@ -62,4 +62,4 @@ FROM jsonb_to_record($2::JSONB) AS value (
     route_segments JSONB
 )
 ON CONFLICT DO NOTHING
-RETURNING id::TEXT;
+RETURNING sales_inquiry_document(target);

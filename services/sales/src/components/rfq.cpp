@@ -1,36 +1,22 @@
 #include <algorithm>
+#include <audit/actions.hpp>
 #include <components/rfq.hpp>
 #include <components/rfq_rules.hpp>
+#include <domain/inquiry.hpp>
 #include <events/shipment_command.hpp>
-#include <helpers/editable_inquiry.hpp>
 #include <map>
 #include <models/errors.hpp>
 #include <platform/http_client.hpp>
-#include <sales/sql_queries.hpp>
 #include <set>
+#include <storage/inquiries.hpp>
+#include <storage/rfqs.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/formats/json.hpp>
 #include <userver/storages/postgres/component.hpp>
-#include <userver/storages/postgres/io/json_types.hpp>
 #include <userver/utils/text_light.hpp>
-
-namespace {
-namespace models = sales::models;
-namespace pg = userver::storages::postgres;
-namespace json = userver::formats::json;
-using sales::ApiError;
-
-models::Rfq Read(const pg::ResultSet& rows) {
-    if (rows.IsEmpty())
-        throw ApiError<404>{"rfq_not_found", "Запрос ставок не найден в организации"};
-    return models::ParseModelJson(
-        rows.AsSingleRow<json::Value>(), std::type_identity<models::Rfq>{});
-}
-}  // namespace
 
 namespace sales {
 namespace pg = userver::storages::postgres;
-namespace json = userver::formats::json;
 
 RfqComponent::RfqComponent(const userver::components::ComponentConfig& config,
     const userver::components::ComponentContext& context)
@@ -42,19 +28,18 @@ RfqComponent::RfqComponent(const userver::components::ComponentConfig& config,
 
 models::Rfq RfqComponent::FindRfq(
     const boost::uuids::uuid& organization, const boost::uuids::uuid& id) const {
-    return Read(cluster_->Execute(pg::ClusterHostType::kMaster, sql::kGetRfq, organization, id));
+    return storage::rfqs::Find(cluster_, organization, id);
+}
+
+models::Rfq RfqComponent::GetRfqRevision(
+    const boost::uuids::uuid& organization, const models::RevisionRequest& request) const {
+    const storage::rfqs::RevisionKey key{request.id, request.revision};
+    return storage::rfqs::FindRevisions(cluster_, organization, {key}).at(key);
 }
 
 std::vector<models::Rfq> RfqComponent::ListRfqs(
     const boost::uuids::uuid& organization, const boost::uuids::uuid& inquiry_id) const {
-    const auto rows =
-        cluster_->Execute(pg::ClusterHostType::kMaster, sql::kListRfqs, organization, inquiry_id);
-    std::vector<models::Rfq> result;
-    for (const auto& row : rows)
-        result.push_back(
-            models::ParseModelJson(row[0].As<json::Value>(), std::type_identity<models::Rfq>{}));
-
-    return result;
+    return storage::rfqs::List(cluster_, organization, inquiry_id);
 }
 
 void RfqComponent::PrepareRfq(const boost::uuids::uuid& organization, std::string_view token,
@@ -101,46 +86,36 @@ void RfqComponent::PrepareRfq(const boost::uuids::uuid& organization, std::strin
     throw ApiError<403>{"reference_forbidden", "Нет доступа к справочникам котировок"};
 } catch (const platform::http::ErrorByStatus<404>&) {
     throw ApiError<404>{"reference_not_found", "Связанный объект не найден в организации"};
-} catch (const platform::http::CancelledError&) {
-    throw;
-} catch (const platform::http::ApiError&) {
-    throw ApiError<502>{"reference_unavailable", "Не удалось получить справочники котировок"};
-} catch (const platform::http::TransportError&) {
-    throw ApiError<502>{"reference_unavailable", "Сервис справочников недоступен"};
-} catch (const platform::http::ContractError&) {
-    throw ApiError<502>{"reference_unavailable", "Некорректный ответ сервиса справочников"};
 }
 
 models::Rfq RfqComponent::SaveRfq(const boost::uuids::uuid& organization,
-    const platform::auth::Identity& identity, std::int64_t expected, models::RfqInput input) const {
+    const platform::auth::Identity& identity, const models::SaveRfqRequest& request,
+    models::RfqInput input) const {
+    const auto expected = request.expected_revision;
 
     auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
-    const auto inquiry = helpers::LockEditableInquiry(transaction, organization, input.inquiry_id);
+    const auto inquiry = storage::inquiries::Lock(transaction, organization, input.inquiry_id);
+    domain::RequireEditable(inquiry);
     const auto segment = std::find_if(inquiry.route_segments.begin(), inquiry.route_segments.end(),
         [&](const auto& value) { return value.id == input.route_segment_id; });
     if (segment == inquiry.route_segments.end())
         throw ApiError<400>{"wrong_segment", "Участок не принадлежит входящему запросу"};
-    const auto rows = transaction.Execute(sql::kGetRfq, organization, input.id);
-    std::optional<models::Rfq> previous;
-    if (!rows.IsEmpty())
-        previous = Read(rows);
+    const auto previous = storage::rfqs::FindIfExists(transaction, organization, input.id);
     if ((previous ? previous->revision : 0) != expected ||
         (previous && previous->input.inquiry_id != input.inquiry_id))
         throw ApiError<409>{"revision_conflict", "Запрос ставок изменён. Откройте его заново"};
-    if (!previous &&
-        transaction.Execute(sql::kCountRfqs, organization, input.inquiry_id)
-                .AsSingleRow<std::int64_t>() >= 100)
+    if (!previous && storage::rfqs::Count(transaction, organization, input.inquiry_id) >= 100)
         throw ApiError<409>{"rfq_limit", "Во входящем запросе уже 100 запросов ставок"};
     models::Rfq value{.input = std::move(input),
         .inquiry_number = inquiry.number,
         .revision = expected + 1,
         .route_segment = *segment};
 
-    const auto document = json::ValueBuilder(value).ExtractValue();
-    if (transaction.Execute(sql::kSaveRfq, organization, document, expected).IsEmpty())
+    if (!storage::rfqs::Save(transaction, organization, value, expected))
         throw ApiError<409>{"revision_conflict", "Запрос ставок изменён"};
-
-    transaction.Execute(sql::kWriteRfqHistory, organization, document, identity.ActorId());
+    platform::audit::Record(transaction, organization, identity,
+        previous ? audit::kUpdateRfq : audit::kCreateRfq, value.input.id, value.revision, request,
+        value);
     namespace events = clients::notifications::models;
     const auto payload = [&](const std::string& recipient) {
         return events::RfqNotificationPayload{.actor_subject = identity.Subject,
@@ -173,12 +148,6 @@ models::Rfq RfqComponent::SaveRfq(const boost::uuids::uuid& organization,
     return value;
 }
 
-models::Rfq RfqComponent::FindRfqRevision(const boost::uuids::uuid& organization,
-    const boost::uuids::uuid& id, std::int64_t revision) const {
-    return Read(cluster_->Execute(
-        pg::ClusterHostType::kMaster, sql::kGetRfqRevision, organization, id, revision));
-}
-
 models::ProposalSuggestionResult RfqComponent::SuggestMinimumPurchase(
     const models::Inquiry& inquiry, userver::utils::datetime::Date date,
     std::string_view token) const try {
@@ -206,13 +175,5 @@ models::ProposalSuggestionResult RfqComponent::SuggestMinimumPurchase(
 } catch (const platform::http::ErrorByStatus<403>&) {
 
     throw ApiError<403>{"reference_forbidden", "Нет доступа к справочникам расчёта"};
-} catch (const platform::http::CancelledError&) {
-    throw;
-} catch (const platform::http::ApiError&) {
-    throw ApiError<502>{"rates_unavailable", "Не удалось получить курсы для подбора"};
-} catch (const platform::http::TransportError&) {
-    throw ApiError<502>{"rates_unavailable", "Сервис курсов недоступен"};
-} catch (const platform::http::ContractError&) {
-    throw ApiError<502>{"rates_unavailable", "Некорректный ответ сервиса курсов"};
 }
 }  // namespace sales

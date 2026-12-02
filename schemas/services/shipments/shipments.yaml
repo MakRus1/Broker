@@ -57,6 +57,54 @@ paths:
             application/json:
               schema:
                 $ref: components/schemas/models.yaml#/ApiError
+  /api/v1/shipments/history:
+    post:
+      summary: История изменений поставки и её плановых позиций
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: components/schemas/models.yaml#/ShipmentHistoryRequest
+      responses:
+        '200':
+          description: События от новых к старым с изменёнными полями
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: components/schemas/models.yaml#/ShipmentEvent
+                required:
+                - items
+        '400':
+          description: Некорректные параметры
+          content:
+            application/json:
+              schema:
+                $ref: components/schemas/models.yaml#/ApiError
+        '401':
+          description: Требуется вход
+          content:
+            application/json:
+              schema:
+                $ref: components/schemas/models.yaml#/ApiError
+        '403':
+          description: Нет права на чтение поставок
+          content:
+            application/json:
+              schema:
+                $ref: components/schemas/models.yaml#/ApiError
+        '404':
+          description: Поставка не найдена
+          content:
+            application/json:
+              schema:
+                $ref: components/schemas/models.yaml#/ApiError
   /api/v1/shipments/get:
     post:
       summary: Получить поставку

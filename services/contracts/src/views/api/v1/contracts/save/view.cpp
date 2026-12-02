@@ -1,9 +1,7 @@
 #include <components/contracts.hpp>
-#include <converters/contracts.hpp>
-#include <helpers/contract_validation.hpp>
+#include <domain/contract.hpp>
 #include <permissions/permissions.hpp>
 #include <platform/auth/identity.hpp>
-#include <utility>
 #include <views/api/v1/contracts/save/view.hpp>
 
 namespace contracts::views::api::v1::contracts::save {
@@ -14,13 +12,10 @@ Response View::Handle(
     const auto organization = platform::auth::GetOrganization(identity);
 
     auto body = request.body;
-    helpers::NormalizeAndValidateContract(body);
-    auto value = converters::Convert(body);
-
+    domain::NormalizeAndValidateContract(body);
     deps.contracts->ValidateContractParties(platform::auth::GetAccessToken(context), body);
 
-    auto result = deps.contracts->SaveContract(
-        organization, identity, request.body.expected_revision, std::move(value));
+    auto result = deps.contracts->SaveContract(organization, identity, body);
 
     return Response200{.contract = std::move(result)};
 }

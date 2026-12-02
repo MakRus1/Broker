@@ -156,6 +156,10 @@ const valueKeys: Readonly<Record<string, Readonly<Record<string, MessageKey>>>> 
     partner: 'registryValue.roles.partner',
   },
 };
+/** У поля фиксированный набор кодов с подписями на фронте: поиск по подписи идёт здесь. */
+export function hasRegistryValueLabels(field: string) {
+  return Object.hasOwn(valueKeys, field);
+}
 export function registryValueLabel(
   field: string,
   value: string,

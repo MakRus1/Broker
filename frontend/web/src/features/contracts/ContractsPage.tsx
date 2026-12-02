@@ -34,6 +34,10 @@ import { AutoLoadMore } from '../../shared/ui/AutoLoadMore';
 import { useDiscardConfirmation } from '../../shared/ui/Dialog';
 import { useFieldValidation } from '../../shared/forms/fieldValidation';
 import { RegistryTable, useRegistryColumns, type RegistryColumn } from '../registry/RegistryTable';
+import { CardNavigation } from '../../shared/ui/CardNavigation';
+import { ChangeHistory } from '../../shared/ui/record/ChangeHistory';
+import { SalesCustomerName } from '../sales/SalesCustomerName';
+import type { MessageKey } from '../../../../shared/i18n/catalog';
 
 const emptyParties: Counterparty[] = [];
 type Cursor = { id: string; scope: string; text_value?: string; date_value?: string };
@@ -149,6 +153,65 @@ function PartyDetails({
   );
 }
 
+/** Подписи полей договора в истории. */
+export const contractHistoryFields: Readonly<Record<string, MessageKey>> = {
+  number: 'registryField.number',
+  contract_date: 'registryField.contract_date',
+  valid_until: 'registryField.valid_until',
+  own_company_id: 'registryField.own_company_id',
+  own_bank_account_id: 'forms.ownBankAccount',
+  counterparty_id: 'registryField.counterparty_id',
+  counterparty_bank_account_id: 'finance.counterpartyBankAccount',
+  currency: 'registryField.currency',
+  payment_delay_days: 'registryField.paymentDelay',
+  note: 'shipment.note',
+  archived: 'registryField.archived',
+};
+
+/** Счёт одной из сторон договора: ищется в счетах владельцев. */
+function BankAccountName({
+  id,
+  owners,
+  session,
+}: {
+  id: string;
+  owners: string[];
+  session: Session;
+}) {
+  const { translate } = useLocalization();
+  const [label, setLabel] = useState('');
+  useEffect(() => {
+    if (!session.permissions.includes('counterparties.read_bank_accounts')) {
+      setLabel(translate('forms.youDoNotHavePermissionToViewThisBankAccount'));
+      return;
+    }
+    const controller = new AbortController();
+    Promise.all(
+      owners.map((owner) =>
+        request<{ items: BankAccount[] }>(
+          '/api/v1/counterparties/bank-accounts/list',
+          session,
+          { counterparty_id: owner },
+          controller.signal,
+        ).then(
+          (result) => result.items,
+          () => [] as BankAccount[],
+        ),
+      ),
+    ).then((lists) => {
+      if (controller.signal.aborted) return;
+      const item = lists.flat().find((account) => account.id === id);
+      setLabel(
+        item
+          ? `${item.name} · ${item.number} · ${item.bank_name}`
+          : translate('forms.bankAccountUnavailable'),
+      );
+    });
+    return () => controller.abort();
+  }, [id, owners.join(), session, translate]);
+  return <>{label || translate('forms.loadingBankAccount')}</>;
+}
+
 export function ContractsPage({
   route,
   session,
@@ -173,6 +236,7 @@ export function ContractsPage({
   const creating = /^\/contracts\/new(?:\/|$)/.test(route);
   const related = useRelatedRequests()?.pending.get(route);
   const creationId = creating ? route.split('/')[3] : undefined;
+  const [historyOpen, setHistoryOpen] = useState(false);
   const editing = creating || route.endsWith('/edit');
   const [value, setValue] = useState<Contract>();
   const [draft, setDraft] = useState<Draft>();
@@ -575,7 +639,36 @@ export function ContractsPage({
         </p>
       )}
       {loading && <p className="hint">{translate('forms.loadingContract')}</p>}
-      {editing && draft && write && !loading ? (
+      {value && !editing && (
+        <CardNavigation>
+          <button type="button" aria-pressed={!historyOpen} onClick={() => setHistoryOpen(false)}>
+            {translate('shipment.details')}
+          </button>
+          <button type="button" aria-pressed={historyOpen} onClick={() => setHistoryOpen(true)}>
+            {translate('forms.changeHistory')}
+          </button>
+        </CardNavigation>
+      )}
+      {historyOpen && value && !editing ? (
+        <ChangeHistory
+          url="/api/v1/contracts/history"
+          kind={translate('forms.contract')}
+          id={value.id}
+          version={value.revision}
+          session={session}
+          labels={contractHistoryFields}
+          lookups={{
+            counterparties: (party) => <SalesCustomerName id={party} session={session} />,
+            bank_accounts: (account) => (
+              <BankAccountName
+                id={account}
+                owners={[value.own_company_id, value.counterparty_id]}
+                session={session}
+              />
+            ),
+          }}
+        />
+      ) : editing && draft && write && !loading ? (
         <form
           className="counterparty-form document-editor"
           onSubmit={save}

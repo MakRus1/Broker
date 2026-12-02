@@ -47,4 +47,4 @@ WHERE target.organization_id = $1::UUID
     AND target.revision = $3
     AND target.revision < 9223372036854775807
     AND (target.conversion IS NULL OR target.conversion_error IS NOT NULL)
-RETURNING target.id::TEXT;
+RETURNING sales_inquiry_document(target);

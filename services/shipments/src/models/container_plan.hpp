@@ -11,6 +11,7 @@ using ContainerKey = std::pair<std::string, std::string>;
 struct ContainerPlanSnapshot {
     std::vector<models::pg::ShipmentItem> Items;
     std::vector<models::pg::PendingContainerCreation> Pending;
+    std::int64_t PlanRevision{};
 };
 
 struct ContainerPlan {

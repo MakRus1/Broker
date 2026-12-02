@@ -23,10 +23,8 @@ import { CalendarDate } from '../../shared/dates/CalendarDate';
 import { useLocalization } from '../localization/Localization';
 import { ServiceCharges } from '../finance/FinancePanel';
 import { IsoDateInput } from '../../shared/dates/DateInput';
-import type { VoyageChange } from '../voyages/Voyages';
 import { ShipmentRoute, type ShipmentRouteProgress } from './ShipmentRoute';
-import type { ShipmentRouteSegment } from '../routes/types';
-import { localDate } from '../../shared/dates/calendar';
+import { createPayload, draftOf, updatePayload, type CardDraft } from './shipmentDraft';
 import { useFieldValidation } from '../../shared/forms/fieldValidation';
 import { changeShipmentCustomer } from './shipmentParticipants';
 import {
@@ -42,7 +40,7 @@ import { Commands } from '../../shared/api/commands';
 import { request } from '../../shared/api/http';
 import { useActivationLoad } from '../../shared/api/useActivationLoad';
 import { type Session } from '../../shared/api/session';
-import { type ContainerFact, type Item, type Shipment } from './types';
+import { type ContainerPlanPage, type Shipment } from './types';
 import { CustomerSelect, type Counterparty } from '../counterparties/CustomerSelect';
 import { Select } from '../../shared/ui/Select';
 import { useDiscardConfirmation } from '../../shared/ui/Dialog';
@@ -52,6 +50,9 @@ import { ShipmentOverview } from './ShipmentOverview';
 import { DirectoryLookup } from '../directories/DirectoryLookup';
 import { ShipmentConditionsFields, type ShipmentDictionaries } from './ShipmentConditionsFields';
 import './shipmentCard.css';
+import { ChangeHistory } from '../../shared/ui/record/ChangeHistory';
+import { SalesCustomerName } from '../sales/SalesCustomerName';
+import { routeSegmentName, shipmentHistoryFields, shipmentHistoryFormat } from './shipmentHistory';
 
 export interface ShipmentSettings {
   number_template: string;
@@ -128,59 +129,21 @@ export function ShipmentWorkspace(props: Props) {
     </>
   );
 }
-type CardDraft = {
-  number: string;
-  shipment_date: string;
-  customer_id: string;
-  recipient_id: string;
-  logist: string;
-  cargo_description: string;
-  status: string;
-  incoterms: string;
-  carriage_terms: string;
-  loading: string;
-  delivery_city: string;
-  delivery_country: string;
-  delivery_address: string;
-  reference: string;
-  voyage_assignment_changes?: VoyageChange[];
-  route_segments: ShipmentRouteSegment[];
-};
-
-function draftOf(initial?: Shipment): CardDraft {
-  return {
-    number: initial?.number ?? '',
-    shipment_date: initial?.shipment_date ?? localDate(),
-    customer_id: initial?.customer_id ?? '',
-    recipient_id: initial?.recipient_id ?? '',
-    logist: initial?.logist ?? '',
-    cargo_description: initial?.cargo_description ?? '',
-    status: initial?.status ?? '',
-    incoterms: initial?.incoterms ?? '',
-    carriage_terms: initial?.carriage_terms ?? '',
-    loading: initial?.loading ?? '',
-    delivery_city: initial?.delivery_city ?? '',
-    delivery_country: initial?.delivery_country ?? '',
-    delivery_address: initial?.delivery_address ?? '',
-    reference: initial?.reference ?? '',
-    route_segments: initial?.route_segments ?? [],
-  };
-}
 function ShipmentCard({
   initial,
   onSaved,
   ...props
 }: Props & { initial?: Shipment; onSaved: (value: Shipment) => void }) {
-  const { translate } = useLocalization();
+  const { translate, locale } = useLocalization();
   const formId = useId();
   const card = useRef<HTMLElement>(null);
   const validation = useFieldValidation((field) => {
     setTab(field.closest('[data-edit-tab]')?.getAttribute('data-edit-tab') ?? 'details');
   });
   const storageKey = draftStorageKey(props.session, 'shipment', initial?.id ?? 'new');
-  const [draft, setDraft] = useState<CardDraft>(() => draftOf(initial));
-  const [baseline, setBaseline] = useState(() => JSON.stringify(draftOf(initial)));
-  const dirty = JSON.stringify(draft) !== baseline;
+  const [baseline, setBaseline] = useState(() => draftOf(initial));
+  const [draft, setDraft] = useState(baseline);
+  const dirty = draft !== baseline && JSON.stringify(draft) !== JSON.stringify(baseline);
   const [tab, setTab] = useState(props.route.endsWith('/route') ? 'route' : 'details');
   useLayoutEffect(() => {
     if (props.route.endsWith('/route')) setTab('route');
@@ -252,7 +215,7 @@ function ShipmentCard({
     if (!initial || dirty) return;
     const next = draftOf(initial);
     setDraft(next);
-    setBaseline(JSON.stringify(next));
+    setBaseline(next);
     setRevision(initial.revision);
   }, [initial, dirty]);
   const set = <K extends keyof CardDraft>(key: K, value: CardDraft[K]) =>
@@ -306,13 +269,11 @@ function ShipmentCard({
         setSettings(value);
         if (!initial && !defaultSettingsApplied.current) {
           defaultSettingsApplied.current = true;
-          setBaseline((previous) =>
-            JSON.stringify({
-              ...JSON.parse(previous),
-              status: value.statuses[0],
-              logist: value.customer_logist ?? '',
-            }),
-          );
+          setBaseline((previous) => ({
+            ...previous,
+            status: value.statuses[0],
+            logist: value.customer_logist ?? '',
+          }));
         }
         if (!initial) {
           const previousAutomaticLogist = automaticLogist.current;
@@ -395,55 +356,22 @@ function ShipmentCard({
     }
     setBusy(true);
     setFailure('');
-    const payload = {
-      ...draft,
-      number: manualNumber ? draft.number.trim() : undefined,
-      recipient_id: draft.recipient_id || null,
-      logist: draft.logist.trim() || null,
-      cargo_description: draft.cargo_description.trim() || null,
-      incoterms: draft.incoterms || null,
-      carriage_terms: draft.carriage_terms || null,
-      loading: draft.loading || null,
-      delivery_city: draft.delivery_city.trim() || null,
-      delivery_country: draft.delivery_country || null,
-      delivery_address: draft.delivery_address.trim() || null,
-    };
-    const { route_segments, voyage_assignment_changes, ...detailsPayload } = payload;
-    const changes = voyage_assignment_changes?.filter((change) =>
-      route_segments.some(
-        (segment) =>
-          segment.id === change.segment_id &&
-          segment.type === 'sea' &&
-          segment.sea?.booking?.status === 'confirmed',
-      ),
-    );
-
-    const original = JSON.parse(baseline) as CardDraft;
-    const updatePayload = {
-      ...detailsPayload,
-      voyage_assignment_changes: changes?.length ? changes : undefined,
-      logist: draft.logist === (initial?.logist ?? '') ? undefined : payload.logist,
-      route_segments:
-        JSON.stringify(route_segments) === JSON.stringify(original.route_segments)
-          ? undefined
-          : route_segments,
-    };
     try {
       const result = initial
         ? await request<{ shipment: Shipment }>('/api/v1/shipments/update', props.session, {
-            ...updatePayload,
+            ...updatePayload(draft, baseline, initial.logist, manualNumber),
             shipment_id: initial.id,
             expected_revision: revision,
           })
         : await commands.current.send<{ shipment: Shipment }>(
             '/api/v1/shipments/create',
             props.session,
-            payload,
+            createPayload(draft, manualNumber),
           );
       validation.reset();
       const next = draftOf(result.shipment);
       setDraft(next);
-      setBaseline(JSON.stringify(next));
+      setBaseline(next);
       setRevision(result.shipment.revision);
       recovery.markSaved();
       if (initial) {
@@ -462,7 +390,7 @@ function ShipmentCard({
       if (!dirty) {
         const next = draftOf(value);
         setDraft(next);
-        setBaseline(JSON.stringify(next));
+        setBaseline(next);
         setRevision(value.revision);
       }
       onSaved(value);
@@ -502,7 +430,7 @@ function ShipmentCard({
               manualLogist.current = false;
               manualStatus.current = false;
               setManualNumber(Boolean(initial));
-              setDraft(JSON.parse(baseline) as CardDraft);
+              setDraft(baseline);
               setFailure('');
             })
           }
@@ -530,6 +458,7 @@ function ShipmentCard({
     ...(initial && props.session.permissions.includes('finance.read_service_charges')
       ? [['finance', translate('home.finance')]]
       : []),
+    ...(initial ? [['history', translate('forms.changeHistory')]] : []),
   ];
   const openPanel = (key: string) => {
     if (busy) return;
@@ -545,7 +474,7 @@ function ShipmentCard({
     if (section?.querySelector('form[data-busy="true"]')) return;
     const switchTab = () => {
       if (initial && editing) {
-        setDraft(JSON.parse(baseline) as CardDraft);
+        setDraft(baseline);
         setEditing(false);
         validation.reset();
         setFailure('');
@@ -886,14 +815,12 @@ function ShipmentCard({
     </form>
   );
   const itemPageRequest = useRef<AbortController | undefined>(undefined);
-  const pendingItemPage = useRef<
-    Promise<{ items: Item[]; unplanned_items: ContainerFact[] }> | undefined
-  >(undefined);
+  const pendingItemPage = useRef<Promise<ContainerPlanPage> | undefined>(undefined);
   const loadFirstItemPage = useCallback(() => {
     if (pendingItemPage.current) return pendingItemPage.current;
     const controller = new AbortController();
     itemPageRequest.current = controller;
-    const pending = request<{ items: Item[]; unplanned_items: ContainerFact[] }>(
+    const pending = request<ContainerPlanPage>(
       '/api/v1/shipment-items/list',
       props.session,
       { shipment_id: shipmentId, limit: 100 },
@@ -1081,7 +1008,7 @@ function ShipmentCard({
                           Boolean(root?.querySelector('form[data-dirty="true"]')),
                           () => {
                             if (editing) {
-                              setDraft(JSON.parse(baseline) as CardDraft);
+                              setDraft(baseline);
                               setEditing(false);
                               validation.reset();
                               setFailure('');
@@ -1195,6 +1122,31 @@ function ShipmentCard({
             customers={props.customers}
           />
         </VisitedPanel>
+      )}
+      {initial && tab === 'history' && (
+        <ChangeHistory
+          url="/api/v1/shipments/history"
+          id={initial.id}
+          idField="shipment_id"
+          version={initial.revision}
+          session={props.session}
+          kind={translate('shipment.eyebrow')}
+          title={(event) =>
+            `${translate(event.entity === 'shipment_item' ? 'shipment.items' : 'shipment.eyebrow')} · ${translate(event.action === 'create_shipment' || event.action === 'add_item' ? 'history.created' : 'history.updated')}`
+          }
+          labels={shipmentHistoryFields}
+          format={shipmentHistoryFormat}
+          lookups={{
+            counterparties: (id) => <SalesCustomerName id={id} session={props.session} />,
+          }}
+          subjects={{
+            route_segment: {
+              label: 'shipmentHistory.segment',
+              name: (id, changes) =>
+                routeSegmentName(id, changes, initial.route_segments ?? [], locale),
+            },
+          }}
+        />
       )}
       {failure && (!editing || !write) && (
         <p role="alert" className="error">

@@ -2,7 +2,7 @@ from datetime import datetime
 import copy
 from uuid import uuid4
 import pytest
-from test_sales import inquiry, references
+from test_sales import changes, inquiry, references
 from test_proposals import LABEL, CUSTOMER, finance
 
 BASE = '/api/v1/sales/rfqs/'
@@ -42,8 +42,16 @@ async def test_rfq_permissions_isolation_revision_and_history(api):
     assert saved['input']['quotes'][0]['supplier_name'] == 'Клиент'
     assert saved['input']['quotes'][0]['lines'][0]['label_name'] == 'Фрахт'
     history = (await api.post(BASE+'history', {'id':value['id']}))['items']
-    assert [v['snapshot']['revision'] for v in history] == [1, 2]
-    assert history[0]['snapshot']['input']['quotes'] == []
+    assert [(v['revision'], v['action']) for v in history] == [(2, 'update_rfq'), (1, 'create_rfq')]
+    update = history[0]['changes']
+    assert changes(history[0])['input.status'] == (['in_progress'], ['ready'])
+    assert sorted(c['subject']['id'] for c in update if c['field'] == 'included') == sorted(
+        q['id'] for q in value['quotes'])
+    assert {'field': 'supplier_name', 'kind': 'text', 'before': [], 'after': ['Клиент'],
+            'subject': {'entity': 'rfq_quote', 'id': value['quotes'][0]['id']}} in update
+    first = (await api.post(BASE+'revision', {'id': value['id'], 'revision': 1}))['item']
+    assert first['input']['quotes'] == []
+    await api.post(BASE+'revision', {'id': value['id'], 'revision': 3}, expected=404)
     bad = {**value, 'inquiry_id':str(uuid4()), 'expected_revision':2}
     await api.post(BASE+'save', bad, expected=404)
 
@@ -146,7 +154,7 @@ async def test_combine_suppliers_for_different_legs_and_reject_changed_route(api
 @pytest.mark.parametrize('status, expected_status, code', [
     (403, 403, 'reference_forbidden'),
     (404, 404, 'reference_not_found'),
-    (503, 502, 'reference_unavailable'),
+    (503, 503, 'dependency_unavailable'),
 ])
 async def test_rfq_reference_failure_does_not_save(api, mockserver, status, expected_status, code):
     incoming, value = await setup_rfq(api)
@@ -426,8 +434,8 @@ async def test_suggestion_does_not_choose_partial_result_when_rates_fail(api, mo
         return mockserver.make_response(status=503)
     error = await api.post('/api/v1/sales/proposals/suggest', {
         'strategy': 'minimum_purchase', 'inquiry_id': incoming['id'], 'calculation_date': '2026-11-08',
-    }, expected=502)
-    assert error['error'] == 'rates_unavailable'
+    }, expected=503)
+    assert error['error'] == 'dependency_unavailable'
 
 
 async def test_suggestion_loads_each_currency_once_and_skips_expired_currency(api, mockserver):

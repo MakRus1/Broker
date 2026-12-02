@@ -168,7 +168,6 @@ export function CounterpartySettlements({
             kind="contracts"
             label={translate('registryField.contract_id')}
             value={draft.contract_id}
-            name={contractName}
             counterparty={counterpartyId}
             disabled={false}
             onChange={(contract) => {

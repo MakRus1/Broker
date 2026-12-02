@@ -57,9 +57,7 @@ it('renders a linked invoice number and date as one localized message', () => {
   const service = {
     direction: 'income' as const,
     counterparty_id: 'customer',
-    counterparty_name: 'Клиент',
     contract_id: null,
-    contract_number: null,
     invoice_currency: 'RUB',
   };
   const html = renderToStaticMarkup(

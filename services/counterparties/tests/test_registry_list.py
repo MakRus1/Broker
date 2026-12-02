@@ -115,6 +115,15 @@ async def test_scope_is_bound_to_organization(api, records):
     await api.post(PATH, {'cursor': first['next_cursor']}, user='other', expected=400)
 
 
+@pytest.mark.parametrize('query', ['КОМПАНИЯ 1', 'компания 1', 'КоМпАнИя 1'])
+async def test_cyrillic_search_ignores_case(api, records, query):
+    # Регистр кириллицы сворачивается и в базе с локалью C.
+    page = await api.post(PATH, {'limit': 50, 'filters': [{'field': 'search', 'query': query}]})
+    expected = {r['id'] for r in records if 'компания 1' in r['legal_name'].lower()}
+    assert expected
+    assert {r['id'] for r in page['items']} == expected
+
+
 @pytest.mark.parametrize('query', ['%', '_', "' OR 1=1 --"])
 async def test_literal_search(api, records, query):
     assert (await api.post(PATH, {'filters': [{'field': 'search', 'query': query}]}))[

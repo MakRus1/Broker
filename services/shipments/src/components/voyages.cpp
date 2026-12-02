@@ -1,9 +1,12 @@
 #include <components/voyages.hpp>
-#include <helpers/database.hpp>
+#include <models/errors.hpp>
+#include <platform/db.hpp>
 #include <set>
+#include <shipments/sql_queries.hpp>
 
 #include <userver/components/component_context.hpp>
 #include <userver/storages/postgres/component.hpp>
+#include <userver/storages/postgres/io/uuid.hpp>
 
 namespace shipments {
 namespace pg = userver::storages::postgres;
@@ -54,7 +57,7 @@ models::VoyageList VoyagesComponent::ListVoyages(const boost::uuids::uuid& org) 
 
 models::VoyageDetail VoyagesComponent::GetVoyage(
     const boost::uuids::uuid& org, const boost::uuids::uuid& id) const {
-    auto tx = cluster_->Begin(pg::ClusterHostType::kMaster, helpers::kReadOnlySnapshotTransaction);
+    auto tx = cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
     const auto rows = tx.Execute(sql::kGetVoyage, org, id);
     if (rows.IsEmpty())
         throw ApiError<404>{"not_found", "Рейс не найден"};

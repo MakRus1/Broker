@@ -3,6 +3,7 @@ import { DecimalInput } from '../../../shared/ui/DecimalInput';
 import { useEffect, useState } from 'react';
 import { request } from '../../../shared/api/http';
 import { type Session } from '../../../shared/api/session';
+import { ReferenceName } from '../../../shared/references/referenceNames';
 import { Dialog, DialogActions } from '../../../shared/ui/Dialog';
 import { AutoLoadMore } from '../../../shared/ui/AutoLoadMore';
 import { CalendarDate } from '../../../shared/dates/CalendarDate';
@@ -163,7 +164,18 @@ export function InvoicePaymentPicker({
             count: targets.length,
             currency: balance.invoice.currency,
           })}{' '}
-          · {balance.invoice.own_company_name} · {balance.invoice.counterparty_name}
+          ·{' '}
+          <ReferenceName
+            session={session}
+            kind="counterparties"
+            id={balance.invoice.own_company_id}
+          />{' '}
+          ·{' '}
+          <ReferenceName
+            session={session}
+            kind="counterparties"
+            id={balance.invoice.counterparty_id}
+          />
         </p>
         <label>
           {translate('forms.searchByPaymentNumber')}

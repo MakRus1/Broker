@@ -57,22 +57,34 @@ async def test_proposal_preserves_prices_quote_source_and_history(
         assert request.json == body
         return {'item': proposal}
 
-    history = {'snapshot': proposal, 'created_at': '2026-11-10T12:00:00+00:00',
-               'actor': 'https://issuer.example#author'}
+    history = {'id': 7, 'action': 'offer_proposal', 'actor': 'https://issuer.example#author',
+               'occurred_at': '2026-11-10T12:00:00+00:00', 'revision': 3,
+               'changes': [{'field': 'status', 'kind': 'code', 'before': ['draft'],
+                            'after': ['offered']}]}
 
     @mockserver.json_handler('/api/v1/sales/proposals/history')
     def history_endpoint(request):
-        assert request.json == {'id': body['id'], 'after_revision': 2}
+        assert request.json == {'id': body['id'], 'before': 8, 'limit': 50}
         return {'items': [history]}
+
+    @mockserver.json_handler('/api/v1/sales/proposals/revision')
+    def revision_endpoint(request):
+        assert request.json == {'id': body['id'], 'revision': 2}
+        return {'item': proposal}
 
     response = await browser.post('/api/v1/sales/proposals/save', body)
     assert response.status == 200
     assert response.json() == {'item': proposal}
     response = await browser.post('/api/v1/sales/proposals/history', {
-        'id': body['id'], 'after_revision': 2,
+        'id': body['id'], 'before': 8, 'limit': 50,
     })
     assert response.status == 200
     assert response.json() == {'items': [history]}
+    response = await browser.post('/api/v1/sales/proposals/revision', {
+        'id': body['id'], 'revision': 2,
+    })
+    assert response.status == 200
+    assert response.json() == {'item': proposal}
 
 
 async def test_rfq_preserves_supplier_variants_with_multiple_quote_lines(browser, mockserver):

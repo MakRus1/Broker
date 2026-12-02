@@ -641,6 +641,21 @@ async def test_transportation_registry_keeps_rows_without_references(browser, mo
     assert counterparties.times_called == 0
 
 
+async def test_transportation_registry_fails_on_unexpected_client_error(browser, mockserver):
+    await browser.sign_in()
+
+    @mockserver.json_handler('/api/v1/transportations/list')
+    def transportations(request):
+        return {'items': [TRANSPORTATION]}
+
+    @mockserver.json_handler('/api/v1/shipments/list')
+    def shipments(request):
+        return mockserver.make_response(status=400, json={'error': 'bad', 'message': 'Ошибка'})
+
+    response = await browser.post('/api/v1/transportations/list', {})
+    assert response.status == 500, response.text
+
+
 @pytest.mark.parametrize('status', [403, 500])
 async def test_transportation_registry_keeps_numbers_without_customers(browser, mockserver, status):
     await browser.sign_in()

@@ -32,6 +32,9 @@ inline std::optional<std::vector<models::Counterparty>> ListByIds(const Client& 
 } catch (const ::platform::http::ErrorByStatus<403>&) {
     return std::vector<models::Counterparty>{};
 } catch (const ::platform::http::ApiError& error) {
+    // Неожиданный 4xx — ошибка нашего запроса, она уходит наружу как 500.
+    if (error.GetStatus() < 500)
+        throw;
     LOG_WARNING() << "counterparties unavailable for registry, HTTP " << error.GetStatus();
     return std::nullopt;
 } catch (const ::platform::http::TransportError& error) {

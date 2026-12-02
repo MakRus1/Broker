@@ -218,7 +218,7 @@ components_manager:
                 /api/v1/sales/contacts/history: sales.read
                 /api/v1/sales/contacts/list: sales.read
                 /api/v1/sales/contacts/update: sales.write
-                /api/v1/sales/inquiries/create-shipment: shipments.create
+                /api/v1/sales/inquiries/create-shipment: sales.create_shipment
                 /api/v1/sales/inquiries/filter-values: sales.read
                 /api/v1/sales/inquiries/get: sales.read
                 /api/v1/sales/inquiries/history: sales.read
@@ -235,6 +235,9 @@ components_manager:
                 /api/v1/sales/rfqs/save: sales.write
                 /api/v1/sales/settings: sales.read
             permission-dependencies:
+                sales.create_shipment:
+                - sales.write
+                - shipments.create
                 sales.read:
                 - counterparties.read
                 - organizations.read_employees

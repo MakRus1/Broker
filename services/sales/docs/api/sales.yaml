@@ -489,7 +489,7 @@ paths:
                 $ref: ../components/schemas/models.yaml#/ApiError
   /api/v1/sales/inquiries/create-shipment:
     post:
-      x-permission: shipments.create
+      x-permission: sales.create_shipment
       summary: Создать поставку из согласованного запроса
       requestBody:
         required: true

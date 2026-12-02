@@ -301,8 +301,7 @@ export function SalesPage({
                 !value.shipment_id &&
                 !value.converting &&
                 !value.conversion_error &&
-                write &&
-                session.permissions.includes('shipments.create') && (
+                session.permissions.includes('sales.create_shipment') && (
                   <button className="primary" disabled={busy} onClick={() => void createShipment()}>
                     {translate('sales.createShipment')}
                   </button>

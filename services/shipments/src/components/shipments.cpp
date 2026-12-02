@@ -6,12 +6,8 @@
 #include <converters/history.hpp>
 #include <converters/route_details.hpp>
 #include <converters/shipments.hpp>
-#include <helpers/database.hpp>
-#include <helpers/idempotency.hpp>
-#include <helpers/revision.hpp>
-#include <helpers/route_notifications.hpp>
-#include <helpers/route_projection.hpp>
-#include <helpers/shipment_card.hpp>
+#include <domain/shipment_card.hpp>
+#include <models/errors.hpp>
 #include <models/pg/shipment_data.hpp>
 #include <models/pg/shipment_dictionary_value.hpp>
 #include <models/pg/shipment_raw.hpp>
@@ -23,9 +19,15 @@
 #include <platform/document_number.hpp>
 #include <platform/http_client.hpp>
 #include <set>
+#include <shipments/sql_queries.hpp>
+#include <storage/idempotency.hpp>
+#include <storage/outbox.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/storages/postgres/component.hpp>
 #include <userver/storages/postgres/exceptions.hpp>
+#include <userver/storages/postgres/io/json_types.hpp>
+#include <userver/storages/postgres/io/uuid.hpp>
+#include <userver/storages/postgres/transaction.hpp>
 #include <userver/utils/text.hpp>
 
 namespace {
@@ -58,8 +60,8 @@ models::Shipment InsertShipment(pg::Transaction& transaction,
     const boost::uuids::uuid& organization, const models::CreateShipmentRequest& body,
     const configs::ShipmentSettings& settings, const std::vector<std::string>& container_types,
     const shipments::ShipmentDictionaryValues& dictionaries) {
-    auto card = shipments::helpers::CreateShipmentCard(body, settings);
-    shipments::helpers::ValidateCard(card, settings, dictionaries);
+    auto card = shipments::domain::CreateShipmentCard(body, settings);
+    shipments::domain::ValidateCard(card, settings, dictionaries);
 
     card.Number = body.number.has_value()
         ? userver::utils::text::Trim(body.number.value())
@@ -94,9 +96,9 @@ std::optional<boost::uuids::uuid> ValidateShipmentReplay(
     const auto stored = saved.AsSingleRow<models::ShipmentSourceRecord>(pg::kRowTag);
     const auto normalized = [&] {
         if (stored.Payload.HasMember("shipment"))
-            return shipments::helpers::Document(models::ParseModelJson(
+            return shipments::converters::Document(models::ParseModelJson(
                 stored.Payload, std::type_identity<models::EnsureShipmentRequest>{}));
-        return shipments::helpers::Document(models::ParseModelJson(
+        return shipments::converters::Document(models::ParseModelJson(
             stored.Payload, std::type_identity<models::CreateShipmentRequest>{}));
     };
     if (stored.Payload != document && normalized() != document)
@@ -191,8 +193,8 @@ models::Shipment ShipmentsComponent::CreateShipmentFromSource(
 
     platform::audit::Record(transaction, organization, actor, audit::kCreateShipment, result.id,
         result.revision, body, result);
-    helpers::QueueRouteProjection(transaction, organization, result);
-    helpers::QueueShipmentCreated(transaction, organization, actor, result);
+    storage::outbox::QueueRouteProjection(transaction, organization, result);
+    storage::outbox::QueueShipmentCreated(transaction, organization, actor, result);
     transaction.Commit();
     return result;
 }
@@ -200,8 +202,8 @@ models::Shipment ShipmentsComponent::CreateShipmentFromSource(
 std::optional<models::Shipment> ShipmentsComponent::FindManualShipmentReplay(
     const boost::uuids::uuid& organization, const models::CreateShipmentRequest& request,
     const ShipmentSource& source, const json::Value& document) const {
-    if (const auto saved =
-            helpers::FindSavedReplay(cluster_, organization, audit::kCreateShipment, request);
+    if (const auto saved = storage::idempotency::FindSavedReplay(
+            cluster_, organization, audit::kCreateShipment, request);
         saved.has_value())
         return saved;
     return FindCreatedShipment(organization, source, document);
@@ -257,8 +259,8 @@ models::Shipment ShipmentsComponent::UpdateShipment(const boost::uuids::uuid& or
             throw ApiError<404>{"not_found", "Поставка не найдена"};
 
         const auto previous = current.AsSingleRow<models::pg::ShipmentRaw>();
-        helpers::CheckRevision(previous.Revision, request.expected_revision);
-        const auto card = helpers::UpdateShipmentCard(request, previous);
+        domain::CheckRevision(previous.Revision, request.expected_revision);
+        const auto card = domain::UpdateShipmentCard(request, previous);
         const auto dictionaries = dictionaries_.Get();
 
         if (route_usage_version.has_value()) {
@@ -270,7 +272,7 @@ models::Shipment ShipmentsComponent::UpdateShipment(const boost::uuids::uuid& or
                     "Данные участков изменились. Обновите поставку и повторите сохранение"};
         }
 
-        helpers::ValidateCard(card, settings_.Resolve(organization, card.CustomerId, rules),
+        domain::ValidateCard(card, settings_.Resolve(organization, card.CustomerId, rules),
             *dictionaries, &previous);
 
         const auto result =
@@ -283,8 +285,8 @@ models::Shipment ShipmentsComponent::UpdateShipment(const boost::uuids::uuid& or
             RememberCargo(transaction, organization, card.CustomerId, card.CargoDescription);
         platform::audit::Record(transaction, organization, actor, audit::kUpdateShipment, result.id,
             result.revision, request, result);
-        helpers::QueueRouteProjection(transaction, organization, result);
-        helpers::QueueRouteChanged(
+        storage::outbox::QueueRouteProjection(transaction, organization, result);
+        storage::outbox::QueueRouteChanged(
             transaction, organization, actor, converters::Convert(previous), result);
         transaction.Commit();
         return result;

@@ -1,8 +1,11 @@
 #include <components/cargo_suggestions.hpp>
-#include <helpers/database.hpp>
+#include <models/errors.hpp>
+#include <shipments/sql_queries.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/storages/postgres/component.hpp>
+#include <userver/storages/postgres/io/json_types.hpp>
 #include <userver/storages/postgres/io/uuid.hpp>
+#include <userver/storages/postgres/transaction.hpp>
 #include <userver/utils/text.hpp>
 
 namespace shipments {

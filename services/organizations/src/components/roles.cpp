@@ -1,3 +1,4 @@
+#include <audit/actions.hpp>
 #include <components/roles.hpp>
 #include <converters/organizations.hpp>
 #include <converters/permissions.hpp>
@@ -5,9 +6,10 @@
 #include <domain/permissions.hpp>
 #include <models/errors.hpp>
 #include <models/pg/organization_role_raw.hpp>
+#include <platform/audit/audit.hpp>
 #include <platform/db.hpp>
 #include <storage/access.hpp>
-#include <storage/audit.hpp>
+#include <storage/journal_keys.hpp>
 #include <storage/permissions.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/storages/postgres/cluster.hpp>
@@ -56,8 +58,9 @@ models::OrganizationRoleResult RolesComponent::CreateRole(
         const auto role =
             Convert(transaction.Execute(sql::kCreateRole, request.organization_id, value)
                         .AsSingleRow<models::pg::OrganizationRoleRaw>());
-        storage::WriteAudit(
-            transaction, request.organization_id, identity, audit::kRoleCreated, role);
+        platform::audit::Record(transaction, request.organization_id, identity, audit::kCreateRole,
+            storage::GetRoleUid(transaction, request.organization_id, role.id), role.revision,
+            request, role);
 
         transaction.Commit();
         return models::OrganizationRoleResult{.role = role};
@@ -97,8 +100,9 @@ models::OrganizationRoleResult RolesComponent::UpdateRole(
         const auto role =
             Convert(transaction.Execute(sql::kUpdateRole, request.organization_id, value)
                         .AsSingleRow<models::pg::OrganizationRoleRaw>());
-        storage::WriteAudit(
-            transaction, request.organization_id, identity, audit::kRoleUpdated, role);
+        platform::audit::Record(transaction, request.organization_id, identity, audit::kUpdateRole,
+            storage::GetRoleUid(transaction, request.organization_id, role.id), role.revision,
+            request, role);
 
         transaction.Commit();
         return models::OrganizationRoleResult{.role = role};

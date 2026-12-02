@@ -1,6 +1,20 @@
 version: 1
 libraries:
 - common
+- audit
+audit:
+  organization:
+    model: Organization
+    actions: [create_organization, update_organization]
+  member:
+    model: Member
+    actions: [create_member, add_member, update_member, update_member_profile]
+  role:
+    model: OrganizationRole
+    actions: [create_role, update_role]
+  registry_default:
+    model: RegistryDefault
+    actions: [update_registry_default]
 postgresql:
   enabled: true
   cluster: organizations

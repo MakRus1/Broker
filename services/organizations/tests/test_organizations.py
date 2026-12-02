@@ -215,8 +215,16 @@ async def test_create_user_and_membership_replay_keeps_password_out_of_database(
     with pgsql['db_1'].cursor() as cursor:
         cursor.execute('SELECT payload::TEXT FROM user_provisioning')
         assert body['temporary_password'] not in str(cursor.fetchall())
-        cursor.execute('SELECT document::TEXT FROM access_audit')
+        cursor.execute('SELECT request::TEXT, snapshot::TEXT FROM change_log')
         assert body['temporary_password'] not in str(cursor.fetchall())
+        cursor.execute(
+            "SELECT log.revision FROM change_log AS log "
+            "JOIN user_identities AS identity ON identity.profile_id = log.entity_id "
+            "WHERE log.entity = 'member' AND log.action = 'create_member' "
+            "AND identity.subject = %s",
+            (first['member']['subject'],),
+        )
+        assert cursor.fetchall() == [(first['member']['revision'],)]
     await api.call(
         ADMIN + '/members/create', {**body, 'role': 'administrator'}, user='org-admin', expected=409
     )
@@ -668,7 +676,7 @@ async def test_missing_member_has_no_profile_update(api, pgsql):
     )
     assert result['error'] == 'member_not_found'
     with pgsql['db_1'].cursor() as cursor:
-        cursor.execute("SELECT count(*) FROM access_audit WHERE action='member.profile_updated'")
+        cursor.execute("SELECT count(*) FROM change_log WHERE action='update_member_profile'")
         assert cursor.fetchone()[0] == 0
 
 

@@ -1,12 +1,13 @@
+#include <audit/actions.hpp>
 #include <components/organizations.hpp>
 #include <converters/organizations.hpp>
 #include <models/errors.hpp>
 #include <models/pg/organization_raw.hpp>
 #include <organizations/sql_queries.hpp>
+#include <platform/audit/audit.hpp>
 #include <platform/db.hpp>
 #include <platform/registry_read.hpp>
 #include <registry/admin.hpp>
-#include <storage/audit.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/storages/postgres/cluster.hpp>
 #include <userver/storages/postgres/component.hpp>
@@ -67,8 +68,8 @@ models::OrganizationResult OrganizationsComponent::CreateOrganization(
             Convert(transaction.Execute(sql::kCreateOrganization, request.id, name)
                         .AsSingleRow<models::pg::OrganizationRaw>());
         transaction.Execute(sql::kCreateDefaultRoles, organization.id);
-        storage::WriteAudit(
-            transaction, organization.id, identity, audit::kOrganizationCreated, organization);
+        platform::audit::Record(transaction, organization.id, identity, audit::kCreateOrganization,
+            organization.id, organization.revision, request, organization);
 
         transaction.Commit();
         return models::OrganizationResult{.organization = organization};
@@ -94,8 +95,8 @@ models::OrganizationResult OrganizationsComponent::UpdateOrganization(
         const auto organization =
             Convert(transaction.Execute(sql::kUpdateOrganization, request.id, name, request.enabled)
                         .AsSingleRow<models::pg::OrganizationRaw>());
-        storage::WriteAudit(
-            transaction, organization.id, identity, audit::kOrganizationUpdated, organization);
+        platform::audit::Record(transaction, organization.id, identity, audit::kUpdateOrganization,
+            organization.id, organization.revision, request, organization);
 
         transaction.Commit();
         return models::OrganizationResult{.organization = organization};

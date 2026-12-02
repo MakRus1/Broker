@@ -1,3 +1,4 @@
+#include <audit/actions.hpp>
 #include <components/registry_defaults.hpp>
 #include <converters/organizations.hpp>
 #include <converters/registry_defaults.hpp>
@@ -5,9 +6,10 @@
 #include <models/errors.hpp>
 #include <models/pg/organization_role_raw.hpp>
 #include <models/registry_default_row.hpp>
+#include <platform/audit/audit.hpp>
 #include <platform/db.hpp>
 #include <storage/access.hpp>
-#include <storage/audit.hpp>
+#include <storage/journal_keys.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/storages/postgres/cluster.hpp>
 #include <userver/storages/postgres/component.hpp>
@@ -86,8 +88,10 @@ models::RegistryDefaultsSaveResult RegistryDefaultsComponent::SaveRoleRegistryDe
         throw ApiError<409>{"registry_default_changed", "Вид роли уже изменён. Обновите данные"};
     const auto item =
         converters::Convert(rows.AsSingleRow<models::RegistryDefaultRow>(pg::kRowTag));
-    storage::WriteAudit(
-        transaction, request.organization_id, identity, audit::kRoleRegistryDefaultUpdated, item);
+    platform::audit::Record(transaction, request.organization_id, identity,
+        audit::kUpdateRegistryDefault,
+        storage::GetRoleUid(transaction, request.organization_id, request.role), item.revision,
+        request, item);
 
     transaction.Commit();
     return models::RegistryDefaultsSaveResult{.item = item};

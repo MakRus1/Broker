@@ -1,17 +1,20 @@
+#include <audit/actions.hpp>
 #include <components/members.hpp>
 #include <converters/organizations.hpp>
 #include <domain/access.hpp>
 #include <models/errors.hpp>
 #include <models/pg/member_raw.hpp>
 #include <models/provisioning_row.hpp>
+#include <platform/audit/audit.hpp>
 #include <platform/contact_validation.hpp>
 #include <platform/db.hpp>
 #include <platform/registry_read.hpp>
 #include <platform/text.hpp>
 #include <registry/admin.hpp>
 #include <storage/access.hpp>
-#include <storage/audit.hpp>
+#include <storage/journal_keys.hpp>
 #include <userver/components/component_context.hpp>
+#include <userver/formats/json.hpp>
 #include <userver/storages/postgres/cluster.hpp>
 #include <userver/storages/postgres/component.hpp>
 #include <userver/storages/postgres/exceptions.hpp>
@@ -124,7 +127,12 @@ models::MemberResult MembersComponent::CreateMember(
             transaction.Execute(sql::kGetMembership, organization, identity.Issuer, user.Subject)
                 .AsSingleRow<models::pg::MemberRaw>());
         transaction.Execute(sql::kCompleteProvisioning, request.request_id, user.Subject);
-        storage::WriteAudit(transaction, organization, identity, audit::kMemberCreated, member);
+        // Временный пароль в журнал не попадает.
+        userver::formats::json::ValueBuilder logged(request);
+        logged.Remove("temporary_password");
+        platform::audit::Record(transaction, organization, identity, audit::kCreateMember,
+            storage::GetProfileId(transaction, identity.Issuer, user.Subject), member.revision,
+            logged.ExtractValue(), member);
 
         transaction.Commit();
         return models::MemberResult{.member = member};
@@ -157,8 +165,9 @@ models::MemberResult MembersComponent::AddExistingMember(
                                         .Execute(sql::kGetMembership, request.organization_id,
                                             identity.Issuer, user.Subject)
                                         .AsSingleRow<models::pg::MemberRaw>());
-        storage::WriteAudit(
-            transaction, request.organization_id, identity, audit::kMemberAdded, member);
+        platform::audit::Record(transaction, request.organization_id, identity, audit::kAddMember,
+            storage::GetProfileId(transaction, identity.Issuer, user.Subject), member.revision,
+            request, member);
 
         transaction.Commit();
         return models::MemberResult{.member = member};
@@ -196,8 +205,10 @@ models::MemberResult MembersComponent::UpdateMemberAccess(
                                         .Execute(sql::kUpdateMember, request.organization_id,
                                             identity.Issuer, request.subject, role, request.enabled)
                                         .AsSingleRow<models::pg::MemberRaw>());
-        storage::WriteAudit(
-            transaction, request.organization_id, identity, audit::kMemberUpdated, member);
+        platform::audit::Record(transaction, request.organization_id, identity,
+            audit::kUpdateMember,
+            storage::GetProfileId(transaction, identity.Issuer, request.subject), member.revision,
+            request, member);
 
         transaction.Commit();
         return models::MemberResult{.member = member};
@@ -228,8 +239,10 @@ models::MemberResult MembersComponent::UpdateMemberProfile(
         transaction
             .Execute(sql::kGetMembership, request.organization_id, identity.Issuer, request.subject)
             .AsSingleRow<models::pg::MemberRaw>());
-    storage::WriteAudit(
-        transaction, request.organization_id, identity, audit::kMemberProfileUpdated, member);
+    platform::audit::Record(transaction, request.organization_id, identity,
+        audit::kUpdateMemberProfile,
+        storage::GetProfileId(transaction, identity.Issuer, request.subject), member.revision,
+        request, member);
 
     transaction.Commit();
     return models::MemberResult{.member = member};

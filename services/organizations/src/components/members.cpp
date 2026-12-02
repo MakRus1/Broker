@@ -14,6 +14,7 @@
 #include <storage/access.hpp>
 #include <storage/journal_keys.hpp>
 #include <userver/components/component_context.hpp>
+#include <userver/formats/json.hpp>
 #include <userver/storages/postgres/cluster.hpp>
 #include <userver/storages/postgres/component.hpp>
 #include <userver/storages/postgres/exceptions.hpp>
@@ -127,11 +128,11 @@ models::MemberResult MembersComponent::CreateMember(
                 .AsSingleRow<models::pg::MemberRaw>());
         transaction.Execute(sql::kCompleteProvisioning, request.request_id, user.Subject);
         // Временный пароль в журнал не попадает.
-        auto logged = request;
-        logged.temporary_password.clear();
+        userver::formats::json::ValueBuilder logged(request);
+        logged.Remove("temporary_password");
         platform::audit::Record(transaction, organization, identity, audit::kCreateMember,
             storage::GetProfileId(transaction, identity.Issuer, user.Subject), member.revision,
-            logged, member);
+            logged.ExtractValue(), member);
 
         transaction.Commit();
         return models::MemberResult{.member = member};

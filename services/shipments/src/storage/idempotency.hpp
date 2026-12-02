@@ -1,11 +1,23 @@
 #pragma once
-#include <helpers/database.hpp>
-#include <helpers/json.hpp>
+#include <converters/json.hpp>
+#include <models/errors.hpp>
 #include <models/pg/idempotent_result.hpp>
 #include <openapi/models.hpp>
+#include <optional>
 #include <platform/audit/audit.hpp>
+#include <shipments/sql_queries.hpp>
+#include <string>
+#include <type_traits>
+#include <userver/storages/postgres/cluster.hpp>
+#include <userver/storages/postgres/io/json_types.hpp>
+#include <userver/storages/postgres/io/uuid.hpp>
+#include <userver/storages/postgres/transaction.hpp>
 
-namespace shipments::helpers {
+// Повторы идемпотентных запросов: ключ, запрос и сохранённый результат.
+namespace shipments::storage::idempotency {
+namespace pg = userver::storages::postgres;
+using converters::Document;
+
 template <typename Result, typename Request>
 std::optional<Result> ReadReplay(const pg::ResultSet& rows, const Request& request) {
     if (rows.IsEmpty())
@@ -58,4 +70,4 @@ void SaveReplay(pg::Transaction& transaction, const boost::uuids::uuid& organiza
     transaction.Execute(sql::kSaveIdempotency, organization, std::string{action.Name},
         request.idempotency_key, Document(result));
 }
-}  // namespace shipments::helpers
+}  // namespace shipments::storage::idempotency

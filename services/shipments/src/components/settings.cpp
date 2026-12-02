@@ -2,17 +2,21 @@
 #include <audit/actions.hpp>
 #include <components/settings.hpp>
 #include <converters/business_rules.hpp>
-#include <helpers/database.hpp>
-#include <helpers/dictionaries.hpp>
+#include <domain/dictionaries.hpp>
+#include <models/errors.hpp>
 #include <models/pg/organization_shipment_rules.hpp>
 #include <models/pg/shipment_business_rules.hpp>
 #include <models/pg/shipment_dictionary_value.hpp>
 #include <platform/auth/identity.hpp>
 #include <platform/document_number.hpp>
 #include <set>
+#include <shipments/sql_queries.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/dynamic_config/storage/component.hpp>
 #include <userver/storages/postgres/component.hpp>
+#include <userver/storages/postgres/io/json_types.hpp>
+#include <userver/storages/postgres/io/uuid.hpp>
+#include <userver/storages/postgres/transaction.hpp>
 #include <userver/utils/boost_uuid4.hpp>
 #include <userver/utils/text.hpp>
 
@@ -128,7 +132,7 @@ models::ShipmentBusinessSettings SettingsComponent::BuildBusinessSettings(
     result.rules = std::move(rules);
     result.planned_containers_allowed = limits.PlannedContainers;
     for (const auto& entry : *dictionaries)
-        if (helpers::ParseDictionary(entry.Dictionary) == helpers::ShipmentDictionary::kRouteType &&
+        if (domain::ParseDictionary(entry.Dictionary) == domain::ShipmentDictionary::kRouteType &&
             std::find(limits.RouteTypes.begin(), limits.RouteTypes.end(), entry.Code) !=
                 limits.RouteTypes.end())
             result.allowed_route_types.push_back({.code = entry.Code, .name = entry.Name});
@@ -150,17 +154,17 @@ models::ShipmentDictionaries SettingsComponent::GetDictionaries() const {
     models::ShipmentDictionaries result;
     for (const auto& entry : *dictionaries) {
         const models::DictionaryValue value{.code = entry.Code, .name = entry.Name};
-        switch (helpers::ParseDictionary(entry.Dictionary)) {
-        case helpers::ShipmentDictionary::kIncoterms:
+        switch (domain::ParseDictionary(entry.Dictionary)) {
+        case domain::ShipmentDictionary::kIncoterms:
             result.incoterms.push_back(value);
             break;
-        case helpers::ShipmentDictionary::kCarriageTerms:
+        case domain::ShipmentDictionary::kCarriageTerms:
             result.carriage_terms.push_back(value);
             break;
-        case helpers::ShipmentDictionary::kLoading:
+        case domain::ShipmentDictionary::kLoading:
             result.loading.push_back(value);
             break;
-        case helpers::ShipmentDictionary::kRouteType:
+        case domain::ShipmentDictionary::kRouteType:
             result.route_types.push_back(value);
             break;
         }

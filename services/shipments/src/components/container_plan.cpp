@@ -2,16 +2,20 @@
 #include <audit/actions.hpp>
 #include <components/container_plan.hpp>
 #include <converters/shipments.hpp>
-#include <helpers/database.hpp>
-#include <helpers/idempotency.hpp>
-#include <helpers/revision.hpp>
+#include <domain/shipment_card.hpp>
+#include <models/errors.hpp>
 #include <models/pg/pending_container_creation.hpp>
 #include <models/pg/shipment_item.hpp>
 #include <models/shipment_plan_lock.hpp>
 #include <platform/auth/identity.hpp>
 #include <platform/db.hpp>
+#include <shipments/sql_queries.hpp>
+#include <storage/idempotency.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/storages/postgres/component.hpp>
+#include <userver/storages/postgres/io/json_types.hpp>
+#include <userver/storages/postgres/io/uuid.hpp>
+#include <userver/storages/postgres/transaction.hpp>
 
 namespace shipments {
 namespace pg = userver::storages::postgres;
@@ -28,7 +32,8 @@ models::ShipmentItem ContainerPlanComponent::AddPlannedContainer(
     const auto organization = platform::auth::GetOrganization(actor);
     const auto rules = settings_.LoadRules(organization);
     auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
-    const auto replay = helpers::ClaimReplay(transaction, organization, audit::kAddItem, request);
+    const auto replay =
+        storage::idempotency::ClaimReplay(transaction, organization, audit::kAddItem, request);
     if (replay.has_value()) {
         transaction.Commit();
         return replay.value();
@@ -42,7 +47,7 @@ models::ShipmentItem ContainerPlanComponent::AddPlannedContainer(
     // Редакция плана отсекает параллельное добавление тех же строк: иначе количества
     // молча сложатся. Поля самой поставки и её редакцию добавление не трогает.
     const auto previous = shipment.AsSingleRow<models::ShipmentPlanLock>(pg::kRowTag);
-    helpers::CheckRevision(previous.PlanRevision, request.expected_plan_revision);
+    domain::CheckRevision(previous.PlanRevision, request.expected_plan_revision);
 
     const auto settings = settings_.Resolve(organization, previous.CustomerId, rules);
     if (!settings.PlannedContainers)
@@ -59,7 +64,7 @@ models::ShipmentItem ContainerPlanComponent::AddPlannedContainer(
             .AsSingleRow<models::pg::ShipmentItem>();
     transaction.Execute(sql::kBumpPlanRevision, organization, request.shipment_id);
     const auto result = converters::Convert(row);
-    helpers::SaveReplay(transaction, organization, audit::kAddItem, request, result);
+    storage::idempotency::SaveReplay(transaction, organization, audit::kAddItem, request, result);
 
     // Позиция попадает и в историю своей поставки.
     platform::audit::Record(transaction, organization, actor, audit::kAddItem, result.id,
@@ -98,7 +103,7 @@ models::ShipmentItem ContainerPlanComponent::UpdatePlannedContainer(
     const auto rows = transaction.Execute(sql::kLockItem, organization, request.item_id);
     if (rows.IsEmpty())
         throw ApiError<404>{"not_found", "Позиция не найдена"};
-    helpers::CheckRevision(
+    domain::CheckRevision(
         rows.AsSingleRow<models::pg::ShipmentItem>().Revision, request.expected_revision);
 
     const auto row =

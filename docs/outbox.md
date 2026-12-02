@@ -128,7 +128,7 @@ platform-outbox:
 
 Тест сервиса должен проверить доставку после Commit, повтор после ошибки получателя и идемпотентность. Для нескольких типов — что заблокированный обработчик не мешает другому типу и не превышается лимит. Гарантии общего SQL (lease, устаревшее подтверждение, замена состояния, ограничение повторов) уже проверяются в тестах библиотеки через Shipments.
 
-Рабочий пример двух обработчиков: `services/shipments/src/components/transportation_dispatcher.cpp`. Постановка операции — `services/shipments/src/operations/request_transportations.cpp`; замена состояния маршрута — `services/shipments/src/helpers/route_projection.hpp`.
+Рабочий пример двух обработчиков: `services/shipments/src/components/transportation_dispatcher.cpp`. Постановка операции — `services/shipments/src/components/transportation_operations.cpp`; замена состояния маршрута — `QueueRouteProjection` в `services/shipments/src/storage/outbox.hpp`.
 
 
 ## Индекс очереди и измерения

@@ -4,7 +4,7 @@
 #include <string_view>
 #include <userver/utils/trivial_map.hpp>
 
-namespace shipments::helpers {
+namespace shipments::domain {
 enum class ShipmentDictionary { kIncoterms, kCarriageTerms, kLoading, kRouteType };
 
 inline constexpr userver::utils::TrivialBiMap kShipmentDictionaries = [](auto selector) {
@@ -28,4 +28,4 @@ inline std::string_view DictionaryCode(ShipmentDictionary value) {
         throw std::logic_error("Некорректный вид справочника поставок");
     return code.value();
 }
-}  // namespace shipments::helpers
+}  // namespace shipments::domain

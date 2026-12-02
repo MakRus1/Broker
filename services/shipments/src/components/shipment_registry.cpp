@@ -1,12 +1,15 @@
 #include <components/shipment_registry.hpp>
 #include <converters/registry.hpp>
-#include <helpers/database.hpp>
 #include <models/errors.hpp>
 #include <models/shipment_registry_row.hpp>
 #include <platform/registry_read.hpp>
 #include <registry/query.hpp>
+#include <shipments/sql_queries.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/storages/postgres/component.hpp>
+#include <userver/storages/postgres/io/json_types.hpp>
+#include <userver/storages/postgres/io/uuid.hpp>
+#include <userver/storages/postgres/transaction.hpp>
 
 namespace shipments {
 namespace pg = userver::storages::postgres;

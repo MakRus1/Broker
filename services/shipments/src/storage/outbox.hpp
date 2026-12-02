@@ -1,13 +1,39 @@
 #pragma once
 #include <clients/notifications/client.hpp>
-#include <helpers/database.hpp>
+#include <converters/route_projection.hpp>
 #include <openapi/models.hpp>
 #include <platform/auth/identity.hpp>
 #include <platform/notifications/dispatcher.hpp>
 #include <platform/outbox/component.hpp>
+#include <string_view>
 #include <userver/formats/json.hpp>
+#include <userver/storages/postgres/transaction.hpp>
+#include <userver/utils/boost_uuid4.hpp>
 
-namespace shipments::helpers {
+// События поставки в outbox: команды перевозкам, проекция маршрута и уведомления.
+namespace shipments::storage::outbox {
+namespace pg = userver::storages::postgres;
+
+inline constexpr std::string_view kCreateTransportations = "transportations.create";
+inline constexpr std::string_view kProjectShipmentRoute = "shipment.route.project";
+
+inline void QueueRouteProjection(pg::Transaction& transaction,
+    const boost::uuids::uuid& organization, const models::Shipment& shipment) {
+    clients::transportations::models::ShipmentRouteProjection body{
+        .customer_id = shipment.customer_id,
+        .organization_id = organization,
+        .revision = shipment.revision,
+        .shipment_id = shipment.id};
+    auto& segments = body.route_segments.emplace();
+    segments.reserve(shipment.route_segments.size());
+    for (const auto& segment : shipment.route_segments)
+        segments.push_back(converters::ToRouteProjection(segment));
+
+    platform::outbox::EnqueueLatest(transaction, kProjectShipmentRoute,
+        userver::utils::ToString(organization) + ":" + userver::utils::ToString(shipment.id),
+        userver::formats::json::ValueBuilder(body).ExtractValue());
+}
+
 inline void QueueRouteChanged(pg::Transaction& transaction, const boost::uuids::uuid& organization,
     const platform::auth::Identity& actor, const models::Shipment& before,
     const models::Shipment& after) {
@@ -48,4 +74,4 @@ inline void QueueShipmentCreated(pg::Transaction& transaction,
     platform::outbox::Enqueue(transaction, platform::notifications::kPublishEventTopic, id,
         userver::formats::json::ValueBuilder(event).ExtractValue());
 }
-}  // namespace shipments::helpers
+}  // namespace shipments::storage::outbox

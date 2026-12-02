@@ -1,7 +1,7 @@
 #include <algorithm>
 #include <converters/shipments.hpp>
-#include <helpers/dictionaries.hpp>
-#include <helpers/shipment_card.hpp>
+#include <domain/dictionaries.hpp>
+#include <domain/shipment_card.hpp>
 #include <models/errors.hpp>
 #include <platform/calendar_date.hpp>
 #include <platform/text.hpp>
@@ -52,7 +52,7 @@ void ApplyCard(const Request& request, shipments::models::pg::ShipmentData& row)
 
 }  // namespace
 
-namespace shipments::helpers {
+namespace shipments::domain {
 models::pg::ShipmentData CreateShipmentCard(
     const models::CreateShipmentRequest& request, const configs::ShipmentSettings& settings) {
     models::pg::ShipmentData card;
@@ -135,4 +135,4 @@ std::vector<boost::uuids::uuid> ChangedRouteSegments(
     return changed;
 }
 
-}  // namespace shipments::helpers
+}  // namespace shipments::domain

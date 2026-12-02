@@ -23,10 +23,11 @@ class RfqComponent final : public userver::components::ComponentBase {
     void PrepareRfq(const boost::uuids::uuid& organization, std::string_view access_token,
         const models::Inquiry& inquiry, models::RfqInput& input) const;
     models::Rfq SaveRfq(const boost::uuids::uuid& organization,
-        const platform::auth::Identity& identity, std::int64_t expected,
+        const platform::auth::Identity& identity, const models::SaveRfqRequest& request,
         models::RfqInput input) const;
-    models::Rfq FindRfqRevision(const boost::uuids::uuid& organization,
-        const boost::uuids::uuid& id, std::int64_t revision) const;
+    // Сохранённая редакция запроса ставок; если её нет — 404 rfq_not_found.
+    models::Rfq GetRfqRevision(
+        const boost::uuids::uuid& organization, const models::RevisionRequest& request) const;
 
   private:
     userver::storages::postgres::ClusterPtr cluster_;

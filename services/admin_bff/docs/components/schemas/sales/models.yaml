@@ -555,9 +555,35 @@ AirDetails:
       type: string
       maxLength: 64
   required: []
+RegistryNumberCondition:
+  type: object
+  additionalProperties: false
+  description: Условие по числу. Значение в единицах хранения (копейки, тысячные доли).
+  properties:
+    op:
+      type: string
+      enum:
+      - eq
+      - lt
+      - le
+      - gt
+      - ge
+      - between
+    value:
+      type: integer
+      format: int64
+    to:
+      type: integer
+      format: int64
+      description: Верхняя граница для between, включительно.
+  required:
+  - op
+  - value
 RegistryFilter:
   additionalProperties: false
   properties:
+    number:
+      $ref: '#/RegistryNumberCondition'
     date_from:
       format: date
       type: string
@@ -586,6 +612,11 @@ RegistryFilter:
 RegistryField:
   additionalProperties: false
   properties:
+    scale:
+      type: integer
+      minimum: 0
+      maximum: 6
+      description: Число знаков после запятой при показе числа (2 для копеек).
     case_insensitive:
       type: boolean
     id:
@@ -596,6 +627,7 @@ RegistryField:
       - set
       - date
       - boolean
+      - number
       type: string
     lookup:
       type: string

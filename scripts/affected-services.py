@@ -154,7 +154,7 @@ def select(paths, services, dependencies, consumers, shared_paths, schema_consum
         elif parts[0] == 'schemas':
             add(services, 'Общая схема: ' + path)
         elif parts[0] == 'services' and len(parts) > 1 and parts[1] in services:
-            if path.endswith('/codegen.lock') or path.endswith('.md') or '/monitoring/' in path:
+            if path.endswith('.md') or '/monitoring/' in path:
                 continue
             add([parts[1]], 'Код, конфигурация или тесты: ' + path)
             if (

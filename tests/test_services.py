@@ -40,7 +40,7 @@ class ServicesTest(unittest.TestCase):
             name = f'sample_{int(pg)}{int(grpc)}'
             directory = create_service.create(name, pg, grpc)
             run(directory, check=True)
-            self.assertTrue((directory / 'codegen.lock').is_file())
+            self.assertFalse((directory / 'codegen.lock').exists())
             self.assertFalse(list(directory.rglob('*.pyc')))
             self.assertFalse(list((directory / 'docs/api').glob('*.yaml')))
             self.assertFalse(list((directory / 'src/views').rglob('view.cpp')))
@@ -194,6 +194,49 @@ class ServicesTest(unittest.TestCase):
         self.assertIn('max-concurrency: 6', static.read_text())
         self.assertIn('test.event: 3', static.read_text())
         self.assertEqual(len(list(migration.parent.glob('V*__create_outbox.sql'))), 1)
+
+    def test_audit_generates_migration_and_typed_actions(self):
+        directory = create_service.create('audited', postgres=True)
+        manifest = directory / 'service.yaml'
+        manifest.write_text(
+            'version: 1\nlibraries: [common, audit]\npostgresql: {enabled: true}\n'
+            'audit:\n  order:\n    model: Order\n    actions: [created, route_set]\n')
+        run(directory)
+        migrations = list((directory / 'postgresql/schemas/db_1').glob('V*__create_change_log.sql'))
+        self.assertEqual(len(migrations), 1)
+        self.assertEqual(migrations[0].read_bytes(), (self.root / 'libs/audit/postgresql/schema.sql').read_bytes())
+        self.assertIn('broker_audit', (directory / 'CMakeLists.txt').read_text())
+        import audit
+        header = audit.outputs(directory, yaml.SafeLoader)['include/audit/actions.hpp']
+        self.assertIn('platform::audit::Action<models::Order> kRouteSet{"order", "route_set"};', header)
+        self.assertIn('platform::audit::History<models::Order, 2> kOrderHistory{"order", {"created", "route_set"}};', header)
+        run(directory, check=True)
+
+    def test_audit_named_histories_include_other_entities(self):
+        directory = create_service.create('linked', postgres=True)
+        (directory / 'service.yaml').write_text(
+            'version: 1\nlibraries: [common, audit]\npostgresql: {enabled: true}\n'
+            'audit:\n  invoice:\n    model: Invoice\n    actions: [save_invoice]\n'
+            '    history:\n      invoice: [save_invoice]\n      invoice_with_payments: [save_invoice, save_payment]\n'
+            '  payment:\n    model: Payment\n    actions: [save_payment]\n')
+        run(directory)
+        import audit
+        header = audit.outputs(directory, yaml.SafeLoader)['include/audit/actions.hpp']
+        self.assertIn('History<models::Invoice, 1> kInvoiceHistory{"invoice", {"save_invoice"}};', header)
+        self.assertIn('History<models::Invoice, 2> kInvoiceWithPaymentsHistory{"invoice", {"save_invoice", "save_payment"}};', header)
+        (directory / 'service.yaml').write_text(
+            'version: 1\nlibraries: [common, audit]\npostgresql: {enabled: true}\n'
+            'audit:\n  invoice:\n    model: Invoice\n    actions: [save_invoice]\n    history: [save_payment]\n')
+        with self.assertRaisesRegex(ValueError, 'history'):
+            run(directory)
+
+    def test_audit_section_requires_library(self):
+        directory = create_service.create('unaudited', postgres=True)
+        (directory / 'service.yaml').write_text(
+            'version: 1\nlibraries: [common]\npostgresql: {enabled: true}\n'
+            'audit:\n  order:\n    model: Order\n    actions: [created]\n')
+        with self.assertRaisesRegex(ValueError, 'audit требует libraries: audit'):
+            run(directory)
 
     def test_outbox_requires_postgresql(self):
         directory = create_service.create('no_database')

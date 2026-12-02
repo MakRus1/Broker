@@ -50,7 +50,7 @@ async def test_invoice_filter_and_facets(api,charge,invoice_references):
     unassigned=await api.post(BASE+'registry',{'filters':[{'field':'invoice_number','empty':True}]})
     assert len(unassigned['items'])==2
     facets=await api.post(BASE+'filter-values',{'registry':query,'field':'direction'})
-    assert facets['values']==[{'value':'income','label':'Доход'}]
+    assert facets['values']==[{'value':'income','label':'income'}]
     assert (await api.post(BASE+'filter-values',{'registry':query,'field':'direction'},user='other'))['values']==[]
     catalog=await api.post(BASE+'filter-values',{'registry':{}})
     assert all('label' not in field for field in catalog['fields'])
@@ -64,3 +64,29 @@ async def test_numeric_cursor_is_rejected_before_query(api, charge, value):
     cursor = {**page['next_cursor'], 'text_value': value}
     response = await api.post(BASE + 'registry', {**query, 'cursor': cursor}, expected=400)
     assert response['error'] == 'invalid_cursor'
+
+async def test_money_filter_combines_currency_conditions(api, charge):
+    saved = await seed(api, charge)
+    usd = await charge(transportation_id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+        direction='expense', currency='USD', contract_id=None, price_minor=50)
+    usd = (await api.post(BASE + 'save', usd))['charge']
+
+    async def ids(*conditions):
+        query = {'filters': [{'field': 'net_minor', 'money': list(conditions)}]}
+        return {item['id'] for item in (await api.post(BASE + 'registry', query))['items']}
+
+    rub = {'currency': 'RUB', 'number': {'op': 'gt', 'value': 150}}
+    assert await ids(rub, {'currency': 'USD'}) == {saved[0]['id'], saved[2]['id'], usd['id']}
+    assert await ids({'number': {'op': 'lt', 'value': 150}}) == {saved[1]['id'], usd['id']}
+    assert await ids({'currency': 'USD', 'number': {'op': 'between', 'value': 60, 'to': 70}}) == set()
+    legacy = {'filters': [{'field': 'net_minor', 'number': {'op': 'ge', 'value': 200}}]}
+    assert len((await api.post(BASE + 'registry', legacy))['items']) == 2
+
+    for invalid in [{'field': 'net_minor', 'money': [{}]},
+                    {'field': 'quantity_milli', 'money': [{'currency': 'RUB'}]},
+                    {'field': 'net_minor', 'money': [{'currency': 'rub'}]},
+                    {'field': 'net_minor', 'money': [{'currency': 'RUB'}], 'empty': True}]:
+        await api.post(BASE + 'registry', {'filters': [invalid]}, expected=400)
+    catalog = await api.post(BASE + 'filter-values', {'registry': {}})
+    net = next(field for field in catalog['fields'] if field['id'] == 'net_minor')
+    assert net['kind'] == 'money' and net['currency_field'] == 'currency' and net['scale'] == 2

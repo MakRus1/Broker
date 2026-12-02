@@ -20,6 +20,7 @@ import { useFieldValidation } from '../../../shared/forms/fieldValidation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { request } from '../../../shared/api/http';
 import { type Session } from '../../../shared/api/session';
+import { ReferenceName } from '../../../shared/references/referenceNames';
 import { CalendarDate } from '../../../shared/dates/CalendarDate';
 import { DateInput } from '../../../shared/dates/DateInput';
 import { CustomerSelect, type Counterparty } from '../../counterparties/CustomerSelect';
@@ -64,9 +65,7 @@ function empty(kind: PaymentKind): Draft {
     number: '',
     payment_date: today(),
     own_company_id: '',
-    own_company_name: '',
     counterparty_id: '',
-    counterparty_name: '',
     own_bank_account_id: null,
     counterparty_bank_account_id: null,
     currency: 'RUB',
@@ -756,11 +755,23 @@ export function PaymentsPage({
             </div>
             <div>
               <dt>{translate('forms.ownLegalEntityLabel')}</dt>
-              <dd>{value.payment.own_company_name}</dd>
+              <dd>
+                <ReferenceName
+                  session={session}
+                  kind="counterparties"
+                  id={value.payment.own_company_id}
+                />
+              </dd>
             </div>
             <div>
               <dt>{receipt ? translate('forms.payer') : translate('shipment.recipient')}</dt>
-              <dd>{value.payment.counterparty_name}</dd>
+              <dd>
+                <ReferenceName
+                  session={session}
+                  kind="counterparties"
+                  id={value.payment.counterparty_id}
+                />
+              </dd>
             </div>
             {value.payment.purpose && (
               <div className="record-wide">

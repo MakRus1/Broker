@@ -1,5 +1,5 @@
 #include <components/shipments.hpp>
-#include <helpers/json.hpp>
+#include <converters/json.hpp>
 #include <permissions/permissions.hpp>
 #include <platform/auth/identity.hpp>
 #include <platform/text.hpp>
@@ -17,7 +17,7 @@ Response View::Handle(
 
     auto& body = request.body;
     const auto source = ShipmentSource::Manual(body.idempotency_key);
-    const auto document = helpers::Document(body);
+    const auto document = converters::Document(body);
     if (auto replay =
             deps.shipments->FindManualShipmentReplay(organization, body, source, document);
         replay.has_value())

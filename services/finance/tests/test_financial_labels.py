@@ -21,7 +21,7 @@ async def test_create_get_update_and_history(api,pgsql):
     assert saved['revision']==2 and saved['unit']=='transportation' and saved['note'] is None
     await api.post(BASE+'save',body,expected=409)
     with pgsql['db_1'].cursor() as cursor:
-        cursor.execute('SELECT revision, snapshot FROM financial_label_history WHERE label_id=%s ORDER BY revision',(body['id'],))
+        cursor.execute('SELECT revision, snapshot FROM change_log WHERE entity_id=%s ORDER BY id',(body['id'],))
         history=cursor.fetchall()
     assert [row[0] for row in history]==[1,2]
     assert history[1][1]['name']=='Доставка'
@@ -83,9 +83,29 @@ async def test_registry_filters_pagination_archive_restore(api):
     directions=await api.post(BASE+'list',{'sort':'direction'})
     assert [item['direction'] for item in directions['items']]==['income','both','expense']
     fields=(await api.post(BASE+'filter-values',{'registry':{}}))['fields']
-    assert {field['id'] for field in fields}=={'name','direction','unit','currency','vat_mode','archived'}
+    assert {field['id'] for field in fields}=={'name','direction','unit','currency','vat_mode','vat_rate_basis_points','archived'}
+    rate=next(field for field in fields if field['id']=='vat_rate_basis_points')
+    assert rate['kind']=='number' and rate['scale']==2
+    rated=await api.post(BASE+'list',{'filters':[{'field':'vat_rate_basis_points','number':{'op':'ge','value':0}}]})
+    assert rated['items']==[]
+    unrated=await api.post(BASE+'list',{'filters':[{'field':'vat_rate_basis_points','empty':True}]})
+    assert len(unrated['items'])==3
+    await api.post(BASE+'list',{'filters':[{'field':'vat_rate_basis_points','values':['0']}]},expected=400)
+    await api.post(BASE+'list',{'filters':[{'field':'vat_rate_basis_points','number':{'op':'between','value':1}}]},expected=400)
+    await api.post(BASE+'list',{'filters':[{'field':'name','number':{'op':'eq','value':1}}]},expected=400)
+    await api.post(BASE+'filter-values',{'registry':{},'field':'vat_rate_basis_points'},expected=400)
     values=(await api.post(BASE+'filter-values',{'registry':{},'field':'direction'}))['values']
-    assert {value['label'] for value in values}=={'Доход','Расход','Доход и расход'}
+    # Подписи кодов делает фронт: сервис отдаёт сами коды.
+    assert {value['label'] for value in values}=={'income','expense','both'}
+    page=await api.post(BASE+'list',{'sort':'direction','limit':1})
+    assert page['items'][0]['direction']=='income' and page['next_cursor']
+    page=await api.post(BASE+'list',{'sort':'direction','limit':1,'cursor':page['next_cursor']})
+    assert page['items'][0]['direction']=='both'
+    # Пустая ставка сортируется первой, курсор проходит по всем меткам.
+    page=await api.post(BASE+'list',{'sort':'vat_rate_basis_points','limit':2})
+    assert len(page['items'])==2 and page['next_cursor']
+    page=await api.post(BASE+'list',{'sort':'vat_rate_basis_points','limit':2,'cursor':page['next_cursor']})
+    assert len(page['items'])==1 and not page.get('next_cursor')
     value=saved[0];body={key:item for key,item in value.items() if key!='revision'}
     body.update(expected_revision=1,archived=True)
     await api.post(BASE+'save',body)

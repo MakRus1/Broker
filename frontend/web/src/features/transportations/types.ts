@@ -1,3 +1,4 @@
+import type { HistoryChange } from '../../shared/ui/record/HistoryChanges';
 import { modes } from '../routes/logisticsLabels';
 import type {
   RoutePlan,
@@ -57,4 +58,5 @@ export interface TransportationEvent {
   event_kind?: 'departure' | 'arrival';
   revision: number;
   route_segments: Transportation['route_segments'];
+  changes: HistoryChange[];
 }

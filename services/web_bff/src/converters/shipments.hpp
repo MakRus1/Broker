@@ -1,5 +1,6 @@
 #pragma once
 #include <clients/shipments/client.hpp>
+#include <converters/history.hpp>
 #include <converters/registry.hpp>
 #include <converters/shipment_route.hpp>
 #include <openapi/models.hpp>
@@ -181,10 +182,10 @@ inline clients::shipments::ApiV1ShipmentsCreate::RequestBody Convert(
         result.planned_containers.emplace();
         for (const auto& item : value.planned_containers.value()) {
             result.planned_containers.value().push_back({
-                .container_type_code = item.container_type_code,
                 .container_ownership = clients::shipments::models::ParseEnumScalar(
                     models::shipments::EnumValue(item.container_ownership),
                     clients::shipments::models::ContainerOwnership{}),
+                .container_type_code = item.container_type_code,
                 .planned_quantity = item.planned_quantity,
             });
         }
@@ -244,7 +245,7 @@ inline clients::shipments::ApiV1ShipmentItemsAdd::RequestBody Convert(
     const models::shipments::AddItemRequest& value) {
     return {.container_ownership = Convert(value.container_ownership),
         .container_type_code = value.container_type_code,
-        .expected_revision = value.expected_revision,
+        .expected_plan_revision = value.expected_plan_revision,
         .idempotency_key = value.idempotency_key,
         .planned_quantity = value.planned_quantity,
         .shipment_id = value.shipment_id};
@@ -273,6 +274,28 @@ inline clients::shipments::models::ListShipmentsRequest ConvertRegistry(
     result.route_filters = body.route_filters;
     result.limit = body.limit;
     result.sort = body.sort;
+    return result;
+}
+
+inline clients::shipments::ApiV1ShipmentsHistory::RequestBody Convert(
+    const models::shipments::ShipmentHistoryRequest& value) {
+    return {.before = value.before, .limit = value.limit, .shipment_id = value.shipment_id};
+}
+
+inline models::shipments::ShipmentEvent Convert(
+    const clients::shipments::models::ShipmentEvent& value) {
+    models::shipments::ShipmentEvent result;
+    result.id = value.id;
+    result.entity =
+        models::shipments::ParseEnumScalar(clients::shipments::models::EnumValue(value.entity),
+            models::shipments::ShipmentHistoryEntity{});
+    result.entity_id = value.entity_id;
+    result.action = value.action;
+    result.actor = value.actor;
+    result.actor_name = value.actor_name;
+    result.occurred_at = value.occurred_at;
+    result.revision = value.revision;
+    result.changes = ConvertHistoryChanges<models::shipments::HistoryChange>(value.changes);
     return result;
 }
 }  // namespace web_bff::converters

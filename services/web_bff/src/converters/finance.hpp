@@ -79,9 +79,7 @@ inline models::finance::ServiceCharge Convert(
     return {
         .archived = value.archived,
         .contract_id = value.contract_id,
-        .contract_number = value.contract_number,
         .counterparty_id = value.counterparty_id,
-        .counterparty_name = value.counterparty_name,
         .currency = value.currency,
         .direction =
             models::finance::ParseEnumScalar(clients::finance::models::EnumValue(value.direction),

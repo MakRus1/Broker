@@ -386,10 +386,11 @@ AddItemRequest:
       type: string
       format: uuid
       x-cpp-type: uuid
-    expected_revision:
+    expected_plan_revision:
       type: integer
       minimum: 1
       maximum: 2147483647
+      description: Редакция плана контейнеров из списка позиций (plan_revision).
     container_type_code:
       type: string
       pattern: ^[A-Z0-9]{2,16}$
@@ -405,7 +406,7 @@ AddItemRequest:
       maxLength: 128
   required:
   - shipment_id
-  - expected_revision
+  - expected_plan_revision
   - container_type_code
   - container_ownership
   - planned_quantity
@@ -802,12 +803,38 @@ ContainerPlanItem:
   - pending_quantity
   - available_quantity
   - excess_quantity
+RegistryNumberCondition:
+  type: object
+  additionalProperties: false
+  description: Условие по числу. Значение в единицах хранения (копейки, тысячные доли).
+  properties:
+    op:
+      type: string
+      enum:
+      - eq
+      - lt
+      - le
+      - gt
+      - ge
+      - between
+    value:
+      type: integer
+      format: int64
+    to:
+      type: integer
+      format: int64
+      description: Верхняя граница для between, включительно.
+  required:
+  - op
+  - value
 RegistryFilter:
   type: object
   additionalProperties: false
   required:
   - field
   properties:
+    number:
+      $ref: '#/RegistryNumberCondition'
     field:
       type: string
       minLength: 1
@@ -839,6 +866,11 @@ RegistryField:
   - sortable
   - case_insensitive
   properties:
+    scale:
+      type: integer
+      minimum: 0
+      maximum: 6
+      description: Число знаков после запятой при показе числа (2 для копеек).
     id:
       type: string
     kind:
@@ -848,6 +880,7 @@ RegistryField:
       - set
       - date
       - boolean
+      - number
     sortable:
       type: boolean
     lookup:
@@ -971,3 +1004,128 @@ RouteDocumentEvent:
     date:
       type: string
       format: date
+ShipmentHistoryRequest:
+  type: object
+  additionalProperties: false
+  properties:
+    shipment_id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+    before:
+      type: integer
+      format: int64
+      minimum: 1
+      description: id записи, раньше которой читать (id последнего события предыдущей
+        страницы).
+    limit:
+      type: integer
+      minimum: 1
+      maximum: 100
+      default: 50
+  required:
+  - shipment_id
+ShipmentHistoryEntity:
+  type: string
+  description: Чьё изменение — самой поставки или её плановой позиции (контейнеров).
+  enum:
+  - shipment
+  - shipment_item
+ShipmentEvent:
+  type: object
+  additionalProperties: false
+  properties:
+    id:
+      type: integer
+      format: int64
+      minimum: 1
+    entity:
+      $ref: '#/ShipmentHistoryEntity'
+    entity_id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+    action:
+      type: string
+    actor:
+      type: string
+    actor_name:
+      type: string
+    occurred_at:
+      type: string
+      format: date-time
+    revision:
+      type: integer
+      format: int64
+      minimum: 1
+    changes:
+      type: array
+      items:
+        $ref: '#/HistoryChange'
+  required:
+  - id
+  - entity
+  - entity_id
+  - action
+  - actor
+  - occurred_at
+  - revision
+  - changes
+HistoryValueKind:
+  type: string
+  description: Вид значения в записи истории; подписи и формат показа выбирает фронт.
+  enum:
+  - text
+  - code
+  - ref
+  - date
+  - number
+  - flag
+  - set
+  - list
+  - money
+HistoryChange:
+  type: object
+  additionalProperties: false
+  description: Изменённое поле. Значения — строки; пустой список — поле не заполнено.
+  properties:
+    field:
+      type: string
+    kind:
+      $ref: '#/HistoryValueKind'
+    scale:
+      type: integer
+      minimum: 0
+      maximum: 6
+      description: Знаков после запятой у числа, хранимого в целых единицах.
+    lookup:
+      type: string
+      description: Справочник, по которому фронт показывает подпись ссылки.
+    before:
+      type: array
+      description: Значение до изменения; нет — состояние до изменения не известно.
+      items:
+        type: string
+    after:
+      type: array
+      description: Значение после изменения; нет — поле не записано в снимке.
+      items:
+        type: string
+    subject:
+      $ref: '#/HistorySubject'
+  required:
+  - field
+  - kind
+HistorySubject:
+  type: object
+  additionalProperties: false
+  description: К чему относится изменение внутри события (услуга в счёте, оплаченный
+    счёт); нет — к самой сущности.
+  properties:
+    entity:
+      type: string
+    id:
+      type: string
+  required:
+  - entity
+  - id

@@ -1,12 +1,9 @@
-#include <components/invoices.hpp>
+#include <audit/actions.hpp>
 #include <components/service_charges.hpp>
 #include <converters/invoice.hpp>
+#include <converters/service_charge.hpp>
 #include <converters/service_charge_input.hpp>
-#include <finance/sql_queries.hpp>
-#include <helpers/exchange_amounts.hpp>
-#include <helpers/finance_settings.hpp>
-#include <helpers/history/snapshot.hpp>
-#include <helpers/service_charges.hpp>
+#include <domain/money.hpp>
 #include <map>
 #include <models/errors.hpp>
 #include <models/pg/financial_label_raw.hpp>
@@ -16,12 +13,18 @@
 #include <platform/auth/identity.hpp>
 #include <platform/charge_amounts.hpp>
 #include <platform/date_validation.hpp>
+#include <platform/db.hpp>
 #include <platform/registry_read.hpp>
 #include <registry/service_charge_query.hpp>
 #include <set>
+#include <storage/financial_labels.hpp>
+#include <storage/invoices.hpp>
+#include <storage/service_charges.hpp>
+#include <storage/settings.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/storages/postgres/component.hpp>
 #include <userver/utils/text_light.hpp>
+#include <vector>
 
 namespace finance {
 namespace pg = userver::storages::postgres;
@@ -31,43 +34,45 @@ ServiceChargesComponent::ServiceChargesComponent(const userver::components::Comp
     : ComponentBase(config, context),
       cluster_(
           context.FindComponent<userver::components::Postgres>("postgres-finance").GetCluster()),
-      exchange_rates_(context.FindComponent<ExchangeRates>()),
-      invoices_(context.FindComponent<InvoicesComponent>()) {}
+      exchange_rates_(context.FindComponent<ExchangeRates>()) {}
 
 models::ServiceCharge ServiceChargesComponent::SaveServiceCharge(
     const boost::uuids::uuid& organization, const platform::auth::Identity& identity,
-    const models::SaveServiceChargeRequest& request, const models::ServiceChargeParties& parties,
-    const models::ConversionRate& exchange_rate, bool can_write_invoices) const {
+    const models::SaveServiceChargeRequest& request, const models::ConversionRate& exchange_rate,
+    bool can_write_invoices) const {
     const auto& body = request;
     auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
     // Тот же порядок блокировок, что при включении услуги: услуга, затем счёт.
     if (request.expected_revision != 0)
-        transaction.Execute(sql::kLockServiceCharges, organization, std::vector{request.id});
-    const auto labels =
-        transaction.Execute(sql::kGetFinancialLabel, organization, request.label_id);
-    if (labels.IsEmpty())
+        storage::service_charges::Lock(transaction, organization, std::vector{request.id});
+    const auto label = storage::financial_labels::Find(transaction, organization, request.label_id);
+    if (!label.has_value())
         throw ApiError<404>{"label_not_found", "Финансовая метка не найдена"};
-    const auto value = converters::ToServiceCharge(request,
-        converters::Convert(labels.AsSingleRow<models::pg::FinancialLabelRaw>()), parties,
-        exchange_rate);
-    const auto rows = request.expected_revision == 0
-        ? transaction.Execute(sql::kCreateServiceCharge, organization, value)
-        : transaction.Execute(
-              sql::kUpdateServiceCharge, organization, value, request.expected_revision);
-    if (rows.IsEmpty())
+    const auto value =
+        converters::ToServiceCharge(request, converters::Convert(*label), exchange_rate);
+    const auto saved = request.expected_revision == 0
+        ? storage::service_charges::Create(transaction, organization, value)
+        : storage::service_charges::Update(
+              transaction, organization, value, request.expected_revision);
+    if (!saved.has_value())
         throw ApiError<409>{"revision_conflict", "Услуга изменена. Обновите список"};
-    const auto result = converters::Convert(rows.AsSingleRow<models::pg::ServiceChargeRaw>());
-    transaction.Execute(sql::kWriteServiceChargeHistory, organization, result.id, result.revision,
-        identity.ActorId(), helpers::HistorySnapshot(result, identity));
-    const auto assignment =
-        transaction.Execute(sql::kServiceChargeInvoiceAssignment, organization, value.Id);
-    if (!assignment.IsEmpty()) {
+    auto result = converters::Convert(*saved);
+    result.label_name = label->Name;
+    platform::audit::Record(transaction, organization, identity,
+        request.expected_revision == 0 ? audit::kCreateServiceCharge : audit::kUpdateServiceCharge,
+        result.id, result.revision, request, result);
+    const auto assigned = storage::invoices::AssignedInvoice(transaction, organization, value.Id);
+    if (assigned.has_value()) {
         if (!can_write_invoices)
             throw ApiError<403>{"forbidden", "Нет права изменения счетов"};
 
-        const auto invoice_id = assignment.AsSingleRow<boost::uuids::uuid>();
-        invoices_.UpdateServiceChargeSnapshot(
-            transaction, organization, identity, invoice_id, value);
+        auto invoice = storage::invoices::Lock(transaction, organization, *assigned);
+        invoice.Replace(value);
+        storage::invoices::UpdateCharge(transaction, organization, invoice.Row.Id, value);
+        invoice.RequireUnpaid();
+        const auto details = storage::invoices::Save(transaction, organization, invoice);
+        platform::audit::Record(transaction, organization, identity, audit::kReplaceServiceCharge,
+            details.invoice.id, details.invoice.revision, request, details);
     }
     if (body.target_invoice_id.has_value()) {
         if (!can_write_invoices)
@@ -76,8 +81,17 @@ models::ServiceCharge ServiceChargesComponent::SaveServiceCharge(
         if (body.expected_revision != 0 || !body.target_invoice_revision.has_value())
             throw ApiError<400>{
                 "invalid_invoice_target", "Создавать услугу из счёта можно только с его редакцией"};
-        invoices_.IncludeServiceCharge(transaction, organization, identity, value,
-            body.target_invoice_id.value(), body.target_invoice_revision.value());
+        if (assigned.has_value())
+            throw ApiError<409>{"service_charge_invoiced", "Услуга уже включена в счёт"};
+        auto invoice = storage::invoices::Lock(transaction, organization, *body.target_invoice_id);
+        const auto included = invoice.IncludedCharges();
+        invoice.Include(value, *body.target_invoice_revision);
+        invoice.RequireUnpaid();
+        const auto details = storage::invoices::Save(transaction, organization, invoice);
+        platform::audit::Record(transaction, organization, identity, audit::kIncludeServiceCharge,
+            details.invoice.id, details.invoice.revision, request, details,
+            domain::ChangedCharges(included, invoice.IncludedCharges()));
+        storage::invoices::AddCharge(transaction, organization, invoice.Row.Id, value);
     } else if (body.target_invoice_revision.has_value())
         throw ApiError<400>{"invalid_invoice_target", "Укажите счёт для новой услуги"};
     transaction.Commit();
@@ -88,30 +102,25 @@ models::ServiceChargeListResult ServiceChargesComponent::ListServiceCharges(
     const boost::uuids::uuid& organization,
     const models::ListServiceChargesRequest& request) const {
     const auto& scope = request.scope;
-    auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster,
-        pg::TransactionOptions{
-            pg::IsolationLevel::kRepeatableRead, pg::TransactionOptions::kReadOnly});
-    const auto rows = transaction.Execute(sql::kListServiceCharges, organization, scope.shipment_id,
-        scope.transportation_id, request.after, request.include_archived, request.limit + 1);
+    auto transaction =
+        cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
     models::ServiceChargeListResult response;
-    response.items = helpers::ConvertServiceCharges(rows);
+    response.items = storage::service_charges::List(transaction, organization, request);
     if (response.items.size() > static_cast<std::size_t>(request.limit)) {
         response.items.pop_back();
         response.next_after = response.items.back().id;
     }
     response.invoices =
-        helpers::LoadServiceChargeInvoices(transaction, organization, response.items);
+        storage::service_charges::Invoices(transaction, organization, response.items);
     if (!scope.shipment_id.has_value()) {
         transaction.Commit();
-        const auto settings = helpers::LoadFinanceSettings(cluster_, organization);
+        const auto settings = storage::settings::Find(cluster_, organization);
         response.reporting = {
             .currency = settings.reporting_currency, .missing_rates = {}, .summary = {}};
         return response;
     }
-    const auto totals = transaction.Execute(
-        sql::kServiceChargeTotals, organization, scope.shipment_id, scope.transportation_id);
-    for (const auto& row : totals) {
-        const auto amounts = row.As<models::ServiceChargeTotalRow>(pg::kRowTag);
+    for (const auto& amounts :
+        storage::service_charges::Totals(transaction, organization, request)) {
         if (amounts.DirectIncome)
             response.summary.own.push_back({.currency = amounts.Currency,
                 .expense_minor = amounts.DirectExpense.value(),
@@ -124,10 +133,10 @@ models::ServiceChargeListResult ServiceChargesComponent::ListServiceCharges(
             .expense_minor = amounts.Expense,
             .income_minor = amounts.Income});
     }
-    const auto reporting_rows = transaction.Execute(
-        sql::kReportingServiceCharges, organization, scope.shipment_id, scope.transportation_id);
+    const auto reporting_rows =
+        storage::service_charges::ReportingCharges(transaction, organization, request);
     transaction.Commit();
-    const auto settings = helpers::LoadFinanceSettings(cluster_, organization);
+    const auto settings = storage::settings::Find(cluster_, organization);
     response.reporting = BuildReporting(
         settings.reporting_currency, reporting_rows, scope.transportation_id.has_value());
     return response;
@@ -135,12 +144,12 @@ models::ServiceChargeListResult ServiceChargesComponent::ListServiceCharges(
 
 models::ServiceCharge ServiceChargesComponent::FindServiceCharge(
     const boost::uuids::uuid& organization, const models::GetServiceChargeRequest& request) const {
-    const auto rows = cluster_->Execute(
-        pg::ClusterHostType::kMaster, sql::kGetServiceCharge, organization, request.id);
-    if (rows.IsEmpty())
+    const auto charge = storage::service_charges::Find(cluster_, organization, request.id);
+    if (!charge.has_value())
         throw ApiError<404>{"service_charge_not_found", "Услуга не найдена"};
-    const auto charge = converters::Convert(rows.AsSingleRow<models::pg::ServiceChargeRaw>());
-    return charge;
+    std::vector result{converters::Convert(*charge)};
+    storage::financial_labels::NameCharges(cluster_, organization, result);
+    return std::move(result.front());
 }
 
 bool ServiceChargesComponent::ApplyServiceChargeImport(const platform::auth::Identity& identity,
@@ -153,12 +162,10 @@ bool ServiceChargesComponent::ApplyServiceChargeImport(const platform::auth::Ide
     actor.Subject = command.actor_subject;
     const auto document = userver::formats::json::ValueBuilder(command).ExtractValue();
     auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
-    const auto inserted = transaction.Execute(
-        sql::kRegisterServiceChargeImport, command.organization_id, producer, command.id, document);
-    if (inserted.IsEmpty()) {
-        const auto old = transaction.Execute(
-            sql::kGetServiceChargeImport, command.organization_id, producer, command.id);
-        const auto saved = old.AsSingleRow<userver::formats::json::Value>();
+    if (!storage::service_charges::RegisterImport(
+            transaction, command.organization_id, producer, command.id, document)) {
+        const auto saved = storage::service_charges::FindImport(
+            transaction, command.organization_id, producer, command.id);
         if (saved != document &&
             userver::formats::json::ValueBuilder(
                 models::ParseModelJson(
@@ -169,34 +176,36 @@ bool ServiceChargesComponent::ApplyServiceChargeImport(const platform::auth::Ide
         transaction.Commit();
         return true;
     }
+    std::vector<boost::uuids::uuid> label_ids;
+    for (const auto& charge : command.items)
+        label_ids.push_back(charge.label_id);
+    const auto labels =
+        storage::financial_labels::Find(transaction, command.organization_id, label_ids);
     std::set<boost::uuids::uuid> ids;
-    for (const auto& item : command.items) {
-        const auto& charge = item.charge;
+    for (const auto& charge : command.items) {
         if (!ids.insert(charge.id).second || charge.expected_revision != 0 || !charge.shipment_id ||
             charge.transportation_id || charge.target_invoice_id || charge.archived ||
             charge.currency != charge.invoice_currency || charge.contract_id ||
             (charge.manual_invoice_rate_millionths &&
                 *charge.manual_invoice_rate_millionths != 1000000))
             throw ApiError<400>{"invalid_import", "Некорректные услуги для переноса в поставку"};
-        const auto labels =
-            transaction.Execute(sql::kGetFinancialLabel, command.organization_id, charge.label_id);
-        if (labels.IsEmpty())
+        const auto stored_label = labels.find(charge.label_id);
+        if (stored_label == labels.end())
             throw ApiError<404>{"label_not_found", "Метка не найдена в организации"};
-        auto label = converters::Convert(labels.AsSingleRow<models::pg::FinancialLabelRaw>());
-        // Названия, суммы и НДС берём из согласованного снимка, а не текущего справочника.
-        label.name = item.label_name;
+        auto label = converters::Convert(stored_label->second);
+        // Суммы и НДС берём из согласованного снимка, а не из текущего справочника.
         label.archived = false;
         label.direction = models::FinancialLabelDirection::Both;
         const auto value = converters::ToServiceCharge(charge, label,
-            {.CounterpartyName = item.counterparty_name, .ContractNumber = std::nullopt},
             {.Millionths = 1000000, .Date = charge.service_date, .Source = "identity"});
-        const auto rows =
-            transaction.Execute(sql::kCreateServiceCharge, command.organization_id, value);
-        if (rows.IsEmpty())
+        const auto saved =
+            storage::service_charges::Create(transaction, command.organization_id, value);
+        if (!saved.has_value())
             throw ApiError<409>{"charge_conflict", "Услуга уже существует вне переноса"};
-        const auto result = converters::Convert(rows.AsSingleRow<models::pg::ServiceChargeRaw>());
-        transaction.Execute(sql::kWriteServiceChargeHistory, command.organization_id, result.id,
-            result.revision, actor.ActorId(), helpers::HistorySnapshot(result, actor));
+        auto result = converters::Convert(*saved);
+        result.label_name = label.name;
+        platform::audit::Record(transaction, command.organization_id, actor,
+            audit::kImportServiceCharge, result.id, result.revision, charge, result);
     }
     transaction.Commit();
     return true;
@@ -205,64 +214,31 @@ bool ServiceChargesComponent::ApplyServiceChargeImport(const platform::auth::Ide
 models::ServiceChargeRegistryResult ServiceChargesComponent::ListServiceChargeRegistry(
     const boost::uuids::uuid& organization,
     const models::ServiceChargeRegistryRequest& request) const {
-    try {
-        const auto& body = request;
-        const auto scope = platform::registry::CursorScope(body, organization);
-        const auto order = platform::registry::RegistryOrderBy(
-            registry_query::service_charges::fields::kFields, body.sort);
-        const bool date_sort = order.CursorType == platform::registry::CursorKeyType::Date;
-        platform::registry::ValidateListCursor(body.cursor, scope, date_sort);
-        const auto query = platform::registry::BuildPage(
-            registry_query::service_charges::kRegistry, body, organization);
-        // Транзакция ограничивает SET LOCAL; HTTP-вызовов и записи внутри нет.
-        auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster,
-            pg::TransactionOptions{
-                pg::IsolationLevel::kRepeatableRead, pg::TransactionOptions::kReadOnly});
-        auto rows = platform::registry::ExecuteWithCustomPlan(transaction, query)
-                        .AsContainer<std::vector<models::ServiceChargeRegistryRow>>(pg::kRowTag);
-        const auto cursor = platform::registry::FinishListPage<models::ServiceChargeRegistryCursor>(
-            rows, body.limit, scope, [](const auto& row) { return row.Charge.Id; }, date_sort);
-        models::ServiceChargeRegistryResult response;
-        for (const auto& row : rows)
-            response.items.push_back(converters::Convert(row.Charge));
-        response.invoices =
-            helpers::LoadServiceChargeInvoices(transaction, organization, response.items);
-        response.next_cursor = cursor;
-        transaction.Commit();
-        return response;
-    } catch (const platform::registry::FilterError& error) {
-        throw ApiError<400>{"invalid_filter", error.what()};
-    }
+    const auto page = platform::registry::ReadPage<models::ServiceChargeRegistryRow>(cluster_,
+        registry_query::service_charges::kRegistry, request, organization,
+        [](const auto& row) { return row.Charge.Id; });
+    models::ServiceChargeRegistryResult response;
+    for (const auto& row : page.Rows)
+        response.items.push_back(converters::Convert(row.Charge));
+    storage::financial_labels::NameCharges(cluster_, organization, response.items);
+    // Привязки к счетам дочитываются отдельным запросом по id строк страницы.
+    response.invoices = storage::service_charges::Invoices(cluster_, organization, response.items);
+    response.next_cursor = page.NextCursor;
+    return response;
 }
 
 models::ServiceChargeFilterValuesResult ServiceChargesComponent::GetServiceChargeFilterValues(
     const boost::uuids::uuid& organization,
-    models::ServiceChargeFilterValuesRequest request) const {
-    try {
-        models::ServiceChargeFilterValuesResult result;
-        result.fields = platform::registry::DescribeFields<models::RegistryField>(
-            registry_query::service_charges::fields::kFields);
-        if (!request.field.has_value())
-            return result;
-        if (request.query.has_value())
-            request.query = userver::utils::text::ToLower(request.query.value());
-        const auto query = platform::registry::BuildFilterValues(
-            registry_query::service_charges::kRegistry, request, organization);
-        const auto rows =
-            cluster_->Execute(pg::ClusterHostType::kMaster, query.Statement, query.Parameters)
-                .AsContainer<std::vector<platform::registry::ValueRow>>(pg::kRowTag);
-        platform::registry::FillFilterValues(result, rows, request.limit);
-        return result;
-    } catch (const platform::registry::FilterError& error) {
-        throw ApiError<400>{"invalid_filter", error.what()};
-    }
+    const models::ServiceChargeFilterValuesRequest& request) const {
+    return platform::registry::ReadFilterValues<models::ServiceChargeFilterValuesResult>(
+        cluster_, registry_query::service_charges::kRegistry, request, organization);
 }
 
-models::ReportingSummary ServiceChargesComponent::BuildReporting(
-    const std::string& currency, const pg::ResultSet& rows, bool transportation_scope) const {
+models::ReportingSummary ServiceChargesComponent::BuildReporting(const std::string& currency,
+    const std::vector<models::ReportingChargeRow>& rows, bool transportation_scope) const {
     struct Totals {
-        helpers::WideAmount Income = 0;
-        helpers::WideAmount Expense = 0;
+        domain::WideAmount Income = 0;
+        domain::WideAmount Expense = 0;
         bool Present = false;
     } direct, transportations, combined;
 
@@ -270,9 +246,8 @@ models::ReportingSummary ServiceChargesComponent::BuildReporting(
     using Date = userver::utils::datetime::Date;
     std::map<std::pair<Date, std::string>, std::optional<models::ConversionRate>> rates;
     std::set<std::pair<Date, std::string>> missing;
-    for (const auto& row : rows) {
-        const auto charge = row.As<models::ReportingChargeRow>(pg::kRowTag);
-        helpers::WideAmount amount;
+    for (const auto& charge : rows) {
+        domain::WideAmount amount;
         if (currency == charge.InvoiceCurrency)
             amount = charge.InvoiceTotalMinor;
         else {
@@ -289,8 +264,8 @@ models::ReportingSummary ServiceChargesComponent::BuildReporting(
                 missing.insert(key);
                 continue;
             }
-            amount = helpers::ConvertAmount(
-                helpers::WideAmount{charge.TotalMinor}, rates.at(key).value().Millionths);
+            amount = domain::ConvertAmount(
+                domain::WideAmount{charge.TotalMinor}, rates.at(key).value().Millionths);
         }
         auto& group =
             charge.TransportationId.has_value() && !transportation_scope ? transportations : direct;

@@ -1,12 +1,12 @@
 #include <components/sales_registry.hpp>
 #include <models/registry_row.hpp>
+#include <platform/registry_read.hpp>
 #include <registry/fields.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/storages/postgres/component.hpp>
 
 namespace {
 namespace models = sales::models;
-using sales::ApiError;
 namespace pg = userver::storages::postgres;
 namespace registry = platform::registry;
 
@@ -14,51 +14,14 @@ template <typename Item>
 models::RegistryPage<Item> ReadPage(const pg::ClusterPtr& cluster,
     const registry::Definition<models::ListSalesRequest, boost::uuids::uuid>& definition,
     const boost::uuids::uuid& organization, const models::ListSalesRequest& request) {
-    try {
-        const auto scope = registry::CursorScope(request, organization);
-        const bool date_sort =
-            registry::RegistryOrderBy(definition.Fields, request.sort).CursorType ==
-            registry::CursorKeyType::Date;
-        registry::ValidateListCursor(request.cursor, scope, date_sort);
-
-        const auto query = registry::BuildPage(definition, request, organization);
-        auto rows =
-            cluster->Execute(pg::ClusterHostType::kMaster, query.Statement, query.Parameters)
-                .AsContainer<std::vector<models::RegistryRow>>(pg::kRowTag);
-        models::RegistryPage<Item> response;
-        response.next_cursor = registry::FinishListPage<models::SalesRegistryCursor>(
-            rows, request.limit, scope, [](const auto& row) { return row.Id; }, date_sort);
-        response.items.reserve(rows.size());
-        for (const auto& row : rows)
-            response.items.push_back(
-                models::ParseModelJson(row.Document, std::type_identity<Item>{}));
-
-        return response;
-    } catch (const registry::FilterError& error) {
-        throw ApiError<400>{"invalid_filter", error.what()};
-    }
+    const auto page = registry::ReadPage<models::RegistryRow>(
+        cluster, definition, request, organization, [](const auto& row) { return row.Id; });
+    models::RegistryPage<Item> response{.items = {}, .next_cursor = page.NextCursor};
+    response.items.reserve(page.Rows.size());
+    for (const auto& row : page.Rows)
+        response.items.push_back(models::ParseModelJson(row.Document, std::type_identity<Item>{}));
+    return response;
 }
-
-models::RegistryFilterValues ReadFilterValues(const pg::ClusterPtr& cluster,
-    const registry::Definition<models::ListSalesRequest, boost::uuids::uuid>& definition,
-    const boost::uuids::uuid& organization, const models::SalesFilterValuesRequest& request) {
-    try {
-        models::RegistryFilterValues result;
-        result.fields = registry::DescribeFields<models::RegistryField>(definition.Fields);
-        if (!request.field.has_value())
-            return result;
-
-        const auto query = registry::BuildFilterValues(definition, request, organization);
-        const auto rows =
-            cluster->Execute(pg::ClusterHostType::kMaster, query.Statement, query.Parameters)
-                .AsContainer<std::vector<registry::ValueRow>>(pg::kRowTag);
-        platform::registry::FillFilterValues(result, rows, request.limit);
-        return result;
-    } catch (const registry::FilterError& error) {
-        throw ApiError<400>{"invalid_filter", error.what()};
-    }
-}
-
 }  // namespace
 
 namespace sales {
@@ -78,7 +41,8 @@ models::RegistryPage<models::SalesCard> SalesRegistry::ListCards(
 
 models::RegistryFilterValues SalesRegistry::GetCardsFilterValues(
     const boost::uuids::uuid& organization, const models::SalesFilterValuesRequest& request) const {
-    return ReadFilterValues(cluster_, registry_query::kCardsRegistry, organization, request);
+    return platform::registry::ReadFilterValues<models::RegistryFilterValues>(
+        cluster_, registry_query::kCardsRegistry, request, organization);
 }
 
 models::RegistryPage<models::Inquiry> SalesRegistry::ListInquiries(
@@ -89,7 +53,8 @@ models::RegistryPage<models::Inquiry> SalesRegistry::ListInquiries(
 
 models::RegistryFilterValues SalesRegistry::GetInquiriesFilterValues(
     const boost::uuids::uuid& organization, const models::SalesFilterValuesRequest& request) const {
-    return ReadFilterValues(cluster_, registry_query::kInquiriesRegistry, organization, request);
+    return platform::registry::ReadFilterValues<models::RegistryFilterValues>(
+        cluster_, registry_query::kInquiriesRegistry, request, organization);
 }
 
 }  // namespace sales

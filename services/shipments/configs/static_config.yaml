@@ -9,6 +9,9 @@ components_manager:
         shipment-routes: {}
         shipments-shipments: {}
         shipment-registry: {}
+        shipment-dictionaries-cache:
+            update-types: only-full
+            update-interval: 60s
         shipments-settings: {}
         shipments-container-plan: {}
         shipments-transportation-operations: {}
@@ -82,6 +85,12 @@ components_manager:
             response_data_size_log_limit: 32768
         handler-api-v1-shipments-get:
             path: /api/v1/shipments/get
+            method: POST
+            task_processor: main-task-processor
+            request_body_size_log_limit: 32768
+            response_data_size_log_limit: 32768
+        handler-api-v1-shipments-history:
+            path: /api/v1/shipments/history
             method: POST
             task_processor: main-task-processor
             request_body_size_log_limit: 32768
@@ -176,6 +185,7 @@ components_manager:
                 /api/v1/shipments/dictionaries: authenticated
                 /api/v1/shipments/filter-values: shipments.read
                 /api/v1/shipments/get: shipments.read
+                /api/v1/shipments/history: shipments.read
                 /api/v1/shipments/list: shipments.read
                 /api/v1/shipments/route-contexts: transportations.read
                 /api/v1/shipments/route-segments/register-usage: transportations.write

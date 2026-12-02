@@ -1,5 +1,7 @@
+import { historyValueText, type HistoryChange } from '../../shared/ui/record/HistoryChanges';
 import { describe, expect, it } from 'vitest';
 import {
+  transportationHistoryFormat,
   containerNumberWarning,
   currentRouteSegmentId,
   transportationTitle,
@@ -223,5 +225,17 @@ describe('Текущий участок перевозки', () => {
         { ...second, inherited: false, actual_arrival_at: arrival },
       ]),
     ).toBe('first');
+  });
+});
+
+describe('История карточки', () => {
+  it('подписывает тип и опасный груз, пустое поле — «Не указано»', () => {
+    const text = (change: HistoryChange, values?: string[]) =>
+      historyValueText(change, values, 'ru', transportationHistoryFormat);
+    expect(text({ field: 'hazardous', kind: 'flag' }, ['false'])).toBe('Нет');
+    expect(text({ field: 'hazardous', kind: 'flag' }, ['true'])).toBe('Да');
+    expect(text({ field: 'container_number', kind: 'text' }, [])).toBe('Не указано');
+    expect(text({ field: 'container_number', kind: 'text' }, ['CSQU3054383'])).toBe('CSQU3054383');
+    expect(text({ field: 'type', kind: 'code' }, ['container'])).not.toBe('container');
   });
 });

@@ -13,6 +13,11 @@ from render import outputs
 from generate import load
 
 
+def model_code(generated):
+    """Все модели сервиса: каждая лежит в своём заголовке openapi/models/."""
+    return ''.join(text for name, text in sorted(generated.items()) if name.startswith('include/openapi/models/'))
+
+
 def specification(schemas):
     return {'openapi': '3.0.3', 'components': {'schemas': schemas}, 'paths': {
         '/example': {'get': {'responses': {'204': {'description': 'Нет тела'}}}}}}
@@ -29,7 +34,7 @@ class ModelsTest(unittest.TestCase):
             },
         }})
         generated = outputs('example', parse_spec(schema), set())
-        header = generated['include/openapi/models.hpp']
+        header = model_code(generated)
         # optional<bool>{false} имеет значение: проверка не должна путать его с отсутствием.
         self.assertIn('value.enabled.has_value()', header)
         self.assertIn('value.enabled.value()', header)
@@ -45,7 +50,7 @@ class ModelsTest(unittest.TestCase):
         self.assertLess(names.index('Address'), names.index('Profile'))
         self.assertLess(names.index('Profile'), names.index('ProfileAlias'))
         generated = outputs('example', operations, set())
-        header = generated['include/openapi/models.hpp']
+        header = model_code(generated)
         self.assertEqual(header.count('struct Profile :'), 1)
         self.assertIn('using ProfileAlias = ::example::models::Profile;', header)
         self.assertIn('enum class State', header)
@@ -59,6 +64,38 @@ class ModelsTest(unittest.TestCase):
         # Даже при одной модели тела статусы остаются разными типами variant.
         self.assertIn('struct Response400', responses)
         self.assertIn('struct Response409', responses)
+
+    def test_each_model_has_own_header_and_views_include_only_their_models(self):
+        operations = load(ROOT / 'tests/fixtures/contract_service')
+        generated = outputs('example', operations, set())
+        names = {model.name for model in collect_models(operations)}
+        headers = {name for name in generated if name.startswith('include/openapi/models/')}
+        self.assertEqual(headers, {f'include/openapi/models/{name.replace("::", "/")}.hpp' for name in names})
+        # Общий заголовок для рукописного кода подключает все модели и сам их не содержит.
+        aggregate = generated['include/openapi/models.hpp']
+        self.assertNotIn('struct ', aggregate)
+        for name in names:
+            self.assertIn(f'#include <openapi/models/{name.replace("::", "/")}.hpp>', aggregate)
+        # Модель подключает заголовки моделей, от которых зависит.
+        profile = generated['include/openapi/models/Profile.hpp']
+        self.assertIn('#include <openapi/models/Address.hpp>', profile)
+        self.assertNotIn('struct Address', profile)
+        # Правка схемы пересобирает только view, которые используют изменённые модели.
+        request = generated['include/views/models/echo/requests.hpp']
+        self.assertIn('#include <openapi/models/Payload.hpp>', request)
+        self.assertNotIn('#include <openapi/models.hpp>', request)
+        unrelated = [text for name, text in generated.items()
+                     if name.startswith('include/views/') and name.endswith('requests.hpp')
+                     and 'models/echo' not in name]
+        self.assertTrue(unrelated)
+        self.assertTrue(all('openapi/models/Payload.hpp' not in text for text in unrelated))
+
+    def test_model_headers_must_not_differ_only_by_case(self):
+        with self.assertRaisesRegex(ValueError, 'differ only by case'):
+            outputs('example', parse_spec(specification({
+                'Card': {'type': 'object', 'properties': {'id': {'type': 'string'}}},
+                'card': {'type': 'object', 'properties': {'id': {'type': 'string'}}},
+            })), set())
 
     def test_rejects_recursive_and_unresolved_references(self):
         for schemas in [
@@ -160,7 +197,7 @@ class CompositionTest(unittest.TestCase):
         operations = parse_spec(specification(self.schemas()))
         names = [m.name for m in collect_models(operations)]
         self.assertLess(names.index('Extended'), names.index('Choice'))
-        header = outputs('example', operations, set())['include/openapi/models.hpp']
+        header = model_code(outputs('example', operations, set()))
         self.assertIn('std::variant<::example::models::Base, ::example::models::Extended>', header)
         self.assertIn('matches != 1', header)
         self.assertIn('catch (const std::bad_alloc&)', header)

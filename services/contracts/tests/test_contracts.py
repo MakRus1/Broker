@@ -25,8 +25,54 @@ async def test_create_get_update_and_revision_conflict(api, directory, pgsql):
     assert updated['note'] == 'Текст'
     await api.post('/api/v1/contracts/save',body,expected=409)
     cursor=pgsql['db_1'].cursor()
-    cursor.execute('SELECT COUNT(*) FROM contract_history WHERE contract_id=%s',(body['id'],))
-    assert cursor.fetchone()[0] == 2
+    cursor.execute(
+        "SELECT revision, action, actor_name, request IS NOT NULL, snapshot->>'note' FROM change_log "
+        "WHERE entity='contract' AND entity_id=%s ORDER BY id",
+        (body['id'],),
+    )
+    rows = cursor.fetchall()
+    assert [row[:2] for row in rows] == [(1, 'create_contract'), (2, 'update_contract')]
+    assert all(row[3] for row in rows)
+    assert rows[1][4] == 'Текст'
+
+
+def changes(event):
+    """Изменения события: поле → (до, после); «до» None — состояние до не известно."""
+    return {
+        change['field']: (change.get('before'), change.get('after'))
+        for change in event['changes']
+    }
+
+
+async def test_history_shows_changed_fields(api, directory):
+    body = contract()
+    body.update(payment_delay_days=30, own_bank_account_id=ACCOUNT)
+    await api.post('/api/v1/contracts/save', body)
+    body.update(expected_revision=1, payment_delay_days=0, note='Текст')
+    await api.post('/api/v1/contracts/save', body)
+    history = (await api.post('/api/v1/contracts/history', {'id': body['id']}))['items']
+    assert [(item['revision'], item['action']) for item in history] == [
+        (2, 'update_contract'), (1, 'create_contract')]
+    assert changes(history[0]) == {
+        'payment_delay_days': (['30'], ['0']),
+        'note': ([], ['Текст']),
+    }
+    assert changes(history[1]) == {
+        'number': (None, ['Д-1']),
+        'contract_date': (None, ['2026-10-30']),
+        'own_company_id': (None, [OWN]),
+        'own_bank_account_id': (None, [ACCOUNT]),
+        'counterparty_id': (None, [PARTY]),
+        'currency': (None, ['RUB']),
+        'payment_delay_days': (None, ['30']),
+    }
+    assert history[1]['changes'][2]['lookup'] == 'counterparties'
+    older = await api.post('/api/v1/contracts/history', {
+        'id': body['id'], 'before': history[0]['id'], 'limit': 1})
+    assert [item['revision'] for item in older['items']] == [1]
+    await api.post('/api/v1/contracts/history', {'id': body['id']}, user='other', expected=404)
+    await api.post('/api/v1/contracts/history', {'id': body['id']},
+        roles=['counterparties.read'], expected=403)
 
 
 @pytest.mark.parametrize('field,value',[
@@ -41,7 +87,7 @@ async def test_invalid_fields(api,directory,field,value):
 
 @pytest.mark.parametrize('change,expected',[
     ({'own_company':False},400),({'archived':True},409),({'status':404},404),
-    ({'status':403},403),({'status':500},502),
+    ({'status':403},403),({'status':500},503),
 ])
 async def test_directory_validation(api,directory,change,expected):
     directory.update(change)
@@ -107,7 +153,8 @@ async def test_registry_filters_and_sorting(api,directory):
     assert next(field for field in fields if field['id']=='contract_date')['kind'] == 'date'
     assert next(field for field in fields if field['id']=='counterparty_id')['lookup'] == 'counterparties'
     values=(await api.post('/api/v1/contracts/filter-values',{'registry':{},'field':'number'}))['values']
-    assert {value['value'] for value in values} == {'Д-2','Д-10'}
+    # Значение регистронезависимого поля — свёрнутый ключ, подпись — как в данных.
+    assert {(value['value'], value['label']) for value in values} == {('д-2','Д-2'),('д-10','Д-10')}
     await api.post('/api/v1/contracts/list',{'sort':'unknown'},expected=400)
     await api.post('/api/v1/contracts/list',{'filters':[{'field':'unknown','values':['1']}]},expected=400)
     first=await api.post('/api/v1/contracts/list',{'limit':1,'sort':'contract_date'})

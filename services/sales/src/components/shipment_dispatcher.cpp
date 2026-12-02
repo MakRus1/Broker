@@ -1,32 +1,27 @@
+#include <audit/actions.hpp>
 #include <components/shipment_dispatcher.hpp>
 #include <converters/service_charge_import.hpp>
 #include <events/shipment_command.hpp>
-#include <helpers/proposal_storage.hpp>
 #include <models/errors.hpp>
 #include <platform/outbox/component.hpp>
-#include <sales/sql_queries.hpp>
+#include <storage/inquiries.hpp>
+#include <storage/proposals.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/formats/json.hpp>
 #include <userver/storages/postgres/component.hpp>
-#include <userver/storages/postgres/io/json_types.hpp>
 #include <userver/yaml_config/merge_schemas.hpp>
 
 namespace sales {
-namespace json = userver::formats::json;
 namespace pg = userver::storages::postgres;
 
 void ShipmentDispatcher::TransferProposal(const ShipmentCommand& command,
     const boost::uuids::uuid& shipment_id, const std::string& token) const {
-    const auto rows = cluster_->Execute(pg::ClusterHostType::kMaster, sql::kGetInquiries,
-        command.organization_id, command.source.id);
-    if (rows.IsEmpty())
-        throw ApiError<404>{"not_found", "Запрос не найден"};
-    const auto inquiry = models::ParseModelJson(
-        rows.AsSingleRow<json::Value>(), std::type_identity<models::Inquiry>{});
+    const auto inquiry =
+        storage::inquiries::Find(cluster_, command.organization_id, command.source.id);
     if (!inquiry.accepted_proposal_id)
         return;
-    const auto proposal = helpers::ReadProposal(cluster_->Execute(pg::ClusterHostType::kMaster,
-        sql::kGetProposal, command.organization_id, *inquiry.accepted_proposal_id));
+    const auto proposal =
+        storage::proposals::Find(cluster_, command.organization_id, *inquiry.accepted_proposal_id);
     if (proposal.status != models::ProposalStatus::Accepted ||
         proposal.revision != *inquiry.accepted_proposal_revision)
         throw ApiError<409>{"proposal_changed", "Согласованная версия предложения изменилась"};
@@ -86,20 +81,19 @@ void ShipmentDispatcher::CompleteShipmentCreation(pg::Transaction& transaction,
     const ShipmentCommand& command, const models::ShipmentDelivery& result) const {
     const auto organization = command.organization_id;
     const auto id = command.source.id;
-    const auto actor = command.actor_issuer + "#" + command.actor_subject;
-    transaction.Execute(sql::kLockInquiries, organization, id);
+    platform::auth::Identity actor;
+    actor.Issuer = command.actor_issuer;
+    actor.Subject = command.actor_subject;
+    storage::inquiries::LockIfExists(transaction, organization, id);
 
     const auto changed = result.ShipmentId.has_value()
-        ? transaction.Execute(sql::kCompleteConversion, organization, id, result.ShipmentId.value())
-        : transaction.Execute(sql::kRejectConversion, organization, id, result.Rejection.value());
-    if (changed.IsEmpty())
+        ? storage::inquiries::CompleteConversion(
+              transaction, organization, id, result.ShipmentId.value())
+        : storage::inquiries::RejectConversion(
+              transaction, organization, id, result.Rejection.value());
+    if (!changed)
         return;
-
-    const auto rows = transaction.Execute(sql::kGetInquiries, organization, id);
-    if (rows.IsEmpty())
-        throw ApiError<404>{"not_found", "Запись не найдена в организации"};
-    const auto inquiry = models::ParseModelJson(
-        rows.AsSingleRow<json::Value>(), std::type_identity<models::Inquiry>{});
+    const auto& inquiry = *changed;
 
     if (result.Rejection.has_value()) {
         namespace notification = clients::notifications::models;
@@ -116,8 +110,9 @@ void ShipmentDispatcher::CompleteShipmentCreation(pg::Transaction& transaction,
         platform::outbox::Enqueue(transaction, kPublishNotification, event_id, event);
     }
 
-    transaction.Execute(sql::kWriteHistory, organization, std::string{"inquiries"}, id,
-        inquiry.revision, actor, json::ValueBuilder(inquiry).ExtractValue());
+    platform::audit::Record(transaction, organization, actor,
+        result.ShipmentId.has_value() ? audit::kCompleteConversion : audit::kRejectConversion,
+        inquiry.id, inquiry.revision, command, inquiry);
 }
 
 userver::yaml_config::Schema ShipmentDispatcher::GetStaticConfigSchema() {

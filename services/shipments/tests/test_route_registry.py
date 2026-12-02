@@ -82,7 +82,8 @@ async def test_facets_respect_segment_main_filters_and_organization(api, routes)
         'registry': {'route_filters': [group(value('mode', 'sea'))]},
     }
     result = await api.post(VALUES, body)
-    assert [item['value'] for item in result['values']] == ['Бета']
+    # Значение регистронезависимого поля — свёрнутый ключ, подпись — как в данных.
+    assert [(item['value'], item['label']) for item in result['values']] == [('бета', 'Бета')]
     body['registry']['filters'] = [value('id', routes[1])]
     assert (await api.post(VALUES, body))['values'] == []
 
@@ -123,7 +124,8 @@ async def test_current_field_is_excluded_from_facets(api, routes):
             value('mode', 'sea'), value('destination_name', 'Нет такого города'),
         )]},
     })
-    assert [item['value'] for item in result['values']] == ['Бета']
+    # Значение регистронезависимого поля — свёрнутый ключ, подпись — как в данных.
+    assert [(item['value'], item['label']) for item in result['values']] == [('бета', 'Бета')]
 
 
 async def test_cursor_cannot_be_reused_after_route_change(api, routes):

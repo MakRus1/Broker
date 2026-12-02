@@ -19,6 +19,7 @@ import { RailDetailsView } from '../routes/RailFields';
 import { calendarDate } from '../../shared/dates/calendar';
 import { useRouteCollapse } from '../routes/routeCollapse';
 import { AutoLoadMore } from '../../shared/ui/AutoLoadMore';
+import { HistoryChanges } from '../../shared/ui/record/HistoryChanges';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { request } from '../../shared/api/http';
 import { modes, transportationTypes } from '../routes/logisticsLabels';
@@ -33,6 +34,8 @@ import {
   formatDate,
   transportationTitle,
   historyActions,
+  transportationHistoryFields,
+  transportationHistoryFormat,
   localDateTime,
   utcDateTime,
   type RouteSegment,
@@ -803,6 +806,14 @@ function History({
                 <p>
                   <strong>{translate('forms.reason')}</strong> {item.reason}
                 </p>
+              )}
+              {item.changes.length > 0 && (
+                <HistoryChanges
+                  changes={item.changes}
+                  labels={transportationHistoryFields}
+                  format={transportationHistoryFormat}
+                  session={session}
+                />
               )}
               <p className="hint">{translate('forms.stateAfterChange')}</p>
               <RouteView route_segments={item.route_segments} customers={customers} />

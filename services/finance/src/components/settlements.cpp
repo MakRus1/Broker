@@ -1,10 +1,10 @@
 #include <components/settlements.hpp>
 #include <converters/financial_label.hpp>
-#include <finance/sql_queries.hpp>
 #include <models/errors.hpp>
 #include <models/reconciliation_row.hpp>
 #include <models/settlement_total_row.hpp>
 #include <platform/date_validation.hpp>
+#include <storage/settlements.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/storages/postgres/cluster.hpp>
 #include <userver/storages/postgres/component.hpp>
@@ -29,11 +29,9 @@ models::ReconciliationResponse SettlementsComponent::GetReconciliation(
     if (body.date_from.GetSysDays() > body.date_to.GetSysDays())
         throw ApiError<400>{"invalid_period", "Начало периода не может быть позже окончания"};
     // Один запрос: сводка и все строки относятся к одному снимку данных.
-    const auto rows = cluster_->Execute(pg::ClusterHostType::kSlave,
-        sql::kCounterpartyReconciliation, organization, body.counterparty_id, body.own_company_id,
-        body.contract_id, body.currency, body.date_from, body.date_to);
+    const auto rows = storage::settlements::Reconciliation(cluster_, organization, body);
     models::ReconciliationResponse response;
-    for (const auto& row : rows.AsSetOf<models::ReconciliationRow>(pg::kRowTag)) {
+    for (const auto& row : rows) {
         if (row.IsTotal) {
             response.totals.push_back({.closing_minor = row.BalanceMinor,
                 .credit_minor = row.CreditMinor,
@@ -54,7 +52,7 @@ models::ReconciliationResponse SettlementsComponent::GetReconciliation(
             .id = row.DocumentId.value(),
             .kind = models::ParseEnumScalar(row.Kind.value(), models::ReconciliationKind{}),
             .number = row.Number,
-            .own_company_name = row.OwnCompanyName});
+            .own_company_id = row.OwnCompanyId.value()});
     }
     return response;
 }
@@ -64,12 +62,8 @@ models::CounterpartySettlementsResponse SettlementsComponent::GetBalances(
     const models::CounterpartySettlementsRequest& request) const {
     const auto& body = request;
     // Один SQL-запрос даёт согласованный снимок счетов и распределений платежей.
-    const auto rows = cluster_->Execute(userver::storages::postgres::ClusterHostType::kSlave,
-        sql::kCounterpartySettlements, organization, body.counterparty_id, body.own_company_id,
-        body.contract_id, body.currency);
     models::CounterpartySettlementsResponse response;
-    for (const auto& row : rows) {
-        const auto total = row.As<models::SettlementTotalRow>(pg::kRowTag);
+    for (const auto& total : storage::settlements::Balances(cluster_, organization, body)) {
         response.totals.push_back({.currency = total.Currency,
             .overdue_payable_minor = total.OverduePayable,
             .overdue_receivable_minor = total.OverdueReceivable,

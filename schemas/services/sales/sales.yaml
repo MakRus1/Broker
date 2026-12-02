@@ -55,12 +55,6 @@ paths:
             application/json:
               schema:
                 $ref: components/schemas/models.yaml#/ApiError
-        '502':
-          description: Ошибка запроса
-          content:
-            application/json:
-              schema:
-                $ref: components/schemas/models.yaml#/ApiError
         '503':
           description: Ошибка запроса
           content:
@@ -114,12 +108,6 @@ paths:
               schema:
                 $ref: components/schemas/models.yaml#/ApiError
         '409':
-          description: Ошибка запроса
-          content:
-            application/json:
-              schema:
-                $ref: components/schemas/models.yaml#/ApiError
-        '502':
           description: Ошибка запроса
           content:
             application/json:
@@ -187,12 +175,6 @@ paths:
             application/json:
               schema:
                 $ref: components/schemas/models.yaml#/ApiError
-        '502':
-          description: Ошибка запроса
-          content:
-            application/json:
-              schema:
-                $ref: components/schemas/models.yaml#/ApiError
         '503':
           description: Ошибка запроса
           content:
@@ -207,7 +189,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: components/schemas/models.yaml#/HistoryRequest
+              $ref: components/schemas/models.yaml#/ChangeHistoryRequest
       responses:
         '200':
           description: Успех
@@ -220,7 +202,7 @@ paths:
                   items:
                     type: array
                     items:
-                      $ref: components/schemas/models.yaml#/SalesHistoryEntry
+                      $ref: components/schemas/models.yaml#/SalesCardEvent
                 required:
                 - items
         '400':
@@ -248,12 +230,6 @@ paths:
               schema:
                 $ref: components/schemas/models.yaml#/ApiError
         '409':
-          description: Ошибка запроса
-          content:
-            application/json:
-              schema:
-                $ref: components/schemas/models.yaml#/ApiError
-        '502':
           description: Ошибка запроса
           content:
             application/json:
@@ -317,12 +293,6 @@ paths:
             application/json:
               schema:
                 $ref: components/schemas/models.yaml#/ApiError
-        '502':
-          description: Ошибка запроса
-          content:
-            application/json:
-              schema:
-                $ref: components/schemas/models.yaml#/ApiError
         '503':
           description: Ошибка запроса
           content:
@@ -376,12 +346,6 @@ paths:
               schema:
                 $ref: components/schemas/models.yaml#/ApiError
         '409':
-          description: Ошибка запроса
-          content:
-            application/json:
-              schema:
-                $ref: components/schemas/models.yaml#/ApiError
-        '502':
           description: Ошибка запроса
           content:
             application/json:
@@ -449,12 +413,6 @@ paths:
             application/json:
               schema:
                 $ref: components/schemas/models.yaml#/ApiError
-        '502':
-          description: Ошибка запроса
-          content:
-            application/json:
-              schema:
-                $ref: components/schemas/models.yaml#/ApiError
         '503':
           description: Ошибка запроса
           content:
@@ -469,7 +427,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: components/schemas/models.yaml#/HistoryRequest
+              $ref: components/schemas/models.yaml#/ChangeHistoryRequest
       responses:
         '200':
           description: Успех
@@ -482,7 +440,7 @@ paths:
                   items:
                     type: array
                     items:
-                      $ref: components/schemas/models.yaml#/InquiryHistoryEntry
+                      $ref: components/schemas/models.yaml#/InquiryEvent
                 required:
                 - items
         '400':
@@ -510,12 +468,6 @@ paths:
               schema:
                 $ref: components/schemas/models.yaml#/ApiError
         '409':
-          description: Ошибка запроса
-          content:
-            application/json:
-              schema:
-                $ref: components/schemas/models.yaml#/ApiError
-        '502':
           description: Ошибка запроса
           content:
             application/json:
@@ -579,12 +531,6 @@ paths:
             application/json:
               schema:
                 $ref: components/schemas/models.yaml#/ApiError
-        '502':
-          description: Ошибка запроса
-          content:
-            application/json:
-              schema:
-                $ref: components/schemas/models.yaml#/ApiError
         '503':
           description: Ошибка запроса
           content:
@@ -632,12 +578,6 @@ paths:
               schema:
                 $ref: components/schemas/models.yaml#/ApiError
         '409':
-          description: Ошибка запроса
-          content:
-            application/json:
-              schema:
-                $ref: components/schemas/models.yaml#/ApiError
-        '502':
           description: Ошибка запроса
           content:
             application/json:
@@ -695,12 +635,6 @@ paths:
             application/json:
               schema:
                 $ref: components/schemas/models.yaml#/ApiError
-        '502':
-          description: Ошибка запроса
-          content:
-            application/json:
-              schema:
-                $ref: components/schemas/models.yaml#/ApiError
         '503':
           description: Ошибка запроса
           content:
@@ -748,12 +682,6 @@ paths:
               schema:
                 $ref: components/schemas/models.yaml#/ApiError
         '409':
-          description: Ошибка запроса
-          content:
-            application/json:
-              schema:
-                $ref: components/schemas/models.yaml#/ApiError
-        '502':
           description: Ошибка запроса
           content:
             application/json:
@@ -1030,7 +958,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: components/schemas/models.yaml#/HistoryRequest
+              $ref: components/schemas/models.yaml#/ChangeHistoryRequest
       responses:
         '200':
           description: Успех
@@ -1043,7 +971,7 @@ paths:
                   items:
                     type: array
                     items:
-                      $ref: components/schemas/models.yaml#/SalesContactHistoryEntry
+                      $ref: components/schemas/models.yaml#/SalesContactEvent
                 required:
                 - items
         '400':
@@ -1071,12 +999,6 @@ paths:
               schema:
                 $ref: components/schemas/models.yaml#/ApiError
         '409':
-          description: Ошибка запроса
-          content:
-            application/json:
-              schema:
-                $ref: components/schemas/models.yaml#/ApiError
-        '502':
           description: Ошибка запроса
           content:
             application/json:
@@ -1135,12 +1057,6 @@ paths:
               schema:
                 $ref: components/schemas/models.yaml#/ApiError
         '409':
-          description: Ошибка запроса
-          content:
-            application/json:
-              schema:
-                $ref: components/schemas/models.yaml#/ApiError
-        '502':
           description: Ошибка запроса
           content:
             application/json:
@@ -1208,12 +1124,6 @@ paths:
             application/json:
               schema:
                 $ref: components/schemas/models.yaml#/ApiError
-        '502':
-          description: Ошибка запроса
-          content:
-            application/json:
-              schema:
-                $ref: components/schemas/models.yaml#/ApiError
         '503':
           description: Ошибка запроса
           content:
@@ -1274,12 +1184,6 @@ paths:
             application/json:
               schema:
                 $ref: components/schemas/models.yaml#/ApiError
-        '502':
-          description: Ошибка запроса
-          content:
-            application/json:
-              schema:
-                $ref: components/schemas/models.yaml#/ApiError
         '503':
           description: Ошибка запроса
           content:
@@ -1290,13 +1194,13 @@ paths:
       - BearerAuth: []
   /api/v1/sales/proposals/history:
     post:
-      summary: Версии предложения
+      summary: История предложения
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: components/schemas/models.yaml#/HistoryRequest
+              $ref: components/schemas/models.yaml#/ChangeHistoryRequest
       responses:
         '200':
           description: Успех
@@ -1309,7 +1213,7 @@ paths:
                   items:
                     type: array
                     items:
-                      $ref: components/schemas/models.yaml#/ProposalHistoryEntry
+                      $ref: components/schemas/models.yaml#/ProposalEvent
                 required:
                 - items
         '400':
@@ -1342,7 +1246,61 @@ paths:
             application/json:
               schema:
                 $ref: components/schemas/models.yaml#/ApiError
-        '502':
+        '503':
+          description: Ошибка запроса
+          content:
+            application/json:
+              schema:
+                $ref: components/schemas/models.yaml#/ApiError
+      security:
+      - BearerAuth: []
+  /api/v1/sales/proposals/revision:
+    post:
+      summary: Редакция предложения
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: components/schemas/models.yaml#/RevisionRequest
+      responses:
+        '200':
+          description: Успех
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  item:
+                    $ref: components/schemas/models.yaml#/Proposal
+                required:
+                - item
+        '400':
+          description: Ошибка запроса
+          content:
+            application/json:
+              schema:
+                $ref: components/schemas/models.yaml#/ApiError
+        '401':
+          description: Ошибка запроса
+          content:
+            application/json:
+              schema:
+                $ref: components/schemas/models.yaml#/ApiError
+        '403':
+          description: Ошибка запроса
+          content:
+            application/json:
+              schema:
+                $ref: components/schemas/models.yaml#/ApiError
+        '404':
+          description: Ошибка запроса
+          content:
+            application/json:
+              schema:
+                $ref: components/schemas/models.yaml#/ApiError
+        '409':
           description: Ошибка запроса
           content:
             application/json:
@@ -1408,12 +1366,6 @@ paths:
             application/json:
               schema:
                 $ref: components/schemas/models.yaml#/ApiError
-        '502':
-          description: Ошибка запроса
-          content:
-            application/json:
-              schema:
-                $ref: components/schemas/models.yaml#/ApiError
         '503':
           description: Ошибка запроса
           content:
@@ -1469,12 +1421,6 @@ paths:
               schema:
                 $ref: components/schemas/models.yaml#/ApiError
         '409':
-          description: Ошибка запроса
-          content:
-            application/json:
-              schema:
-                $ref: components/schemas/models.yaml#/ApiError
-        '502':
           description: Ошибка запроса
           content:
             application/json:
@@ -1542,12 +1488,6 @@ paths:
             application/json:
               schema:
                 $ref: components/schemas/models.yaml#/ApiError
-        '502':
-          description: Ошибка запроса
-          content:
-            application/json:
-              schema:
-                $ref: components/schemas/models.yaml#/ApiError
         '503':
           description: Ошибка запроса
           content:
@@ -1564,7 +1504,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: components/schemas/models.yaml#/HistoryRequest
+              $ref: components/schemas/models.yaml#/ChangeHistoryRequest
       responses:
         '200':
           description: Успех
@@ -1577,7 +1517,7 @@ paths:
                   items:
                     type: array
                     items:
-                      $ref: components/schemas/models.yaml#/RfqHistoryEntry
+                      $ref: components/schemas/models.yaml#/RfqEvent
                 required:
                 - items
         '400':
@@ -1610,7 +1550,61 @@ paths:
             application/json:
               schema:
                 $ref: components/schemas/models.yaml#/ApiError
-        '502':
+        '503':
+          description: Ошибка запроса
+          content:
+            application/json:
+              schema:
+                $ref: components/schemas/models.yaml#/ApiError
+      security:
+      - BearerAuth: []
+  /api/v1/sales/rfqs/revision:
+    post:
+      summary: Редакция запроса ставок
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: components/schemas/models.yaml#/RevisionRequest
+      responses:
+        '200':
+          description: Успех
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  item:
+                    $ref: components/schemas/models.yaml#/Rfq
+                required:
+                - item
+        '400':
+          description: Ошибка запроса
+          content:
+            application/json:
+              schema:
+                $ref: components/schemas/models.yaml#/ApiError
+        '401':
+          description: Ошибка запроса
+          content:
+            application/json:
+              schema:
+                $ref: components/schemas/models.yaml#/ApiError
+        '403':
+          description: Ошибка запроса
+          content:
+            application/json:
+              schema:
+                $ref: components/schemas/models.yaml#/ApiError
+        '404':
+          description: Ошибка запроса
+          content:
+            application/json:
+              schema:
+                $ref: components/schemas/models.yaml#/ApiError
+        '409':
           description: Ошибка запроса
           content:
             application/json:
@@ -1665,12 +1659,6 @@ paths:
               schema:
                 $ref: components/schemas/models.yaml#/ApiError
         '409':
-          description: Ошибка запроса
-          content:
-            application/json:
-              schema:
-                $ref: components/schemas/models.yaml#/ApiError
-        '502':
           description: Ошибка запроса
           content:
             application/json:

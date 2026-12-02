@@ -11,13 +11,10 @@ inline models::finance::Invoice Convert(const clients::finance::models::Invoice&
     result.invoice_date = value.invoice_date;
     result.due_date = value.due_date;
     result.own_company_id = value.own_company_id;
-    result.own_company_name = value.own_company_name;
     result.counterparty_id = value.counterparty_id;
-    result.counterparty_name = value.counterparty_name;
     result.own_bank_account_id = value.own_bank_account_id;
     result.counterparty_bank_account_id = value.counterparty_bank_account_id;
     result.contract_id = value.contract_id;
-    result.contract_number = value.contract_number;
     result.currency = value.currency;
     result.note = value.note;
     result.archived = value.archived;

@@ -1,6 +1,5 @@
 #include <components/shipments.hpp>
-#include <helpers/revision.hpp>
-#include <helpers/shipment_card.hpp>
+#include <domain/shipment_card.hpp>
 #include <permissions/permissions.hpp>
 #include <platform/auth/identity.hpp>
 #include <platform/text.hpp>
@@ -24,12 +23,12 @@ Response View::Handle(
     if (body.route_segments.has_value()) {
         const auto previous =
             deps.shipments->GetShipmentRouteSnapshot(organization, body.shipment_id);
-        helpers::CheckRevision(previous.Revision, body.expected_revision);
+        domain::CheckRevision(previous.Revision, body.expected_revision);
         route_usage_version = previous.UsageVersion;
         auto& route = body.route_segments.value();
         deps.shipment_routes->ResolveRoute(access_token, route, previous.RouteSegments);
         deps.shipment_routes->CheckExistingRouteUsage(access_token, body.shipment_id,
-            helpers::ChangedRouteSegments(previous.RouteSegments, route));
+            domain::ChangedRouteSegments(previous.RouteSegments, route));
     }
 
     return Response200{

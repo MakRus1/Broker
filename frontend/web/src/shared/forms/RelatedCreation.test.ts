@@ -111,9 +111,7 @@ it('opens incoming and outgoing invoices with the source context and returns the
     const defaults = {
       direction,
       counterparty_id: 'party',
-      counterparty_name: 'Party',
       contract_id: null,
-      contract_number: null,
       currency: 'USD',
     };
     const route = requests.start('invoice', defaults, select);

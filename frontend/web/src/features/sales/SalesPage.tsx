@@ -275,6 +275,7 @@ export function SalesPage({
                 <>
                   {' · '}
                   <InquiryShipmentLink
+                    active={active}
                     key={inquiry.shipment_id}
                     id={inquiry.shipment_id}
                     session={session}
@@ -381,6 +382,7 @@ export function SalesPage({
           id={id}
           session={session}
           settings={settings}
+          customerId={draft.customer_id}
         />
       ) : tab === 'inquiries' && !editing ? (
         <div className="registry-workbench">

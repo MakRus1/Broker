@@ -1,5 +1,6 @@
 #pragma once
 #include <clients/transportations/client.hpp>
+#include <converters/history.hpp>
 #include <converters/registry.hpp>
 #include <converters/transportation_shared_route.hpp>
 #include <openapi/models.hpp>
@@ -449,6 +450,7 @@ inline models::transportations::TransportationEvent Convert(
     result.route_segments.reserve(value.route_segments.size());
     for (const auto& route_segment : value.route_segments)
         result.route_segments.push_back(Convert(route_segment));
+    result.changes = ConvertHistoryChanges<models::transportations::HistoryChange>(value.changes);
     return result;
 }
 

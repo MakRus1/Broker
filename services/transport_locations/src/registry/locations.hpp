@@ -1,32 +1,39 @@
 #pragma once
 #include <helpers/database.hpp>
 #include <openapi/models.hpp>
-#include <platform/registry_query.hpp>
+#include <platform/registry_filters.hpp>
 #include <userver/storages/postgres/io/uuid.hpp>
 
 namespace transport_locations::registry_query {
 namespace registry = platform::registry;
 
 namespace location_fields {
-inline constexpr registry::Field<boost::uuids::uuid> kId{"id", "id", "UUID", true};
-inline constexpr registry::Field<std::string> kName{"name", "lower(name) COLLATE \"C\""};
-inline constexpr registry::Field<std::string> kCountry{"country_code", "country_code"};
-inline constexpr registry::Field<std::string> kCode{"code", "COALESCE(code, '') COLLATE \"C\""};
-inline constexpr registry::Field<std::string> kKind{"kind", "kind"};
-inline constexpr registry::Field<std::string> kSearch{"query",
-    "lower(name || ' ' || COALESCE(code, '') || ' ' || COALESCE(search_terms, '')) COLLATE \"C\""};
-inline constexpr registry::Field<bool> kArchived{"archived", "archived", "BOOLEAN"};
-inline constexpr std::array<registry::FieldDefinition, 4> kSorts{kId, kName, kCountry, kCode};
+using Kind = registry::FieldKind;
+// Каталог справочника: каждое поле описано один раз, выражения строит библиотека.
+inline constexpr std::array<registry::RegistryField, 7> kFields{{
+    {.Name = "id", .Kind = Kind::Ref, .Column = "id", .Identity = true},
+    {.Name = "name", .Kind = Kind::Text, .Column = "name"},
+    {.Name = "country_code", .Kind = Kind::Code, .Column = "country_code"},
+    {.Name = "code", .Kind = Kind::Code, .Column = "COALESCE(code, '') COLLATE \"C\""},
+    {.Name = "kind", .Kind = Kind::Code, .Column = "kind", .Sortable = false},
+    {.Name = "query",
+        .Kind = Kind::Text,
+        .Column = "(name || ' ' || COALESCE(code, '') || ' ' || COALESCE(search_terms, ''))",
+        .Sortable = false},
+    {.Name = "archived", .Kind = Kind::Flag, .Column = "archived", .Sortable = false},
+}};
 }  // namespace location_fields
 
 inline registry::BuiltQuery LocationQuery(const models::ListLocationsRequest& request) {
     using namespace location_fields;
     registry::QueryBuilder query{sql::kListRouteLocations,
-        registry::OrderBy(kSorts, EnumValue(request.sort)), request.descending, kId};
-    query.WhereEqual(kArchived, false);
-    query.WhereEqual(kKind, models::EnumValue(request.kind));
-    query.WhereContains(kSearch, request.query);
-    query.WhereEqual(kCountry, request.country_code);
+        registry::RegistryOrderBy(kFields, EnumValue(request.sort)), request.descending,
+        registry::IdentityOf(kFields)};
+    registry::WhereEqual(query, registry::FindField(kFields, "archived"), std::optional{false});
+    registry::WhereEqual(query, registry::FindField(kFields, "kind"),
+        std::optional{std::string{models::EnumValue(request.kind)}});
+    registry::WhereSearch(query, registry::FindField(kFields, "query"), request.query);
+    registry::WhereEqual(query, registry::FindField(kFields, "country_code"), request.country_code);
     query.After(
         request.cursor.has_value() ? std::optional{request.cursor.value().id} : request.after,
         request.cursor.has_value() ? request.cursor.value().value : "");

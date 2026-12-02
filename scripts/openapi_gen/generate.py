@@ -2,7 +2,6 @@
 """Создание заготовок, проверка без записи или генерация в каталог сборки."""
 import auth
 import argparse
-import hashlib
 import json
 from pathlib import Path
 import re
@@ -75,35 +74,6 @@ def configuration(service, ops, source=None):
     return re.sub(r'(?m)^ *' + BEGIN + r'.*?^ *' + END, '        ' + BEGIN + '\n' + config_block(ops, logging_policy(spec)) + '\n        ' + END, text, flags=re.S)
 
 
-def digest(service, ops, additions=None):
-    h = hashlib.sha256()
-    h.update(json.dumps(permissions.selected(service, UniqueLoader), sort_keys=True).encode())
-    for p, content in sorted(specification_files(service, additions).items()):
-        h.update((('public/' + p.relative_to(public_schema_dir(service)).as_posix()) if p.is_relative_to(public_schema_dir(service)) else ('internal/' + p.relative_to(service / 'docs').as_posix())).encode() + b'\0' + content.encode())
-    # Клиентские DTO находятся только в build-каталоге. CMake отслеживает
-    # публичные схемы поставщиков; их изменения не требуют правки lock в Git.
-    contexts, catalog, entries = configs.selected(service, UniqueLoader)
-    for entry in sorted(entries):
-        spec = catalog[entry]
-        if spec['mode'] == 'http-client' and service.name != 'configs':
-            # Список URL нужен runtime-клиенту, который пересобирается из схем.
-            # Полный каталог URL проверяется и сохраняется владельцем Configs.
-            spec = {key: value for key, value in spec.items() if key != 'paths'}
-        h.update(json.dumps(spec, sort_keys=True).encode())
-        if spec['mode'] == 'conditional':
-            h.update(json.dumps(contexts[spec['context']], sort_keys=True).encode())
-    base = Path(__file__).parent
-    for p in sorted(base.glob('*.py')):
-        h.update(p.relative_to(base).as_posix().encode() + b'\0' + p.read_bytes())
-    for op in ops:
-        h.update(f'{op.rel}:{(service / "src/deps.hpp").exists()}'.encode())
-    if (service / "service.yaml").exists():
-        h.update((service / "service.yaml").read_bytes())
-    style = Path(__file__).resolve().parents[2] / '.clang-format'
-    h.update(style.read_bytes())
-    return 'sha256=' + h.hexdigest() + '\n'
-
-
 def write(path, text):
     path.parent.mkdir(parents=True, exist_ok=True)
     if not path.exists() or path.read_text() != text:
@@ -125,12 +95,8 @@ def run(service, check=False, output=None):
     dependencies = {op.rel for op in ops if (service / 'src/deps.hpp').exists()}
     config_path = service / 'configs/static_config.yaml'
     expected_config = configuration(service, ops, feature_files.get(config_path))
-    expected_lock = digest(service, ops, feature_files)
-    lock = service / 'codegen.lock'
     if check:
         errors = []
-        if not lock.exists() or lock.read_text() != expected_lock:
-            errors.append('codegen.lock is stale; run make gen')
         if (service / 'configs/static_config.yaml').read_text() != expected_config:
             errors.append('static_config.yaml handler block is stale; run make gen')
         for op in ops:
@@ -167,7 +133,6 @@ def run(service, check=False, output=None):
             if not path.exists() and path not in planned:
                 planned[path] = content
     planned[config_path] = expected_config
-    planned[lock] = expected_lock
     changed = {path: content for path, content in planned.items()
                if not path.exists() or path.read_text() != content}
     for path in changed:

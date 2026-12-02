@@ -641,7 +641,9 @@ async def test_transportation_registry_keeps_rows_without_references(browser, mo
     assert counterparties.times_called == 0
 
 
-async def test_transportation_registry_fails_on_unexpected_client_error(browser, mockserver):
+async def test_transportation_registry_passes_unexpected_client_error(browser, mockserver):
+    # Неожиданный 4xx соседа не маскируется под «не загрузилось»: Web BFF
+    # передаёт его браузеру как есть, как и для остальных ручек.
     await browser.sign_in()
 
     @mockserver.json_handler('/api/v1/transportations/list')
@@ -653,7 +655,8 @@ async def test_transportation_registry_fails_on_unexpected_client_error(browser,
         return mockserver.make_response(status=400, json={'error': 'bad', 'message': 'Ошибка'})
 
     response = await browser.post('/api/v1/transportations/list', {})
-    assert response.status == 500, response.text
+    assert response.status == 400, response.text
+    assert response.json() == {'error': 'bad', 'message': 'Ошибка'}
 
 
 @pytest.mark.parametrize('status', [403, 500])

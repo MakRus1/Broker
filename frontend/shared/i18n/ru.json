@@ -1588,6 +1588,8 @@
   "route.documents.remove": "Убрать документ",
   "route.documents.addBill": "Добавить коносамент",
   "route.documents.addAir": "Добавить авианакладную",
+  "registry.notLoaded": "Нет данных",
+  "transportations.referencesUnavailable": "Номера поставок или клиенты временно не загрузились. Обновите реестр позже.",
   "shipmentHistory.segment": "Участок",
   "shipmentHistory.segmentRemoved": "удалён",
   "shipmentHistory.position": "Номер участка",

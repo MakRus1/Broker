@@ -405,20 +405,39 @@ def render(service, spec):
     return json.dumps(dashboard, ensure_ascii=False, indent=2) + '\n'
 
 
-def provision(root, destination, loader):
-    """Подготовить каталог provisioning, не меняя исходники сервисов."""
+def service_dashboards(root, loader):
+    """Дашборды сервисов: сгенерированный по service.yaml и ручные monitoring/*.json.
+
+    Возвращает имя файла provisioning → JSON. Ручные дашборды (например, продуктовые,
+    экспортированные из Grafana) передаются как есть; uid должен быть уникальным."""
     import yaml
 
-    planned = {'local.json': (root / 'tools/local/grafana/dashboard.json').read_text()}
+    result = {}
+    uids = {}
     for manifest in sorted((root / 'services').glob('*/service.yaml')):
         service = manifest.parent
-        expected = render(service.name, yaml.load(manifest.read_text(), Loader=loader))
-        path = service / 'monitoring/grafana.json'
-        if not path.exists() or path.read_text() != expected:
-            raise ValueError(
-                f'{path}: dashboard устарел; выполните make gen SERVICE={service.name}'
-            )
-        planned[f'service-{service.name}.json'] = expected
+        result[f'service-{service.name}.json'] = render(
+            service.name, yaml.load(manifest.read_text(), Loader=loader))
+        for path in sorted((service / 'monitoring').glob('*.json')):
+            try:
+                value = json.loads(path.read_text())
+            except ValueError as error:
+                raise ValueError(f'{path}: некорректный JSON дашборда: {error}') from error
+            if not isinstance(value, dict) or not isinstance(value.get('uid'), str) or not value['uid']:
+                raise ValueError(f'{path}: у дашборда должен быть непустой uid')
+            result[f'service-{service.name}-{path.stem}.json'] = path.read_text()
+    for name, text in result.items():
+        uid = json.loads(text)['uid']
+        if uid in uids:
+            raise ValueError(f'Повторяющийся uid дашборда {uid}: {uids[uid]} и {name}')
+        uids[uid] = name
+    return result
+
+
+def provision(root, destination, loader):
+    """Подготовить каталог provisioning, не меняя исходники сервисов."""
+    planned = {'local.json': (root / 'tools/local/grafana/dashboard.json').read_text()}
+    planned.update(service_dashboards(root, loader))
     destination.mkdir(parents=True, exist_ok=True)
     for name, content in planned.items():
         path = destination / name

@@ -123,7 +123,7 @@ class DashboardsTest(unittest.TestCase):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 render('example', {'dashboard': value})
 
-    def test_provisioning_is_read_only_and_does_not_publish_stale_files(self):
+    def test_provisioning_renders_service_and_passes_manual_dashboards(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / 'tools/local/grafana').mkdir(parents=True)
@@ -131,35 +131,26 @@ class DashboardsTest(unittest.TestCase):
             service = root / 'services/example'
             (service / 'monitoring').mkdir(parents=True)
             (service / 'service.yaml').write_text('version: 1\n')
-            path = service / 'monitoring/grafana.json'
-            path.write_text(render('example', {}))
-            source = path.read_bytes()
+            manual = '{"uid": "product-example", "title": "Продукт"}\n'
+            (service / 'monitoring/product.json').write_text(manual)
             target = root / 'provisioned'
             provision(root, target, UniqueLoader)
-            self.assertEqual((target / 'service-example.json').read_bytes(), source)
-            path.write_text('{}')
-            with self.assertRaisesRegex(ValueError, 'make gen'):
-                provision(root, target, UniqueLoader)
-            self.assertEqual(path.read_text(), '{}')
-            self.assertEqual((target / 'service-example.json').read_bytes(), source)
+            self.assertEqual((target / 'service-example.json').read_text(), render('example', {}))
+            self.assertEqual((target / 'service-example-product.json').read_text(), manual)
+            for broken in ('{', '{"title": "Без uid"}', json.dumps({'uid': json.loads(render('example', {}))['uid']})):
+                (service / 'monitoring/product.json').write_text(broken)
+                with self.subTest(broken=broken), self.assertRaises(ValueError):
+                    provision(root, target, UniqueLoader)
+            (service / 'monitoring/product.json').unlink()
             (service / 'service.yaml').unlink()
             provision(root, target, UniqueLoader)
             self.assertFalse((target / 'service-example.json').exists())
 
-    def test_check_and_build_do_not_rewrite_dashboard(self):
+    def test_generation_does_not_write_dashboard(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             copy_generator_repository(root)
             copy = root / 'services/broker'
             run(copy)
-            path = copy / 'monitoring/grafana.json'
-            original = path.read_text()
-            path.write_text('{}\n')
-            for arguments in ({'check': True}, {'output': Path(directory) / 'build'}):
-                with self.subTest(arguments=arguments), self.assertRaisesRegex(
-                    ValueError, 'make gen'
-                ):
-                    run(copy, **arguments)
-                self.assertEqual(path.read_text(), '{}\n')
-            run(copy)
-            self.assertEqual(path.read_text(), original)
+            run(copy, check=True)
+            self.assertFalse((copy / 'monitoring/grafana.json').exists())

@@ -1,6 +1,6 @@
 #pragma once
 #include <openapi/models.hpp>
-#include <platform/registry_filters.hpp>
+#include <platform/registry_page.hpp>
 #include <transport_locations/sql_queries.hpp>
 #include <userver/storages/postgres/io/uuid.hpp>
 
@@ -24,7 +24,8 @@ inline constexpr std::array<registry::RegistryField, 6> kFields{{
 }};
 }  // namespace station_fields
 
-inline registry::BuiltQuery StationQuery(const models::ListStationsRequest& request) {
+inline registry::QueryBuilder StationFilters(const models::ListStationsRequest& request,
+    const std::string_view&, const std::optional<std::string>&) {
     using namespace station_fields;
     registry::QueryBuilder query{sql::kListRailwayStations,
         registry::RegistryOrderBy(kFields, EnumValue(request.sort)), request.descending,
@@ -32,9 +33,10 @@ inline registry::BuiltQuery StationQuery(const models::ListStationsRequest& requ
     registry::WhereEqual(query, registry::FindField(kFields, "archived"), std::optional{false});
     registry::WhereSearch(query, registry::FindField(kFields, "query"), request.query);
     registry::WhereEqual(query, registry::FindField(kFields, "country_code"), request.country_code);
-    query.After(
-        request.cursor.has_value() ? std::optional{request.cursor.value().id} : request.after,
-        request.cursor.has_value() ? request.cursor.value().value : "");
-    return std::move(query).Build(request.limit + 1);
+    return query;
 }
+
+inline constexpr std::string_view kStationsScope = "railway_stations";
+inline const registry::PageDefinition<models::ListStationsRequest, std::string_view> kStations{
+    station_fields::kFields, &StationFilters};
 }  // namespace transport_locations::registry_query

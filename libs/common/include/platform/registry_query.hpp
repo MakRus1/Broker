@@ -123,14 +123,6 @@ auto ConvertItems(const std::vector<Row<Item>>& rows, Converter convert) {
     return result;
 }
 
-template <typename Request>
-bool CursorMatches(const Request& request, const std::string& scope, bool identity_order) {
-    if (request.after.has_value() &&
-        (request.cursor.has_value() || !identity_order || request.descending))
-        return false;
-    return !request.cursor.has_value() || request.cursor.value().scope == scope;
-}
-
 // SQL и связанные параметры передаются вместе.
 struct BuiltQuery {
     pg::Query Statement;

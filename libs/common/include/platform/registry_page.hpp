@@ -1,10 +1,19 @@
 #pragma once
 #include <charconv>
+#include <concepts>
 #include <limits>
 #include <platform/handler_error.hpp>
 #include <platform/registry_filters.hpp>
 
 namespace platform::registry {
+// Сортировка приходит строкой или перечислением OpenAPI.
+template <typename Sort> std::string SortName(const Sort& sort) {
+    if constexpr (std::is_convertible_v<const Sort&, std::string_view>)
+        return std::string{sort};
+    else
+        return std::string{EnumValue(sort)};
+}
+
 // Числа передаются в JSON-курсоре строкой, но проверяются по C++-типу ключа.
 inline void ValidateCursorKey(CursorKeyType type, std::string_view value) {
     if (type != CursorKeyType::Int32 && type != CursorKeyType::Int64)
@@ -76,7 +85,7 @@ BuiltQuery BuildPage(
                       cursor.date_value;
                       cursor.text_value;
                   }) {
-        const auto order = RegistryOrderBy(fields, request.sort);
+        const auto order = RegistryOrderBy(fields, SortName(request.sort));
         if (after.has_value() && order.CursorType == CursorKeyType::Date)
             builder.After(after, request.cursor.value().date_value.value());
         else {
@@ -89,7 +98,7 @@ BuiltQuery BuildPage(
     } else {
         const auto key = request.cursor.has_value() ? request.cursor.value().value : "";
         if (after.has_value())
-            ValidateCursorKey(RegistryOrderBy(fields, request.sort).CursorType, key);
+            ValidateCursorKey(RegistryOrderBy(fields, SortName(request.sort)).CursorType, key);
         builder.After(after, key);
     }
     return std::move(builder).Build(request.limit + 1);
@@ -111,9 +120,24 @@ template <typename Request, typename Context> struct Definition {
     QueryBuilder (*Filters)(const Request&, const Context&, const std::optional<std::string>&);
 };
 
-template <typename Request, typename Context>
-BuiltQuery BuildPage(const Definition<Request, Context>& definition, const Request& request,
-    const Context& context) {
+// Реестр без значений фильтра: только каталог и ограничения области.
+template <typename Request, typename Context> struct PageDefinition {
+    std::span<const RegistryField> Fields;
+    QueryBuilder (*Filters)(const Request&, const Context&, const std::optional<std::string>&);
+};
+
+template <typename Registry, typename Request, typename Context>
+concept PageRegistry =
+    requires(const Registry& registry, const Request& request, const Context& context) {
+        { registry.Fields } -> std::convertible_to<std::span<const RegistryField>>;
+        {
+            registry.Filters(request, context, std::optional<std::string>{})
+        } -> std::same_as<QueryBuilder>;
+    };
+
+template <typename Registry, typename Request, typename Context>
+    requires PageRegistry<Registry, Request, Context>
+BuiltQuery BuildPage(const Registry& definition, const Request& request, const Context& context) {
     return BuildPage(
         definition.Filters(request, context, std::nullopt), definition.Fields, request);
 }

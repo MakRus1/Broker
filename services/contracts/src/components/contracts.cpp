@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <audit/actions.hpp>
+#include <clients/counterparties.hpp>
 #include <components/contracts.hpp>
 #include <converters/contracts.hpp>
 #include <converters/history.hpp>
@@ -7,7 +8,6 @@
 #include <platform/auth/identity.hpp>
 #include <platform/db.hpp>
 #include <platform/document_number.hpp>
-#include <platform/http_client.hpp>
 #include <storage/contracts.hpp>
 #include <storage/numbering.hpp>
 #include <userver/components/component_context.hpp>
@@ -44,32 +44,24 @@ ContractsComponent::ContractsComponent(const userver::components::ComponentConfi
 
 void ContractsComponent::ValidateContractParties(
     std::string_view token, const models::SaveContractRequest& value) const {
-    try {
-        for (const auto& id : {value.own_company_id, value.counterparty_id}) {
-            const auto party =
-                counterparties_.ApiV1CounterpartiesGet({.body = {.id = id}}, token).counterparty;
-            if (party.archived)
-                throw ApiError<409>{"archived_party", "Выберите действующие стороны договора"};
-            if (id == value.own_company_id && !party.own_company)
-                throw ApiError<400>{"not_own_company", "Выберите собственное юридическое лицо"};
-            const auto account = id == value.own_company_id ? value.own_bank_account_id
-                                                            : value.counterparty_bank_account_id;
-            if (!account.has_value())
-                continue;
-            const auto accounts = counterparties_.ApiV1CounterpartiesBankAccountsList(
-                {.body = {.counterparty_id = id}}, token);
-            const auto found = std::find_if(accounts.items.begin(), accounts.items.end(),
-                [&](const auto& item) { return item.id == account.value(); });
-            if (found == accounts.items.end())
-                throw ApiError<400>{"invalid_account", "Счёт не принадлежит выбранной стороне"};
-            if (found->archived || found->currency != value.currency)
-                throw ApiError<400>{
-                    "invalid_account", "Выберите действующий счёт в валюте договора"};
-        }
-    } catch (const platform::http::ErrorByStatus<403>&) {
-        throw ApiError<403>{"forbidden_party", "Нет доступа к сторонам или счетам договора"};
-    } catch (const platform::http::ErrorByStatus<404>&) {
-        throw ApiError<404>{"party_not_found", "Сторона договора не найдена в организации"};
+    namespace parties = clients::counterparties;
+    for (const auto& id : {value.own_company_id, value.counterparty_id}) {
+        const auto party = parties::FindParty(counterparties_, token, id);
+        if (party.archived)
+            throw ApiError<409>{"archived_party", "Выберите действующие стороны договора"};
+        if (id == value.own_company_id && !party.own_company)
+            throw ApiError<400>{"not_own_company", "Выберите собственное юридическое лицо"};
+        const auto account = id == value.own_company_id ? value.own_bank_account_id
+                                                        : value.counterparty_bank_account_id;
+        if (!account.has_value())
+            continue;
+        const auto accounts = parties::ListPartyAccounts(counterparties_, token, id);
+        const auto found = std::find_if(accounts.begin(), accounts.end(),
+            [&](const auto& item) { return item.id == account.value(); });
+        if (found == accounts.end())
+            throw ApiError<400>{"invalid_account", "Счёт не принадлежит выбранной стороне"};
+        if (found->archived || found->currency != value.currency)
+            throw ApiError<400>{"invalid_account", "Выберите действующий счёт в валюте договора"};
     }
 }
 

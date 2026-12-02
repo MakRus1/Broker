@@ -6,10 +6,9 @@
 #include <components/routes.hpp>
 #include <converters/route.hpp>
 #include <converters/transportations.hpp>
-#include <helpers/revision.hpp>
-#include <helpers/route_usage.hpp>
 #include <platform/auth/identity.hpp>
 #include <set>
+#include <storage/route_usage.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/formats/json.hpp>
 #include <userver/storages/postgres/component.hpp>
@@ -79,7 +78,7 @@ models::Transportation RoutesComponent::SaveRoute(const boost::uuids::uuid& orga
     const auto usage_check_version =
         PrepareRouteWrite(organization, access_token, request, source, result);
     auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
-    helpers::CheckRouteWrite(transaction, organization, source.shipment_id, usage_check_version);
+    storage::CheckRouteWrite(transaction, organization, source.shipment_id, usage_check_version);
     const auto updated = transaction.Execute(sql::kUpdateRouteSegments, organization, result.id,
         request.expected_revision, converters::ToStoredRoute(result.route_segments));
     if (updated.IsEmpty())

@@ -1,5 +1,5 @@
 #include <components/routes.hpp>
-#include <helpers/revision.hpp>
+#include <domain/revision.hpp>
 #include <permissions/permissions.hpp>
 #include <platform/auth/identity.hpp>
 #include <utility>
@@ -14,7 +14,7 @@ Response View::Handle(
 
     auto loaded =
         deps.transportations->FindTransportation(organization, request.body.transportation_id);
-    helpers::CheckRevision(loaded.revision, request.body.expected_revision);
+    domain::CheckRevision(loaded.revision, request.body.expected_revision);
 
     const auto& access_token = platform::auth::GetAccessToken(context);
     const auto source =

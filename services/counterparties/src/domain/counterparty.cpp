@@ -1,6 +1,6 @@
 #include <algorithm>
 #include <cctype>
-#include <helpers/counterparty_validation.hpp>
+#include <domain/counterparty.hpp>
 #include <models/errors.hpp>
 #include <platform/contact_validation.hpp>
 #include <platform/text.hpp>
@@ -8,7 +8,7 @@
 #include <userver/formats/json.hpp>
 #include <userver/utils/boost_uuid5.hpp>
 
-namespace counterparties::helpers {
+namespace counterparties::domain {
 models::Counterparty NormalizeAndValidateCounterparty(models::Counterparty value) {
     value.name = userver::utils::text::Trim(value.name);
     value.legal_name = platform::TrimToOptional(value.legal_name);
@@ -52,4 +52,4 @@ models::Counterparty NormalizeAndValidateCounterparty(models::Counterparty value
     return value;
 }
 
-}  // namespace counterparties::helpers
+}  // namespace counterparties::domain

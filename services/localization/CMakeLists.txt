@@ -7,7 +7,7 @@ add_library(
     ${PROJECT_NAME}_objs OBJECT
     src/components/catalog.cpp
     src/components/editor.cpp
-    src/helpers/catalog_validation.cpp
+    src/domain/catalog.cpp
     src/components/sources.cpp
     ${OPENAPI_GEN_SRCS}
 )

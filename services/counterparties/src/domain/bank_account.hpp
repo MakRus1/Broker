@@ -1,6 +1,6 @@
 #pragma once
 #include <openapi/models.hpp>
 
-namespace counterparties::helpers {
+namespace counterparties::domain {
 void NormalizeAndValidateBankAccount(models::BankAccount& value);
-}  // namespace counterparties::helpers
+}  // namespace counterparties::domain

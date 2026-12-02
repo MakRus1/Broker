@@ -1,7 +1,7 @@
 #pragma once
-#include <helpers/database.hpp>
 #include <openapi/models.hpp>
 #include <platform/registry_filters.hpp>
+#include <transport_locations/sql_queries.hpp>
 #include <userver/storages/postgres/io/uuid.hpp>
 
 namespace transport_locations::registry_query {

@@ -1,7 +1,7 @@
 #include <boost/algorithm/string/predicate.hpp>
 #include <components/keycloak_users.hpp>
 #include <converters/users.hpp>
-#include <helpers/errors.hpp>
+#include <models/errors.hpp>
 #include <userver/clients/http/component.hpp>
 #include <userver/clients/http/error.hpp>
 #include <userver/clients/http/request.hpp>

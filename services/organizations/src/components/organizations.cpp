@@ -1,18 +1,21 @@
 #include <components/organizations.hpp>
 #include <converters/organizations.hpp>
-#include <helpers/access.hpp>
-#include <helpers/audit.hpp>
+#include <models/errors.hpp>
 #include <models/pg/organization_raw.hpp>
+#include <organizations/sql_queries.hpp>
 #include <platform/db.hpp>
 #include <platform/registry_read.hpp>
 #include <registry/admin.hpp>
+#include <storage/audit.hpp>
 #include <userver/components/component_context.hpp>
+#include <userver/storages/postgres/cluster.hpp>
 #include <userver/storages/postgres/component.hpp>
 #include <userver/storages/postgres/exceptions.hpp>
+#include <userver/storages/postgres/io/array_types.hpp>
 #include <userver/utils/text.hpp>
 
 namespace organizations {
-using namespace helpers;
+namespace pg = userver::storages::postgres;
 using converters::Convert;
 using converters::ConvertRows;
 using namespace registry_query;
@@ -64,7 +67,8 @@ models::OrganizationResult OrganizationsComponent::CreateOrganization(
             Convert(transaction.Execute(sql::kCreateOrganization, request.id, name)
                         .AsSingleRow<models::pg::OrganizationRaw>());
         transaction.Execute(sql::kCreateDefaultRoles, organization.id);
-        WriteAudit(transaction, organization.id, identity, "organization.created", organization);
+        storage::WriteAudit(
+            transaction, organization.id, identity, audit::kOrganizationCreated, organization);
 
         transaction.Commit();
         return models::OrganizationResult{.organization = organization};
@@ -90,7 +94,8 @@ models::OrganizationResult OrganizationsComponent::UpdateOrganization(
         const auto organization =
             Convert(transaction.Execute(sql::kUpdateOrganization, request.id, name, request.enabled)
                         .AsSingleRow<models::pg::OrganizationRaw>());
-        WriteAudit(transaction, organization.id, identity, "organization.updated", organization);
+        storage::WriteAudit(
+            transaction, organization.id, identity, audit::kOrganizationUpdated, organization);
 
         transaction.Commit();
         return models::OrganizationResult{.organization = organization};

@@ -1,10 +1,10 @@
 #include <algorithm>
 #include <cctype>
-#include <helpers/bank_account_validation.hpp>
+#include <domain/bank_account.hpp>
 #include <models/errors.hpp>
 #include <platform/text.hpp>
 
-namespace counterparties::helpers {
+namespace counterparties::domain {
 void NormalizeAndValidateBankAccount(models::BankAccount& value) {
     value.name = userver::utils::text::Trim(value.name);
     value.bank_name = userver::utils::text::Trim(value.bank_name);
@@ -30,4 +30,4 @@ void NormalizeAndValidateBankAccount(models::BankAccount& value) {
     if (value.archived && value.is_primary)
         throw ApiError<400>{"archived_primary", "Архивный счёт не может быть основным"};
 }
-}  // namespace counterparties::helpers
+}  // namespace counterparties::domain

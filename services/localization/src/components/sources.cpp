@@ -1,6 +1,6 @@
 #include <components/sources.hpp>
 #include <converters/sources.hpp>
-#include <helpers/parameters.hpp>
+#include <domain/parameters.hpp>
 #include <localization/sql_queries.hpp>
 #include <map>
 #include <platform/handler_error.hpp>
@@ -13,7 +13,7 @@ namespace localization {
 namespace pg = userver::storages::postgres;
 namespace json = userver::formats::json;
 template <int Status> using ApiError = platform::http::HandlerError<Status>;
-using helpers::Parameters;
+using domain::Parameters;
 
 SourcesComponent::SourcesComponent(const userver::components::ComponentConfig& config,
     const userver::components::ComponentContext& context)

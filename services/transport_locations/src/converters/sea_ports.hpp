@@ -3,7 +3,7 @@
 #include <array>
 #include <boost/uuid/name_generator_sha1.hpp>
 #include <boost/uuid/string_generator.hpp>
-#include <helpers/csv.hpp>
+#include <converters/csv.hpp>
 #include <map>
 #include <models/pg/sea_port_source.hpp>
 #include <set>
@@ -74,7 +74,7 @@ inline std::vector<models::pg::SeaPortSource> ParseSeaPorts(
             csv.remove_prefix(3);
         std::size_t offset = 0;
         while (offset < csv.size()) {
-            const auto row = helpers::ReadCsvRow(csv, offset);
+            const auto row = ReadCsvRow(csv, offset);
             if (++rows > 200000 || row.size() != 12)
                 throw std::runtime_error("UN/LOCODE: некорректная структура CSV");
             // Формат официального выпуска: Change, Country, Location, Name,

@@ -3,7 +3,7 @@
 #include <converters/counterparties.hpp>
 #include <converters/history.hpp>
 #include <counterparties/sql_queries.hpp>
-#include <helpers/counterparty_validation.hpp>
+#include <domain/counterparty.hpp>
 #include <models/errors.hpp>
 #include <models/pg/counterparty_raw.hpp>
 #include <platform/auth/identity.hpp>
@@ -97,7 +97,7 @@ models::Counterparty CounterpartiesComponent::UpdateCounterparty(
     if (previous.archived)
         throw ApiError<409>{"archived", "Сначала восстановите контрагента из архива"};
 
-    const auto value = helpers::NormalizeAndValidateCounterparty(Convert(request, previous));
+    const auto value = domain::NormalizeAndValidateCounterparty(Convert(request, previous));
     CheckDuplicate(transaction, organization, value);
 
     const auto updated =

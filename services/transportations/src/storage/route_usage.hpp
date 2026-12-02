@@ -7,7 +7,7 @@
 #include <userver/storages/postgres/io/uuid.hpp>
 #include <userver/storages/postgres/transaction.hpp>
 
-namespace transportations::helpers {
+namespace transportations::storage {
 namespace pg = userver::storages::postgres;
 
 // Сериализует только локальную запись и проверку использования в одной поставке.
@@ -22,4 +22,4 @@ inline void CheckRouteWrite(pg::Transaction& tx, const boost::uuids::uuid& organ
         throw ApiError<409>{"route_usage_changed",
             "Маршрут поставки проверялся на изменение. Повторите сохранение"};
 }
-}  // namespace transportations::helpers
+}  // namespace transportations::storage

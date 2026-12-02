@@ -4,9 +4,8 @@
 #include <components/inherited_route.hpp>
 #include <components/routes.hpp>
 #include <converters/route.hpp>
-#include <helpers/revision.hpp>
-#include <helpers/route_usage.hpp>
 #include <platform/auth/identity.hpp>
+#include <storage/route_usage.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/storages/postgres/component.hpp>
 
@@ -32,7 +31,7 @@ models::Transportation ActualsComponent::ApplyActualChange(const boost::uuids::u
     const auto usage_check_version =
         routes_.RegisterUse(organization, access_token, source, {request.route_segment_id});
     auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
-    helpers::CheckRouteWrite(transaction, organization, source.shipment_id, usage_check_version);
+    storage::CheckRouteWrite(transaction, organization, source.shipment_id, usage_check_version);
     const pg::ResultSet updated = transaction.Execute(sql::kUpdateRouteSegments, organization,
         result.id, request.expected_revision, converters::ToStoredRoute(result.route_segments));
     if (updated.IsEmpty())

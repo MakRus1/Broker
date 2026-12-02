@@ -10,7 +10,7 @@ HTTP-ручки проверяют права, извлекают организ
 | NumberingComponent | Проверка администратора указанной организации, чтение и изменение настроек нумерации |
 
 В сценарии сохранения view нормализует и проверяет карточку чистой функцией
-helpers::NormalizeAndValidateContract, преобразует её через converters::Convert,
+domain::NormalizeAndValidateContract, преобразует её через converters::Convert,
 проверяет стороны через ContractsComponent::ValidateContractParties и вызывает
 SaveContract. Проверка сторон использует клиент контрагентов. Сетевые вызовы
 завершаются до транзакции записи. Выделение номера, сохранение договора и история
@@ -19,8 +19,8 @@ SaveContract. Проверка сторон использует клиент к
 В Deps компонент договора называется contracts, компонент реестра — registry.
 Имена регистрации: contracts-contracts и contracts-registry. В ContractsComponent
 нет SQL фильтрации и пагинации; ContractRegistry не проверяет стороны и не изменяет
-договоры. Чистая проверка карточки находится в helpers/contract_validation и не
-регистрируется как компонент userver. Отдельного слоя domain нет.
+договоры. Чистая проверка карточки находится в domain/contract и не
+регистрируется как компонент userver.
 
 В административных ручках RequireAdministrator вызывается явно перед чтением
 или изменением настроек. Компонент получает организацию и токен, проверяет доступ
@@ -34,8 +34,8 @@ GetContractFilterValues — ContractRegistry. Все принимают орга
 в файле. Только composite-тип ContractRaw находится в models/pg.
 
 Чистые преобразования PostgreSQL ↔ API находятся в converters/contracts.hpp
-и converters/numbering.hpp. Метаданные реестра — в registry/fields.hpp, построение SQL — в registry/contract_query.hpp. В helpers
-остаётся чтение настроек нумерации с обработкой отсутствующей записи. Анонимный
+и converters/numbering.hpp. Метаданные реестра — в registry/fields.hpp, построение SQL — в registry/contract_query.hpp. SQL договоров
+и настроек нумерации — в storage/contracts и storage/numbering. Анонимный
 namespace расположен перед именованным. Блоки операций разделены пустыми строками.
 
 HTTP API, SQL, миграции, правила валидации, коды ошибок и границы транзакций

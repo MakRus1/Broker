@@ -2,16 +2,19 @@
 #include <converters/organizations.hpp>
 #include <converters/permissions.hpp>
 #include <functional>
-#include <helpers/access.hpp>
-#include <helpers/errors.hpp>
 #include <map>
+#include <models/errors.hpp>
 #include <openapi/models.hpp>
 #include <organizations/sql_queries.hpp>
 #include <regex>
 #include <set>
 #include <userver/components/component_context.hpp>
 #include <userver/formats/json/serialize.hpp>
+#include <userver/storages/postgres/cluster.hpp>
 #include <userver/storages/postgres/component.hpp>
+#include <userver/storages/postgres/io/array_types.hpp>
+#include <userver/storages/postgres/io/json_types.hpp>
+#include <userver/storages/postgres/transaction.hpp>
 
 namespace {
 using namespace organizations;
@@ -40,7 +43,6 @@ void RequirePermissionReleases(userver::storages::postgres::Transaction& tx,
 }  // namespace
 
 namespace organizations {
-using namespace helpers;
 
 PermissionReleasesComponent::PermissionReleasesComponent(
     const userver::components::ComponentConfig& config,

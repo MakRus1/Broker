@@ -1,9 +1,9 @@
 #include <converters/catalog.hpp>
-#include <helpers/catalog_validation.hpp>
-#include <helpers/parameters.hpp>
+#include <domain/catalog.hpp>
+#include <domain/parameters.hpp>
 #include <platform/handler_error.hpp>
 
-namespace localization::helpers {
+namespace localization::domain {
 namespace json = userver::formats::json;
 template <int Status> using ApiError = platform::http::HandlerError<Status>;
 
@@ -31,4 +31,4 @@ json::Value ValidateAndEncodeCatalog(
     return value;
 }
 
-}  // namespace localization::helpers
+}  // namespace localization::domain

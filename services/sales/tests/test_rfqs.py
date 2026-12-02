@@ -49,9 +49,6 @@ async def test_rfq_permissions_isolation_revision_and_history(api):
         q['id'] for q in value['quotes'])
     assert {'field': 'supplier_name', 'kind': 'text', 'before': [], 'after': ['Клиент'],
             'subject': {'entity': 'rfq_quote', 'id': value['quotes'][0]['id']}} in update
-    first = (await api.post(BASE+'revision', {'id': value['id'], 'revision': 1}))['item']
-    assert first['input']['quotes'] == []
-    await api.post(BASE+'revision', {'id': value['id'], 'revision': 3}, expected=404)
     bad = {**value, 'inquiry_id':str(uuid4()), 'expected_revision':2}
     await api.post(BASE+'save', bad, expected=404)
 

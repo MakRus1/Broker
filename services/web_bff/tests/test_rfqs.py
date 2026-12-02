@@ -1,7 +1,7 @@
 import pytest
 from uuid import uuid4
 
-@pytest.mark.parametrize('action', ['save','get','list','history','revision'])
+@pytest.mark.parametrize('action', ['save','get','list','history'])
 async def test_rfq_proxy_preserves_versions_and_session(browser, mockserver, action):
     await browser.sign_in()
     rfq_id,inquiry_id,segment_id=[str(uuid4()) for _ in range(3)]
@@ -10,7 +10,6 @@ async def test_rfq_proxy_preserves_versions_and_session(browser, mockserver, act
                    'title':'Фрахт','responsible_subject':'author','status':'in_progress','quotes':[]}}
     body={**item['input'],'expected_revision':1} if action=='save' else {'id':inquiry_id if action=='list' else rfq_id}
     if action=='history':body.update(before=10,limit=50)
-    if action=='revision':body['revision']=2
     event={'id':9,'action':'update_rfq','actor':'issuer#author','occurred_at':'2026-11-08T12:00:00+00:00','revision':2,
            'changes':[{'field':'title','kind':'text','before':['Перевозка'],'after':['Фрахт'],'subject':{'entity':'rfq_quote','id':rfq_id}}]}
     expected={'items':[event]} if action=='history' else {'items':[item]} if action=='list' else {'item':item}

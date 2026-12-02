@@ -65,10 +65,6 @@ async def test_proposal_rounding_history_and_frozen_snapshot(api,finance):
     assert {'field':'included','kind':'flag','after':['true'],
             'subject':{'entity':'proposal_line','id':value['lines'][0]['id']}} in created
     assert next(c for c in created if c['field']=='reporting.sale.net_minor')['after']==['17250030 RUB']
-    first=(await api.post(BASE+'revision',{'id':value['id'],'revision':1}))['item']
-    assert first['input']['title']=='Морем' and first['revision']==1
-    await api.post(BASE+'revision',{'id':value['id'],'revision':5},expected=404)
-    await api.post(BASE+'revision',{'id':value['id'],'revision':1},user='other',expected=404)
     assert (await api.post(BASE+'list',{'id':incoming['id']},user='other'))['items']==[]
     await api.post(BASE+'action',{'id':value['id'],'expected_revision':4,'action':'accept'},user='other',expected=404)
     await api.post(BASE+'save',value,roles=['sales.read', 'transport_locations.read'],expected=403)

@@ -16,41 +16,6 @@ import { RfqDetails } from './RfqDetails';
 import { historySubjectName, rfqHistoryFields, rfqHistoryFormat } from '../SalesHistory';
 import './rfq.css';
 
-/** Редакция запроса ставок из истории: загружается по кнопке. */
-function RfqRevision({
-  id,
-  revision,
-  session,
-}: {
-  id: string;
-  revision: number;
-  session: Session;
-}) {
-  const { translate } = useLocalization();
-  const [value, setValue] = useState<Rfq>();
-  const [error, setError] = useState('');
-  if (value) return <RfqDetails value={value} />;
-  return (
-    <>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      <button
-        onClick={() => {
-          setError('');
-          request<{ item: Rfq }>('/api/v1/sales/rfqs/revision', session, { id, revision })
-            .then((result) => setValue(result.item))
-            .catch((e) => setError((e as Error).message));
-        }}
-      >
-        {translate('rfq.openVersion')}
-      </button>
-    </>
-  );
-}
-
 export function RfqPage({
   route,
   session,
@@ -196,14 +161,6 @@ export function RfqPage({
                       ),
                   },
                 }}
-                details={(event) => (
-                  <RfqRevision
-                    key={event.revision}
-                    id={id}
-                    revision={event.revision}
-                    session={session}
-                  />
-                )}
                 version={value.revision}
               />
             )}

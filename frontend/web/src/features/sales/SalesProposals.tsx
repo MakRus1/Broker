@@ -176,23 +176,6 @@ export function SalesProposals({
       (item) => item.input.id === selected.input.id && item.revision === selected.revision,
     );
   const validation = useFieldValidation();
-  async function openRevision(id: string, revision: number) {
-    setFailure('');
-    try {
-      const result = await request<{ item: Proposal }>(
-        '/api/v1/sales/proposals/revision',
-        session,
-        {
-          id,
-          revision,
-        },
-      );
-      setSelected(result.item);
-    } catch (e) {
-      setFailure((e as Error).message);
-    }
-  }
-
   return (
     <div className="sales-proposals">
       {confirmation}
@@ -767,11 +750,6 @@ export function SalesProposals({
                         ),
                     },
                   }}
-                  details={(event) => (
-                    <button onClick={() => void openRevision(show.input.id, event.revision)}>
-                      {translate('proposal.openVersion')}
-                    </button>
-                  )}
                   version={items.find((item) => item.input.id === show.input.id)?.revision}
                 />
               )}

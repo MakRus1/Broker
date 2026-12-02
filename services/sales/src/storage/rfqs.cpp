@@ -1,6 +1,4 @@
-#include <audit/actions.hpp>
 #include <models/errors.hpp>
-#include <platform/audit/audit.hpp>
 #include <sales/sql_queries.hpp>
 #include <storage/rfqs.hpp>
 #include <userver/formats/json.hpp>
@@ -32,17 +30,6 @@ namespace sales::storage::rfqs {
 models::Rfq Find(const pg::ClusterPtr& cluster, const boost::uuids::uuid& organization,
     const boost::uuids::uuid& id) {
     return Require(cluster->Execute(pg::ClusterHostType::kMaster, sql::kGetRfq, organization, id));
-}
-
-std::map<RevisionKey, models::Rfq> FindRevisions(const pg::ClusterPtr& cluster,
-    const boost::uuids::uuid& organization, const std::set<RevisionKey>& keys) {
-    std::map<RevisionKey, models::Rfq> result;
-    for (const auto& [key, snapshot] :
-        platform::audit::FindRevisions(cluster, organization, audit::kRfqHistory, keys))
-        result.emplace(key, models::ParseModelJson(snapshot, std::type_identity<models::Rfq>{}));
-    if (result.size() != keys.size())
-        throw ApiError<404>{"rfq_not_found", "Запрос ставок не найден в организации"};
-    return result;
 }
 
 std::optional<models::Rfq> FindIfExists(pg::Transaction& transaction,

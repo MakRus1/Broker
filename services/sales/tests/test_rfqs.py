@@ -81,12 +81,17 @@ async def test_proposal_uses_quote_snapshot_and_rejects_wrong_inquiry(api):
     assert saved['input']['lines'][0]['purchase']['price_minor'] == 10000
     assert saved['input']['lines'][0]['supplier_id'] == CUSTOMER
     assert saved['input']['lines'][0]['route_segment_id'] == value['route_segment_id']
+    assert saved['input']['lines'][0]['quote_source']['valid_until'] == q['valid_until']
     value.update(expected_revision=1)
     value['quotes'][0]['lines'][0]['price']['price_minor'] = 15000
     await api.post(BASE+'save', value)
     proposal['expected_revision'] = 1
+    # Котировка берётся только из текущей редакции RFQ: ссылка на старую — конфликт.
+    error = await api.post('/api/v1/sales/proposals/save', proposal, expected=409)
+    assert error['error'] == 'rfq_changed'
+    source['revision'] = 2
     saved = (await api.post('/api/v1/sales/proposals/save', proposal))['item']
-    assert saved['input']['lines'][0]['purchase']['price_minor'] == 10000
+    assert saved['input']['lines'][0]['purchase']['price_minor'] == 15000
     other = inquiry()
     await api.post('/api/v1/sales/inquiries/save', other)
     await api.post('/api/v1/sales/proposals/save', {**proposal,'inquiry_id':other['id']}, expected=400)

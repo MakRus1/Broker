@@ -15,9 +15,6 @@ models::Proposal Find(pg::Transaction& transaction, const boost::uuids::uuid& or
     const boost::uuids::uuid& id);
 models::Proposal Find(const pg::ClusterPtr& cluster, const boost::uuids::uuid& organization,
     const boost::uuids::uuid& id);
-// Редакция предложения из журнала change_log; если её нет — 404 proposal_not_found.
-models::Proposal FindRevision(const pg::ClusterPtr& cluster, const boost::uuids::uuid& organization,
-    const boost::uuids::uuid& id, std::int64_t revision);
 
 // Предложения входящего запроса.
 std::vector<models::Proposal> List(const pg::ClusterPtr& cluster,

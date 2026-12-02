@@ -3,19 +3,15 @@
 #include <boost/uuid/uuid.hpp>
 #include <cstddef>
 #include <cstdint>
-#include <map>
 #include <optional>
 #include <platform/auth/identity.hpp>
-#include <set>
 #include <string>
 #include <string_view>
 #include <userver/formats/json/value.hpp>
 #include <userver/formats/json/value_builder.hpp>
-#include <userver/storages/postgres/cluster.hpp>
 #include <userver/storages/postgres/io/chrono.hpp>
 #include <userver/storages/postgres/io/json_types.hpp>
 #include <userver/storages/postgres/transaction.hpp>
-#include <utility>
 #include <vector>
 
 // Журнал изменений change_log: кто, что и с каким результатом изменил.
@@ -57,9 +53,6 @@ struct Entry {
     pg::TimePointTz OccurredAt;
 };
 
-// Сущность в конкретной редакции: (id, редакция).
-using RevisionKey = std::pair<boost::uuids::uuid, std::int64_t>;
-
 namespace detail {
 void Record(pg::Transaction& transaction, const boost::uuids::uuid& organization,
     std::string_view entity, const boost::uuids::uuid& entity_id,
@@ -71,10 +64,6 @@ std::vector<Entry> List(pg::Transaction& transaction, const boost::uuids::uuid& 
     std::string_view entity, const boost::uuids::uuid& entity_id,
     const std::vector<std::string_view>& actions, std::optional<std::int64_t> before,
     std::int64_t limit);
-
-std::map<RevisionKey, userver::formats::json::Value> FindRevisions(const pg::ClusterPtr& cluster,
-    const boost::uuids::uuid& organization, std::string_view entity,
-    const std::set<RevisionKey>& keys);
 }  // namespace detail
 
 // Записывает изменение сущности entity_id в транзакции, которая его делает. revision —
@@ -99,16 +88,6 @@ std::vector<Entry> List(pg::Transaction& transaction, const boost::uuids::uuid& 
     std::optional<std::int64_t> before, std::int64_t limit) {
     return detail::List(transaction, organization, history.Entity, entity_id,
         {history.Actions.begin(), history.Actions.end()}, before, limit);
-}
-
-// Снимки сущности истории в запрошенных редакциях одним запросом. Журнал хранит снимок
-// каждой записанной редакции, поэтому старые редакции читаются отсюда, а не из таблицы
-// сущности. Редакций, которых нет в журнале, нет и в результате.
-template <typename Snapshot, std::size_t N>
-std::map<RevisionKey, userver::formats::json::Value> FindRevisions(const pg::ClusterPtr& cluster,
-    const boost::uuids::uuid& organization, const History<Snapshot, N>& history,
-    const std::set<RevisionKey>& keys) {
-    return detail::FindRevisions(cluster, organization, history.Entity, keys);
 }
 
 }  // namespace platform::audit

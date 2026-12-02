@@ -136,14 +136,6 @@ Result Convert(const models::sales::ChangeHistoryRequest& value) {
     return result;
 }
 
-template <typename Result = clients::sales::models::RevisionRequest>
-Result Convert(const models::sales::RevisionRequest& value) {
-    Result result;
-    result.id = value.id;
-    result.revision = value.revision;
-    return result;
-}
-
 template <typename Result = clients::sales::models::IdRequest>
 Result Convert(const models::sales::IdRequest& value) {
     Result result;
@@ -484,6 +476,7 @@ inline models::sales::ProposalQuoteSource Convert(
     result.quote_id = value.quote_id;
     result.revision = value.revision;
     result.rfq_id = value.rfq_id;
+    result.valid_until = value.valid_until;
     return result;
 }
 

@@ -55,14 +55,10 @@ std::int64_t Count(pg::Transaction& transaction, const boost::uuids::uuid& organ
 
 bool Save(pg::Transaction& transaction, const boost::uuids::uuid& organization,
     const models::Proposal& proposal, std::int64_t expected) {
-    const auto document = userver::formats::json::ValueBuilder(proposal).ExtractValue();
-    if (transaction
-            .Execute(expected == 0 ? sql::kSaveProposal : sql::kUpdateProposal, organization,
-                document, expected)
-            .IsEmpty())
-        return false;
-    transaction.Execute(sql::kSaveProposalRevision, organization, document);
-    return true;
+    return !transaction
+                .Execute(sql::kSaveProposal, organization,
+                    userver::formats::json::ValueBuilder(proposal).ExtractValue(), expected)
+                .IsEmpty();
 }
 
 }  // namespace sales::storage::proposals

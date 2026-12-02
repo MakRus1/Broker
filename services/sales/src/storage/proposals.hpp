@@ -26,8 +26,8 @@ std::vector<models::Proposal> List(const pg::ClusterPtr& cluster,
 std::int64_t Count(pg::Transaction& transaction, const boost::uuids::uuid& organization,
     const boost::uuids::uuid& inquiry_id);
 
-// Создаёт предложение, если expected == 0, иначе обновляет при неизменной редакции, и
-// сохраняет его редакцию; false — предложение уже есть или изменено.
+// Добавляет редакцию предложения (expected == 0 — первую); false — предложение уже есть или
+// текущая редакция не expected.
 bool Save(pg::Transaction& transaction, const boost::uuids::uuid& organization,
     const models::Proposal& proposal, std::int64_t expected);
 

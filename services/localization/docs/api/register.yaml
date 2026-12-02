@@ -5,6 +5,7 @@ info:
 paths:
   /api/internal/localization/sources/upsert:
     post:
+      x-permission: localization.register
       summary: Регистрация исходных текстов релизом
       requestBody:
         required: true

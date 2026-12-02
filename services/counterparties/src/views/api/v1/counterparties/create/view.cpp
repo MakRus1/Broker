@@ -1,7 +1,6 @@
 #include <components/counterparties.hpp>
 #include <converters/counterparties.hpp>
 #include <domain/counterparty.hpp>
-#include <permissions/permissions.hpp>
 #include <platform/auth/identity.hpp>
 #include <utility>
 #include <views/api/v1/counterparties/create/view.hpp>
@@ -9,7 +8,6 @@
 namespace counterparties::views::api::v1::counterparties::create {
 Response View::Handle(
     Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    platform::auth::CheckPermission(context, permissions::COUNTERPARTIES_WRITE);
     const auto& identity = platform::auth::GetIdentity(context);
     const auto organization = platform::auth::GetOrganization(identity);
 

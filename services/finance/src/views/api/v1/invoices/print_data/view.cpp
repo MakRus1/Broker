@@ -1,6 +1,5 @@
 #include <components/document_parties.hpp>
 #include <components/invoices.hpp>
-#include <permissions/permissions.hpp>
 #include <platform/auth/identity.hpp>
 #include <utility>
 #include <views/api/v1/invoices/print_data/view.hpp>
@@ -10,7 +9,6 @@ Response View::Handle(
     Request&& request, userver::server::request::RequestContext& context, Deps deps) {
     const auto& identity = platform::auth::GetIdentity(context);
     const auto organization = platform::auth::GetOrganization(identity);
-    platform::auth::CheckPermission(context, permissions::FINANCE_READ_INVOICES);
 
     const auto snapshot = deps.invoices->ReadInvoicePrintSnapshot(organization, request.body);
     auto result = snapshot.Cached;

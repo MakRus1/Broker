@@ -5,6 +5,7 @@ info:
 paths:
   /api/v1/transportation-routes/set:
     post:
+      x-permission: transportations.write
       summary: Задать маршрут перевозки
       requestBody:
         required: true

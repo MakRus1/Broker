@@ -5,6 +5,7 @@ info:
 paths:
   /admin/configs/drafts/cancel:
     post:
+      x-permission: configs.write
       summary: Отменить активный драфт
       requestBody:
         required: true

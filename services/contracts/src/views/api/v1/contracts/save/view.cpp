@@ -1,13 +1,11 @@
 #include <components/contracts.hpp>
 #include <domain/contract.hpp>
-#include <permissions/permissions.hpp>
 #include <platform/auth/identity.hpp>
 #include <views/api/v1/contracts/save/view.hpp>
 
 namespace contracts::views::api::v1::contracts::save {
 Response View::Handle(
     Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    platform::auth::CheckPermission(context, permissions::CONTRACTS_WRITE);
     const auto& identity = platform::auth::GetIdentity(context);
     const auto organization = platform::auth::GetOrganization(identity);
 

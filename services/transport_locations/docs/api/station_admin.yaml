@@ -5,6 +5,7 @@ info:
 paths:
   /api/admin/railway-stations/list:
     post:
+      x-permission: authenticated
       summary: Общий справочник железнодорожных станций
       requestBody:
         required: true
@@ -51,6 +52,7 @@ paths:
                 $ref: ../components/schemas/models.yaml#/ApiError
   /api/admin/railway-stations/save:
     post:
+      x-permission: authenticated
       summary: Добавить или изменить общую станцию
       requestBody:
         required: true
@@ -103,6 +105,7 @@ paths:
                 $ref: ../components/schemas/models.yaml#/ApiError
   /api/admin/railway-stations/archive:
     post:
+      x-permission: authenticated
       summary: Архивировать общую станцию
       requestBody:
         required: true

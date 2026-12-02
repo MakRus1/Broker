@@ -156,11 +156,11 @@ staging описаны в [гайде staging](staging.md).
 
 ## Авторизация Bearer API
 
-Секция `auth` задает `audience`, `roles-client`, `protected-prefix` и таблицу
-`permissions` (полный шаблон пути → право). Она подключает библиотеку `auth`,
-компонент, HTTP-клиент для JWKS и middleware автоматически. Bearer security в
-OpenAPI и политика должны совпадать; генератор отклоняет пропущенные/лишние пути
-и публичные ручки внутри защищаемого префикса. Значения issuer/JWKS зависят от
+Секция `auth` задает `audience`, `roles-client` и `protected-prefix`. Право каждой
+ручки указывается в её OpenAPI-описании: `x-permission: <право>`. Секция подключает
+библиотеку `auth`, компонент, HTTP-клиент для JWKS и middleware автоматически.
+Генератор отклоняет Bearer-ручки без `x-permission`, `x-permission` у ручек без
+Bearer security и публичные ручки внутри защищаемого префикса. Значения issuer/JWKS зависят от
 окружения и остаются в config vars. Пример и границы ответственности:
 [Авторизация API](auth.md).
 

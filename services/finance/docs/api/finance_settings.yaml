@@ -5,6 +5,7 @@ info:
 paths:
   /api/v1/exchange-rates/get:
     post:
+      x-permission: finance.read_calculation_settings
       summary: Курс пересчёта валют на дату услуги
       requestBody:
         required: true
@@ -72,6 +73,7 @@ paths:
       - bearerAuth: []
   /api/v1/finance/settings/get:
     post:
+      x-permission: finance.read_calculation_settings
       summary: Валюта пересчёта организации
       responses:
         '200':
@@ -120,6 +122,7 @@ paths:
       - bearerAuth: []
   /api/admin/finance/settings/get:
     post:
+      x-permission: authenticated
       summary: Настройки финансов организации
       requestBody:
         required: true
@@ -174,6 +177,7 @@ paths:
       - bearerAuth: []
   /api/admin/finance/settings/update:
     post:
+      x-permission: authenticated
       summary: Изменить валюту пересчёта организации
       requestBody:
         required: true

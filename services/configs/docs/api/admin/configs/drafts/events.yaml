@@ -5,6 +5,7 @@ info:
 paths:
   /admin/configs/drafts/events:
     post:
+      x-permission: configs.read
       summary: Получить историю драфта
       requestBody:
         required: true

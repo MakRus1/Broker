@@ -13,12 +13,6 @@ auth:
   audience: broker-logistics
   roles-client: broker-logistics
   protected-prefix: /api/
-  permissions:
-    /api/v1/localization/catalog: authenticated
-    /api/admin/localization/get: localization.read
-    /api/admin/localization/save: localization.write
-    /api/admin/localization/publish: localization.write
-    /api/internal/localization/sources/upsert: localization.register
   platform-access: true
   service-clients:
     localization.register: localization-publisher

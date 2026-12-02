@@ -5,6 +5,7 @@ info:
 paths:
   /admin/configs/drafts/create:
     post:
+      x-permission: configs.write
       summary: Создать драфт нового или существующего конфига
       requestBody:
         required: true

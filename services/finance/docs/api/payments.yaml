@@ -5,6 +5,7 @@ info:
 paths:
   /api/v1/payments/save:
     post:
+      x-permission: finance.write_payments
       summary: Сохранить платёж и распределение оплаты
       requestBody:
         required: true
@@ -60,6 +61,7 @@ paths:
       - bearerAuth: []
   /api/v1/payments/get:
     post:
+      x-permission: finance.read_payments
       summary: Карточка платежа
       requestBody:
         required: true
@@ -102,6 +104,7 @@ paths:
       - bearerAuth: []
   /api/v1/payments/list:
     post:
+      x-permission: finance.read_payments
       summary: Реестр платежей
       requestBody:
         required: true
@@ -148,6 +151,7 @@ paths:
       - bearerAuth: []
   /api/v1/payments/filter-values:
     post:
+      x-permission: finance.read_payments
       summary: Поля и значения фильтров платежей
       requestBody:
         required: true
@@ -199,6 +203,7 @@ paths:
       - bearerAuth: []
   /api/v1/payments/invoice-candidates:
     post:
+      x-permission: finance.read_payments
       summary: Счета для распределения оплаты
       requestBody:
         required: true
@@ -249,6 +254,7 @@ paths:
       - bearerAuth: []
   /api/v1/payments/invoice-balance:
     post:
+      x-permission: finance.read_invoices
       summary: Оплата и остаток счёта
       requestBody:
         required: true
@@ -291,6 +297,7 @@ paths:
       - bearerAuth: []
   /api/v1/payments/payment-candidates:
     post:
+      x-permission: finance.read_payments
       summary: Поступления или списания со свободным остатком для счёта
       requestBody:
         required: true

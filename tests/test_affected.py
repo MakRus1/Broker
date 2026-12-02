@@ -88,7 +88,7 @@ class AffectedTest(unittest.TestCase):
             manifest = repo / 'services/broker/service.yaml'
             manifest.write_text(
                 manifest.read_text()
-                + 'auth: {audience: api, roles-client: api, protected-prefix: /api/, permissions: {}}\n'
+                + 'auth: {audience: api, roles-client: api, protected-prefix: /api/}\n'
             )
             git('add', '.')
             git('commit', '-m', 'Авторизация из манифеста')

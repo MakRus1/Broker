@@ -1,6 +1,5 @@
 #include <components/transportations.hpp>
 #include <domain/revision.hpp>
-#include <permissions/permissions.hpp>
 #include <platform/auth/identity.hpp>
 #include <utility>
 #include <views/api/v1/transportations/update/view.hpp>
@@ -8,7 +7,6 @@
 namespace transportations::views::api::v1::transportations::update {
 Response View::Handle(
     Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    platform::auth::CheckPermission(context, permissions::TRANSPORTATIONS_WRITE);
     const auto& actor = platform::auth::GetIdentity(context);
     const auto organization = platform::auth::GetOrganization(actor);
 

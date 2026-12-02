@@ -5,6 +5,7 @@ info:
 paths:
   /api/organizations/membership/get:
     post:
+      x-permission: authenticated
       summary: Проверить собственное членство в организации
       requestBody:
         required: true

@@ -5,6 +5,7 @@ info:
 paths:
   /api/v1/route-locations/get-batch:
     post:
+      x-permission: transport_locations.read
       summary: Получить действующие транспортные пункты по идентификаторам
       requestBody:
         required: true
@@ -64,6 +65,7 @@ paths:
                 $ref: ../components/schemas/models.yaml#/ApiError
   /api/v1/railway-stations/get-batch:
     post:
+      x-permission: transport_locations.read
       summary: Получить действующие транспортные пункты по идентификаторам
       requestBody:
         required: true

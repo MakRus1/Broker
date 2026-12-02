@@ -144,9 +144,12 @@ class ServicePermissionsTest(unittest.TestCase):
             }))
             service = root / 'services/consumer'
             service.mkdir(parents=True)
-            (service / 'service.yaml').write_text(yaml.safe_dump({
-                'auth': {'permissions': {'/read': 'authenticated', '/manage': 'provider.manage'}}
-            }))
+            (service / 'docs/api').mkdir(parents=True)
+            (service / 'docs/api/a.yaml').write_text(yaml.safe_dump({'paths': {
+                '/read': {'post': {'x-permission': 'authenticated'}},
+                '/manage': {'post': {'x-permission': 'provider.manage'}},
+            }}))
+            (service / 'service.yaml').write_text(yaml.safe_dump({'auth': {}}))
             before = selected(service, yaml.SafeLoader, root)
             self.assertEqual(set(before), {'provider.read', 'provider.write', 'provider.manage'})
             (directory / 'unrelated.yaml').write_text(yaml.safe_dump({'unrelated.read': right()}))
@@ -165,6 +168,8 @@ class ServicePermissionsTest(unittest.TestCase):
                 'permissions': ['transportations.create']
             }}}))
             self.assertIn('transportations.create', selected(service, yaml.SafeLoader))
-            manifest.write_text(yaml.safe_dump({'auth': {'permissions': {'/read': 'missing.read'}}}))
+            (service / 'docs/api').mkdir(parents=True)
+            (service / 'docs/api/a.yaml').write_text(yaml.safe_dump(
+                {'paths': {'/read': {'post': {'x-permission': 'missing.read'}}}}))
             with self.assertRaisesRegex(ValueError, 'missing.read'):
                 selected(service, yaml.SafeLoader)

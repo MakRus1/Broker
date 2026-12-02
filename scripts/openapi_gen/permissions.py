@@ -4,6 +4,8 @@ import json
 import re
 from pathlib import Path
 
+from auth import api_permissions
+
 
 def catalog(root, loader):
     import yaml
@@ -55,7 +57,7 @@ def selected(service, loader, root=None):
     manifest_path = service / 'service.yaml'
     manifest = yaml.load(manifest_path.read_text(), Loader=loader) if manifest_path.exists() else {}
     codes = {code for code, value in values.items() if value['owner'] == service.name}
-    codes.update(manifest.get('auth', {}).get('permissions', {}).values())
+    codes.update(api_permissions(service, loader).values())
     for account in manifest.get('service_accounts', {}).values():
         codes.update(account.get('permissions', []))
     codes.discard('authenticated')

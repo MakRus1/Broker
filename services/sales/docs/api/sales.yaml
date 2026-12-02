@@ -5,6 +5,7 @@ info:
 paths:
   /api/v1/sales/cards/save:
     post:
+      x-permission: sales.write
       summary: Создать или изменить карточку работы с клиентом
       requestBody:
         required: true
@@ -63,6 +64,7 @@ paths:
                 $ref: ../components/schemas/models.yaml#/ApiError
   /api/v1/sales/cards/get:
     post:
+      x-permission: sales.read
       summary: Получить карточку работы с клиентом
       requestBody:
         required: true
@@ -121,6 +123,7 @@ paths:
                 $ref: ../components/schemas/models.yaml#/ApiError
   /api/v1/sales/cards/list:
     post:
+      x-permission: sales.read
       summary: Список карточек работы с клиентами
       requestBody:
         required: true
@@ -183,6 +186,7 @@ paths:
                 $ref: ../components/schemas/models.yaml#/ApiError
   /api/v1/sales/cards/history:
     post:
+      x-permission: sales.read
       summary: История изменений карточки работы с клиентом
       requestBody:
         required: true
@@ -243,6 +247,7 @@ paths:
                 $ref: ../components/schemas/models.yaml#/ApiError
   /api/v1/sales/inquiries/save:
     post:
+      x-permission: sales.write
       summary: Создать или изменить входящий запрос
       requestBody:
         required: true
@@ -301,6 +306,7 @@ paths:
                 $ref: ../components/schemas/models.yaml#/ApiError
   /api/v1/sales/inquiries/get:
     post:
+      x-permission: sales.read
       summary: Получить входящий запрос
       requestBody:
         required: true
@@ -359,6 +365,7 @@ paths:
                 $ref: ../components/schemas/models.yaml#/ApiError
   /api/v1/sales/inquiries/list:
     post:
+      x-permission: sales.read
       summary: Список входящих запросов
       requestBody:
         required: true
@@ -421,6 +428,7 @@ paths:
                 $ref: ../components/schemas/models.yaml#/ApiError
   /api/v1/sales/inquiries/history:
     post:
+      x-permission: sales.read
       summary: История изменений входящего запроса
       requestBody:
         required: true
@@ -481,6 +489,7 @@ paths:
                 $ref: ../components/schemas/models.yaml#/ApiError
   /api/v1/sales/inquiries/create-shipment:
     post:
+      x-permission: shipments.create
       summary: Создать поставку из согласованного запроса
       requestBody:
         required: true
@@ -539,6 +548,7 @@ paths:
                 $ref: ../components/schemas/models.yaml#/ApiError
   /api/v1/sales/settings:
     post:
+      x-permission: sales.read
       summary: Доступные этапы продаж
       requestBody:
         required: true
@@ -591,6 +601,7 @@ paths:
                 $ref: ../components/schemas/models.yaml#/ApiError
   /api/admin/sales/settings/get:
     post:
+      x-permission: authenticated
       summary: Этапы продаж организации
       requestBody:
         required: true
@@ -643,6 +654,7 @@ paths:
                 $ref: ../components/schemas/models.yaml#/ApiError
   /api/admin/sales/settings/update:
     post:
+      x-permission: authenticated
       summary: Этапы продаж организации
       requestBody:
         required: true
@@ -695,6 +707,7 @@ paths:
                 $ref: ../components/schemas/models.yaml#/ApiError
   /api/v1/sales/cards/filter-values:
     post:
+      x-permission: sales.read
       summary: Поля реестра и значения фильтра с учётом остальных условий
       requestBody:
         required: true
@@ -732,6 +745,7 @@ paths:
                 $ref: ../components/schemas/models.yaml#/ApiError
   /api/v1/sales/inquiries/filter-values:
     post:
+      x-permission: sales.read
       summary: Поля реестра и значения фильтра с учётом остальных условий
       requestBody:
         required: true
@@ -769,6 +783,7 @@ paths:
                 $ref: ../components/schemas/models.yaml#/ApiError
   /api/v1/sales/contacts/add:
     post:
+      x-permission: sales.write
       summary: Записать контакт с клиентом
       requestBody:
         required: true
@@ -830,6 +845,7 @@ paths:
                 $ref: ../components/schemas/models.yaml#/ApiError
   /api/v1/sales/contacts/list:
     post:
+      x-permission: sales.read
       summary: История контактов с клиентом
       requestBody:
         required: true
@@ -894,6 +910,7 @@ paths:
                 $ref: ../components/schemas/models.yaml#/ApiError
   /api/v1/sales/contacts/update:
     post:
+      x-permission: sales.write
       summary: Исправить запись контакта
       requestBody:
         required: true
@@ -952,6 +969,7 @@ paths:
                 $ref: ../components/schemas/models.yaml#/ApiError
   /api/v1/sales/contacts/history:
     post:
+      x-permission: sales.read
       summary: История исправлений контакта
       requestBody:
         required: true
@@ -1012,6 +1030,7 @@ paths:
                 $ref: ../components/schemas/models.yaml#/ApiError
   /api/v1/sales/proposals/save:
     post:
+      x-permission: sales.write
       summary: Сохранить черновик предложения
       requestBody:
         required: true
@@ -1072,6 +1091,7 @@ paths:
       - BearerAuth: []
   /api/v1/sales/proposals/list:
     post:
+      x-permission: sales.read
       summary: Предложения входящего запроса
       requestBody:
         required: true
@@ -1134,6 +1154,7 @@ paths:
       - BearerAuth: []
   /api/v1/sales/proposals/action:
     post:
+      x-permission: sales.write
       summary: Предложить или согласовать вариант
       requestBody:
         required: true
@@ -1194,6 +1215,7 @@ paths:
       - BearerAuth: []
   /api/v1/sales/proposals/history:
     post:
+      x-permission: sales.read
       summary: История предложения
       requestBody:
         required: true
@@ -1256,6 +1278,7 @@ paths:
       - BearerAuth: []
   /api/v1/sales/rfqs/save:
     post:
+      x-permission: sales.write
       summary: Сохранить запрос ставок и котировки
       requestBody:
         required: true
@@ -1316,6 +1339,7 @@ paths:
       - BearerAuth: []
   /api/v1/sales/rfqs/get:
     post:
+      x-permission: sales.read
       summary: Открыть запрос ставок
       requestBody:
         required: true
@@ -1376,6 +1400,7 @@ paths:
       - BearerAuth: []
   /api/v1/sales/rfqs/list:
     post:
+      x-permission: sales.read
       summary: Запросы ставок входящего запроса
       requestBody:
         required: true
@@ -1438,6 +1463,7 @@ paths:
       - BearerAuth: []
   /api/v1/sales/rfqs/history:
     post:
+      x-permission: sales.read
       summary: История запроса ставок
       requestBody:
         required: true
@@ -1500,6 +1526,7 @@ paths:
       - BearerAuth: []
   /api/v1/sales/proposals/suggest:
     post:
+      x-permission: sales.read
       summary: Предварительный подбор минимальной закупки
       requestBody:
         required: true

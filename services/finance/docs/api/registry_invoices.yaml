@@ -5,6 +5,7 @@ info:
 paths:
   /api/v1/invoices/filter-values:
     post:
+      x-permission: finance.read_invoices
       summary: Поля реестра и значения фильтра с учётом остальных условий
       requestBody:
         required: true

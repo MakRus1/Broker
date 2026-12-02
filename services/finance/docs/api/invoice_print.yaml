@@ -5,6 +5,7 @@ info:
 paths:
   /api/v1/invoices/print-data:
     post:
+      x-permission: finance.read_invoices
       summary: Получить и зафиксировать реквизиты печатной формы редакции счёта
       requestBody:
         required: true

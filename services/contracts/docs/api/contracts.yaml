@@ -5,6 +5,7 @@ info:
 paths:
   /api/v1/contracts/save:
     post:
+      x-permission: contracts.write
       summary: Создать или изменить договор
       requestBody:
         required: true
@@ -65,6 +66,7 @@ paths:
       - bearerAuth: []
   /api/v1/contracts/get:
     post:
+      x-permission: contracts.read
       summary: Карточка договора
       requestBody:
         required: true
@@ -125,6 +127,7 @@ paths:
       - bearerAuth: []
   /api/v1/contracts/history:
     post:
+      x-permission: contracts.read
       summary: История изменений договора
       requestBody:
         required: true
@@ -175,6 +178,7 @@ paths:
       - bearerAuth: []
   /api/v1/contracts/list:
     post:
+      x-permission: contracts.read
       summary: Реестр договоров
       requestBody:
         required: true

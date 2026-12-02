@@ -97,6 +97,7 @@ class Operation:
     models: tuple['NamedModel', ...] = ()
     authenticated: bool = False
     cookie_name: str | None = None
+    permission: str | None = None
 
     @property
     def name(self):
@@ -512,7 +513,7 @@ def parse_spec(spec):
         for method, op in item.items():
             if method not in {'get', 'post', 'put', 'patch', 'delete', 'head', 'options'}:
                 continue
-            keys(op, {'summary', 'description', 'tags', 'parameters', 'requestBody', 'responses', 'deprecated', 'security'}, f'{method} {path}')
+            keys(op, {'summary', 'description', 'tags', 'parameters', 'requestBody', 'responses', 'deprecated', 'security', 'x-permission'}, f'{method} {path}')
             params = {}
             for level in (item.get('parameters', []), op.get('parameters', [])):
                 seen = set()
@@ -571,7 +572,7 @@ def parse_spec(spec):
             if not responses:
                 raise ValueError('At least one response is required')
             protected, cookie_name = authentication(op.get('security', spec.get('security', [])))
-            operations.append(Operation(path, method.upper(), '/'.join(names) or 'root', tuple(params.values()), body, tuple(sorted(responses, key=lambda r: r.status)), tuple(registry.models.values()), protected, cookie_name))
+            operations.append(Operation(path, method.upper(), '/'.join(names) or 'root', tuple(params.values()), body, tuple(sorted(responses, key=lambda r: r.status)), tuple(registry.models.values()), protected, cookie_name, op.get('x-permission')))
     normalized = []
     for operation in operations:
         canonical = {typ.enum_name: tuple(typ.schema['enum']) for typ in enum_types(operation)}

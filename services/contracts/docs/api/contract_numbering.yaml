@@ -5,6 +5,7 @@ info:
 paths:
   /api/admin/contracts/numbering/get:
     post:
+      x-permission: authenticated
       summary: Настройки нумерации договоров
       requestBody:
         required: true
@@ -67,6 +68,7 @@ paths:
       - bearerAuth: []
   /api/admin/contracts/numbering/update:
     post:
+      x-permission: authenticated
       summary: Изменить нумерацию договоров
       requestBody:
         required: true

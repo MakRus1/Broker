@@ -5,6 +5,7 @@ info:
 paths:
   /api/internal/v1/service-charges/apply-import:
     post:
+      x-permission: finance.import_service_charges
       summary: Идемпотентный перенос согласованного расчёта в услуги поставки
       requestBody:
         required: true

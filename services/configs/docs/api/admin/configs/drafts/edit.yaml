@@ -5,6 +5,7 @@ info:
 paths:
   /admin/configs/drafts/edit:
     post:
+      x-permission: configs.write
       summary: Сохранить валидные правки драфта
       requestBody:
         required: true

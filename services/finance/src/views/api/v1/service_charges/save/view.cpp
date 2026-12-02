@@ -11,7 +11,6 @@ Response View::Handle(
     Request&& request, userver::server::request::RequestContext& context, Deps deps) {
     const auto& identity = platform::auth::GetIdentity(context);
     const auto organization = platform::auth::GetOrganization(identity);
-    platform::auth::CheckPermission(context, permissions::FINANCE_WRITE_SERVICE_CHARGES);
 
     const auto& body = request.body;
     const models::ServiceChargeScope scope{

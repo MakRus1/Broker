@@ -9,41 +9,6 @@ auth:
   audience: broker-logistics
   roles-client: broker-logistics
   protected-prefix: /api/
-  permissions:
-    /api/v1/financial-labels/save: finance.write_financial_labels
-    /api/v1/financial-labels/get: finance.read_financial_labels
-    /api/v1/financial-labels/list: finance.read_financial_labels
-    /api/v1/financial-labels/filter-values: finance.read_financial_labels
-    /api/v1/service-charges/save: finance.write_service_charges
-    /api/v1/service-charges/list: finance.read_service_charges
-    /api/v1/service-charges/registry: finance.read_service_charges
-    /api/v1/service-charges/filter-values: finance.read_service_charges
-    /api/v1/invoices/save: finance.write_invoices
-    /api/v1/invoices/get: finance.read_invoices
-    /api/v1/invoices/list: finance.read_invoices
-    /api/v1/invoices/service-charge-candidates: finance.read_invoices
-    /api/v1/invoices/filter-values: finance.read_invoices
-    /api/v1/invoices/add-service-charge: finance.write_invoices
-    /api/v1/service-charges/get: finance.read_service_charges
-    /api/v1/invoices/detach-service-charge: finance.write_invoices
-    /api/v1/payments/save: finance.write_payments
-    /api/v1/payments/get: finance.read_payments
-    /api/v1/payments/list: finance.read_payments
-    /api/v1/payments/filter-values: finance.read_payments
-    /api/v1/payments/invoice-candidates: finance.read_payments
-    /api/v1/payments/invoice-balance: finance.read_invoices
-    /api/v1/payments/payment-candidates: finance.read_payments
-    /api/admin/finance/settings/get: authenticated
-    /api/admin/finance/settings/update: authenticated
-    /api/v1/exchange-rates/get: finance.read_calculation_settings
-    /api/v1/finance/settings/get: finance.read_calculation_settings
-    /api/v1/counterparty-reconciliation/get: finance.read_invoices
-    /api/v1/counterparty-settlements/get: finance.read_invoices
-    /api/v1/invoices/print-data: finance.read_invoices
-    /api/v1/service-charges/history: finance.read_service_charges
-    /api/v1/invoices/history: finance.read_invoices
-    /api/v1/payments/history: finance.read_payments
-    /api/internal/v1/service-charges/apply-import: finance.import_service_charges
   organization-access: true
   service-clients:
     finance.import_service_charges:

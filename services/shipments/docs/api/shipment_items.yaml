@@ -5,6 +5,7 @@ info:
 paths:
   /api/v1/shipment-items/add:
     post:
+      x-permission: shipments.write
       summary: Добавить плановую позицию
       requestBody:
         required: true
@@ -59,6 +60,7 @@ paths:
                 $ref: ../components/schemas/models.yaml#/ApiError
   /api/v1/shipment-items/list:
     post:
+      x-permission: shipments.read
       summary: Список плановых позиций
       requestBody:
         required: true
@@ -112,6 +114,7 @@ paths:
                 $ref: ../components/schemas/models.yaml#/ApiError
   /api/v1/shipment-items/update:
     post:
+      x-permission: shipments.write
       summary: Изменить плановое количество
       requestBody:
         required: true

@@ -1,7 +1,6 @@
 #include <components/document_parties.hpp>
 #include <components/payments.hpp>
 #include <converters/payment_input.hpp>
-#include <permissions/permissions.hpp>
 #include <platform/auth/identity.hpp>
 #include <utility>
 #include <views/api/v1/payments/save/view.hpp>
@@ -11,7 +10,6 @@ Response View::Handle(
     Request&& request, userver::server::request::RequestContext& context, Deps deps) {
     const auto& identity = platform::auth::GetIdentity(context);
     const auto organization = platform::auth::GetOrganization(identity);
-    platform::auth::CheckPermission(context, permissions::FINANCE_WRITE_PAYMENTS);
 
     const auto& body = request.body;
     auto value = converters::ToPayment(body);

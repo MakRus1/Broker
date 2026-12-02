@@ -5,6 +5,7 @@ info:
 paths:
   /api/internal/v1/transportations/ensure-created:
     post:
+      x-permission: transportations.create
       summary: Гарантировать создание перевозок по операции
       requestBody:
         required: true

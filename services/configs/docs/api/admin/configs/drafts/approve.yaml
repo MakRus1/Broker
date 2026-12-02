@@ -5,6 +5,7 @@ info:
 paths:
   /admin/configs/drafts/approve:
     post:
+      x-permission: configs.approve
       summary: Подтвердить и атомарно опубликовать драфт
       requestBody:
         required: true

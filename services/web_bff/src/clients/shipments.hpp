@@ -31,10 +31,7 @@ inline std::optional<std::vector<models::Shipment>> ListByIds(const Client& clie
     throw;
 } catch (const ::platform::http::ErrorByStatus<403>&) {
     return std::vector<models::Shipment>{};
-} catch (const ::platform::http::ApiError& error) {
-    // Неожиданный 4xx — ошибка нашего запроса, она уходит наружу как 500.
-    if (error.GetStatus() < 500)
-        throw;
+} catch (const ::platform::http::ServerError& error) {
     LOG_WARNING() << "shipments unavailable for registry, HTTP " << error.GetStatus();
     return std::nullopt;
 } catch (const ::platform::http::TransportError& error) {

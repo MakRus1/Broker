@@ -350,7 +350,7 @@ public:
             'catch (const ::platform::http::CancelledError&) { throw; }',
             f'catch (const ::platform::http::TransportError&) {{ {unavailable} }}',
             f'catch (const ::platform::http::ContractError&) {{ {unavailable} }}',
-            f'catch (const ::platform::http::ApiError& error) {{ if (error.GetStatus() < 500) throw; {unavailable} }}',
+            f'catch (const ::platform::http::ServerError&) {{ {unavailable} }}',
         ]
     invoke = "View::Handle(std::move(request), context" + (", deps_" if deps else "") + ")"
     response_call = ('[&]() -> Response { try { return ' + invoke + '; } '

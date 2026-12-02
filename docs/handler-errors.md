@@ -25,7 +25,7 @@ if (!invoice.has_value())
 handler сам обрабатывает сбой HTTP-зависимости:
 
 - нет ответа (`TransportError`, в том числе таймаут), ответ не по контракту
-  (`ContractError`) или ответ 5xx → `503 {"error": "dependency_unavailable"}`;
+  (`ContractError`) или ответ 5xx (`ServerError`) → `503 {"error": "dependency_unavailable"}`;
 - неожиданный 4xx соседа означает ошибку в нашем запросе и уходит наружу как 500;
 - отмена запроса (`CancelledError`) проходит дальше без изменений.
 

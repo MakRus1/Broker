@@ -59,7 +59,8 @@ class CodegenTest(unittest.TestCase):
         self.assertIn('"dependency_unavailable"', handled)
         # Отмена проходит дальше, неожиданный 4xx соседа уходит наружу как 500.
         self.assertLess(handled.index('CancelledError'), handled.index('TransportError'))
-        self.assertRegex(handled, r'if \(error.GetStatus\(\) < 500\)\s+throw;')
+        self.assertIn('catch (const ::platform::http::ServerError&)', handled)
+        self.assertNotIn('::platform::http::ApiError&', handled)
 
         without = outputs('demo', parse_spec(spec()), {})['src/views/items/by_id/create/handler.cpp']
         self.assertNotIn('dependency_unavailable', without)

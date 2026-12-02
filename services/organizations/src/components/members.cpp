@@ -124,7 +124,7 @@ models::MemberResult MembersComponent::CreateMember(
             transaction.Execute(sql::kGetMembership, organization, identity.Issuer, user.Subject)
                 .AsSingleRow<models::pg::MemberRaw>());
         transaction.Execute(sql::kCompleteProvisioning, request.request_id, user.Subject);
-        storage::WriteAudit(transaction, organization, identity, "member.created", member);
+        storage::WriteAudit(transaction, organization, identity, audit::kMemberCreated, member);
 
         transaction.Commit();
         return models::MemberResult{.member = member};
@@ -157,7 +157,8 @@ models::MemberResult MembersComponent::AddExistingMember(
                                         .Execute(sql::kGetMembership, request.organization_id,
                                             identity.Issuer, user.Subject)
                                         .AsSingleRow<models::pg::MemberRaw>());
-        storage::WriteAudit(transaction, request.organization_id, identity, "member.added", member);
+        storage::WriteAudit(
+            transaction, request.organization_id, identity, audit::kMemberAdded, member);
 
         transaction.Commit();
         return models::MemberResult{.member = member};
@@ -196,7 +197,7 @@ models::MemberResult MembersComponent::UpdateMemberAccess(
                                             identity.Issuer, request.subject, role, request.enabled)
                                         .AsSingleRow<models::pg::MemberRaw>());
         storage::WriteAudit(
-            transaction, request.organization_id, identity, "member.updated", member);
+            transaction, request.organization_id, identity, audit::kMemberUpdated, member);
 
         transaction.Commit();
         return models::MemberResult{.member = member};
@@ -228,7 +229,7 @@ models::MemberResult MembersComponent::UpdateMemberProfile(
             .Execute(sql::kGetMembership, request.organization_id, identity.Issuer, request.subject)
             .AsSingleRow<models::pg::MemberRaw>());
     storage::WriteAudit(
-        transaction, request.organization_id, identity, "member.profile_updated", member);
+        transaction, request.organization_id, identity, audit::kMemberProfileUpdated, member);
 
     transaction.Commit();
     return models::MemberResult{.member = member};

@@ -68,7 +68,7 @@ models::OrganizationResult OrganizationsComponent::CreateOrganization(
                         .AsSingleRow<models::pg::OrganizationRaw>());
         transaction.Execute(sql::kCreateDefaultRoles, organization.id);
         storage::WriteAudit(
-            transaction, organization.id, identity, "organization.created", organization);
+            transaction, organization.id, identity, audit::kOrganizationCreated, organization);
 
         transaction.Commit();
         return models::OrganizationResult{.organization = organization};
@@ -95,7 +95,7 @@ models::OrganizationResult OrganizationsComponent::UpdateOrganization(
             Convert(transaction.Execute(sql::kUpdateOrganization, request.id, name, request.enabled)
                         .AsSingleRow<models::pg::OrganizationRaw>());
         storage::WriteAudit(
-            transaction, organization.id, identity, "organization.updated", organization);
+            transaction, organization.id, identity, audit::kOrganizationUpdated, organization);
 
         transaction.Commit();
         return models::OrganizationResult{.organization = organization};

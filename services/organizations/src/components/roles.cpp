@@ -56,7 +56,8 @@ models::OrganizationRoleResult RolesComponent::CreateRole(
         const auto role =
             Convert(transaction.Execute(sql::kCreateRole, request.organization_id, value)
                         .AsSingleRow<models::pg::OrganizationRoleRaw>());
-        storage::WriteAudit(transaction, request.organization_id, identity, "role.created", role);
+        storage::WriteAudit(
+            transaction, request.organization_id, identity, audit::kRoleCreated, role);
 
         transaction.Commit();
         return models::OrganizationRoleResult{.role = role};
@@ -96,7 +97,8 @@ models::OrganizationRoleResult RolesComponent::UpdateRole(
         const auto role =
             Convert(transaction.Execute(sql::kUpdateRole, request.organization_id, value)
                         .AsSingleRow<models::pg::OrganizationRoleRaw>());
-        storage::WriteAudit(transaction, request.organization_id, identity, "role.updated", role);
+        storage::WriteAudit(
+            transaction, request.organization_id, identity, audit::kRoleUpdated, role);
 
         transaction.Commit();
         return models::OrganizationRoleResult{.role = role};

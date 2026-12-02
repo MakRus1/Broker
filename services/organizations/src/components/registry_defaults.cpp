@@ -87,7 +87,7 @@ models::RegistryDefaultsSaveResult RegistryDefaultsComponent::SaveRoleRegistryDe
     const auto item =
         converters::Convert(rows.AsSingleRow<models::RegistryDefaultRow>(pg::kRowTag));
     storage::WriteAudit(
-        transaction, request.organization_id, identity, "role.registry_default.updated", item);
+        transaction, request.organization_id, identity, audit::kRoleRegistryDefaultUpdated, item);
 
     transaction.Commit();
     return models::RegistryDefaultsSaveResult{.item = item};

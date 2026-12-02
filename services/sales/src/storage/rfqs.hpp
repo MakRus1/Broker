@@ -4,10 +4,10 @@
 #include <map>
 #include <openapi/models.hpp>
 #include <optional>
+#include <platform/audit/audit.hpp>
 #include <set>
 #include <userver/storages/postgres/cluster.hpp>
 #include <userver/storages/postgres/transaction.hpp>
-#include <utility>
 #include <vector>
 
 // SQL запроса ставок.
@@ -17,9 +17,9 @@ namespace pg = userver::storages::postgres;
 // Текущая редакция запроса ставок; если его нет — 404 rfq_not_found.
 models::Rfq Find(const pg::ClusterPtr& cluster, const boost::uuids::uuid& organization,
     const boost::uuids::uuid& id);
-// Сохранённые редакции запросов ставок по парам (id, редакция) одним запросом;
+// Редакции запросов ставок по парам (id, редакция) одним запросом из журнала change_log;
 // если какой-то нет — 404 rfq_not_found.
-using RevisionKey = std::pair<boost::uuids::uuid, std::int64_t>;
+using RevisionKey = platform::audit::RevisionKey;
 std::map<RevisionKey, models::Rfq> FindRevisions(const pg::ClusterPtr& cluster,
     const boost::uuids::uuid& organization, const std::set<RevisionKey>& keys);
 
@@ -34,7 +34,8 @@ std::vector<models::Rfq> List(const pg::ClusterPtr& cluster, const boost::uuids:
 std::int64_t Count(pg::Transaction& transaction, const boost::uuids::uuid& organization,
     const boost::uuids::uuid& inquiry_id);
 
-// Добавляет редакцию запроса ставок (expected == 0 — первую); false — текущая редакция другая.
+// Создаёт запрос ставок (expected == 0) или заменяет текущую редакцию expected следующей;
+// false — запрос уже есть или текущая редакция другая.
 bool Save(pg::Transaction& transaction, const boost::uuids::uuid& organization,
     const models::Rfq& rfq, std::int64_t expected);
 

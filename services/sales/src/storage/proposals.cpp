@@ -1,4 +1,6 @@
+#include <audit/actions.hpp>
 #include <models/errors.hpp>
+#include <platform/audit/audit.hpp>
 #include <sales/sql_queries.hpp>
 #include <storage/proposals.hpp>
 #include <userver/formats/json.hpp>
@@ -32,8 +34,12 @@ models::Proposal Find(const pg::ClusterPtr& cluster, const boost::uuids::uuid& o
 
 models::Proposal FindRevision(const pg::ClusterPtr& cluster, const boost::uuids::uuid& organization,
     const boost::uuids::uuid& id, std::int64_t revision) {
-    return Require(cluster->Execute(
-        pg::ClusterHostType::kMaster, sql::kGetProposalRevision, organization, id, revision));
+    const platform::audit::RevisionKey key{id, revision};
+    const auto snapshots =
+        platform::audit::FindRevisions(cluster, organization, audit::kProposalHistory, {key});
+    if (snapshots.empty())
+        throw ApiError<404>{"proposal_not_found", "Предложение не найдено"};
+    return models::ParseModelJson(snapshots.at(key), std::type_identity<models::Proposal>{});
 }
 
 std::vector<models::Proposal> List(const pg::ClusterPtr& cluster,
@@ -55,10 +61,11 @@ std::int64_t Count(pg::Transaction& transaction, const boost::uuids::uuid& organ
 
 bool Save(pg::Transaction& transaction, const boost::uuids::uuid& organization,
     const models::Proposal& proposal, std::int64_t expected) {
-    return !transaction
-                .Execute(sql::kSaveProposal, organization,
-                    userver::formats::json::ValueBuilder(proposal).ExtractValue(), expected)
-                .IsEmpty();
+    const auto document = userver::formats::json::ValueBuilder(proposal).ExtractValue();
+    const auto rows = expected == 0
+        ? transaction.Execute(sql::kCreateProposal, organization, document)
+        : transaction.Execute(sql::kUpdateProposal, organization, document, expected);
+    return !rows.IsEmpty();
 }
 
 }  // namespace sales::storage::proposals

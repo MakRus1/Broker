@@ -1,16 +1,22 @@
 #include <components/roles.hpp>
 #include <converters/organizations.hpp>
-#include <helpers/access.hpp>
-#include <helpers/audit.hpp>
+#include <converters/permissions.hpp>
+#include <domain/access.hpp>
+#include <domain/permissions.hpp>
+#include <models/errors.hpp>
 #include <models/pg/organization_role_raw.hpp>
 #include <platform/db.hpp>
+#include <storage/access.hpp>
+#include <storage/audit.hpp>
+#include <storage/permissions.hpp>
 #include <userver/components/component_context.hpp>
+#include <userver/storages/postgres/cluster.hpp>
 #include <userver/storages/postgres/component.hpp>
 #include <userver/storages/postgres/exceptions.hpp>
 #include <userver/utils/text.hpp>
 
 namespace organizations {
-using namespace helpers;
+namespace pg = userver::storages::postgres;
 using converters::Convert;
 using converters::ConvertRows;
 
@@ -24,10 +30,11 @@ models::RolesListResult RolesComponent::ListRoles(
     const models::OrganizationIdentity& request, const platform::auth::Identity& identity) const {
     auto transaction =
         cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
-    RequireAdministrator(transaction, request.organization_id, identity);
+    domain::RequireAdministrator(identity,
+        storage::GetAdministratorPermissions(transaction, request.organization_id, identity));
     const auto roles = ConvertRows<models::pg::OrganizationRoleRaw>(
         transaction.Execute(sql::kListRoles, request.organization_id));
-    const auto permissions = PermissionCatalog(transaction);
+    const auto permissions = converters::Convert(storage::ListPermissions(transaction));
 
     transaction.Commit();
     return models::RolesListResult{.items = roles, .permissions = permissions};
@@ -41,14 +48,15 @@ models::OrganizationRoleResult RolesComponent::CreateRole(
             throw ApiError<400>{"empty_role_name", "Укажите название роли"};
 
         auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
-        RequireAdministrator(transaction, request.organization_id, identity);
-        ValidatePermissions(transaction, request.permissions);
+        domain::RequireAdministrator(identity,
+            storage::GetAdministratorPermissions(transaction, request.organization_id, identity));
+        domain::ValidatePermissions(storage::ListPermissions(transaction), request.permissions);
         const models::pg::OrganizationRoleRaw value{
             request.id, name, request.description, request.permissions, 1};
         const auto role =
             Convert(transaction.Execute(sql::kCreateRole, request.organization_id, value)
                         .AsSingleRow<models::pg::OrganizationRoleRaw>());
-        WriteAudit(transaction, request.organization_id, identity, "role.created", role);
+        storage::WriteAudit(transaction, request.organization_id, identity, "role.created", role);
 
         transaction.Commit();
         return models::OrganizationRoleResult{.role = role};
@@ -65,16 +73,18 @@ models::OrganizationRoleResult RolesComponent::UpdateRole(
             throw ApiError<400>{"empty_role_name", "Укажите название роли"};
 
         auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
-        LockOrganization(transaction, request.organization_id);
-        RequireAdministrator(transaction, request.organization_id, identity);
-        const auto previous = RequireRole(transaction, request.organization_id, request.id);
-        ValidatePermissions(transaction, request.permissions, previous.Permissions);
+        storage::LockOrganization(transaction, request.organization_id);
+        domain::RequireAdministrator(identity,
+            storage::GetAdministratorPermissions(transaction, request.organization_id, identity));
+        const auto previous = storage::GetRole(transaction, request.organization_id, request.id);
+        domain::ValidatePermissions(
+            storage::ListPermissions(transaction), request.permissions, previous.Permissions);
         if (previous.Revision != request.expected_revision)
             throw ApiError<409>{"revision_conflict", "Роль уже изменена"};
         if (transaction.Execute(sql::kCountRoleMembers, request.organization_id, request.id)
                     .AsSingleRow<std::int64_t>() > 0 &&
-            ManagesOrganization(previous.Permissions) &&
-            !ManagesOrganization(request.permissions) &&
+            domain::ManagesOrganization(previous.Permissions) &&
+            !domain::ManagesOrganization(request.permissions) &&
             transaction
                     .Execute(
                         sql::kCountAdministratorsExceptRole, request.organization_id, request.id)
@@ -86,7 +96,7 @@ models::OrganizationRoleResult RolesComponent::UpdateRole(
         const auto role =
             Convert(transaction.Execute(sql::kUpdateRole, request.organization_id, value)
                         .AsSingleRow<models::pg::OrganizationRoleRaw>());
-        WriteAudit(transaction, request.organization_id, identity, "role.updated", role);
+        storage::WriteAudit(transaction, request.organization_id, identity, "role.updated", role);
 
         transaction.Commit();
         return models::OrganizationRoleResult{.role = role};

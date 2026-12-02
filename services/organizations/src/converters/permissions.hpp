@@ -9,6 +9,13 @@ inline models::Permission Convert(const models::PermissionRow& row) {
     return {.dependencies = row.Requires, .group = row.Group, .id = row.Id, .name = row.Name};
 }
 
+inline std::vector<models::Permission> Convert(const std::vector<models::PermissionRow>& rows) {
+    std::vector<models::Permission> result;
+    for (const auto& row : rows)
+        result.push_back(Convert(row));
+    return result;
+}
+
 // Имена полей документа хранения сохранены для совместимости каталогов релизов.
 inline userver::formats::json::Value Convert(
     const std::vector<models::ReleasePermission>& entries) {

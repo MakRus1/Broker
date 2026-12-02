@@ -5,14 +5,12 @@
 #include <components/transportations.hpp>
 #include <configs/keys.hpp>
 #include <converters/container_facts.hpp>
+#include <converters/json.hpp>
 #include <converters/route.hpp>
 #include <converters/saved_transportation.hpp>
 #include <converters/transportation_history.hpp>
 #include <converters/transportations.hpp>
 #include <exception>
-#include <helpers/json.hpp>
-#include <helpers/revision.hpp>
-#include <helpers/route_usage.hpp>
 #include <map>
 #include <models/pg/container_fact.hpp>
 #include <models/pg/saved_command.hpp>
@@ -22,6 +20,7 @@
 #include <platform/http_client.hpp>
 #include <platform/text.hpp>
 #include <set>
+#include <storage/route_usage.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/dynamic_config/storage/component.hpp>
 #include <userver/storages/postgres/component.hpp>
@@ -125,10 +124,10 @@ models::Transportation TransportationsComponent::CreateTransportation(
 
     const auto replay = [&](const pg::ResultSet& saved) {
         const auto command = saved.AsSingleRow<models::pg::SavedCommand>();
-        if (command.Payload != helpers::Document(request) &&
-            helpers::Document(models::ParseModelJson(
+        if (command.Payload != converters::Document(request) &&
+            converters::Document(models::ParseModelJson(
                 command.Payload, std::type_identity<models::CreateTransportationRequest>{})) !=
-                helpers::Document(request))
+                converters::Document(request))
             throw ApiError<409>{"idempotency_conflict", "Содержимое команды создания изменено"};
         auto result = converters::RestoreTransportation(command.Result);
         route_rules::InheritRoute(result, source);
@@ -175,7 +174,7 @@ models::Transportation TransportationsComponent::CreateTransportation(
     // Ключ команды занимается одной вставкой; повтор ждёт фиксации первой транзакции
     // и читает её результат. Результат записывается ниже в этой же транзакции.
     if (transaction
-            .Execute(sql::kClaimCommand, organization, request.id, helpers::Document(request),
+            .Execute(sql::kClaimCommand, organization, request.id, converters::Document(request),
                 std::optional<userver::formats::json::Value>{})
             .IsEmpty()) {
         auto result = replay(transaction.Execute(sql::kFindCommand, organization, request.id));
@@ -184,7 +183,7 @@ models::Transportation TransportationsComponent::CreateTransportation(
     }
     if (preparation_error)
         std::rethrow_exception(preparation_error);
-    helpers::CheckRouteWrite(transaction, organization, source.shipment_id, usage_check_version);
+    storage::CheckRouteWrite(transaction, organization, source.shipment_id, usage_check_version);
     auto result = converters::Convert(
         transaction
             .Execute(sql::kCreateManualTransportation, organization, request.id,
@@ -200,7 +199,8 @@ models::Transportation TransportationsComponent::CreateTransportation(
     if (request.route_segments.has_value())
         transaction.Execute(sql::kSaveRouteSegments, organization, result.id,
             converters::ToStoredRoute(result.route_segments));
-    transaction.Execute(sql::kCompleteCommand, organization, request.id, helpers::Document(result));
+    transaction.Execute(
+        sql::kCompleteCommand, organization, request.id, converters::Document(result));
 
     platform::audit::Record(transaction, organization, identity, audit::kCreateTransportation,
         result.id, result.revision, request, result);
@@ -237,7 +237,7 @@ models::Transportation TransportationsComponent::UpdateTransportation(
         route_rules::InheritRoute(current, source);
     }
     auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
-    helpers::CheckRouteWrite(transaction, organization, source.shipment_id, usage_check_version);
+    storage::CheckRouteWrite(transaction, organization, source.shipment_id, usage_check_version);
     const auto updated = transaction.Execute(sql::kUpdateTransportation, organization,
         request.transportation_id, models::EnumValue(request.type), request.hazardous,
         request.container_type_code, converters::ConvertOwnership(request.container_ownership),
@@ -296,14 +296,15 @@ models::EnsureTransportationsResult TransportationsComponent::CreateTransportati
     // Ключ операции занимается одной вставкой; повтор ждёт фиксации первой транзакции.
     if (transaction
             .Execute(sql::kClaimCommand, organization, request.operation_id,
-                helpers::Document(request), helpers::Document(result))
+                converters::Document(request), converters::Document(result))
             .IsEmpty()) {
         const auto saved =
             transaction.Execute(sql::kFindCommand, organization, request.operation_id)
                 .AsSingleRow<models::pg::SavedCommand>();
-        if (saved.Payload != helpers::Document(request) &&
-            helpers::Document(models::ParseModelJson(saved.Payload,
-                std::type_identity<models::EnsureCreatedRequest>{})) != helpers::Document(request))
+        if (saved.Payload != converters::Document(request) &&
+            converters::Document(models::ParseModelJson(
+                saved.Payload, std::type_identity<models::EnsureCreatedRequest>{})) !=
+                converters::Document(request))
             throw ApiError<409>{"protocol_conflict", "Содержимое операции изменено"};
         const auto replayed =
             models::ParseModelJson(saved.Result, std::type_identity<models::CreationOperation>{});
@@ -318,7 +319,7 @@ models::EnsureTransportationsResult TransportationsComponent::CreateTransportati
             .AsContainer<std::vector<boost::uuids::uuid>>();
     result.status = models::OperationStatus::Succeeded;
     transaction.Execute(
-        sql::kCompleteCommand, organization, request.operation_id, helpers::Document(result));
+        sql::kCompleteCommand, organization, request.operation_id, converters::Document(result));
 
     platform::audit::Record(transaction, organization, identity, audit::kEnsureCreated, result.id,
         std::nullopt, request, result);

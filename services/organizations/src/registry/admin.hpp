@@ -1,6 +1,6 @@
 #pragma once
 #include <converters/organizations.hpp>
-#include <helpers/access.hpp>
+#include <organizations/sql_queries.hpp>
 #include <platform/registry_filters.hpp>
 
 namespace organizations::registry_query {

@@ -7,8 +7,8 @@ add_library(
     ${PROJECT_NAME}_objs OBJECT
     src/components/dadata.cpp
     src/components/counterparty_registry.cpp
-    src/helpers/counterparty_validation.cpp
-    src/helpers/bank_account_validation.cpp
+    src/domain/counterparty.cpp
+    src/domain/bank_account.cpp
     src/components/counterparties.cpp
     src/components/bank_accounts.cpp
     ${OPENAPI_GEN_SRCS}

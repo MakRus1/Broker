@@ -3,7 +3,7 @@
 #include <set>
 #include <string>
 
-namespace localization::helpers {
+namespace localization::domain {
 inline std::set<std::string> Parameters(const std::string& text) {
     static const std::regex pattern{R"(\{\w+\})"};
     std::set<std::string> result;
@@ -13,4 +13,4 @@ inline std::set<std::string> Parameters(const std::string& text) {
     return result;
 }
 
-}  // namespace localization::helpers
+}  // namespace localization::domain

@@ -1,6 +1,6 @@
 #include <components/editor.hpp>
 #include <converters/catalog.hpp>
-#include <helpers/catalog_validation.hpp>
+#include <domain/catalog.hpp>
 #include <localization/sql_queries.hpp>
 #include <models/editor_catalogs_row.hpp>
 #include <models/editor_row.hpp>
@@ -78,7 +78,7 @@ models::CatalogEditorState EditorComponent::SaveDraft(
             "catalog_changed", "Переводы изменены. Обновите редактор перед сохранением"};
 
     const auto source = tx.Execute(sql::kGetSourceCatalog).AsSingleRow<json::Value>();
-    const auto encoded = helpers::ValidateAndEncodeCatalog(catalog, source);
+    const auto encoded = domain::ValidateAndEncodeCatalog(catalog, source);
     const auto saved = tx.Execute(sql::kSaveEditor, row.Scope, encoded)
                            .AsSingleRow<models::EditorRow>(pg::kRowTag);
 
@@ -104,7 +104,7 @@ models::CatalogEditorState EditorComponent::PublishDraft(
     // Исходные тексты могли обновиться после сохранения черновика.
     const auto source = tx.Execute(sql::kGetSourceCatalog).AsSingleRow<json::Value>();
     const auto valid =
-        helpers::ValidateAndEncodeCatalog(converters::DecodeCatalog(row.Draft.value()), source);
+        domain::ValidateAndEncodeCatalog(converters::DecodeCatalog(row.Draft.value()), source);
     for (const auto& locale : {"ru", "en"}) {
         if (scope == "global")
             tx.Execute(sql::kPublishCatalog, locale, valid[locale], row.Revision + 1);

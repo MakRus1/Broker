@@ -11,7 +11,7 @@ API, фильтры, сортировки и курсоры сохранены. 
   выбор сортировки и применение фильтров запроса.
 - `libs/common/include/platform/registry_query.hpp` — общий построитель SQL и параметров userver.
 - `services/shipments/src/registry/query.hpp` и
-  `services/counterparties/src/helpers/registry_query.hpp` — описания двух других реестров.
+  `services/counterparties/src/registry/query.hpp` — описания двух других реестров.
 
 Обработчик проверяет права и курсор, вызывает `BuildRegistryQuery`, затем выполняет
 полученный `Query` с `ParameterStore`. Проверки и построение выполняются до транзакции.

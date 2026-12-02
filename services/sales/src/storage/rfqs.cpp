@@ -81,10 +81,11 @@ std::int64_t Count(pg::Transaction& transaction, const boost::uuids::uuid& organ
 
 bool Save(pg::Transaction& transaction, const boost::uuids::uuid& organization,
     const models::Rfq& rfq, std::int64_t expected) {
-    return !transaction
-                .Execute(sql::kSaveRfq, organization,
-                    userver::formats::json::ValueBuilder(rfq).ExtractValue(), expected)
-                .IsEmpty();
+    const auto document = userver::formats::json::ValueBuilder(rfq).ExtractValue();
+    if (transaction.Execute(sql::kSaveRfq, organization, document, expected).IsEmpty())
+        return false;
+    transaction.Execute(sql::kSaveRfqRevision, organization, document);
+    return true;
 }
 
 }  // namespace sales::storage::rfqs

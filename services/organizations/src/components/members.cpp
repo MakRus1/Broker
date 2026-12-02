@@ -34,30 +34,18 @@ MembersComponent::MembersComponent(const userver::components::ComponentConfig& c
 
 models::MembersListResult MembersComponent::ListMembers(
     const models::ListMembersRequest& request, const platform::auth::Identity& identity) const {
-    auto transaction =
-        cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
-    domain::RequireAdministrator(identity,
-        storage::GetAdministratorPermissions(transaction, request.organization_id, identity));
-    const auto scope = registry::CursorScope(request, request.organization_id);
-    if (!registry::CursorMatches(request, scope, EnumValue(request.sort) == "subject"))
-        throw ApiError<400>{"invalid_cursor", "Курсор не соответствует фильтрам или сортировке"};
-
-    const auto query = MemberQuery(request);
-    auto rows = platform::registry::ExecuteWithCustomPlan(transaction, query)
-                    .AsContainer<std::vector<registry::Row<models::pg::MemberRaw>>>(pg::kRowTag);
-
-    const bool more = rows.size() > static_cast<std::size_t>(request.limit);
-    if (more)
-        rows.pop_back();
-
-    std::optional<models::MemberListCursor> next;
-    if (more)
-        next = models::MemberListCursor{
-            .id = rows.back().Value.Subject, .scope = scope, .value = rows.back().SortKey};
-    const auto items = registry::ConvertItems(rows, [](const auto& row) { return Convert(row); });
-
-    transaction.Commit();
-    return models::MembersListResult{.items = items, .next_cursor = next};
+    {
+        auto transaction =
+            cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
+        domain::RequireAdministrator(identity,
+            storage::GetAdministratorPermissions(transaction, request.organization_id, identity));
+        transaction.Commit();
+    }
+    const auto page = registry::ReadPage<registry::Row<models::pg::MemberRaw>>(cluster_, kMembers,
+        request, request.organization_id, [](const auto& row) { return row.Value.Subject; });
+    return models::MembersListResult{
+        .items = registry::ConvertItems(page.Rows, [](const auto& row) { return Convert(row); }),
+        .next_cursor = page.NextCursor};
 }
 
 models::MemberResult MembersComponent::CreateMember(

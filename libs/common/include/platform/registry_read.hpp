@@ -24,13 +24,14 @@ template <typename Row, typename Cursor> struct Page {
 // Страница реестра целиком: проверка курсора, сборка запроса, чтение и курсор следующей
 // страницы. Транзакция внутри нужна только для SET LOCAL и наружу не выходит.
 // Ошибка фильтра превращается в 400 invalid_filter.
-template <typename Row, typename Request, typename Context, typename GetId>
-auto ReadPage(const pg::ClusterPtr& cluster, const Definition<Request, Context>& registry,
-    const Request& request, const Context& context, GetId get_id) {
+template <typename Row, typename Registry, typename Request, typename Context, typename GetId>
+    requires PageRegistry<Registry, Request, Context>
+auto ReadPage(const pg::ClusterPtr& cluster, const Registry& registry, const Request& request,
+    const Context& context, GetId get_id) {
     using Cursor = typename std::remove_cvref_t<decltype(request.cursor)>::value_type;
     try {
         const auto scope = CursorScope(request, context);
-        const auto order = RegistryOrderBy(registry.Fields, request.sort);
+        const auto order = RegistryOrderBy(registry.Fields, SortName(request.sort));
         bool date_sort = false;
         if constexpr (requires(Cursor cursor) { cursor.date_value; })
             date_sort = order.CursorType == CursorKeyType::Date;

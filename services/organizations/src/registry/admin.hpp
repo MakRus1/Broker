@@ -1,7 +1,7 @@
 #pragma once
 #include <converters/organizations.hpp>
 #include <organizations/sql_queries.hpp>
-#include <platform/registry_filters.hpp>
+#include <platform/registry_page.hpp>
 
 namespace organizations::registry_query {
 namespace registry = platform::registry;
@@ -39,31 +39,35 @@ inline constexpr std::array<registry::RegistryField, 7> kFields{{
 }};
 }  // namespace member_fields
 
-template <typename Request> registry::BuiltQuery OrganizationQuery(const Request& request) {
+inline registry::QueryBuilder OrganizationFilters(const models::ListOrganizationsRequest& request,
+    const std::string_view&, const std::optional<std::string>&) {
     using namespace organization_fields;
     registry::QueryBuilder query{sql::kListOrganizations,
         registry::RegistryOrderBy(kFields, EnumValue(request.sort)), request.descending,
         registry::IdentityOf(kFields)};
     registry::WhereSearch(query, registry::FindField(kFields, "name"), request.query);
     registry::WhereEqual(query, registry::FindField(kFields, "enabled"), request.enabled);
-    query.After(
-        request.cursor.has_value() ? std::optional{request.cursor.value().id} : request.after,
-        request.cursor.has_value() ? request.cursor.value().value : "");
-    return std::move(query).Build(request.limit + 1);
+    return query;
 }
 
-template <typename Request> registry::BuiltQuery MemberQuery(const Request& request) {
+inline registry::QueryBuilder MemberFilters(const models::ListMembersRequest& request,
+    const boost::uuids::uuid& organization, const std::optional<std::string>&) {
     using namespace member_fields;
     registry::QueryBuilder query{sql::kListMembers,
         registry::RegistryOrderBy(kFields, EnumValue(request.sort)), request.descending,
         registry::IdentityOf(kFields)};
-    query.WhereEqual(kOrganization, request.organization_id);
+    query.WhereEqual(kOrganization, organization);
     registry::WhereSearch(query, registry::FindField(kFields, "query"), request.query);
     registry::WhereEqual(query, registry::FindField(kFields, "enabled"), request.enabled);
     registry::WhereEqual(query, registry::FindField(kFields, "role"), request.role);
-    query.After(
-        request.cursor.has_value() ? std::optional{request.cursor.value().id} : request.after,
-        request.cursor.has_value() ? request.cursor.value().value : "");
-    return std::move(query).Build(request.limit + 1);
+    return query;
 }
+
+// Область курсора списка организаций.
+inline constexpr std::string_view kOrganizationsScope = "organizations";
+
+inline const registry::PageDefinition<models::ListOrganizationsRequest, std::string_view>
+    kOrganizations{organization_fields::kFields, &OrganizationFilters};
+inline const registry::PageDefinition<models::ListMembersRequest, boost::uuids::uuid> kMembers{
+    member_fields::kFields, &MemberFilters};
 }  // namespace organizations::registry_query

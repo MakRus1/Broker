@@ -28,26 +28,13 @@ RailwayStationsComponent::RailwayStationsComponent(
 
 models::StationListResult RailwayStationsComponent::List(
     const models::ListStationsRequest& request) const {
-    const auto scope = registry::CursorScope(request, "railway_stations");
-    if (!registry::CursorMatches(request, scope, false))
-        throw ApiError<400>{"invalid_cursor", "Курсор не соответствует фильтрам или сортировке"};
-    const auto query = StationQuery(request);
-    auto transaction =
-        cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
-    auto rows =
-        platform::registry::ExecuteWithCustomPlan(transaction, query)
-            .AsContainer<std::vector<registry::Row<models::pg::RailwayStationRaw>>>(pg::kRowTag);
-    const bool more = rows.size() > static_cast<std::size_t>(request.limit);
-    if (more)
-        rows.pop_back();
+    const auto page = registry::ReadPage<registry::Row<models::pg::RailwayStationRaw>>(
+        cluster_, kStations, request, kStationsScope, [](const auto& row) { return row.Value.Id; });
     models::StationListResult result;
-    result.items = registry::ConvertItems(rows, [](const auto& row) { return Convert(row); });
-    if (more) {
-        result.next = userver::utils::ToString(rows.back().Value.Id);
-        result.next_cursor = models::StationListCursor{
-            .id = rows.back().Value.Id, .scope = scope, .value = rows.back().SortKey};
-    }
-    transaction.Commit();
+    result.items = registry::ConvertItems(page.Rows, [](const auto& row) { return Convert(row); });
+    if (page.NextCursor.has_value())
+        result.next = userver::utils::ToString(page.Rows.back().Value.Id);
+    result.next_cursor = page.NextCursor;
     return result;
 }
 

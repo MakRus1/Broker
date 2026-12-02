@@ -29,30 +29,11 @@ OrganizationsComponent::OrganizationsComponent(const userver::components::Compon
 
 models::OrganizationsListResult OrganizationsComponent::ListOrganizations(
     const models::ListOrganizationsRequest& request) const {
-    const auto scope = registry::CursorScope(request, "organizations");
-    if (!registry::CursorMatches(request, scope, EnumValue(request.sort) == "id"))
-        throw ApiError<400>{"invalid_cursor", "Курсор не соответствует фильтрам или сортировке"};
-
-    const auto query = OrganizationQuery(request);
-
-    auto transaction =
-        cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
-    auto rows =
-        platform::registry::ExecuteWithCustomPlan(transaction, query)
-            .AsContainer<std::vector<registry::Row<models::pg::OrganizationRaw>>>(pg::kRowTag);
-
-    const bool more = rows.size() > static_cast<std::size_t>(request.limit);
-    if (more)
-        rows.pop_back();
-
-    std::optional<models::OrganizationListCursor> next;
-    if (more)
-        next = models::OrganizationListCursor{
-            .id = rows.back().Value.Id, .scope = scope, .value = rows.back().SortKey};
-    const auto items = registry::ConvertItems(rows, [](const auto& row) { return Convert(row); });
-
-    transaction.Commit();
-    return models::OrganizationsListResult{.items = items, .next_cursor = next};
+    const auto page = registry::ReadPage<registry::Row<models::pg::OrganizationRaw>>(cluster_,
+        kOrganizations, request, kOrganizationsScope, [](const auto& row) { return row.Value.Id; });
+    return models::OrganizationsListResult{
+        .items = registry::ConvertItems(page.Rows, [](const auto& row) { return Convert(row); }),
+        .next_cursor = page.NextCursor};
 }
 
 models::OrganizationResult OrganizationsComponent::CreateOrganization(

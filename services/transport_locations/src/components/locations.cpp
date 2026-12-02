@@ -27,26 +27,13 @@ LocationsComponent::LocationsComponent(const userver::components::ComponentConfi
 
 models::LocationListResult LocationsComponent::List(
     const models::ListLocationsRequest& request) const {
-    const auto scope = registry::CursorScope(request, "route_locations");
-    if (!registry::CursorMatches(request, scope, EnumValue(request.sort) == "id"))
-        throw ApiError<400>{"invalid_cursor", "Курсор не соответствует фильтрам или сортировке"};
-    const auto query = LocationQuery(request);
-    auto transaction =
-        cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
-    auto rows =
-        platform::registry::ExecuteWithCustomPlan(transaction, query)
-            .AsContainer<std::vector<registry::Row<models::pg::TransportLocationRaw>>>(pg::kRowTag);
-    const bool more = rows.size() > static_cast<std::size_t>(request.limit);
-    if (more)
-        rows.pop_back();
+    const auto page = registry::ReadPage<registry::Row<models::pg::TransportLocationRaw>>(cluster_,
+        kLocations, request, kLocationsScope, [](const auto& row) { return row.Value.Id; });
     models::LocationListResult result;
-    result.items = registry::ConvertItems(rows, [](const auto& row) { return Convert(row); });
-    if (more) {
-        result.next = rows.back().Value.Id;
-        result.next_cursor = models::LocationListCursor{
-            .id = rows.back().Value.Id, .scope = scope, .value = rows.back().SortKey};
-    }
-    transaction.Commit();
+    result.items = registry::ConvertItems(page.Rows, [](const auto& row) { return Convert(row); });
+    if (page.NextCursor.has_value())
+        result.next = page.Rows.back().Value.Id;
+    result.next_cursor = page.NextCursor;
     return result;
 }
 

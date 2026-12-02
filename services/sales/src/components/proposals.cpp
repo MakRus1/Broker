@@ -19,17 +19,6 @@
 namespace sales {
 namespace pg = userver::storages::postgres;
 
-namespace {
-// Редакции RFQ, на которые ссылаются строки предложения.
-template <typename Lines> std::set<storage::rfqs::RevisionKey> QuotedRevisions(const Lines& lines) {
-    std::set<storage::rfqs::RevisionKey> keys;
-    for (const auto& line : lines)
-        if (line.quote_source)
-            keys.emplace(line.quote_source->rfq_id, line.quote_source->revision);
-    return keys;
-}
-}  // namespace
-
 ProposalsComponent::ProposalsComponent(const userver::components::ComponentConfig& config,
     const userver::components::ComponentContext& context)
     : ComponentBase(config, context),
@@ -47,15 +36,24 @@ models::ProposalCalculation ProposalsComponent::PrepareProposalCalculation(
     models::ProposalCalculation data{.InquiryRevision = inquiry.revision,
         .CustomerName = customer.name,
         .ReportingCurrency = settings.reporting_currency};
-    const auto rfq_revisions =
-        storage::rfqs::FindRevisions(cluster_, organization, QuotedRevisions(input.lines));
+    // Котировку берём только из текущей редакции RFQ: в строку копируются цена, поставщик
+    // и срок действия, поэтому старые редакции потом не нужны.
+    std::map<boost::uuids::uuid, models::Rfq> rfqs;
+    for (auto& rfq : storage::rfqs::List(cluster_, organization, inquiry.id))
+        rfqs.emplace(rfq.input.id, std::move(rfq));
     std::map<boost::uuids::uuid, clients::finance::models::FinancialLabel> labels;
     std::set<std::pair<boost::uuids::uuid, boost::uuids::uuid>> quoted_services;
     for (auto& line : input.lines) {
         if (line.quote_source) {
             const auto& source = *line.quote_source;
-            rfq_rules::ApplyQuote(
-                input, inquiry, rfq_revisions.at({source.rfq_id, source.revision}), line);
+            const auto rfq = rfqs.find(source.rfq_id);
+            if (rfq == rfqs.end())
+                throw ApiError<400>{
+                    "wrong_quote_source", "Выберите готовую котировку этого запроса"};
+            if (rfq->second.revision != source.revision)
+                throw ApiError<409>{
+                    "rfq_changed", "Запрос ставок обновлён. Обновите строки предложения"};
+            rfq_rules::ApplyQuote(input, inquiry, rfq->second, line);
             if (!quoted_services.emplace(*line.route_segment_id, line.label_id).second)
                 throw ApiError<400>{
                     "duplicate_quote_service", "Выберите один вариант услуги на участке маршрута"};
@@ -146,11 +144,6 @@ models::Proposal ProposalsComponent::SaveProposal(const boost::uuids::uuid& orga
     return value;
 }
 
-models::Proposal ProposalsComponent::GetProposalRevision(
-    const boost::uuids::uuid& organization, const models::RevisionRequest& request) const {
-    return storage::proposals::FindRevision(cluster_, organization, request.id, request.revision);
-}
-
 std::vector<models::Proposal> ProposalsComponent::ListProposals(
     const boost::uuids::uuid& organization, const boost::uuids::uuid& inquiry_id) const {
     return storage::proposals::List(cluster_, organization, inquiry_id);
@@ -159,9 +152,6 @@ std::vector<models::Proposal> ProposalsComponent::ListProposals(
 models::Proposal ProposalsComponent::ApplyProposalAction(const boost::uuids::uuid& organization,
     const platform::auth::Identity& identity, const models::ProposalActionRequest& request) const {
     const auto before = storage::proposals::Find(cluster_, organization, request.id);
-    // Редакции RFQ неизменяемы: читаем их одним запросом до транзакции.
-    const auto quotations =
-        storage::rfqs::FindRevisions(cluster_, organization, QuotedRevisions(before.input.lines));
 
     auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
     const auto inquiry =
@@ -179,18 +169,11 @@ models::Proposal ProposalsComponent::ApplyProposalAction(const boost::uuids::uui
     if (value.input.valid_until && *value.input.valid_until < today)
         throw ApiError<400>{"proposal_expired", "Срок действия предложения истёк. Обновите расчёт"};
 
-    for (const auto& line : value.input.lines) {
-        if (!line.quote_source)
-            continue;
-        const auto& source = *line.quote_source;
-        const auto& quotes = quotations.at({source.rfq_id, source.revision}).input.quotes;
-        const auto quote = std::find_if(quotes.begin(), quotes.end(),
-            [&](const auto& candidate) { return candidate.id == source.quote_id; });
-        if (quote == quotes.end())
-            throw ApiError<400>{"quote_not_found", "Котировка не найдена"};
-        if (quote->valid_until && *quote->valid_until < today)
+    // Срок котировки скопирован в строку при расчёте.
+    for (const auto& line : value.input.lines)
+        if (line.quote_source && line.quote_source->valid_until &&
+            *line.quote_source->valid_until < today)
             throw ApiError<400>{"quote_expired", "Срок действия котировки истёк. Обновите расчёт"};
-    }
 
     if (!has_cargo_description)
         throw ApiError<400>{

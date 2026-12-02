@@ -77,6 +77,7 @@ void ApplyQuote(const models::ProposalInput& proposal, const models::Inquiry& in
             line.purchase = quoted.price;
             line.supplier_id = quote.supplier_id;
             line.route_segment_id = value.input.route_segment_id;
+            line.quote_source->valid_until = quote.valid_until;
             return;
         }
     }

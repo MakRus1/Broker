@@ -31,12 +31,6 @@ models::Rfq RfqComponent::FindRfq(
     return storage::rfqs::Find(cluster_, organization, id);
 }
 
-models::Rfq RfqComponent::GetRfqRevision(
-    const boost::uuids::uuid& organization, const models::RevisionRequest& request) const {
-    const storage::rfqs::RevisionKey key{request.id, request.revision};
-    return storage::rfqs::FindRevisions(cluster_, organization, {key}).at(key);
-}
-
 std::vector<models::Rfq> RfqComponent::ListRfqs(
     const boost::uuids::uuid& organization, const boost::uuids::uuid& inquiry_id) const {
     return storage::rfqs::List(cluster_, organization, inquiry_id);

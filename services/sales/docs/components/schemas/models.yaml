@@ -548,21 +548,6 @@ RfqEvent:
   - occurred_at
   - revision
   - changes
-RevisionRequest:
-  type: object
-  additionalProperties: false
-  properties:
-    id:
-      type: string
-      format: uuid
-      x-cpp-type: uuid
-    revision:
-      type: integer
-      format: int64
-      minimum: 1
-  required:
-  - id
-  - revision
 UpdateSalesSettingsRequest:
   type: object
   additionalProperties: false
@@ -1528,6 +1513,10 @@ ProposalQuoteSource:
       type: string
       format: uuid
       x-cpp-type: uuid
+    valid_until:
+      description: Срок действия котировки. Заполняет сервер при расчёте предложения.
+      type: string
+      format: date
   required:
   - rfq_id
   - revision

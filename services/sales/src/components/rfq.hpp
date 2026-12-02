@@ -26,8 +26,6 @@ class RfqComponent final : public userver::components::ComponentBase {
         const platform::auth::Identity& identity, const models::SaveRfqRequest& request,
         models::RfqInput input) const;
     // Сохранённая редакция запроса ставок; если её нет — 404 rfq_not_found.
-    models::Rfq GetRfqRevision(
-        const boost::uuids::uuid& organization, const models::RevisionRequest& request) const;
 
   private:
     userver::storages::postgres::ClusterPtr cluster_;

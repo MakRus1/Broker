@@ -1,17 +1,31 @@
 #pragma once
-#include <array>
-#include <iterator>
 #include <openapi/models.hpp>
 #include <platform/audit/audit.hpp>
 #include <platform/audit/changes.hpp>
-#include <vector>
 
-namespace shipments::converters {
-namespace history {
-using Kind = platform::audit::ValueKind;
+// Журнал изменений поставок: сущности, действия и история поставки. Подписи полей
+// и значений показывает фронт.
+namespace shipments::audit {
+using platform::audit::Entity;
 using Field = platform::audit::HistoryField;
-// Поля поставки и плановой позиции в истории; подписи и значения показывает фронт.
-inline constexpr std::array<Field, 14> kShipmentFields{{
+using Kind = platform::audit::ValueKind;
+
+inline constexpr Entity<models::Shipment> kShipment{"shipment"};
+inline constexpr auto kCreateShipment = kShipment.Action("create_shipment");
+inline constexpr auto kUpdateShipment = kShipment.Action("update_shipment");
+
+inline constexpr Entity<models::ShipmentItem> kShipmentItem{"shipment_item"};
+inline constexpr auto kAddItem = kShipmentItem.Action("add_item");
+inline constexpr auto kUpdateItem = kShipmentItem.Action("update_item");
+
+inline constexpr Entity<models::CreationOperation> kCreationOperation{"creation_operation"};
+inline constexpr auto kCreateOperation = kCreationOperation.Action("create_operation");
+
+inline constexpr Entity<models::ShipmentBusinessRules> kShipmentRules{"shipment_rules"};
+inline constexpr auto kUpdateShipmentRules = kShipmentRules.Action("update_shipment_rules");
+
+// Поля поставки и плановой позиции в истории.
+inline constexpr Field kShipmentFields[]{
     {.Name = "number"},
     {.Name = "status", .Kind = Kind::Code},
     {.Name = "customer_id", .Kind = Kind::Ref, .Lookup = "counterparties"},
@@ -26,17 +40,17 @@ inline constexpr std::array<Field, 14> kShipmentFields{{
     {.Name = "delivery_country", .Kind = Kind::Code},
     {.Name = "delivery_address"},
     {.Name = "reference"},
-}};
-inline constexpr std::array<Field, 3> kItemFields{{
+};
+inline constexpr Field kItemFields[]{
     {.Name = "container_type_code", .Kind = Kind::Code},
     {.Name = "container_ownership", .Kind = Kind::Code},
     {.Name = "planned_quantity", .Kind = Kind::Number},
-}};
+};
 
 // Участок маршрута поставки: изменения показываются с предметом route_segment (id участка).
-inline constexpr std::array<std::string_view, 3> kBillParts{"number", "date", "leg"};
-inline constexpr std::array<std::string_view, 2> kWaybillParts{"number", "date"};
-inline constexpr std::array<Field, 33> kSegmentFields{{
+inline constexpr std::string_view kBillParts[]{"number", "date", "leg"};
+inline constexpr std::string_view kWaybillParts[]{"number", "date"};
+inline constexpr Field kSegmentFields[]{
     {.Name = "type", .Kind = Kind::Code},
     {.Name = "plan.origin_name"},
     {.Name = "plan.origin_country", .Kind = Kind::Code},
@@ -70,46 +84,19 @@ inline constexpr std::array<Field, 33> kSegmentFields{{
     {.Name = "air.departure_date", .Kind = Kind::Date},
     {.Name = "air.arrival_date", .Kind = Kind::Date},
     {.Name = "air.documents", .Kind = Kind::List, .Parts = kWaybillParts},
-}};
+};
 // Участки узнаются по id: перестановка меняет только номер участка (position).
 inline constexpr platform::audit::HistoryItems kRoute{
     .Path = "route_segments", .Entity = "route_segment", .Fields = kSegmentFields, .Ordered = true};
-}  // namespace history
 
-inline models::ShipmentEvent ConvertHistory(const platform::audit::Entry& row) {
-    models::ShipmentEvent event;
-    event.id = row.Id;
-    event.entity = ParseEnumScalar(row.Entity, models::ShipmentHistoryEntity{});
-    event.entity_id = row.EntityId;
-    event.action = row.Action;
-    event.actor = row.Actor;
-    if (!row.ActorName.empty())
-        event.actor_name = row.ActorName;
-    event.occurred_at = row.OccurredAt.GetUnderlying();
-    event.revision = row.Revision.value_or(0);
-    if (event.entity == models::ShipmentHistoryEntity::ShipmentItem) {
-        event.changes = platform::audit::ConvertChanges<models::HistoryChange>(
-            platform::audit::Changes(history::kItemFields, row));
-        return event;
-    }
-    // До V0046 добавление позиции повышало редакцию поставки без записи её снимка, поэтому
-    // у старых поставок в журнале есть пропуски редакций. Все изменения полей и маршрута
-    // поставки журналируются в той же транзакции, так что предыдущая запись поставки —
-    // достоверное состояние «до».
-    auto changes = platform::audit::Diff(history::kShipmentFields, row.Before, row.After);
-    auto route = platform::audit::ItemChanges(history::kRoute, row.Before, row.After);
-    changes.insert(changes.end(), std::make_move_iterator(route.begin()),
-        std::make_move_iterator(route.end()));
-    event.changes = platform::audit::ConvertChanges<models::HistoryChange>(changes);
-    return event;
-}
-
-inline std::vector<models::ShipmentEvent> ConvertHistory(
-    const std::vector<platform::audit::Entry>& rows) {
-    std::vector<models::ShipmentEvent> result;
-    result.reserve(rows.size());
-    for (const auto& row : rows)
-        result.push_back(ConvertHistory(row));
-    return result;
-}
-}  // namespace shipments::converters
+// История поставки: поля карточки, участки маршрута по id (перестановка меняет только
+// номер участка) и изменения плановых позиций по их полям.
+// До V0046 добавление позиции повышало редакцию поставки без записи её снимка, поэтому у
+// старых поставок в журнале есть пропуски редакций. Все изменения полей и маршрута поставки
+// журналируются в той же транзакции, так что предыдущая запись поставки — достоверное «до».
+inline constexpr auto kShipmentHistory =
+    kShipment.History({kCreateShipment, kUpdateShipment, kAddItem, kUpdateItem}, kShipmentFields)
+        .Items(kRoute)
+        .With(kShipmentItem, kItemFields)
+        .PreviousIsBefore();
+}  // namespace shipments::audit

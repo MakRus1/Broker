@@ -6,6 +6,7 @@
 #include <optional>
 #include <platform/audit/field.hpp>
 #include <platform/auth/identity.hpp>
+#include <span>
 #include <string>
 #include <string_view>
 #include <userver/formats/json/value.hpp>
@@ -33,20 +34,92 @@ template <typename Snapshot> struct Action {
     }
 };
 
-// История сущности: какие действия показываются и какие поля снимка сравниваются.
+template <typename Snapshot> struct Entity;
+struct Entry;
+
+// Записи другой сущности в истории (например, позиции поставки в истории поставки):
+// их снимки сравниваются по своим полям.
+struct HistoryPart {
+    std::string_view Entity{};
+    std::span<const HistoryField> Fields{};
+};
+
+// Дописывает событие истории сверх описания: особые поля события и изменения, которые
+// не выводятся из снимков. Вызывается как extra(entry, event, changes) до перевода
+// изменений в модель API.
+struct NoExtra {
+    template <typename... Args> constexpr void operator()(Args&&...) const {}
+};
+
+// История сущности: какие действия показываются и как сравниваются снимки.
 // В список можно включить действия других сущностей: тогда в историю попадут их записи,
-// связанные с этой сущностью (related в Record).
+// связанные с этой сущностью (related в Record). Объявляется через Entity::History и
+// дополняется: Items — вложенные списки, With — поля записей другой сущности,
+// Root — снимок вложен в обёртку, PreviousIsBefore — снимок «до» без проверки редакций.
 template <typename Snapshot, std::size_t N, std::size_t F = 0> struct History {
+    static constexpr std::size_t kCapacity = 4;
+
     std::string_view Entity;
     std::array<std::string_view, N> Actions;
     std::array<HistoryField, F> Fields{};
+    std::array<HistoryItems, kCapacity> Lists{};
+    std::size_t ListCount = 0;
+    std::array<HistoryPart, kCapacity> Parts{};
+    std::size_t PartCount = 0;
+    std::string_view RootPath{};
+    bool TrustPrevious = false;
+
+    // Вложенный список снимка, элементы которого узнаются по ключу (участки маршрута).
+    constexpr History Items(const HistoryItems& items) const {
+        if (ListCount == kCapacity)
+            throw "History: не больше 4 вложенных списков";
+        auto result = *this;
+        result.Lists[result.ListCount++] = items;
+        return result;
+    }
+
+    // Записи сущности other в этой истории сравниваются по fields.
+    template <typename Other>
+    constexpr History With(
+        const ::platform::audit::Entity<Other>& other, std::span<const HistoryField> fields) const {
+        if (PartCount == kCapacity)
+            throw "History: не больше 4 других сущностей";
+        auto result = *this;
+        result.Parts[result.PartCount++] = {.Entity = other.Name, .Fields = fields};
+        return result;
+    }
+
+    // Поля сущности лежат в снимке по пути root (у счёта — invoice). Пути Items — от корня
+    // снимка.
+    constexpr History Root(std::string_view root) const {
+        auto result = *this;
+        result.RootPath = root;
+        return result;
+    }
+
+    // Снимок «до» — предыдущая запись истории, даже если редакции идут с пропуском. Только
+    // для сущностей, все изменения которых журналируются (иначе «до» может быть неверным).
+    constexpr History PreviousIsBefore() const {
+        auto result = *this;
+        result.TrustPrevious = true;
+        return result;
+    }
 
     // Страница событий истории (новые первыми) в модели API Event (HistoryEvent из
     // schemas/openapi/history.yaml). Request — HistoryRequest: id, before, limit.
-    // Определение — в platform/audit/changes.hpp.
-    template <typename Event, typename Request>
+    // Определения — в platform/audit/changes.hpp.
+    template <typename Event, typename Request, typename Extra = NoExtra>
     std::vector<Event> Read(pg::Transaction& transaction, const boost::uuids::uuid& organization,
-        const Request& request) const;
+        const Request& request, Extra extra = {}) const;
+
+    template <typename Event, typename Extra = NoExtra>
+    std::vector<Event> Read(pg::Transaction& transaction, const boost::uuids::uuid& organization,
+        const boost::uuids::uuid& id, std::optional<std::int64_t> before, std::int64_t limit,
+        Extra extra = {}) const;
+
+    // События по уже прочитанным записям журнала.
+    template <typename Event, typename Extra = NoExtra>
+    std::vector<Event> Events(const std::vector<Entry>& entries, Extra extra = {}) const;
 };
 
 // Сущность журнала: имя в change_log.entity и модель снимка. Действия и истории

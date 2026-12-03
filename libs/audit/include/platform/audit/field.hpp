@@ -48,4 +48,20 @@ struct HistoryField {
     std::string_view Currency{};
 };
 
+// Вложенный список снимка, элементы которого узнаются по ключу (услуги счёта, участки
+// маршрута). Изменения элемента идут с предметом {Entity, ключ элемента}.
+struct HistoryItems {
+    // Путь списка в снимке (через точку).
+    std::string_view Path{};
+    // Ключ элемента; путь вложенного ключа — через точку (input.id).
+    std::string_view Key = "id";
+    std::string_view Entity{};
+    std::span<const HistoryField> Fields{};
+    // Порядок элементов значим: номер элемента (position) меняется при перестановке.
+    bool Ordered = false;
+    // Поля появившегося или исчезнувшего элемента показываются как изменения от пустого
+    // или к пустому. Без них видно только included (и position).
+    bool Contents = true;
+};
+
 }  // namespace platform::audit

@@ -38,6 +38,8 @@ std::vector<Out> ConvertHistoryEvents(const std::vector<In>& events) {
         value.actor_name = event.actor_name;
         value.occurred_at = event.occurred_at;
         value.revision = event.revision;
+        value.entity = event.entity;
+        value.entity_id = event.entity_id;
         value.changes =
             ConvertHistoryChanges<typename decltype(value.changes)::value_type>(event.changes);
         result.push_back(std::move(value));

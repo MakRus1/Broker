@@ -82,7 +82,7 @@ paths:
                   items:
                     type: array
                     items:
-                      $ref: ../components/schemas/shipments/models.yaml#/ShipmentEvent
+                      $ref: ../../../../schemas/openapi/history.yaml#/HistoryEvent
                 required:
                 - items
         '400':

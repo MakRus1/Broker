@@ -28,6 +28,13 @@ HistoryEvent:
       type: integer
       format: int64
       minimum: 1
+    entity:
+      type: string
+      description: Чья запись — самой сущности истории или другой (например, позиции поставки).
+    entity_id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
     action:
       type: string
     actor:

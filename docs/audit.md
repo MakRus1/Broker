@@ -82,10 +82,32 @@ if (transaction.Execute(sql::kGetCounterparty, organization, request.id).IsEmpty
 auto events = audit::kCounterpartyHistory.Read<models::HistoryEvent>(transaction, organization, request);
 ```
 
-`Read` читает журнал (`List`) и сравнивает снимки «до» и «после» по полям истории
-(`Events`). Если событию нужны вложенные списки или связанные сущности, записи
-читаются `List`, изменения собираются `Diff`/`ItemChanges` и передаются в
-`ConvertEvent`. BFF проксирует ответ через `ConvertHistoryEvents`.
+`Read` читает журнал (`List`) и сравнивает снимки «до» и «после» по описанию
+истории. Сложные истории описываются там же (пример — `services/shipments/src/domain/audit.hpp`):
+
+```cpp
+inline constexpr auto kShipmentHistory =
+    kShipment.History({kCreateShipment, kUpdateShipment, kAddItem, kUpdateItem}, kShipmentFields)
+        .Items(kRoute)                     // вложенный список: участки маршрута по id
+        .With(kShipmentItem, kItemFields)  // записи другой сущности — по её полям
+        .PreviousIsBefore();               // «до» — предыдущая запись, даже с пропуском редакций
+```
+
+`.Root("invoice")` — поля сущности вложены в снимок (у счёта рядом лежат услуги).
+Событие получает `entity` и `entity_id` записи.
+
+То, что не выводится из снимков (особые поля события, изменения связанных
+документов), дописывает лямбда — последний аргумент `Read`:
+
+```cpp
+history.Read<models::HistoryEvent>(transaction, organization, request,
+    [](const platform::audit::Entry& entry, auto& event, std::vector<platform::audit::Change>& changes) {
+        // entry — запись журнала, event — событие до заполнения общих полей,
+        // changes — изменения по описанию истории.
+    });
+```
+
+BFF проксирует ответ через `ConvertHistoryEvents`.
 
 ## Связанные сущности
 

@@ -1,8 +1,8 @@
-#include <audit/actions.hpp>
 #include <boost/uuid/random_generator.hpp>
 #include <clients/transportations/client.hpp>
 #include <components/transportation_operations.hpp>
 #include <converters/shipments.hpp>
+#include <domain/audit.hpp>
 #include <domain/shipment_card.hpp>
 #include <models/pg/creation_operation.hpp>
 #include <models/pg/shipment_item.hpp>

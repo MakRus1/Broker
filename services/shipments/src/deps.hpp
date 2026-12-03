@@ -12,7 +12,8 @@
 
 namespace shipments {
 
-struct Deps : manifest::Deps {
+// Ручные зависимости; кластер, клиенты и конфиги добавляет manifest::Deps.
+struct Components {
     ShipmentsComponent* shipments;
     ShipmentRegistryComponent* shipment_registry;
     SettingsComponent* settings;
@@ -22,18 +23,20 @@ struct Deps : manifest::Deps {
     CargoSuggestionsComponent* cargo_suggestions;
 };
 
-inline Deps ResolveDeps(const userver::components::ComponentContext& component_context) {
-    return Deps{
-        manifest::ResolveDeps(component_context),
-        &component_context.FindComponent<ShipmentsComponent>(),
-        &component_context.FindComponent<ShipmentRegistryComponent>(),
-        &component_context.FindComponent<SettingsComponent>(),
-        &component_context.FindComponent<ShipmentRoutes>(),
-        &component_context.FindComponent<ContainerPlanComponent>(),
-        &component_context.FindComponent<TransportationOperationsComponent>(),
-        &component_context.FindComponent<CargoSuggestionsComponent>(),
+using Deps = manifest::Deps<Components>;
 
-    };
+inline Deps ResolveDeps(const userver::components::ComponentContext& component_context) {
+    return manifest::Resolve(component_context,
+        Components{
+            .shipments = &component_context.FindComponent<ShipmentsComponent>(),
+            .shipment_registry = &component_context.FindComponent<ShipmentRegistryComponent>(),
+            .settings = &component_context.FindComponent<SettingsComponent>(),
+            .shipment_routes = &component_context.FindComponent<ShipmentRoutes>(),
+            .container_plan = &component_context.FindComponent<ContainerPlanComponent>(),
+            .transportation_operations =
+                &component_context.FindComponent<TransportationOperationsComponent>(),
+            .cargo_suggestions = &component_context.FindComponent<CargoSuggestionsComponent>(),
+        });
 }
 
 }  // namespace shipments

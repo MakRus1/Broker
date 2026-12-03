@@ -10,7 +10,8 @@
 
 namespace transportations {
 
-struct Deps : manifest::Deps {
+// Ручные зависимости; кластер, клиенты и конфиги добавляет manifest::Deps.
+struct Components {
     TransportationsComponent* transportations;
     RoutesComponent* routes;
     ActualsComponent* actuals;
@@ -18,16 +19,17 @@ struct Deps : manifest::Deps {
     RouteIntegrations* route_integrations;
 };
 
-inline Deps ResolveDeps(const userver::components::ComponentContext& component_context) {
-    return Deps{
-        manifest::ResolveDeps(component_context),
-        &component_context.FindComponent<TransportationsComponent>(),
-        &component_context.FindComponent<RoutesComponent>(),
-        &component_context.FindComponent<ActualsComponent>(),
-        &component_context.FindComponent<TransportationRegistry>(),
-        &component_context.FindComponent<RouteIntegrations>(),
+using Deps = manifest::Deps<Components>;
 
-    };
+inline Deps ResolveDeps(const userver::components::ComponentContext& component_context) {
+    return manifest::Resolve(component_context,
+        Components{
+            .transportations = &component_context.FindComponent<TransportationsComponent>(),
+            .routes = &component_context.FindComponent<RoutesComponent>(),
+            .actuals = &component_context.FindComponent<ActualsComponent>(),
+            .transportation_registry = &component_context.FindComponent<TransportationRegistry>(),
+            .route_integrations = &component_context.FindComponent<RouteIntegrations>(),
+        });
 }
 
 }  // namespace transportations

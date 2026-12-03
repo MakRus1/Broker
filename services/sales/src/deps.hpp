@@ -14,7 +14,8 @@
 
 namespace sales {
 
-struct Deps : manifest::Deps {
+// Ручные зависимости; кластер, клиенты и конфиги добавляет manifest::Deps.
+struct Components {
     SalesRegistry* registry;
     SalesHistoryComponent* history;
     CardsComponent* cards;
@@ -25,18 +26,20 @@ struct Deps : manifest::Deps {
     RfqComponent* rfq;
 };
 
+using Deps = manifest::Deps<Components>;
+
 inline Deps ResolveDeps(const userver::components::ComponentContext& component_context) {
-    return Deps{
-        manifest::ResolveDeps(component_context),
-        &component_context.FindComponent<SalesRegistry>(),
-        &component_context.FindComponent<SalesHistoryComponent>(),
-        &component_context.FindComponent<CardsComponent>(),
-        &component_context.FindComponent<ContactsComponent>(),
-        &component_context.FindComponent<InquiriesComponent>(),
-        &component_context.FindComponent<ProposalsComponent>(),
-        &component_context.FindComponent<SettingsComponent>(),
-        &component_context.FindComponent<RfqComponent>(),
-    };
+    return manifest::Resolve(component_context,
+        Components{
+            .registry = &component_context.FindComponent<SalesRegistry>(),
+            .history = &component_context.FindComponent<SalesHistoryComponent>(),
+            .cards = &component_context.FindComponent<CardsComponent>(),
+            .contacts = &component_context.FindComponent<ContactsComponent>(),
+            .inquiries = &component_context.FindComponent<InquiriesComponent>(),
+            .proposals = &component_context.FindComponent<ProposalsComponent>(),
+            .settings = &component_context.FindComponent<SettingsComponent>(),
+            .rfq = &component_context.FindComponent<RfqComponent>(),
+        });
 }
 
 }  // namespace sales

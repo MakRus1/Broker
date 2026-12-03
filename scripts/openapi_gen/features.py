@@ -202,11 +202,13 @@ def build_outputs(service, loader, m=None):
                   + registration + '}\n\n}\n')
     deps_includes = config_includes + client_includes + ('#include <userver/storages/postgres/cluster.hpp>\n#include <userver/storages/postgres/component.hpp>\n' if pg else '')
     fields = ('    platform::configs::Source configs;\n' if m.config_enabled else '') + ''.join(f'    clients::{alias}::Client {alias};\n' for alias, _ in clients) + ('    userver::storages::postgres::ClusterPtr pg_cluster;\n' if pg else '')
-    init = ('        .configs = platform::configs::Source{component_context.FindComponent<userver::components::DynamicConfig>().GetSource()},\n' if m.config_enabled else '') + ''.join(f'        .{alias} = component_context.FindComponent<clients::{alias}::Component>().GetClient(),\n' for alias, _ in clients) + (f'        .pg_cluster = component_context.FindComponent<userver::components::Postgres>("{m.pg_component}").GetCluster(),\n' if pg else '')
-    deps = ('#pragma once\n\n#include <userver/components/component_context.hpp>\n' + deps_includes
+    init = (['platform::configs::Source{component_context.FindComponent<userver::components::DynamicConfig>().GetSource()}'] if m.config_enabled else []) + [f'component_context.FindComponent<clients::{alias}::Component>().GetClient()' for alias, _ in clients] + ([f'component_context.FindComponent<userver::components::Postgres>("{m.pg_component}").GetCluster()'] if pg else [])
+    deps = ('#pragma once\n\n#include <utility>\n\n#include <userver/components/component_context.hpp>\n' + deps_includes
             + f'\nnamespace {name}::manifest {{\n\n'
-            + '// Зависимости из service.yaml: база для Deps сервиса.\nstruct Deps {\n' + fields + '};\n\n'
-            + 'inline Deps ResolveDeps([[maybe_unused]] const userver::components::ComponentContext& component_context) {\n    return Deps{\n' + init + '    };\n}\n\n}\n')
+            + '// Зависимости из service.yaml поверх ручных Components сервиса.\n'
+            + 'template <typename Components>\nstruct Deps : Components {\n' + fields + '};\n\n'
+            + 'template <typename Components>\nDeps<Components> Resolve([[maybe_unused]] const userver::components::ComponentContext& component_context, Components components) {\n'
+            + '    return Deps<Components>{std::move(components),' + ''.join(f'\n        {item},' for item in init) + '\n    };\n}\n\n}\n')
     return {'include/manifest/components.hpp': format_cpp(components), 'include/manifest/deps.hpp': format_cpp(deps)}
 
 

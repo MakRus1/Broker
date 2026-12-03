@@ -14,7 +14,8 @@
 
 namespace finance {
 
-struct Deps : manifest::Deps {
+// Ручные зависимости; кластер, клиенты и конфиги добавляет manifest::Deps.
+struct Components {
     DocumentPartiesComponent* document_parties;
     FinancialLabelsComponent* financial_labels;
     ServiceChargesComponent* service_charges;
@@ -26,19 +27,21 @@ struct Deps : manifest::Deps {
     ExchangeRates& exchange_rates;
 };
 
+using Deps = manifest::Deps<Components>;
+
 inline Deps ResolveDeps(const userver::components::ComponentContext& component_context) {
-    return Deps{
-        manifest::ResolveDeps(component_context),
-        &component_context.FindComponent<DocumentPartiesComponent>(),
-        &component_context.FindComponent<FinancialLabelsComponent>(),
-        &component_context.FindComponent<ServiceChargesComponent>(),
-        &component_context.FindComponent<InvoicesComponent>(),
-        &component_context.FindComponent<PaymentsComponent>(),
-        &component_context.FindComponent<SettingsComponent>(),
-        &component_context.FindComponent<SettlementsComponent>(),
-        &component_context.FindComponent<FinancialHistoryComponent>(),
-        component_context.FindComponent<ExchangeRates>(),
-    };
+    return manifest::Resolve(component_context,
+        Components{
+            .document_parties = &component_context.FindComponent<DocumentPartiesComponent>(),
+            .financial_labels = &component_context.FindComponent<FinancialLabelsComponent>(),
+            .service_charges = &component_context.FindComponent<ServiceChargesComponent>(),
+            .invoices = &component_context.FindComponent<InvoicesComponent>(),
+            .payments = &component_context.FindComponent<PaymentsComponent>(),
+            .settings = &component_context.FindComponent<SettingsComponent>(),
+            .settlements = &component_context.FindComponent<SettlementsComponent>(),
+            .history = &component_context.FindComponent<FinancialHistoryComponent>(),
+            .exchange_rates = component_context.FindComponent<ExchangeRates>(),
+        });
 }
 
 }  // namespace finance

@@ -32,7 +32,7 @@ make test-debug
 
 - CMake: библиотеки, SQL и protobuf — вызов `broker_service_manifest()`;
 - main.cpp: регистрация компонентов — `<service>::manifest::AppendComponents(component_list)`;
-- deps.hpp: кластер, клиенты и конфиги — базовый класс `manifest::Deps`;
+- deps.hpp: кластер, клиенты и конфиги — шаблон `manifest::Deps<Components>` поверх ручных полей;
 - static_config.yaml: компоненты PostgreSQL, gRPC, клиентов, конфигов и авторизации
   добавляются к ручной конфигурации в `generated/static_config.yaml`.
 

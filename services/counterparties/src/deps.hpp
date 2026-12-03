@@ -9,21 +9,24 @@
 
 namespace counterparties {
 
-struct Deps : manifest::Deps {
+// Ручные зависимости; кластер, клиенты и конфиги добавляет manifest::Deps.
+struct Components {
     CounterpartiesComponent* counterparties;
     CounterpartyRegistry* registry;
     BankAccountsComponent* bank_accounts;
     DaData& dadata;
 };
 
+using Deps = manifest::Deps<Components>;
+
 inline Deps ResolveDeps(const userver::components::ComponentContext& component_context) {
-    return Deps{
-        manifest::ResolveDeps(component_context),
-        &component_context.FindComponent<CounterpartiesComponent>(),
-        &component_context.FindComponent<CounterpartyRegistry>(),
-        &component_context.FindComponent<BankAccountsComponent>(),
-        component_context.FindComponent<DaData>(),
-    };
+    return manifest::Resolve(component_context,
+        Components{
+            .counterparties = &component_context.FindComponent<CounterpartiesComponent>(),
+            .registry = &component_context.FindComponent<CounterpartyRegistry>(),
+            .bank_accounts = &component_context.FindComponent<BankAccountsComponent>(),
+            .dadata = component_context.FindComponent<DaData>(),
+        });
 }
 
 }  // namespace counterparties

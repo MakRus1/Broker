@@ -8,20 +8,22 @@
 
 namespace localization {
 
-struct Deps : manifest::Deps {
+// Ручные зависимости; кластер, клиенты и конфиги добавляет manifest::Deps.
+struct Components {
     CatalogComponent* catalog;
     EditorComponent* editor;
     SourcesComponent* sources;
 };
 
-inline Deps ResolveDeps(const userver::components::ComponentContext& component_context) {
-    return Deps{
-        manifest::ResolveDeps(component_context),
-        &component_context.FindComponent<CatalogComponent>(),
-        &component_context.FindComponent<EditorComponent>(),
-        &component_context.FindComponent<SourcesComponent>(),
+using Deps = manifest::Deps<Components>;
 
-    };
+inline Deps ResolveDeps(const userver::components::ComponentContext& component_context) {
+    return manifest::Resolve(component_context,
+        Components{
+            .catalog = &component_context.FindComponent<CatalogComponent>(),
+            .editor = &component_context.FindComponent<EditorComponent>(),
+            .sources = &component_context.FindComponent<SourcesComponent>(),
+        });
 }
 
 }  // namespace localization

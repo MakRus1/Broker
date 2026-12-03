@@ -177,16 +177,17 @@ HEAD и 204 не могут объявлять тело. Ключ ответа `
   ту же конфигурацию функцией `generate.static_config`;
 - `include/manifest/components.hpp` — `<service>::manifest::AppendComponents(component_list)`
   для `main.cpp`;
-- `include/manifest/deps.hpp` — `<service>::manifest::Deps` (кластер, клиенты, конфиги),
-  от которого наследуется `Deps` сервиса.
+- `include/manifest/deps.hpp` — шаблон `<service>::manifest::Deps<Components>`: ручные
+  `Components` сервиса плюс кластер, клиенты и конфиги, и `manifest::Resolve`.
 
 Библиотеки, SQL и protobuf подключает `broker_service_manifest()` в CMakeLists.txt сервиса.
 Компонент, который создаётся по OpenAPI, нельзя повторно описать в ручной конфигурации;
 для компонента из `service.yaml` ручные ключи дополняются сгенерированными.
 
 `src/deps.hpp` общий на сервис: он содержит `Deps` и `ResolveDeps`. При его наличии
-все обработчики получают этот тип зависимостей. Ручные поля перечисляются после
-`manifest::ResolveDeps(component_context)` в порядке объявления.
+все обработчики получают этот тип зависимостей. Ручные поля описываются в
+`struct Components` и инициализируются по именам; `using Deps = manifest::Deps<Components>`,
+а `ResolveDeps` возвращает `manifest::Resolve(component_context, Components{.поле = ...})`.
 В сервисе с PostgreSQL общий Deps обеспечивает зависимость обработчиков от компонента БД.
 
 CMake генерирует DTO/обработчики в каталоге сборки, отслеживает изменения контракта

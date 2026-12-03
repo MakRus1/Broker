@@ -11,7 +11,8 @@
 
 namespace organizations {
 
-struct Deps : manifest::Deps {
+// Ручные зависимости; кластер, клиенты и конфиги добавляет manifest::Deps.
+struct Components {
     AccessComponent* access;
     MembersComponent* members;
     OrganizationsComponent* organizations;
@@ -20,17 +21,18 @@ struct Deps : manifest::Deps {
     RolesComponent* roles;
 };
 
-inline Deps ResolveDeps(const userver::components::ComponentContext& component_context) {
-    return Deps{
-        manifest::ResolveDeps(component_context),
-        &component_context.FindComponent<AccessComponent>(),
-        &component_context.FindComponent<MembersComponent>(),
-        &component_context.FindComponent<OrganizationsComponent>(),
-        &component_context.FindComponent<PermissionReleasesComponent>(),
-        &component_context.FindComponent<RegistryDefaultsComponent>(),
-        &component_context.FindComponent<RolesComponent>(),
+using Deps = manifest::Deps<Components>;
 
-    };
+inline Deps ResolveDeps(const userver::components::ComponentContext& component_context) {
+    return manifest::Resolve(component_context,
+        Components{
+            .access = &component_context.FindComponent<AccessComponent>(),
+            .members = &component_context.FindComponent<MembersComponent>(),
+            .organizations = &component_context.FindComponent<OrganizationsComponent>(),
+            .permission_releases = &component_context.FindComponent<PermissionReleasesComponent>(),
+            .registry_defaults = &component_context.FindComponent<RegistryDefaultsComponent>(),
+            .roles = &component_context.FindComponent<RolesComponent>(),
+        });
 }
 
 }  // namespace organizations

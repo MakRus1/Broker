@@ -7,17 +7,20 @@
 
 namespace notifications {
 
-struct Deps : manifest::Deps {
+// Ручные зависимости; кластер, клиенты и конфиги добавляет manifest::Deps.
+struct Components {
     InboxComponent* inbox;
     EventAcceptanceComponent* event_acceptance;
 };
 
+using Deps = manifest::Deps<Components>;
+
 inline Deps ResolveDeps(const userver::components::ComponentContext& component_context) {
-    return Deps{
-        manifest::ResolveDeps(component_context),
-        &component_context.FindComponent<InboxComponent>(),
-        &component_context.FindComponent<EventAcceptanceComponent>(),
-    };
+    return manifest::Resolve(component_context,
+        Components{
+            .inbox = &component_context.FindComponent<InboxComponent>(),
+            .event_acceptance = &component_context.FindComponent<EventAcceptanceComponent>(),
+        });
 }
 
 }  // namespace notifications

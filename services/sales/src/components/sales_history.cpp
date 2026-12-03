@@ -20,11 +20,10 @@ std::vector<Event> Read(const pg::ClusterPtr& cluster, const boost::uuids::uuid&
     std::span<const platform::audit::HistoryField> fields,
     const models::ChangeHistoryRequest& request,
     std::span<const platform::audit::HistoryItems> items = {}) {
-    auto transaction =
-        cluster->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
-    const auto entries = platform::audit::List(
-        transaction, organization, history, request.id, request.before, request.limit);
-    transaction.Commit();
+    const auto entries = platform::db::ReadOnly(cluster, [&](pg::Transaction& transaction) {
+        return platform::audit::List(
+            transaction, organization, history, request.id, request.before, request.limit);
+    });
     std::vector<Event> result;
     result.reserve(entries.size());
     for (const auto& row : entries) {

@@ -138,23 +138,20 @@ models::PlatformAccess AccessComponent::ResolvePlatformAccess(
 models::AccessEmployeesResult AccessComponent::ListEmployees(
     const models::AccessEmployeesRequest& request, const platform::auth::Identity& identity) const {
     if (domain::IsPlatformAdmin(identity) && request.organization_id.has_value()) {
-
-        auto transaction =
-            cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
-        try {
-            domain::RequireAdministrator(identity,
-                storage::GetAdministratorPermissions(
-                    transaction, request.organization_id.value(), identity));
-        } catch (const platform::ApiError<404>& error) {
-            // Справочник сотрудников не раскрывает наличие недоступной организации.
-            throw platform::ApiError<403>{error.Code, "Нет доступа к сотрудникам организации"};
-        }
-        const auto rows = transaction.Execute(sql::kListEmployees, request.organization_id.value(),
-            request.subject, request.query, request.limit);
-        const auto items = ConvertRows<models::pg::OrganizationEmployeeRaw>(rows);
-
-        transaction.Commit();
-        return models::AccessEmployeesResult{.items = items};
+        return platform::db::ReadOnly(cluster_, [&](pg::Transaction& transaction) {
+            try {
+                domain::RequireAdministrator(identity,
+                    storage::GetAdministratorPermissions(
+                        transaction, request.organization_id.value(), identity));
+            } catch (const platform::ApiError<404>& error) {
+                // Справочник сотрудников не раскрывает наличие недоступной организации.
+                throw platform::ApiError<403>{error.Code, "Нет доступа к сотрудникам организации"};
+            }
+            const auto rows = transaction.Execute(sql::kListEmployees,
+                request.organization_id.value(), request.subject, request.query, request.limit);
+            return models::AccessEmployeesResult{
+                .items = ConvertRows<models::pg::OrganizationEmployeeRaw>(rows)};
+        });
     }
 
     const auto access = cluster_->Execute(pg::ClusterHostType::kMaster, sql::kResolveAccess,
@@ -176,12 +173,10 @@ models::AccessEmployeesResult AccessComponent::ListEmployees(
 
 models::OrganizationIdentity AccessComponent::CheckAdministrator(
     const models::OrganizationIdentity& request, const platform::auth::Identity& identity) const {
-    auto transaction =
-        cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
-    domain::RequireAdministrator(identity,
-        storage::GetAdministratorPermissions(transaction, request.organization_id, identity));
-
-    transaction.Commit();
+    platform::db::ReadOnly(cluster_, [&](pg::Transaction& transaction) {
+        domain::RequireAdministrator(identity,
+            storage::GetAdministratorPermissions(transaction, request.organization_id, identity));
+    });
     return models::OrganizationIdentity{.organization_id = request.organization_id};
 }
 }  // namespace organizations

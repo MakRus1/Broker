@@ -30,16 +30,14 @@ RolesComponent::RolesComponent(const userver::components::ComponentConfig& confi
 
 models::RolesListResult RolesComponent::ListRoles(
     const models::OrganizationIdentity& request, const platform::auth::Identity& identity) const {
-    auto transaction =
-        cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
-    domain::RequireAdministrator(identity,
-        storage::GetAdministratorPermissions(transaction, request.organization_id, identity));
-    const auto roles = ConvertRows<models::pg::OrganizationRoleRaw>(
-        transaction.Execute(sql::kListRoles, request.organization_id));
-    const auto permissions = converters::Convert(storage::ListPermissions(transaction));
-
-    transaction.Commit();
-    return models::RolesListResult{.items = roles, .permissions = permissions};
+    return platform::db::ReadOnly(cluster_, [&](pg::Transaction& transaction) {
+        domain::RequireAdministrator(identity,
+            storage::GetAdministratorPermissions(transaction, request.organization_id, identity));
+        return models::RolesListResult{
+            .items = ConvertRows<models::pg::OrganizationRoleRaw>(
+                transaction.Execute(sql::kListRoles, request.organization_id)),
+            .permissions = converters::Convert(storage::ListPermissions(transaction))};
+    });
 }
 
 models::OrganizationRoleResult RolesComponent::CreateRole(

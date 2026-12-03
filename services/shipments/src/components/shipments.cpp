@@ -223,13 +223,12 @@ models::Shipment ShipmentsComponent::GetShipment(
 std::vector<models::ShipmentEvent> ShipmentsComponent::GetHistory(
     const boost::uuids::uuid& organization, const models::ShipmentHistoryRequest& request) const {
     // Поставки не удаляются, поэтому наличие и история читаются в одном снимке.
-    auto transaction =
-        cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
-    if (transaction.Execute(sql::kGetShipment, organization, request.shipment_id).IsEmpty())
-        throw platform::ApiError<404>{"not_found", "Поставка не найдена"};
-    const auto entries = platform::audit::List(transaction, organization, audit::kShipmentHistory,
-        request.shipment_id, request.before, request.limit);
-    transaction.Commit();
+    const auto entries = platform::db::ReadOnly(cluster_, [&](pg::Transaction& transaction) {
+        if (transaction.Execute(sql::kGetShipment, organization, request.shipment_id).IsEmpty())
+            throw platform::ApiError<404>{"not_found", "Поставка не найдена"};
+        return platform::audit::List(transaction, organization, audit::kShipmentHistory,
+            request.shipment_id, request.before, request.limit);
+    });
     return converters::ConvertHistory(entries);
 }
 

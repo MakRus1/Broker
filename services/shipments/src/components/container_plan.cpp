@@ -76,18 +76,18 @@ models::ShipmentItem ContainerPlanComponent::AddPlannedContainer(
 
 ContainerPlanSnapshot ContainerPlanComponent::LoadPlan(
     const boost::uuids::uuid& organization, const boost::uuids::uuid& shipment_id) const {
-    auto transaction =
-        cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
-    const auto plan = transaction.Execute(sql::kGetPlanRevision, organization, shipment_id);
-    if (plan.IsEmpty())
-        throw platform::ApiError<404>{"not_found", "Поставка не найдена"};
-    const auto plan_revision = plan.AsSingleRow<std::int64_t>();
-    auto rows = transaction.Execute(sql::kListItems, organization, shipment_id)
-                    .AsContainer<std::vector<models::pg::ShipmentItem>>();
-    auto pending = transaction.Execute(sql::kPendingContainerCreations, organization, shipment_id)
-                       .AsContainer<std::vector<models::pg::PendingContainerCreation>>();
-    transaction.Commit();
-    return {.Items = std::move(rows), .Pending = std::move(pending), .PlanRevision = plan_revision};
+    return platform::db::ReadOnly(cluster_, [&](pg::Transaction& transaction) {
+        const auto plan = transaction.Execute(sql::kGetPlanRevision, organization, shipment_id);
+        if (plan.IsEmpty())
+            throw platform::ApiError<404>{"not_found", "Поставка не найдена"};
+        return ContainerPlanSnapshot{
+            .Items = transaction.Execute(sql::kListItems, organization, shipment_id)
+                         .AsContainer<std::vector<models::pg::ShipmentItem>>(),
+            .Pending =
+                transaction.Execute(sql::kPendingContainerCreations, organization, shipment_id)
+                    .AsContainer<std::vector<models::pg::PendingContainerCreation>>(),
+            .PlanRevision = plan.AsSingleRow<std::int64_t>()};
+    });
 }
 
 models::ShipmentItem ContainerPlanComponent::UpdatePlannedContainer(

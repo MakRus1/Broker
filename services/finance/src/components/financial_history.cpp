@@ -228,22 +228,21 @@ FinancialHistoryComponent::FinancialHistoryComponent(
 models::FinancialHistoryResponse FinancialHistoryComponent::GetHistory(
     const boost::uuids::uuid& organization, const models::FinancialHistoryRequest& body,
     models::FinancialHistorySource source, bool include_related) const {
-    auto transaction =
-        cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
-    if (!storage::history::Exists(transaction, source, organization, body.id))
-        throw platform::ApiError<404>{"not_found", "Документ не найден в организации"};
-    // Связанные документы попадают в историю, только если их можно читать.
-    const auto read = [&](const auto& history) {
-        return platform::audit::List(
-            transaction, organization, history, body.id, body.before, body.limit);
-    };
-    const auto entries = source == Source::Payment ? read(audit::kPaymentHistory)
-        : source == Source::Invoice
-        ? (include_related ? read(audit::kInvoiceWithPaymentsHistory)
-                           : read(audit::kInvoiceHistory))
-        : (include_related ? read(audit::kServiceChargeWithInvoicesHistory)
-                           : read(audit::kServiceChargeHistory));
-    transaction.Commit();
+    const auto entries = platform::db::ReadOnly(cluster_, [&](pg::Transaction& transaction) {
+        if (!storage::history::Exists(transaction, source, organization, body.id))
+            throw platform::ApiError<404>{"not_found", "Документ не найден в организации"};
+        // Связанные документы попадают в историю, только если их можно читать.
+        const auto read = [&](const auto& history) {
+            return platform::audit::List(
+                transaction, organization, history, body.id, body.before, body.limit);
+        };
+        return source == Source::Payment ? read(audit::kPaymentHistory)
+            : source == Source::Invoice
+            ? (include_related ? read(audit::kInvoiceWithPaymentsHistory)
+                               : read(audit::kInvoiceHistory))
+            : (include_related ? read(audit::kServiceChargeWithInvoicesHistory)
+                               : read(audit::kServiceChargeHistory));
+    });
     const auto requested_id = Id(body.id);
     models::FinancialHistoryResponse result;
     result.items.reserve(entries.size());

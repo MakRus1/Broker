@@ -9,6 +9,7 @@
 #include <models/pg/service_charge_raw.hpp>
 #include <models/reporting_charge_row.hpp>
 #include <models/service_charge_total_row.hpp>
+#include <optional>
 #include <platform/auth/identity.hpp>
 #include <platform/charge_amounts.hpp>
 #include <platform/date_validation.hpp>
@@ -102,43 +103,44 @@ models::ServiceChargeListResult ServiceChargesComponent::ListServiceCharges(
     const boost::uuids::uuid& organization,
     const models::ListServiceChargesRequest& request) const {
     const auto& scope = request.scope;
-    auto transaction =
-        cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
     models::ServiceChargeListResult response;
-    response.items = storage::service_charges::List(transaction, organization, request);
-    if (response.items.size() > static_cast<std::size_t>(request.limit)) {
-        response.items.pop_back();
-        response.next_after = response.items.back().id;
-    }
-    response.invoices =
-        storage::service_charges::Invoices(transaction, organization, response.items);
-    if (!scope.shipment_id.has_value()) {
-        transaction.Commit();
-        const auto settings = storage::settings::Find(cluster_, organization);
+    // Строки для отчётной валюты нужны только в разрезе поставки.
+    const auto reporting_rows = platform::db::ReadOnly(cluster_,
+        [&](pg::Transaction& transaction)
+            -> std::optional<std::vector<models::ReportingChargeRow>> {
+            response.items = storage::service_charges::List(transaction, organization, request);
+            if (response.items.size() > static_cast<std::size_t>(request.limit)) {
+                response.items.pop_back();
+                response.next_after = response.items.back().id;
+            }
+            response.invoices =
+                storage::service_charges::Invoices(transaction, organization, response.items);
+            if (!scope.shipment_id.has_value())
+                return std::nullopt;
+            for (const auto& amounts :
+                storage::service_charges::Totals(transaction, organization, request)) {
+                if (amounts.DirectIncome)
+                    response.summary.own.push_back({.currency = amounts.Currency,
+                        .expense_minor = amounts.DirectExpense.value(),
+                        .income_minor = amounts.DirectIncome.value()});
+                if (amounts.TransportationIncome)
+                    response.summary.transportations.push_back({.currency = amounts.Currency,
+                        .expense_minor = amounts.TransportationExpense.value(),
+                        .income_minor = amounts.TransportationIncome.value()});
+                response.summary.combined.push_back({.currency = amounts.Currency,
+                    .expense_minor = amounts.Expense,
+                    .income_minor = amounts.Income});
+            }
+            return storage::service_charges::ReportingCharges(transaction, organization, request);
+        });
+    const auto settings = storage::settings::Find(cluster_, organization);
+    if (!reporting_rows.has_value()) {
         response.reporting = {
             .currency = settings.reporting_currency, .missing_rates = {}, .summary = {}};
         return response;
     }
-    for (const auto& amounts :
-        storage::service_charges::Totals(transaction, organization, request)) {
-        if (amounts.DirectIncome)
-            response.summary.own.push_back({.currency = amounts.Currency,
-                .expense_minor = amounts.DirectExpense.value(),
-                .income_minor = amounts.DirectIncome.value()});
-        if (amounts.TransportationIncome)
-            response.summary.transportations.push_back({.currency = amounts.Currency,
-                .expense_minor = amounts.TransportationExpense.value(),
-                .income_minor = amounts.TransportationIncome.value()});
-        response.summary.combined.push_back({.currency = amounts.Currency,
-            .expense_minor = amounts.Expense,
-            .income_minor = amounts.Income});
-    }
-    const auto reporting_rows =
-        storage::service_charges::ReportingCharges(transaction, organization, request);
-    transaction.Commit();
-    const auto settings = storage::settings::Find(cluster_, organization);
     response.reporting = BuildReporting(
-        settings.reporting_currency, reporting_rows, scope.transportation_id.has_value());
+        settings.reporting_currency, *reporting_rows, scope.transportation_id.has_value());
     return response;
 }
 

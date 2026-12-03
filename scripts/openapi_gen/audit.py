@@ -39,6 +39,29 @@ def section(spec):
     return value
 
 
+ACTION = re.compile(r'\.Action\(\s*"([^"]*)"\s*\)')
+ENTITY = re.compile(r'Entity<[^;{]*>\s*\w+\s*\{\s*"([^"]*)"\s*\}')
+
+
+def check_cpp(service, spec):
+    """Действия журнала, описанные на C++ (Entity::Action в src/**/audit.hpp): имена
+    в формате snake_case и без повторов, в том числе с секцией audit в service.yaml.
+    Повтор имени смешал бы в истории записи разных действий."""
+    names = {action for item in section(spec).values() for action in item['actions']}
+    for path in sorted((service / 'src').rglob('audit.hpp')) if (service / 'src').is_dir() else []:
+        text = path.read_text()
+        for entity in ENTITY.findall(text):
+            if not re.fullmatch(r'[a-z][a-z0-9_]*', entity):
+                raise ValueError(f'{path}: неверное имя сущности журнала {entity!r}')
+        for action in ACTION.findall(text):
+            if not re.fullmatch(r'[a-z][a-z0-9_]*', action):
+                raise ValueError(f'{path}: неверное имя действия журнала {action!r}')
+            if action in names:
+                raise ValueError(f'{path}: действие журнала {action} объявлено дважды')
+            names.add(action)
+    return names
+
+
 def histories_of(entity, item):
     """Истории сущности: имя → действия. history — список (история с именем сущности) или
     таблица имя: список; по умолчанию все действия сущности. Действия других сущностей в

@@ -110,6 +110,7 @@ def run(service, check=False, output=None):
     manifest = service / 'service.yaml'
     spec = yaml.load(manifest.read_text(), Loader=UniqueLoader) if manifest.exists() else {}
     auth.validate(spec, ops)
+    audit.check_cpp(service, spec)
     dependencies = {op.rel for op in ops if (service / 'src/deps.hpp').exists()}
     if check:
         static_config(service, ops, features_manifest)

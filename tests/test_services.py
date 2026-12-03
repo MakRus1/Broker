@@ -254,6 +254,25 @@ class ServicesTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'history'):
             run(directory)
 
+    def test_audit_actions_in_cpp_are_unique(self):
+        directory = create_service.create('journaled', postgres=True)
+        (directory / 'service.yaml').write_text(
+            'version: 1\nlibraries: [common, audit]\npostgresql: {enabled: true}\n')
+        header = directory / 'src/domain/audit.hpp'
+        header.parent.mkdir(parents=True, exist_ok=True)
+        header.write_text(
+            'inline constexpr Entity<models::Order> kOrder{"order"};\n'
+            'inline constexpr auto kCreateOrder = kOrder.Action("create_order");\n'
+            'inline constexpr auto kUpdateOrder = kOrder.Action("update_order");\n')
+        run(directory)
+        header.write_text(header.read_text() + 'inline constexpr auto kAgain = kOrder.Action("create_order");\n')
+        with self.assertRaisesRegex(ValueError, 'create_order объявлено дважды'):
+            run(directory)
+        header.write_text('inline constexpr Entity<models::Order> kOrder{"order"};\n'
+                          'inline constexpr auto kBad = kOrder.Action("Create-Order");\n')
+        with self.assertRaisesRegex(ValueError, 'неверное имя действия'):
+            run(directory)
+
     def test_audit_section_requires_library(self):
         directory = create_service.create('unaudited', postgres=True)
         (directory / 'service.yaml').write_text(

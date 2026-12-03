@@ -64,14 +64,14 @@ platform::audit::Record(transaction, organization, identity, audit::kUpdateInvoi
 Ручка истории остаётся в сервисе: у неё своё `x-permission` и своя проверка,
 что сущность есть в организации. Схемы общие — `schemas/openapi/history.yaml`
 (`HistoryRequest`, `HistoryEvent`, `HistoryChange`); сервис и BFF ссылаются на
-них коротким `platform:`, а не копируют:
+них относительной ссылкой, а не копируют:
 
 ```yaml
 requestBody:
   content:
     application/json:
       schema:
-        $ref: platform:history.yaml#/HistoryRequest
+        $ref: ../../../../schemas/openapi/history.yaml#/HistoryRequest
 ```
 
 Компонент проверяет наличие сущности и читает страницу событий:

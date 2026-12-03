@@ -105,18 +105,17 @@ InvoicesComponent::InvoicesComponent(const userver::components::ComponentConfig&
 models::InvoicePrintSnapshot InvoicesComponent::ReadInvoicePrintSnapshot(
     const boost::uuids::uuid& organization, const models::InvoicePrintRequest& request) const {
     const auto& body = request;
-    return platform::db::ReadOnly(cluster_, [&](pg::Transaction& read) {
-        auto details = storage::invoices::Find(read, organization, body.id);
-        if (details.invoice.revision != body.revision)
-            throw platform::ApiError<409>{
-                "revision_conflict", "Счёт изменён. Обновите карточку перед скачиванием"};
-        if (details.invoice.direction != models::InvoiceDirection::Outgoing)
-            throw platform::ApiError<400>{
-                "not_outgoing_invoice", "Печатная форма доступна для исходящего счёта"};
-        auto cached = storage::invoice_prints::Find(read, organization, body.id, body.revision);
-        return models::InvoicePrintSnapshot{
-            .Details = std::move(details), .Cached = std::move(cached)};
-    });
+    auto read = cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
+    const auto details = storage::invoices::Find(read, organization, body.id);
+    if (details.invoice.revision != body.revision)
+        throw platform::ApiError<409>{
+            "revision_conflict", "Счёт изменён. Обновите карточку перед скачиванием"};
+    if (details.invoice.direction != models::InvoiceDirection::Outgoing)
+        throw platform::ApiError<400>{
+            "not_outgoing_invoice", "Печатная форма доступна для исходящего счёта"};
+    auto cached = storage::invoice_prints::Find(read, organization, body.id, body.revision);
+    read.Commit();
+    return {.Details = details, .Cached = std::move(cached)};
 }
 
 models::InvoicePrintData InvoicesComponent::SaveInvoicePrintSnapshot(
@@ -183,12 +182,11 @@ models::InvoiceDetails InvoicesComponent::SaveInvoice(const boost::uuids::uuid& 
 
 models::InvoiceDetails InvoicesComponent::FindInvoice(
     const boost::uuids::uuid& organization, const models::GetInvoiceRequest& request) const {
-    return platform::db::ReadOnly(
-        cluster_,
-        [&](pg::Transaction& transaction) {
-            return storage::invoices::Find(transaction, organization, request.id);
-        },
-        pg::ClusterHostType::kSlave);
+    auto transaction =
+        cluster_->Begin(pg::ClusterHostType::kSlave, platform::db::kReadOnlySnapshot);
+    auto result = storage::invoices::Find(transaction, organization, request.id);
+    transaction.Commit();
+    return result;
 }
 
 models::InvoiceListResult InvoicesComponent::ListInvoices(

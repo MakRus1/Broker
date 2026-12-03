@@ -62,10 +62,11 @@ models::RegistryValuesResult TransportationRegistry::GetFilterValues(
             : platform::registry::BuildFilterValues(
                   registry_query::kRegistry, request, organization);
         // Custom plan сохраняет селективность условий и вариантов связанной коллекции.
-        const auto rows = platform::db::ReadOnly(cluster_, [&](pg::Transaction& transaction) {
-            return platform::registry::ExecuteWithCustomPlan(transaction, query)
-                .AsContainer<std::vector<registry::ValueRow>>(pg::kRowTag);
-        });
+        auto transaction =
+            cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
+        const auto rows = platform::registry::ExecuteWithCustomPlan(transaction, query)
+                              .AsContainer<std::vector<registry::ValueRow>>(pg::kRowTag);
+        transaction.Commit();
 
         platform::registry::FillFilterValues(result, rows, request.limit);
         return result;

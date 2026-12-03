@@ -34,10 +34,13 @@ MembersComponent::MembersComponent(const userver::components::ComponentConfig& c
 
 models::MembersListResult MembersComponent::ListMembers(
     const models::ListMembersRequest& request, const platform::auth::Identity& identity) const {
-    platform::db::ReadOnly(cluster_, [&](pg::Transaction& transaction) {
+    {
+        auto transaction =
+            cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
         domain::RequireAdministrator(identity,
             storage::GetAdministratorPermissions(transaction, request.organization_id, identity));
-    });
+        transaction.Commit();
+    }
     const auto page = registry::ReadPage<registry::Row<models::pg::MemberRaw>>(cluster_, kMembers,
         request, request.organization_id, [](const auto& row) { return row.Value.Subject; });
     return models::MembersListResult{
@@ -130,12 +133,15 @@ models::MemberResult MembersComponent::CreateMember(
 models::MemberResult MembersComponent::AddExistingMember(
     const models::AddMemberRequest& request, const platform::auth::Identity& identity) const {
     try {
-        platform::db::ReadOnly(cluster_, [&](pg::Transaction& transaction) {
+        {
+            auto transaction =
+                cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
             domain::RequireAdministrator(identity,
                 storage::GetAdministratorPermissions(
                     transaction, request.organization_id, identity));
             storage::GetRole(transaction, request.organization_id, request.role);
-        });
+            transaction.Commit();
+        }
         // Сетевое обращение выполняется без открытой транзакции и блокировок БД.
         const auto user = keycloak_users_.Find(request.username);
 

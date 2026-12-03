@@ -57,17 +57,19 @@ models::RegistryDefaultsGetResult RegistryDefaultsComponent::GetOwnRegistryDefau
 
 models::RegistryDefaultsListResult RegistryDefaultsComponent::ListRoleRegistryDefaults(
     const models::OrganizationIdentity& request, const platform::auth::Identity& identity) const {
-    return platform::db::ReadOnly(cluster_, [&](pg::Transaction& transaction) {
-        domain::RequireAdministrator(identity,
-            storage::GetAdministratorPermissions(transaction, request.organization_id, identity));
-        models::RegistryDefaultsListResult response{
-            .items = converters::ConvertRegistryDefaults(
-                transaction.Execute(sql::kListRoleRegistryDefaults, request.organization_id))};
-        for (const auto& role : transaction.Execute(sql::kListRoles, request.organization_id)
-                                    .AsSetOf<models::pg::OrganizationRoleRaw>())
-            response.roles.push_back({.id = role.Id, .name = role.Name});
-        return response;
-    });
+    auto transaction =
+        cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
+    domain::RequireAdministrator(identity,
+        storage::GetAdministratorPermissions(transaction, request.organization_id, identity));
+    models::RegistryDefaultsListResult response{
+        .items = converters::ConvertRegistryDefaults(
+            transaction.Execute(sql::kListRoleRegistryDefaults, request.organization_id))};
+    for (const auto& role : transaction.Execute(sql::kListRoles, request.organization_id)
+                                .AsSetOf<models::pg::OrganizationRoleRaw>())
+        response.roles.push_back({.id = role.Id, .name = role.Name});
+
+    transaction.Commit();
+    return response;
 }
 
 models::RegistryDefaultsSaveResult RegistryDefaultsComponent::SaveRoleRegistryDefault(

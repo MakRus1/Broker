@@ -44,10 +44,10 @@ auto ReadPage(const pg::ClusterPtr& cluster, const Registry& registry, const Req
         ValidateListCursor(request.cursor, scope, date_sort);
 
         const auto query = BuildPage(registry, request, context);
-        auto rows = db::ReadOnly(cluster, [&](pg::Transaction& transaction) {
-            return ExecuteWithCustomPlan(transaction, query)
-                .template AsContainer<std::vector<Row>>(pg::kRowTag);
-        });
+        auto transaction = cluster->Begin(pg::ClusterHostType::kMaster, db::kReadOnlySnapshot);
+        auto rows = ExecuteWithCustomPlan(transaction, query)
+                        .template AsContainer<std::vector<Row>>(pg::kRowTag);
+        transaction.Commit();
         auto next = FinishListPage<Cursor>(rows, request.limit, scope, get_id, date_sort);
         return Page<Row, Cursor>{.Rows = std::move(rows), .NextCursor = std::move(next)};
     } catch (const FilterError& error) {

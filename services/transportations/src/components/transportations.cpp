@@ -105,13 +105,14 @@ models::TransportationHistoryResult TransportationsComponent::GetTransportationH
     const boost::uuids::uuid& organization, const models::ListHistoryRequest& request) const {
     // Наличие перевозки и её история проверяются в одном снимке.
 
-    const auto entries = platform::db::ReadOnly(cluster_, [&](pg::Transaction& transaction) {
-        if (transaction.Execute(sql::kGetTransportation, organization, request.transportation_id)
-                .IsEmpty())
-            throw platform::ApiError<404>{"not_found", "Перевозка не найдена"};
-        return platform::audit::List(transaction, organization, audit::kTransportationHistory,
-            request.transportation_id, request.before, request.limit);
-    });
+    auto transaction =
+        cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
+    if (transaction.Execute(sql::kGetTransportation, organization, request.transportation_id)
+            .IsEmpty())
+        throw platform::ApiError<404>{"not_found", "Перевозка не найдена"};
+    const auto entries = platform::audit::List(transaction, organization,
+        audit::kTransportationHistory, request.transportation_id, request.before, request.limit);
+    transaction.Commit();
     return models::TransportationHistoryResult{.items = converters::Convert(entries)};
 }
 

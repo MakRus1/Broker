@@ -150,12 +150,13 @@ std::vector<models::CounterpartyEvent> CounterpartiesComponent::GetCounterpartyH
     const boost::uuids::uuid& organization,
     const models::ListCounterpartyHistoryRequest& request) const {
     // Физического удаления карточек нет, поэтому наличие и история читаются в одном снимке.
-    const auto entries = platform::db::ReadOnly(cluster_, [&](pg::Transaction& transaction) {
-        if (transaction.Execute(sql::kGetCounterparty, organization, request.id).IsEmpty())
-            throw platform::ApiError<404>{"not_found", "Контрагент не найден"};
-        return platform::audit::List(transaction, organization, audit::kCounterpartyHistory,
-            request.id, request.before, request.limit);
-    });
+    auto transaction =
+        cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
+    if (transaction.Execute(sql::kGetCounterparty, organization, request.id).IsEmpty())
+        throw platform::ApiError<404>{"not_found", "Контрагент не найден"};
+    const auto entries = platform::audit::List(transaction, organization,
+        audit::kCounterpartyHistory, request.id, request.before, request.limit);
+    transaction.Commit();
     return Convert(entries);
 }
 }  // namespace counterparties

@@ -74,9 +74,11 @@ models::PaymentDetails PaymentsComponent::SavePayment(const boost::uuids::uuid& 
 
 models::PaymentDetails PaymentsComponent::FindPayment(
     const boost::uuids::uuid& organization, const models::InvoiceBalanceRequest& request) const {
-    return platform::db::ReadOnly(cluster_, [&](pg::Transaction& transaction) {
-        return storage::payments::Find(transaction, organization, request.id);
-    });
+    auto transaction =
+        cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
+    auto result = storage::payments::Find(transaction, organization, request.id);
+    transaction.Commit();
+    return result;
 }
 
 models::PaymentListResult PaymentsComponent::ListPayments(
@@ -117,22 +119,24 @@ models::PaymentInvoiceCandidatesResult PaymentsComponent::ListInvoiceCandidates(
 
 models::PaymentInvoice PaymentsComponent::GetInvoiceBalance(
     const boost::uuids::uuid& organization, const models::InvoiceBalanceRequest& request) const {
-    return platform::db::ReadOnly(cluster_, [&](pg::Transaction& transaction) {
-        return storage::payments::FindInvoiceBalance(transaction, organization, request.id);
-    });
+    auto transaction =
+        cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
+    auto result = storage::payments::FindInvoiceBalance(transaction, organization, request.id);
+    transaction.Commit();
+    return result;
 }
 
 models::AvailablePayments PaymentsComponent::ListPaymentCandidates(
     const boost::uuids::uuid& organization, const models::PaymentCandidatesRequest& request) const {
     const auto& body = request;
-    const auto rows = platform::db::ReadOnly(cluster_, [&](pg::Transaction& transaction) {
-        const auto invoice = storage::invoices::FindRow(transaction, organization, body.invoice_id);
-        if (!invoice.has_value())
-            throw platform::ApiError<404>{"invoice_not_found", "Счёт не найден"};
-        if (invoice->Archived)
-            throw platform::ApiError<409>{"invoice_archived", "Счёт находится в архиве"};
-        return storage::payments::Candidates(transaction, organization, *invoice, body);
-    });
+    auto transaction =
+        cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
+    const auto invoice = storage::invoices::FindRow(transaction, organization, body.invoice_id);
+    if (!invoice.has_value())
+        throw platform::ApiError<404>{"invoice_not_found", "Счёт не найден"};
+    if (invoice->Archived)
+        throw platform::ApiError<409>{"invoice_archived", "Счёт находится в архиве"};
+    const auto rows = storage::payments::Candidates(transaction, organization, *invoice, body);
     models::AvailablePayments response;
     for (std::size_t index = 0; index < rows.size() && index < static_cast<std::size_t>(body.limit);
          ++index) {
@@ -142,6 +146,7 @@ models::AvailablePayments PaymentsComponent::ListPaymentCandidates(
     }
     if (rows.size() > static_cast<std::size_t>(body.limit))
         response.next_after = response.items.back().payment.id;
+    transaction.Commit();
     return response;
 }
 

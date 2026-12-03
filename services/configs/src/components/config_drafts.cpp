@@ -62,17 +62,17 @@ std::vector<CatalogEntry> ConfigStore::Catalog() const {
 Config ConfigStore::GetConfig(const std::string& name) const {
     ValidateName(name);
     // Значение, версия и активный драфт читаются согласованно, без блокировки публикации.
-    return platform::db::ReadOnly(cluster_, [&](pg::Transaction& transaction) {
-        const auto current = Current(transaction);
-        const auto version =
-            transaction.Execute(sql::kConfigVersion, name).AsSingleRow<std::int64_t>();
-        const auto active = transaction.Execute(sql::kActiveDraft, name);
-        const auto draft_id =
-            active.IsEmpty() ? std::nullopt : std::optional{active.AsSingleRow<std::int64_t>()};
-        const auto value =
-            current.Values.HasMember(name) ? std::optional{current.Values[name]} : std::nullopt;
-        return Config{name, value, version, draft_id};
-    });
+    auto transaction =
+        cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
+    const auto current = Current(transaction);
+    const auto version = transaction.Execute(sql::kConfigVersion, name).AsSingleRow<std::int64_t>();
+    const auto active = transaction.Execute(sql::kActiveDraft, name);
+    const auto draft_id =
+        active.IsEmpty() ? std::nullopt : std::optional{active.AsSingleRow<std::int64_t>()};
+    const auto value =
+        current.Values.HasMember(name) ? std::optional{current.Values[name]} : std::nullopt;
+    transaction.Commit();
+    return {name, value, version, draft_id};
 }
 
 Draft ConfigStore::GetDraft(std::int64_t id) const {

@@ -47,12 +47,13 @@ models::CatalogEditorState EditorComponent::GetEditorState(
     const models::GetEditorRequest& request) const {
     const auto scope =
         request.organization_id ? userver::utils::ToString(*request.organization_id) : "global";
-    return platform::db::ReadOnly(cluster_, [&](pg::Transaction& tx) {
-        const auto source = tx.Execute(sql::kGetSourceCatalog).AsSingleRow<json::Value>();
-        const auto editor =
-            tx.Execute(sql::kGetEditor, scope).AsOptionalSingleRow<models::EditorRow>(pg::kRowTag);
-        return ReadEditorSnapshot(tx, scope, source, editor);
-    });
+    auto tx = cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
+    const auto source = tx.Execute(sql::kGetSourceCatalog).AsSingleRow<json::Value>();
+    const auto editor =
+        tx.Execute(sql::kGetEditor, scope).AsOptionalSingleRow<models::EditorRow>(pg::kRowTag);
+    auto result = ReadEditorSnapshot(tx, scope, source, editor);
+    tx.Commit();
+    return result;
 }
 
 models::CatalogEditorState EditorComponent::SaveDraft(

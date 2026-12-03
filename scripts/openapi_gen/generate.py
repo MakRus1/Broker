@@ -41,26 +41,20 @@ BEGIN = '# OPENAPI_HANDLERS_BEGIN'
 END = '# OPENAPI_HANDLERS_END'
 
 
-def public_schema_dir(service):
-    root = service.parent.parent if service.parent.name == 'services' else Path(__file__).resolve().parents[2]
-    return root / 'schemas/services' / service.name
-
-
-def specification_files(service, additions=None, public_only=False):
-    roots = [public_schema_dir(service)] if public_only else [service / 'docs/api', service / 'docs/components']
-    boundary = public_schema_dir(service) if public_only else service / 'docs'
-    files = read_files(roots, boundary)
+def specification_files(service, additions=None):
+    roots = [service / 'docs/api', service / 'docs/components']
+    files = read_files(roots, service / 'docs')
     files.update({p: text for p, text in (additions or {}).items()
                   if any(p.is_relative_to(base) for base in roots) and p.suffix in EXTENSIONS})
     return files
 
 
-def load(service, additions=None, public_only=False):
+def load(service, additions=None):
+    # Клиенты строятся по тем же docs/api поставщика: все ручки сервиса клиентские.
     identifier(service.name)
-    files = specification_files(service, additions, public_only)
-    root = public_schema_dir(service) if public_only else service / 'docs'
-    api = root if public_only else root / 'api'
-    ops = Documents(files, root, root / 'components', UniqueLoader).operations(api)
+    files = specification_files(service, additions)
+    root = service / 'docs'
+    ops = Documents(files, root, root / 'components', UniqueLoader).operations(root / 'api')
     return ops
 
 

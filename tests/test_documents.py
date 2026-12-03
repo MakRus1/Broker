@@ -9,7 +9,6 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts/openapi_gen'))
 from generate import load, run, specification_files
-from export_clients import export
 
 
 def response(ref):
@@ -37,12 +36,11 @@ class DocumentsTest(unittest.TestCase):
         self.data = {'openapi': '3.0.3', 'paths': {
             '/foo/bar/show': response('../../../components/schemas/envelope.yaml#/Envelope')}}
         self.write(self.source, self.data)
-        (self.service / 'client-api.yaml').write_text('version: 1\ninclude: [/**]\n')
 
     def write(self, path, data):
         path.write_text(yaml.safe_dump(data, allow_unicode=True, sort_keys=False))
 
-    def test_directory_namespaces_survive_export_and_cross_references(self):
+    def test_directory_namespaces_survive_cross_references(self):
         for group in ('shipments', 'transportations'):
             directory = self.components / group
             directory.mkdir()
@@ -68,30 +66,13 @@ class DocumentsTest(unittest.TestCase):
             self.assertIn(f'::example::models::{group}::State', header)
         self.assertIn('using Alias = ::example::models::shipments::Item;', header)
         self.assertIn('enum class Item_kind', header)
-        export(self.service)
-        self.assertEqual(load(self.service, public_only=True), operations)
-        public = self.root / 'schemas/services/example/components/schemas'
-        self.assertTrue((public / 'shipments/models.yaml').is_file())
-        self.assertTrue((public / 'transportations/models.yaml').is_file())
 
-    def test_external_schemas_export_and_client_loading(self):
+    def test_external_schemas_are_client_inputs(self):
         operation, = load(self.service)
         self.assertEqual({model.name for model in operation.models}, {'Envelope', 'Child'})
-        export(self.service)
-        public = self.root / 'schemas/services/example'
-        exported = public / 'foo/bar/show.yaml'
-        self.assertIn('../../components/schemas/envelope.yaml#/Envelope', exported.read_text())
-        self.assertTrue((public / 'components/schemas/child.yaml').is_file())
-        self.assertEqual(load(self.service, public_only=True), [operation])
-        self.assertIn(public / 'components/schemas/child.yaml',
-                      specification_files(self.service, public_only=True))
-        export(self.service, check=True)
-        before = exported.read_bytes()
-        child = self.components / 'child.yaml'
-        child.write_text(child.read_text().replace('minLength: 1', 'minLength: 2'))
-        with self.assertRaises(ValueError):
-            export(self.service, check=True)
-        self.assertEqual(exported.read_bytes(), before)
+        files = specification_files(self.service)
+        self.assertIn(self.source, files)
+        self.assertIn(self.components / 'child.yaml', files)
 
     def test_codegen_tracks_components_without_mutating_sources(self):
         (self.service / 'configs').mkdir()
@@ -116,18 +97,6 @@ class DocumentsTest(unittest.TestCase):
         run(self.service, output=output)
         self.assertNotEqual(generated, {p: p.read_bytes() for p in output.rglob('*') if p.is_file()})
         self.assertEqual(snapshot(), before)
-
-    def test_filter_exports_only_needed_component_files(self):
-        self.write(self.components / 'private.yaml', {'Private': {'type': 'object', 'properties': {}}})
-        self.data['paths']['/admin/internal'] = response('../../../components/schemas/private.yaml#/Private')
-        self.write(self.source, self.data)
-        export(self.service)
-        self.assertTrue((self.root / 'schemas/services/example/components/schemas/private.yaml').is_file())
-        (self.service / 'client-api.yaml').write_text('version: 1\nexclude: [/admin/**]\n')
-        export(self.service)
-        public = self.root / 'schemas/services/example'
-        self.assertFalse((public / 'components/schemas/private.yaml').exists())
-        self.assertEqual([op.path for op in load(self.service, public_only=True)], ['/foo/bar/show'])
 
     def test_same_name_alias_to_external_schema(self):
         self.data['components'] = {'schemas': {'Envelope': {
@@ -154,8 +123,6 @@ class DocumentsTest(unittest.TestCase):
                 self.write(self.source, self.data)
                 with self.assertRaises(ValueError):
                     load(self.service)
-                with self.assertRaises(ValueError):
-                    export(self.service)
 
     def test_cycles_conflicts_and_unused_invalid_components(self):
         child = self.components / 'child.yaml'
@@ -178,15 +145,12 @@ class DocumentsTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Conflicting'):
             load(self.service)
 
-    def test_symlink_escape_is_rejected_before_export(self):
+    def test_symlink_escape_is_rejected(self):
         outside = self.root / 'private.yaml'
         outside.write_text('Private: {type: string}')
         (self.components / 'escape.yaml').symlink_to(outside)
         with self.assertRaisesRegex(ValueError, 'выходит за каталог'):
             load(self.service)
-        with self.assertRaisesRegex(ValueError, 'выходит за каталог'):
-            export(self.service)
-
 
     def test_invalid_document_shape_has_clear_error(self):
         for content in ['[]', 'null', 'components: []', 'components: {schemas: []}']:

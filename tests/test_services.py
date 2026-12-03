@@ -140,7 +140,6 @@ class ServicesTest(unittest.TestCase):
         with mock.patch.object(Path, 'write_text', fail):
             with self.assertRaises(OSError): create_service.create('rollback_test')
         self.assertFalse((self.root / 'services/rollback_test').exists())
-        self.assertFalse((self.root / 'schemas/services/rollback_test').exists())
         self.assertFalse((self.root / 'schemas/configs/rollback_test').exists())
         self.assertEqual(before, {p: p.read_bytes() for p in paths})
 

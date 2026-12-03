@@ -22,9 +22,6 @@ def _create(name, postgres=False, grpc=False):
     identifier(name)
     services = ROOT / 'services'
     destination = services / name
-    schema_destination = ROOT / 'schemas/services' / name
-    if schema_destination.exists() or schema_destination.is_symlink():
-        raise ValueError(f'Контракт сервиса уже существует: {schema_destination}')
     if destination.exists() or destination.is_symlink():
         raise ValueError(f'Сервис уже существует: {destination}')
     registered = [ROOT / 'CMakeLists.txt', ROOT / '.github/service-deps.yaml', ROOT / 'docker-compose.yml']
@@ -67,8 +64,6 @@ def _create(name, postgres=False, grpc=False):
         subprocess.run([sys.executable, str(ROOT / 'scripts/openapi_gen/generate.py'), '--service-dir', str(stage), '--check'], check=True)
         try:
             stage.rename(destination)
-            from export_clients import export
-            export(destination)
             subprocess.run([sys.executable, str(ROOT / 'scripts/openapi_gen/generate.py'), '--service-dir', str(destination)], check=True)
             deps = yaml.safe_load(before[ROOT / '.github/service-deps.yaml'])
             deps['libs']['common']['services'] = sorted(set(deps['libs']['common']['services'] + [name]))
@@ -91,8 +86,6 @@ def _create(name, postgres=False, grpc=False):
                 auto_schema.write_bytes(auto_before)
             for p, data in before.items():
                 p.write_bytes(data)
-            if schema_destination.exists():
-                shutil.rmtree(schema_destination)
             if destination.exists():
                 shutil.rmtree(destination)
             raise

@@ -168,7 +168,7 @@ Response{response.status} response;
 def client_outputs(service, loader, load):
     result = {}
     for alias, provider in client_specs(service, loader):
-        ops = load(provider, public_only=True)
+        ops = load(provider)
         result[f'include/clients/{alias}/client.hpp'] = render_client(service.name, alias, ops, provider.name)
     return result
 

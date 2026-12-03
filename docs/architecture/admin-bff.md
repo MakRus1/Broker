@@ -26,4 +26,3 @@ Middleware `browser-session` проверяет cookie и CSRF до разбор
 динамических конфигов остаются JSON, поскольку это часть их контракта.
 
 HTTP-схемы находятся в `docs/api`, общие модели — в `docs/components`.
-Экспорт в `schemas/services/admin_bff` обновляется кодогенератором.

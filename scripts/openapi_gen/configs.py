@@ -35,7 +35,7 @@ _http_catalog_cache = ContextVar('http_catalog_cache', default=None)
 
 @contextmanager
 def cached_http_catalog():
-    """Один снимок API на проход генерации, сбрасываемый после экспорта."""
+    """Один снимок API на проход генерации, сбрасываемый после обновления поставщика."""
     values = {}
     token = _http_catalog_cache.set(values)
     try:
@@ -61,9 +61,9 @@ def automatic_from_disk(root, loader):
         if not (service / 'service.yaml').is_file():
             continue
         paths = []
-        base = root / 'schemas/services' / service.name
-        files = read_files([base], base)
-        paths.extend(op.path for op in Documents(files, base, base / 'components', loader).operations(base))
+        docs = service / 'docs'
+        files = read_files([docs / 'api', docs / 'components'], docs)
+        paths.extend(op.path for op in Documents(files, docs, docs / 'components', loader).operations(docs / 'api'))
         if paths:
             name = http_name(service.name)
             result[f'{service.name}/{name}'] = {

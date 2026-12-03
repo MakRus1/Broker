@@ -13,7 +13,6 @@ sys.path.insert(0, str(ROOT / 'scripts/openapi_gen'))
 from support.generator_repository import copy_generator_repository
 from generate import UniqueLoader, load, run
 from clients import client_outputs
-from export_clients import export
 from update import update
 
 
@@ -28,7 +27,6 @@ class UpdateTest(unittest.TestCase):
             manifest = yaml.safe_load((consumer / 'service.yaml').read_text())
             manifest['clients'] = {'api': {'service': 'broker', 'transport': 'http'}}
             (consumer / 'service.yaml').write_text(yaml.safe_dump(manifest))
-            export(consumer)
             with patch('clients.ROOT', root):
                 update(provider)
                 def tracked():

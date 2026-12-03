@@ -20,30 +20,7 @@ if(BUILD_TESTING)
 endif()
 target_sources(${PROJECT_NAME}_objs PRIVATE src/transport/grpc/hello_grpc.cpp)
 
-# SERVICE_CMAKE_BEGIN
-foreach(service_library IN ITEMS broker_common broker_configs)
-    if(NOT TARGET ${service_library})
-        message(FATAL_ERROR "Не найден target библиотеки: ${service_library}")
-    endif()
-endforeach()
-target_link_libraries(${PROJECT_NAME}_objs PUBLIC broker_common broker_configs)
-target_link_libraries(${PROJECT_NAME}_objs PUBLIC userver::postgresql)
-file(GLOB_RECURSE service_sql CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/postgresql/queries/*.sql")
-if(service_sql)
-userver_add_sql_library(${PROJECT_NAME}_sql
-    NAMESPACE ${PROJECT_NAME}
-    SOURCE_DIR postgresql/queries
-    OUTPUT_DIR ${CMAKE_CURRENT_BINARY_DIR}/generated_sql
-    SQL_FILES *.sql)
-target_link_libraries(${PROJECT_NAME}_objs PUBLIC ${PROJECT_NAME}_sql)
-endif()
-target_link_libraries(${PROJECT_NAME}_objs PUBLIC userver::grpc)
-file(GLOB_RECURSE service_protos CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/proto/*.proto")
-if(service_protos)
-userver_add_grpc_library(${PROJECT_NAME}_proto PROTOS ${service_protos})
-target_link_libraries(${PROJECT_NAME}_objs PUBLIC ${PROJECT_NAME}_proto)
-endif()
-# SERVICE_CMAKE_END
+broker_service_manifest()
 broker_openapi_apply(${PROJECT_NAME}_objs)
 target_compile_definitions(${PROJECT_NAME}_objs PUBLIC BROKER_VERSION="${CMAKE_PROJECT_VERSION}")
 
@@ -64,7 +41,7 @@ if(BUILD_TESTING)
     target_link_libraries(${PROJECT_NAME}_benchmark PRIVATE ${PROJECT_NAME}_objs userver::ubench)
     add_google_benchmark_tests(${PROJECT_NAME}_benchmark)
 
-    userver_testsuite_add_simple()
+    userver_testsuite_add_simple(CONFIG_PATH "${OPENAPI_STATIC_CONFIG}")
 endif()
 
 include(GNUInstallDirs)
@@ -75,7 +52,8 @@ if(DEFINED ENV{PREFIX})
     set(CMAKE_INSTALL_PREFIX "${PREFIX_PATH}")
 endif()
 
-file(GLOB CONFIGS_FILES ${CMAKE_CURRENT_SOURCE_DIR}/configs/*.yaml ${CMAKE_CURRENT_SOURCE_DIR}/configs/*.json)
+file(GLOB CONFIGS_FILES ${CMAKE_CURRENT_SOURCE_DIR}/configs/config_vars*.yaml ${CMAKE_CURRENT_SOURCE_DIR}/configs/*.json)
+list(APPEND CONFIGS_FILES "${OPENAPI_STATIC_CONFIG}")
 
 install(
     TARGETS ${PROJECT_NAME}

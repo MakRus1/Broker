@@ -19,5 +19,5 @@ class VersionsTest(unittest.TestCase):
     def test_template_uses_current_platform_functions(self):
         text = (ROOT / 'scripts/templates/service/CMakeLists.txt').read_text()
         self.assertIn('broker_openapi_generate', text)
-        self.assertIn('broker_common', text)
+        self.assertIn('broker_service_manifest()', text)
         self.assertNotIn('include_directories(src)', text)

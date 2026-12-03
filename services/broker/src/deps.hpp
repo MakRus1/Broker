@@ -1,37 +1,17 @@
 #pragma once
 
+#include <manifest/deps.hpp>
 #include <userver/components/component_context.hpp>
-// SERVICE_DEPS_INCLUDES_BEGIN
-#include <configs/keys.hpp>
-#include <platform/configs/components.hpp>
-#include <platform/configs/runtime.hpp>
-#include <userver/dynamic_config/storage/component.hpp>
-#include <userver/dynamic_config/updater/component_list.hpp>
-#include <userver/storages/postgres/cluster.hpp>
-#include <userver/storages/postgres/component.hpp>
-
-// SERVICE_DEPS_INCLUDES_END
 
 namespace broker {
 
-struct Deps {
-    // SERVICE_DEPS_FIELDS_BEGIN
-    platform::configs::Source configs;
-    userver::storages::postgres::ClusterPtr pg_cluster;
-    // SERVICE_DEPS_FIELDS_END
-};
+// Ручные зависимости; кластер, клиенты и конфиги добавляет manifest::Deps.
+struct Components {};
+
+using Deps = manifest::Deps<Components>;
 
 inline Deps ResolveDeps(const userver::components::ComponentContext& component_context) {
-    return Deps{
-        // SERVICE_DEPS_INIT_BEGIN
-        .configs =
-            platform::configs::Source{
-                component_context.FindComponent<userver::components::DynamicConfig>().GetSource()},
-        .pg_cluster =
-            component_context.FindComponent<userver::components::Postgres>("postgres-broker")
-                .GetCluster(),
-        // SERVICE_DEPS_INIT_END
-    };
+    return manifest::Resolve(component_context, Components{});
 }
 
 }  // namespace broker

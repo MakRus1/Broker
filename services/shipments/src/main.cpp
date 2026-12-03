@@ -31,23 +31,7 @@
 
 #include <platform/auth/service_token.hpp>
 
-// SERVICE_INCLUDES_BEGIN
-#include <clients/counterparties/client.hpp>
-#include <clients/notifications/client.hpp>
-#include <clients/organizations/client.hpp>
-#include <clients/transport_locations/client.hpp>
-#include <clients/transportations/client.hpp>
-#include <configs/keys.hpp>
-#include <platform/auth/component.hpp>
-#include <platform/configs/components.hpp>
-#include <platform/configs/runtime.hpp>
-#include <platform/outbox/component.hpp>
-#include <userver/clients/http/component.hpp>
-#include <userver/dynamic_config/storage/component.hpp>
-#include <userver/dynamic_config/updater/component_list.hpp>
-#include <userver/storages/postgres/component.hpp>
-
-// SERVICE_INCLUDES_END
+#include <manifest/components.hpp>
 
 namespace {
 using NotificationDispatcher =
@@ -71,20 +55,7 @@ int main(int argc, char* argv[]) {
             .Append<userver::ugrpc::client::ClientFactoryComponent>("grpc-otlp-factory")
             .Append<userver::otlp::LoggerComponent>();
 
-    // SERVICE_REGISTRATION_BEGIN
-    component_list.Append<platform::auth::Component>();
-    component_list.Append<userver::components::HttpClient>("auth-http-client");
-    component_list.AppendComponentList(userver::dynamic_config::updater::ComponentList());
-    component_list.Append<platform::configs::DeliverySink<::configs::DeliveryContract>>();
-    component_list.Append<platform::configs::ConfigStartup<::configs::DeliveryContract>>();
-    component_list.Append<shipments::clients::counterparties::Component>();
-    component_list.Append<shipments::clients::notifications::Component>();
-    component_list.Append<shipments::clients::organizations::Component>();
-    component_list.Append<shipments::clients::transport_locations::Component>();
-    component_list.Append<shipments::clients::transportations::Component>();
-    component_list.Append<userver::components::Postgres>("postgres-shipments");
-    component_list.Append<platform::outbox::Component>();
-    // SERVICE_REGISTRATION_END
+    shipments::manifest::AppendComponents(component_list);
 
     component_list.Append<platform::auth::ServiceTokenProvider>();
     component_list.Append<shipments::TransportationDispatcher>();

@@ -27,12 +27,7 @@
 
 #include <openapi/handlers.hpp>
 
-// SERVICE_INCLUDES_BEGIN
-#include <platform/auth/component.hpp>
-#include <userver/clients/http/component.hpp>
-#include <userver/storages/postgres/component.hpp>
-
-// SERVICE_INCLUDES_END
+#include <manifest/components.hpp>
 
 int main(int argc, char* argv[]) {
     auto component_list =
@@ -52,11 +47,7 @@ int main(int argc, char* argv[]) {
             .Append<userver::ugrpc::client::ClientFactoryComponent>("grpc-otlp-factory")
             .Append<userver::otlp::LoggerComponent>();
 
-    // SERVICE_REGISTRATION_BEGIN
-    component_list.Append<platform::auth::Component>();
-    component_list.Append<userver::components::HttpClient>("auth-http-client");
-    component_list.Append<userver::components::Postgres>("postgres-organizations");
-    // SERVICE_REGISTRATION_END
+    organizations::manifest::AppendComponents(component_list);
 
     component_list.Append<organizations::AccessComponent>();
     component_list.Append<organizations::MembersComponent>();

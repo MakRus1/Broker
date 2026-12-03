@@ -14,7 +14,7 @@ from support.generator_repository import copy_generator_repository
 sys.path.insert(0, str(ROOT / 'scripts'))
 import create_service
 sys.path.insert(0, str(ROOT / 'scripts/openapi_gen'))
-from generate import run
+from generate import UniqueLoader, run, static_config
 import features
 
 
@@ -32,6 +32,23 @@ class ServicesTest(unittest.TestCase):
         self.feature_patch.stop()
         self.patch.stop(); self.temp.cleanup()
 
+    @staticmethod
+    def config(directory):
+        # Полный static_config собирается при сборке из ручной части, OpenAPI и service.yaml.
+        return static_config(directory)['components_manager']['components']
+
+    @staticmethod
+    def registration(directory):
+        return features.build_outputs(directory, UniqueLoader)['include/manifest/components.hpp']
+
+    @staticmethod
+    def deps(directory):
+        return features.build_outputs(directory, UniqueLoader)['include/manifest/deps.hpp']
+
+    @staticmethod
+    def cmake(directory):
+        return features.cmake(directory, UniqueLoader)
+
     def test_four_feature_combinations_and_automatic_ping(self):
         cache = self.root / 'scripts/templates/service/tests/__pycache__'
         cache.mkdir(parents=True)
@@ -46,7 +63,7 @@ class ServicesTest(unittest.TestCase):
             self.assertFalse(list((directory / 'src/views').rglob('view.cpp')))
             self.assertFalse(list((directory / 'proto').rglob('*.proto')))
             self.assertFalse(list((directory / 'postgresql').rglob('*.sql')))
-            config = yaml.safe_load((directory / 'configs/static_config.yaml').read_text())['components_manager']['components']
+            config = self.config(directory)
             self.assertEqual(config['handler-ping']['path'], '/ping')
             self.assertNotIn('handler-ping-ready', config)
             self.assertTrue(config['handler-ping']['monitor-handler'])
@@ -57,9 +74,10 @@ class ServicesTest(unittest.TestCase):
             self.assertNotIn('HelloGrpc', main)
             cmake = (directory / 'CMakeLists.txt').read_text()
             self.assertNotIn('hello_grpc', cmake)
-            self.assertIn('broker_common', cmake)
+            self.assertIn('broker_service_manifest()', cmake)
             self.assertIn('broker_openapi_generate', cmake)
-            self.assertEqual('pg_cluster' in (directory / 'src/deps.hpp').read_text(), pg)
+            self.assertIn('broker_common', self.cmake(directory))
+            self.assertEqual('pg_cluster' in self.deps(directory), pg)
             self.assertFalse((directory / 'src/domain/greeting.hpp').exists())
             self.assertFalse((directory / 'tests/unit/greeting_test.cpp').exists())
             with self.assertRaises(ValueError): create_service.create(name, pg, grpc)
@@ -89,17 +107,15 @@ class ServicesTest(unittest.TestCase):
         manifest.write_text(yaml.safe_dump(spec, sort_keys=False))
         run(directory)
         run(directory, check=True)
-        config = yaml.safe_load((directory / 'configs/static_config.yaml').read_text())[
-            'components_manager'
-        ]['components']
+        config = self.config(directory)
         self.assertEqual(config['platform-auth']['permissions'],
                          {path: 'configs.read' for path in sorted(document['paths'])})
         self.assertEqual(config['platform-http-pipeline']['extra-middlewares'], ['platform-auth'])
         self.assertEqual(config['platform-auth']['issuer'], '$auth-issuer')
-        main = (directory / 'src/main.cpp').read_text()
+        main = self.registration(directory)
         self.assertEqual(main.count('Append<platform::auth::Component>()'), 1)
         self.assertEqual(main.count('Append<userver::components::HttpClient>("auth-http-client")'), 1)
-        self.assertIn('broker_auth', (directory / 'CMakeLists.txt').read_text())
+        self.assertIn('broker_auth', self.cmake(directory))
         # Ручная реализация сохраняется, повторная генерация ничего не меняет.
         before = {p: p.read_bytes() for p in directory.rglob('*') if p.is_file()}
         run(directory)
@@ -184,21 +200,23 @@ class ServicesTest(unittest.TestCase):
         migration = migrations[0]
         original = migration.read_bytes()
         self.assertEqual(original, (self.root / 'libs/outbox/postgresql/schema.sql').read_bytes())
-        self.assertIn('platform::outbox::Component', (directory / 'src/main.cpp').read_text())
-        self.assertIn('postgres-component: postgres-queued', (directory / 'configs/static_config.yaml').read_text())
-        self.assertIn('broker_outbox', (directory / 'CMakeLists.txt').read_text())
+        self.assertIn('platform::outbox::Component', self.registration(directory))
+        self.assertEqual(self.config(directory)['platform-outbox'], {'postgres-component': 'postgres-queued'})
+        self.assertIn('broker_outbox', self.cmake(directory))
+        # Ручные настройки компонента дополняются сгенерированными ключами.
         static = directory / 'configs/static_config.yaml'
         static.write_text(static.read_text().replace(
-            'postgres-component: postgres-queued',
-            'postgres-component: postgres-queued\n            max-concurrency: 6\n            topic-concurrency:\n                test.event: 3'))
+            '    components:\n',
+            '    components:\n        platform-outbox:\n            max-concurrency: 6\n            topic-concurrency:\n                test.event: 3\n', 1))
         # Обновление шаблона библиотеки не переписывает уже выпущенную миграцию.
         template = self.root / 'libs/outbox/postgresql/schema.sql'
         template.write_text(template.read_text() + '\n-- Следующая версия схемы.\n')
         run(directory)
         run(directory, check=True)
         self.assertEqual(migration.read_bytes(), original)
-        self.assertIn('max-concurrency: 6', static.read_text())
-        self.assertIn('test.event: 3', static.read_text())
+        self.assertEqual(self.config(directory)['platform-outbox'], {
+            'max-concurrency': 6, 'topic-concurrency': {'test.event': 3},
+            'postgres-component': 'postgres-queued'})
         self.assertEqual(len(list(migration.parent.glob('V*__create_outbox.sql'))), 1)
 
     def test_audit_generates_migration_and_typed_actions(self):
@@ -211,7 +229,7 @@ class ServicesTest(unittest.TestCase):
         migrations = list((directory / 'postgresql/schemas/db_1').glob('V*__create_change_log.sql'))
         self.assertEqual(len(migrations), 1)
         self.assertEqual(migrations[0].read_bytes(), (self.root / 'libs/audit/postgresql/schema.sql').read_bytes())
-        self.assertIn('broker_audit', (directory / 'CMakeLists.txt').read_text())
+        self.assertIn('broker_audit', self.cmake(directory))
         import audit
         header = audit.outputs(directory, yaml.SafeLoader)['include/audit/actions.hpp']
         self.assertIn('platform::audit::Action<models::Order> kRouteSet{"order", "route_set"};', header)
@@ -264,7 +282,7 @@ class ServicesTest(unittest.TestCase):
         (library / 'CMakeLists.txt').write_text('add_library(broker_example INTERFACE)\n')
         manifest.write_text('version: 1\nlibraries: [common, example]\n')
         run(directory)
-        self.assertIn('broker_common broker_example', (directory / 'CMakeLists.txt').read_text())
+        self.assertIn('broker_common broker_example', self.cmake(directory))
         manifest.write_text('version: 1\nlibraries: [common]\npostgresql: {enabled: true}\n')
         run(directory)
         manifest.write_text('version: 1\nlibraries: [common]\n')
@@ -278,11 +296,11 @@ class ServicesTest(unittest.TestCase):
             manifest.write_text(f'version: 1\npostgresql: {{enabled: true, cluster: {cluster}}}\n')
             run(directory)
             run(directory, check=True)
-            config = yaml.safe_load((directory / 'configs/static_config.yaml').read_text())['components_manager']['components']
+            config = self.config(directory)
             self.assertIn('postgres-' + cluster, config)
             self.assertEqual([key for key in config if key.startswith('postgres-')], ['postgres-' + cluster])
-            for path in ['src/main.cpp', 'src/deps.hpp']:
-                self.assertIn('"postgres-' + cluster + '"', (directory / path).read_text())
+            for text in [self.registration(directory), self.deps(directory)]:
+                self.assertIn('"postgres-' + cluster + '"', text)
         for invalid in ['../escape', 'two words', '', 1, 'UPPER', 'bad__name']:
             manifest.write_text(yaml.safe_dump({'version': 1, 'postgresql': {'enabled': True, 'cluster': invalid}}))
             before = {p: p.read_bytes() for p in directory.rglob('*') if p.is_file()}

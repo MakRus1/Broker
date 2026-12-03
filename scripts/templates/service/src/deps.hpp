@@ -2,22 +2,17 @@
 
 #include <userver/components/component_context.hpp>
 
-// SERVICE_DEPS_INCLUDES_BEGIN
-
-// SERVICE_DEPS_INCLUDES_END
+#include <manifest/deps.hpp>
 
 namespace broker {
 
-struct Deps {
-    // SERVICE_DEPS_FIELDS_BEGIN
-    // SERVICE_DEPS_FIELDS_END
-};
+// Ручные зависимости; кластер, клиенты и конфиги добавляет manifest::Deps.
+struct Components {};
+
+using Deps = manifest::Deps<Components>;
 
 inline Deps ResolveDeps(const userver::components::ComponentContext& component_context) {
-    return Deps{
-        // SERVICE_DEPS_INIT_BEGIN
-        // SERVICE_DEPS_INIT_END
-    };
+    return manifest::Resolve(component_context, Components{});
 }
 
 }  // namespace broker

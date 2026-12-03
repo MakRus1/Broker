@@ -50,7 +50,7 @@ docker compose up -d postgres-broker
 cp services/broker/configs/config_vars.yaml work-local.yaml
 # В work-local.yaml задайте otlp-enabled: true.
 # Для внешнего PostgreSQL задайте DB_CONNECTION или pg-connection.
-./build-debug/services/broker/broker -c services/broker/configs/static_config.yaml --config_vars work-local.yaml
+./build-debug/services/broker/broker -c build-debug/services/broker/generated/static_config.yaml --config_vars work-local.yaml
 ```
 
 После запуска сервиса в другом терминале:

@@ -26,24 +26,7 @@
 
 #include <openapi/handlers.hpp>
 
-// SERVICE_INCLUDES_BEGIN
-#include <clients/config_admin/client.hpp>
-#include <clients/contracts/client.hpp>
-#include <clients/finance/client.hpp>
-#include <clients/localization/client.hpp>
-#include <clients/organizations/client.hpp>
-#include <clients/sales/client.hpp>
-#include <clients/shipments/client.hpp>
-#include <clients/transport_locations/client.hpp>
-#include <clients/transportations/client.hpp>
-#include <configs/keys.hpp>
-#include <platform/configs/components.hpp>
-#include <platform/configs/runtime.hpp>
-#include <userver/dynamic_config/storage/component.hpp>
-#include <userver/dynamic_config/updater/component_list.hpp>
-#include <userver/storages/postgres/component.hpp>
-
-// SERVICE_INCLUDES_END
+#include <manifest/components.hpp>
 
 int main(int argc, char* argv[]) {
     auto component_list =
@@ -71,21 +54,7 @@ int main(int argc, char* argv[]) {
             .Append<userver::ugrpc::client::ClientFactoryComponent>("grpc-otlp-factory")
             .Append<userver::otlp::LoggerComponent>();
 
-    // SERVICE_REGISTRATION_BEGIN
-    component_list.AppendComponentList(userver::dynamic_config::updater::ComponentList());
-    component_list.Append<platform::configs::DeliverySink<::configs::DeliveryContract>>();
-    component_list.Append<platform::configs::ConfigStartup<::configs::DeliveryContract>>();
-    component_list.Append<admin_bff::clients::config_admin::Component>();
-    component_list.Append<admin_bff::clients::contracts::Component>();
-    component_list.Append<admin_bff::clients::finance::Component>();
-    component_list.Append<admin_bff::clients::localization::Component>();
-    component_list.Append<admin_bff::clients::organizations::Component>();
-    component_list.Append<admin_bff::clients::sales::Component>();
-    component_list.Append<admin_bff::clients::shipments::Component>();
-    component_list.Append<admin_bff::clients::transport_locations::Component>();
-    component_list.Append<admin_bff::clients::transportations::Component>();
-    component_list.Append<userver::components::Postgres>("postgres-admin-bff");
-    // SERVICE_REGISTRATION_END
+    admin_bff::manifest::AppendComponents(component_list);
 
     component_list.Append<admin_bff::AdminSessionComponent>();
 

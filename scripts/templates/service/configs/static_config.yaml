@@ -6,11 +6,6 @@ components_manager:
             worker_threads: $worker-fs-threads
     default_task_processor: main-task-processor
     components:
-        # OPENAPI_HANDLERS_BEGIN
-
-        # OPENAPI_HANDLERS_END
-        # SERVICE_CONFIG_BEGIN
-        # SERVICE_CONFIG_END
         platform-http-telemetry:
             service-name: broker
             environment: $environment

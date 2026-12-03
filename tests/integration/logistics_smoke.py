@@ -173,7 +173,8 @@ def run(build):
 
         def start(service, index, receiver=None):
             source = ROOT / 'services' / service
-            config = yaml.safe_load((source / 'configs/static_config.yaml').read_text())
+            # Полный static_config собирается вместе с сервисом.
+            config = yaml.safe_load((build / 'services' / service / 'generated/static_config.yaml').read_text())
             variables = yaml.safe_load((source / 'configs/config_vars.yaml').read_text())
             port, monitor = ports[service][index], reserve_port()
             variables.update(

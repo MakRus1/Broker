@@ -77,7 +77,7 @@ class DocumentsTest(unittest.TestCase):
     def test_codegen_tracks_components_without_mutating_sources(self):
         (self.service / 'configs').mkdir()
         (self.service / 'configs/static_config.yaml').write_text(
-            '# OPENAPI_HANDLERS_BEGIN\n# OPENAPI_HANDLERS_END\n')
+            'components_manager:\n    components: {}\n')
         run(self.service)
         def snapshot():
             return {p: p.read_bytes() for p in self.service.rglob('*') if p.is_file()}

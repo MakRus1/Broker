@@ -28,21 +28,22 @@ make test-debug
 
 ## Что обновляется
 
-Генератор меняет только блоки между парными маркерами `SERVICE_*_BEGIN/END`:
+Обвязка из manifest создаётся при сборке и в репозиторий не попадает:
 
-- CMake: библиотеки, SQL и protobuf-кодогенерация;
-- main.cpp: include и регистрация компонентов;
-- deps.hpp: PostgreSQL-зависимость и получение кластера;
-- static_config.yaml: PostgreSQL, gRPC-listener и middleware трассировки;
-- tests/conftest.py: плагины и fixtures PostgreSQL/gRPC.
+- CMake: библиотеки, SQL и protobuf — вызов `broker_service_manifest()`;
+- main.cpp: регистрация компонентов — `<service>::manifest::AppendComponents(component_list)`;
+- deps.hpp: кластер, клиенты и конфиги — шаблон `manifest::Deps<Components>` поверх ручных полей;
+- static_config.yaml: компоненты PostgreSQL, gRPC, клиентов, конфигов и авторизации
+  добавляются к ручной конфигурации в `generated/static_config.yaml`.
 
-Ручные изменения внутри этих блоков заменяются. Вне блоков код сохраняется.
+В репозитории `make gen` меняет только блок `SERVICE_TESTS_BEGIN/END` в tests/conftest.py
+(плагины и fixtures PostgreSQL/gRPC), миграции библиотек и переменные config_vars.
 Новый сервис содержит только инфраструктуру, ping/готовность и их тесты.
 Бизнес-спецификаций, view, демонстрационных таблиц и gRPC-методов в шаблоне нет.
 Кодген поддерживает сервис без OpenAPI-операций. При включении PostgreSQL/gRPC
 создаются пустые каталоги для миграций, SQL и proto; сборка работает и до добавления файлов.
 Первую OpenAPI-спеку добавьте в docs/api, затем выполните make gen.
-Собственные gRPC-компоненты регистрируйте вне управляемого блока;
+Собственные gRPC-компоненты регистрируйте в main.cpp рядом с вызовом `AppendComponents`;
 все `.proto` из proto/ автоматически участвуют в сборке.
 
 Секреты и адреса не хранятся в manifest: dbconnection поддерживает DB_CONNECTION,
@@ -104,7 +105,7 @@ HTTP-клиенты автоматически подключают библио
 
 `postgresql.cluster` задает логическое имя кластера; по умолчанию `main`.
 Например, `cluster: accounting` создает компонент `postgres-accounting`.
-Генератор согласованно обновляет регистрацию, static_config и получение `deps.pg_cluster`.
+При сборке согласованно меняются регистрация, static_config и получение `deps.pg_cluster`.
 Имя допускает строчные латинские буквы, цифры и одиночные разделители `-`/`_`.
 После изменения выполните `make gen`; ручные FindComponent с прежним именем нужно
 обновить самостоятельно. Обычным компонентам лучше передавать `deps.pg_cluster`.

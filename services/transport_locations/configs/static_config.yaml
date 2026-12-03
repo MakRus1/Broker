@@ -6,120 +6,6 @@ components_manager:
             worker_threads: $worker-fs-threads
     default_task_processor: main-task-processor
     components:
-        directory-sync: {}
-        route-locations: {}
-        railway-stations: {}
-        # OPENAPI_HANDLERS_BEGIN
-        handler-api-admin-railway_stations-archive:
-            path: /api/admin/railway-stations/archive
-            method: POST
-            task_processor: main-task-processor
-            request_body_size_log_limit: 32768
-            response_data_size_log_limit: 32768
-        handler-api-admin-railway_stations-list:
-            path: /api/admin/railway-stations/list
-            method: POST
-            task_processor: main-task-processor
-            request_body_size_log_limit: 32768
-            response_data_size_log_limit: 32768
-        handler-api-admin-railway_stations-save:
-            path: /api/admin/railway-stations/save
-            method: POST
-            task_processor: main-task-processor
-            request_body_size_log_limit: 32768
-            response_data_size_log_limit: 32768
-        handler-api-admin-route_locations-archive:
-            path: /api/admin/route-locations/archive
-            method: POST
-            task_processor: main-task-processor
-            request_body_size_log_limit: 32768
-            response_data_size_log_limit: 32768
-        handler-api-admin-route_locations-list:
-            path: /api/admin/route-locations/list
-            method: POST
-            task_processor: main-task-processor
-            request_body_size_log_limit: 32768
-            response_data_size_log_limit: 32768
-        handler-api-admin-route_locations-save:
-            path: /api/admin/route-locations/save
-            method: POST
-            task_processor: main-task-processor
-            request_body_size_log_limit: 32768
-            response_data_size_log_limit: 32768
-        handler-api-v1-railway_stations-get_batch:
-            path: /api/v1/railway-stations/get-batch
-            method: POST
-            task_processor: main-task-processor
-            request_body_size_log_limit: 32768
-            response_data_size_log_limit: 32768
-        handler-api-v1-railway_stations-search:
-            path: /api/v1/railway-stations/search
-            method: POST
-            task_processor: main-task-processor
-            request_body_size_log_limit: 32768
-            response_data_size_log_limit: 32768
-        handler-api-v1-route_locations-get_batch:
-            path: /api/v1/route-locations/get-batch
-            method: POST
-            task_processor: main-task-processor
-            request_body_size_log_limit: 32768
-            response_data_size_log_limit: 32768
-        handler-api-v1-route_locations-search:
-            path: /api/v1/route-locations/search
-            method: POST
-            task_processor: main-task-processor
-            request_body_size_log_limit: 32768
-            response_data_size_log_limit: 32768
-        # OPENAPI_HANDLERS_END
-        railway-sync:
-            load-enabled: $railway-sync-enabled
-            url: https://qlever.dev/api/osm-planet
-            minimum-records: 10000
-        airport-sync:
-            load-enabled: $airport-sync-enabled
-            url: https://davidmegginson.github.io/ourairports-data/airports.csv
-            minimum-records: 1000
-        sea-port-sync:
-            load-enabled: $sea-port-sync-enabled
-            releases-url: https://opensource.unicc.org/api/v4/projects/un%2Funece%2Funcefact%2Fvocab-locode/repository/tags?search=%5E20&per_page=100&order_by=name&sort=desc
-            download-base-url: https://opensource.unicc.org/un/unece/uncefact/vocab-locode/-/jobs/artifacts/
-            minimum-records: 1000
-        # SERVICE_CONFIG_BEGIN
-        platform-config-delivery:
-            load-enabled: $config-updates-enabled
-        platform-config-startup:
-            load-enabled: $config-wait-for-snapshot
-        postgres-transport_locations:
-            dbconnection: $pg-connection
-            dbconnection#env: DB_CONNECTION
-            blocking_task_processor: fs-task-processor
-            dns_resolver: async
-            sync-start: true
-            connlimit_mode: manual
-        platform-http-pipeline:
-            extra-middlewares:
-            - platform-auth
-        platform-auth:
-            issuer: $auth-issuer
-            audience: broker-logistics
-            roles-client: broker-logistics
-            jwks-url: $auth-jwks-url
-            protected-prefix: /api/
-            allow-http: $auth-allow-http
-            permissions:
-                /api/admin/railway-stations/archive: authenticated
-                /api/admin/railway-stations/list: authenticated
-                /api/admin/railway-stations/save: authenticated
-                /api/admin/route-locations/archive: authenticated
-                /api/admin/route-locations/list: authenticated
-                /api/admin/route-locations/save: authenticated
-                /api/v1/railway-stations/get-batch: transport_locations.read
-                /api/v1/railway-stations/search: transport_locations.read
-                /api/v1/route-locations/get-batch: transport_locations.read
-                /api/v1/route-locations/search: transport_locations.read
-            organization-url: $organization-access-url
-        auth-http-client:
-            wait-for-dynamic-configs: false
         dynamic-config:
             defaults:
                 HTTP_CLIENT_CONNECTION_POOL_SIZE: 1000
@@ -136,26 +22,22 @@ components_manager:
                     directory-sync.railway:
                         network_timeout_ms: 30000
                         statement_timeout_ms: 25000
-            updates-enabled: $config-updates-enabled
-            fs-cache-path: $config-cache-path
-            fs-task-processor: fs-task-processor
-        dynamic-config-client:
-            load-enabled: $config-updates-enabled
-            config-url: $config-server-url
-            http-client: dynamic-config-http-client
-            service-name: transport_locations
-            get-configs-overrides-for-service: false
-            http-timeout: 1s
-            http-retries: 1
-        dynamic-config-client-updater:
-            load-enabled: $config-updates-enabled
-            config-settings: false
-            first-update-fail-ok: true
-            updates-sink: platform-config-delivery
-            update-types: only-full
-            deduplicate-update-types: none
-            update-interval: 1s
-        # SERVICE_CONFIG_END
+        directory-sync: {}
+        route-locations: {}
+        railway-stations: {}
+        railway-sync:
+            load-enabled: $railway-sync-enabled
+            url: https://qlever.dev/api/osm-planet
+            minimum-records: 10000
+        airport-sync:
+            load-enabled: $airport-sync-enabled
+            url: https://davidmegginson.github.io/ourairports-data/airports.csv
+            minimum-records: 1000
+        sea-port-sync:
+            load-enabled: $sea-port-sync-enabled
+            releases-url: https://opensource.unicc.org/api/v4/projects/un%2Funece%2Funcefact%2Fvocab-locode/repository/tags?search=%5E20&per_page=100&order_by=name&sort=desc
+            download-base-url: https://opensource.unicc.org/un/unece/uncefact/vocab-locode/-/jobs/artifacts/
+            minimum-records: 1000
         platform-http-telemetry:
             service-name: transport_locations
             environment: $environment

@@ -7,7 +7,8 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts/openapi_gen'))
-from generate import load
+from generate import UniqueLoader, load, static_config
+from features import build_outputs
 from clients import operation_code
 from model import parse_spec
 
@@ -68,7 +69,7 @@ class AuthContractTest(unittest.TestCase):
     def test_every_admin_operation_has_policy_and_security(self):
         service = ROOT / 'services/configs'
         operations = load(service)
-        component = yaml.safe_load((service / 'configs/static_config.yaml').read_text())['components_manager']['components']['platform-auth']
+        component = static_config(service, operations)['components_manager']['components']['platform-auth']
         admin = {operation.path for operation in operations if operation.path.startswith('/admin/')}
         self.assertEqual(admin, set(component['permissions']))
         for operation in operations:
@@ -179,5 +180,5 @@ class ServiceAuthPolicyTest(unittest.TestCase):
             spec = yaml.safe_load((service / 'service.yaml').read_text())
             validate(spec, load(service))
             self.assertNotIn('auth', spec['libraries'])
-            main = (service / 'src/main.cpp').read_text()
-            self.assertEqual(main.count('Append<platform::auth::Component>()'), 1)
+            registration = build_outputs(service, UniqueLoader)['include/manifest/components.hpp']
+            self.assertEqual(registration.count('Append<platform::auth::Component>()'), 1)

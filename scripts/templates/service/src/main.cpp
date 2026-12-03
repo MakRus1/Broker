@@ -18,9 +18,7 @@
 
 #include <openapi/handlers.hpp>
 
-// SERVICE_INCLUDES_BEGIN
-
-// SERVICE_INCLUDES_END
+#include <manifest/components.hpp>
 
 int main(int argc, char* argv[]) {
     auto component_list =
@@ -38,8 +36,7 @@ int main(int argc, char* argv[]) {
             .Append<userver::ugrpc::client::ClientFactoryComponent>("grpc-otlp-factory")
             .Append<userver::otlp::LoggerComponent>();
 
-    // SERVICE_REGISTRATION_BEGIN
-    // SERVICE_REGISTRATION_END
+    broker::manifest::AppendComponents(component_list);
 
     component_list = broker::openapi::AppendGeneratedHandlers(component_list);
 

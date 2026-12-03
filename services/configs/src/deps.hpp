@@ -1,40 +1,23 @@
 #pragma once
 
 #include <components/config_store.hpp>
+#include <manifest/deps.hpp>
 #include <userver/components/component_context.hpp>
-// SERVICE_DEPS_INCLUDES_BEGIN
-#include <configs/keys.hpp>
-#include <platform/configs/components.hpp>
-#include <platform/configs/runtime.hpp>
-#include <userver/dynamic_config/storage/component.hpp>
-#include <userver/dynamic_config/updater/component_list.hpp>
-#include <userver/storages/postgres/cluster.hpp>
-#include <userver/storages/postgres/component.hpp>
-
-// SERVICE_DEPS_INCLUDES_END
 
 namespace configs {
 
-struct Deps {
-    // SERVICE_DEPS_FIELDS_BEGIN
-    platform::configs::Source configs;
-    userver::storages::postgres::ClusterPtr pg_cluster;
-    // SERVICE_DEPS_FIELDS_END
+// Ручные зависимости; кластер, клиенты и конфиги добавляет manifest::Deps.
+struct Components {
     ConfigStore* store;
 };
 
+using Deps = manifest::Deps<Components>;
+
 inline Deps ResolveDeps(const userver::components::ComponentContext& component_context) {
-    return Deps{
-        // SERVICE_DEPS_INIT_BEGIN
-        .configs =
-            platform::configs::Source{
-                component_context.FindComponent<userver::components::DynamicConfig>().GetSource()},
-        .pg_cluster =
-            component_context.FindComponent<userver::components::Postgres>("postgres-configs")
-                .GetCluster(),
-        // SERVICE_DEPS_INIT_END
-        .store = &component_context.FindComponent<ConfigStore>(),
-    };
+    return manifest::Resolve(component_context,
+        Components{
+            .store = &component_context.FindComponent<ConfigStore>(),
+        });
 }
 
 }  // namespace configs

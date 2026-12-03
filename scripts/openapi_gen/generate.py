@@ -4,12 +4,12 @@ import auth
 import argparse
 import json
 from pathlib import Path
-import re
 import sys
 import yaml
 from model import identifier
 from documents import Documents, read_files, EXTENSIONS
 from render import config_block, outputs, view
+import features
 from features import prepare
 from clients import client_outputs
 import configs
@@ -17,7 +17,7 @@ import audit
 import permissions
 from http_logging import policy as logging_policy
 
-class UniqueLoader(yaml.SafeLoader):
+class UniqueLoader(getattr(yaml, "CSafeLoader", yaml.SafeLoader)):
     """Повторяющиеся ключи YAML считаются ошибкой контракта."""
 
 
@@ -37,8 +37,6 @@ class StaleGeneration(ValueError):
     """Входы валидны, но отслеживаемые результаты нужно обновить."""
 
 
-BEGIN = '# OPENAPI_HANDLERS_BEGIN'
-END = '# OPENAPI_HANDLERS_END'
 
 
 def specification_files(service, additions=None):
@@ -58,14 +56,31 @@ def load(service, additions=None):
     return ops
 
 
-def configuration(service, ops, source=None):
-    path = service / 'configs/static_config.yaml'
-    text = path.read_text() if source is None else source
-    if text.count(BEGIN) != 1 or text.count(END) != 1 or text.index(BEGIN) > text.index(END):
-        raise ValueError('Exactly one ordered pair of OpenAPI handler markers is required')
-    manifest = service / 'service.yaml'
-    spec = yaml.load(manifest.read_text(), Loader=UniqueLoader) if manifest.exists() else {}
-    return re.sub(r'(?m)^ *' + BEGIN + r'.*?^ *' + END, '        ' + BEGIN + '\n' + config_block(ops, logging_policy(spec)) + '\n        ' + END, text, flags=re.S)
+def static_config(service, ops=None, manifest=None):
+    """Полный static_config: ручная часть, HTTP-ручки и компоненты из service.yaml."""
+    source = service / 'configs/static_config.yaml'
+    config = yaml.load(source.read_text(), Loader=UniqueLoader)
+    if not isinstance(config, dict) or not isinstance(config.get('components_manager', {}).get('components'), dict):
+        raise ValueError(f'{source}: ожидается components_manager.components')
+    manual = config['components_manager']['components']
+    path = service / 'service.yaml'
+    spec = yaml.load(path.read_text(), Loader=UniqueLoader) if path.exists() else {}
+    if ops is None:
+        ops = load(service)
+    handlers = yaml.safe_load(config_block(ops, logging_policy(spec)) or '{}') or {}
+    for name in handlers:
+        if name in manual:
+            raise ValueError(f'{source}: компонент {name} создаётся по OpenAPI, удалите его из ручной конфигурации')
+    generated = features.components(service, UniqueLoader, manual, manifest)
+    for name, value in {**handlers, **generated}.items():
+        current = manual.get(name)
+        manual[name] = {**current, **value} if isinstance(current, dict) else value
+    return config
+
+
+def render_static_config(service, ops=None, manifest=None):
+    header = f'# Собрано из services/{service.name}/configs/static_config.yaml, OpenAPI и service.yaml.\n'
+    return header + yaml.safe_dump(static_config(service, ops, manifest), sort_keys=False, allow_unicode=True, width=1000)
 
 
 def write(path, text):
@@ -75,7 +90,8 @@ def write(path, text):
 
 
 def run(service, check=False, output=None):
-    feature_files = prepare(service, UniqueLoader)
+    features_manifest = features.analyze(service, UniqueLoader)
+    feature_files = prepare(service, UniqueLoader, features_manifest)
     feature_files.update(configs.auto_files(service, UniqueLoader))
     stale = [str(path) for path, content in feature_files.items()
              if not path.exists() or path.read_text() != content]
@@ -87,12 +103,9 @@ def run(service, check=False, output=None):
     spec = yaml.load(manifest.read_text(), Loader=UniqueLoader) if manifest.exists() else {}
     auth.validate(spec, ops)
     dependencies = {op.rel for op in ops if (service / 'src/deps.hpp').exists()}
-    config_path = service / 'configs/static_config.yaml'
-    expected_config = configuration(service, ops, feature_files.get(config_path))
     if check:
+        static_config(service, ops, features_manifest)
         errors = []
-        if (service / 'configs/static_config.yaml').read_text() != expected_config:
-            errors.append('static_config.yaml handler block is stale; run make gen')
         for op in ops:
             for name in ('view.hpp', 'view.cpp'):
                 if not (service / 'src/views' / op.rel / name).is_file():
@@ -107,6 +120,9 @@ def run(service, check=False, output=None):
         generated_clients.update(audit.outputs(service, UniqueLoader))
         generated = outputs(service.name, ops, dependencies, logging_policy(spec))
         generated.update(generated_clients)
+        generated.update(features.build_outputs(service, UniqueLoader, features_manifest))
+        if (service / 'configs/static_config.yaml').is_file():
+            generated['static_config.yaml'] = render_static_config(service, ops, features_manifest)
         # Удаляем только файлы, ранее созданные этим генератором.
         manifest = output / 'manifest.json'
         previous = json.loads(manifest.read_text()) if manifest.exists() else []
@@ -126,7 +142,6 @@ def run(service, check=False, output=None):
             path = service / 'src/views' / op.rel / name
             if not path.exists() and path not in planned:
                 planned[path] = content
-    planned[config_path] = expected_config
     changed = {path: content for path, content in planned.items()
                if not path.exists() or path.read_text() != content}
     for path in changed:
@@ -152,12 +167,15 @@ def main():
     mode.add_argument('--check', action='store_true')
     mode.add_argument('--output-dir', type=Path)
     mode.add_argument('--list-outputs', action='store_true')
+    mode.add_argument('--cmake', action='store_true')
     args = parser.parse_args()
     try:
         service = args.service_dir.resolve()
         if args.output_dir and (args.output_dir.resolve() == service or args.output_dir.resolve().is_relative_to(service)):
             raise ValueError('Build output must be outside the service source directory')
-        if args.list_outputs:
+        if args.cmake:
+            print(features.cmake(service, UniqueLoader), end='')
+        elif args.list_outputs:
             ops = load(service)
             deps = {op.rel for op in ops if (service / 'src/deps.hpp').exists()}
             manifest = service / 'service.yaml'
@@ -167,6 +185,9 @@ def main():
             generated.update(configs.outputs(service, UniqueLoader))
             generated.update(permissions.outputs(service, UniqueLoader))
             generated.update(audit.outputs(service, UniqueLoader))
+            generated.update(features.build_outputs(service, UniqueLoader))
+            if (service / 'configs/static_config.yaml').is_file():
+                generated['static_config.yaml'] = ''
             print('\n'.join(sorted(generated)))
         else:
             run(service, args.check, args.output_dir)

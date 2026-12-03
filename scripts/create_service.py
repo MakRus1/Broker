@@ -35,7 +35,7 @@ def _create(name, postgres=False, grpc=False):
         for p in stage.rglob('*'):
             if p.is_file():
                 text = p.read_text()
-                shared = ['broker_common', 'broker_openapi_generate', 'broker_openapi_apply']
+                shared = ['broker_common', 'broker_openapi_generate', 'broker_openapi_apply', 'broker_service_manifest']
                 for index, token in enumerate(shared):
                     text = text.replace(token, f'@PLATFORM_{index}@')
                 text = text.replace('broker', name)

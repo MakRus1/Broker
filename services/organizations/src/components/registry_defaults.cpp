@@ -1,8 +1,8 @@
-#include <audit/actions.hpp>
 #include <components/registry_defaults.hpp>
 #include <converters/organizations.hpp>
 #include <converters/registry_defaults.hpp>
 #include <domain/access.hpp>
+#include <domain/audit.hpp>
 #include <models/pg/organization_role_raw.hpp>
 #include <models/registry_default_row.hpp>
 #include <platform/audit/audit.hpp>

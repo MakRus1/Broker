@@ -110,7 +110,7 @@ def run(service, check=False, output=None):
     manifest = service / 'service.yaml'
     spec = yaml.load(manifest.read_text(), Loader=UniqueLoader) if manifest.exists() else {}
     auth.validate(spec, ops)
-    audit.check_cpp(service, spec)
+    audit.check_cpp(service)
     dependencies = {op.rel for op in ops if (service / 'src/deps.hpp').exists()}
     if check:
         static_config(service, ops, features_manifest)
@@ -126,7 +126,6 @@ def run(service, check=False, output=None):
         generated_clients = client_outputs(service, UniqueLoader, load)
         generated_clients.update(configs.outputs(service, UniqueLoader))
         generated_clients.update(permissions.outputs(service, UniqueLoader))
-        generated_clients.update(audit.outputs(service, UniqueLoader))
         generated = outputs(service.name, ops, dependencies, logging_policy(spec))
         generated.update(generated_clients)
         generated.update(features.build_outputs(service, UniqueLoader, features_manifest))
@@ -193,7 +192,6 @@ def main():
             generated.update(client_outputs(service, UniqueLoader, load))
             generated.update(configs.outputs(service, UniqueLoader))
             generated.update(permissions.outputs(service, UniqueLoader))
-            generated.update(audit.outputs(service, UniqueLoader))
             generated.update(features.build_outputs(service, UniqueLoader))
             if (service / 'configs/static_config.yaml').is_file():
                 generated['static_config.yaml'] = ''

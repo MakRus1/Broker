@@ -1,6 +1,6 @@
-#include <audit/actions.hpp>
 #include <components/shipment_dispatcher.hpp>
 #include <converters/service_charge_import.hpp>
+#include <domain/audit.hpp>
 #include <events/shipment_command.hpp>
 #include <platform/handler_error.hpp>
 #include <platform/outbox/component.hpp>

@@ -6,23 +6,6 @@ libraries:
 postgresql:
   enabled: true
   cluster: sales
-audit:
-  card:
-    model: SalesCard
-    actions: [create_card, update_card, set_next_action]
-  contact:
-    model: SalesContact
-    actions: [add_contact, update_contact]
-  inquiry:
-    model: Inquiry
-    actions: [create_inquiry, update_inquiry, set_accepted_proposal, complete_conversion,
-      reject_conversion]
-  proposal:
-    model: Proposal
-    actions: [create_proposal, update_proposal, offer_proposal, accept_proposal]
-  rfq:
-    model: Rfq
-    actions: [create_rfq, update_rfq]
 clients:
   counterparties:
     service: counterparties

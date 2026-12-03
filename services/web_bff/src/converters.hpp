@@ -2,7 +2,6 @@
 #include <converters/contracts.hpp>
 #include <converters/counterparties.hpp>
 #include <converters/finance.hpp>
-#include <converters/financial_history.hpp>
 #include <converters/invoices.hpp>
 #include <converters/items.hpp>
 #include <converters/locations.hpp>

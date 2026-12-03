@@ -1,7 +1,7 @@
-#include <audit/actions.hpp>
 #include <components/financial_labels.hpp>
 #include <converters/financial_label.hpp>
 #include <converters/financial_label_input.hpp>
+#include <domain/audit.hpp>
 #include <limits>
 #include <models/pg/financial_label_raw.hpp>
 #include <platform/auth/identity.hpp>

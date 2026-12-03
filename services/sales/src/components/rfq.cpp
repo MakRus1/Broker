@@ -1,7 +1,7 @@
 #include <algorithm>
-#include <audit/actions.hpp>
 #include <components/rfq.hpp>
 #include <components/rfq_rules.hpp>
+#include <domain/audit.hpp>
 #include <domain/inquiry.hpp>
 #include <events/shipment_command.hpp>
 #include <map>

@@ -11,16 +11,16 @@ class SalesHistoryComponent final : public userver::components::ComponentBase {
     SalesHistoryComponent(
         const userver::components::ComponentConfig&, const userver::components::ComponentContext&);
 
-    std::vector<models::SalesCardEvent> GetCardHistory(
-        const boost::uuids::uuid& organization, const models::ChangeHistoryRequest& request) const;
-    std::vector<models::SalesContactEvent> GetContactHistory(
-        const boost::uuids::uuid& organization, const models::ChangeHistoryRequest& request) const;
-    std::vector<models::InquiryEvent> GetInquiryHistory(
-        const boost::uuids::uuid& organization, const models::ChangeHistoryRequest& request) const;
-    std::vector<models::ProposalEvent> GetProposalHistory(
-        const boost::uuids::uuid& organization, const models::ChangeHistoryRequest& request) const;
-    std::vector<models::RfqEvent> GetRfqHistory(
-        const boost::uuids::uuid& organization, const models::ChangeHistoryRequest& request) const;
+    std::vector<models::HistoryEvent> GetCardHistory(
+        const boost::uuids::uuid& organization, const models::HistoryRequest& request) const;
+    std::vector<models::HistoryEvent> GetContactHistory(
+        const boost::uuids::uuid& organization, const models::HistoryRequest& request) const;
+    std::vector<models::HistoryEvent> GetInquiryHistory(
+        const boost::uuids::uuid& organization, const models::HistoryRequest& request) const;
+    std::vector<models::HistoryEvent> GetProposalHistory(
+        const boost::uuids::uuid& organization, const models::HistoryRequest& request) const;
+    std::vector<models::HistoryEvent> GetRfqHistory(
+        const boost::uuids::uuid& organization, const models::HistoryRequest& request) const;
 
   private:
     userver::storages::postgres::ClusterPtr cluster_;

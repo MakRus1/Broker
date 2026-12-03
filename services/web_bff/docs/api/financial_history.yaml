@@ -11,7 +11,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: ../components/schemas/finance/models.yaml#/FinancialHistoryRequest
+              $ref: ../../../../schemas/openapi/history.yaml#/HistoryRequest
       responses:
         '200':
           description: История изменений
@@ -47,7 +47,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: ../components/schemas/finance/models.yaml#/FinancialHistoryRequest
+              $ref: ../../../../schemas/openapi/history.yaml#/HistoryRequest
       responses:
         '200':
           description: История изменений
@@ -83,7 +83,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: ../components/schemas/finance/models.yaml#/FinancialHistoryRequest
+              $ref: ../../../../schemas/openapi/history.yaml#/HistoryRequest
       responses:
         '200':
           description: История изменений

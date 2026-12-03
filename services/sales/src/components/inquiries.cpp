@@ -1,8 +1,8 @@
-#include <audit/actions.hpp>
 #include <components/inquiries.hpp>
 #include <components/shipment_route.hpp>
 #include <converters/shipment_command.hpp>
 #include <converters/transport_location.hpp>
+#include <domain/audit.hpp>
 #include <domain/inquiry.hpp>
 #include <events/shipment_command.hpp>
 #include <platform/document_number.hpp>

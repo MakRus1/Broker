@@ -1,7 +1,7 @@
-#include <audit/actions.hpp>
 #include <components/members.hpp>
 #include <converters/organizations.hpp>
 #include <domain/access.hpp>
+#include <domain/audit.hpp>
 #include <models/pg/member_raw.hpp>
 #include <models/provisioning_row.hpp>
 #include <platform/audit/audit.hpp>

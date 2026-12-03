@@ -127,15 +127,6 @@ Result Convert(const models::sales::CreateShipmentRequest& value) {
     return result;
 }
 
-template <typename Result = clients::sales::models::ChangeHistoryRequest>
-Result Convert(const models::sales::ChangeHistoryRequest& value) {
-    Result result;
-    result.before = value.before;
-    result.id = value.id;
-    result.limit = value.limit;
-    return result;
-}
-
 template <typename Result = clients::sales::models::IdRequest>
 Result Convert(const models::sales::IdRequest& value) {
     Result result;
@@ -626,18 +617,6 @@ inline models::sales::Inquiry Convert(const clients::sales::models::Inquiry& val
     return result;
 }
 
-inline models::sales::InquiryEvent Convert(const clients::sales::models::InquiryEvent& value) {
-    models::sales::InquiryEvent result;
-    result.action = value.action;
-    result.actor = value.actor;
-    result.actor_name = value.actor_name;
-    result.changes = ConvertHistoryChanges<models::sales::HistoryChange>(value.changes);
-    result.id = value.id;
-    result.occurred_at = value.occurred_at;
-    result.revision = value.revision;
-    return result;
-}
-
 inline models::sales::SalesRegistryCursor Convert(
     const clients::sales::models::SalesRegistryCursor& value) {
     models::sales::SalesRegistryCursor result;
@@ -701,18 +680,6 @@ inline models::sales::Proposal Convert(const clients::sales::models::Proposal& v
     result.totals.reserve(value.totals.size());
     for (const auto& item : value.totals)
         result.totals.push_back(Convert(item));
-    return result;
-}
-
-inline models::sales::ProposalEvent Convert(const clients::sales::models::ProposalEvent& value) {
-    models::sales::ProposalEvent result;
-    result.action = value.action;
-    result.actor = value.actor;
-    result.actor_name = value.actor_name;
-    result.changes = ConvertHistoryChanges<models::sales::HistoryChange>(value.changes);
-    result.id = value.id;
-    result.occurred_at = value.occurred_at;
-    result.revision = value.revision;
     return result;
 }
 
@@ -796,18 +763,6 @@ inline models::sales::Rfq Convert(const clients::sales::models::Rfq& value) {
     return result;
 }
 
-inline models::sales::RfqEvent Convert(const clients::sales::models::RfqEvent& value) {
-    models::sales::RfqEvent result;
-    result.action = value.action;
-    result.actor = value.actor;
-    result.actor_name = value.actor_name;
-    result.changes = ConvertHistoryChanges<models::sales::HistoryChange>(value.changes);
-    result.id = value.id;
-    result.occurred_at = value.occurred_at;
-    result.revision = value.revision;
-    return result;
-}
-
 inline models::sales::SalesCard Convert(const clients::sales::models::SalesCard& value) {
     models::sales::SalesCard result;
     result.customer_id = value.customer_id;
@@ -835,31 +790,6 @@ inline models::sales::SalesContact Convert(const clients::sales::models::SalesCo
     result.next_action = value.next_action;
     result.next_action_date = value.next_action_date;
     result.result = value.result;
-    result.revision = value.revision;
-    return result;
-}
-
-inline models::sales::SalesContactEvent Convert(
-    const clients::sales::models::SalesContactEvent& value) {
-    models::sales::SalesContactEvent result;
-    result.action = value.action;
-    result.actor = value.actor;
-    result.actor_name = value.actor_name;
-    result.changes = ConvertHistoryChanges<models::sales::HistoryChange>(value.changes);
-    result.id = value.id;
-    result.occurred_at = value.occurred_at;
-    result.revision = value.revision;
-    return result;
-}
-
-inline models::sales::SalesCardEvent Convert(const clients::sales::models::SalesCardEvent& value) {
-    models::sales::SalesCardEvent result;
-    result.action = value.action;
-    result.actor = value.actor;
-    result.actor_name = value.actor_name;
-    result.changes = ConvertHistoryChanges<models::sales::HistoryChange>(value.changes);
-    result.id = value.id;
-    result.occurred_at = value.occurred_at;
     result.revision = value.revision;
     return result;
 }

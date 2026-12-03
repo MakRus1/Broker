@@ -1,4 +1,3 @@
-#include <audit/actions.hpp>
 #include <components/inherited_route.hpp>
 #include <components/rail_route.hpp>
 #include <components/route_integrations.hpp>
@@ -6,6 +5,7 @@
 #include <components/routes.hpp>
 #include <converters/route.hpp>
 #include <converters/transportations.hpp>
+#include <domain/audit.hpp>
 #include <platform/auth/identity.hpp>
 #include <set>
 #include <storage/route_usage.hpp>

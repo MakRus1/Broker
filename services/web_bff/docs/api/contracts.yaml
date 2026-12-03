@@ -131,7 +131,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: ../components/schemas/contracts/models.yaml#/ContractHistoryRequest
+              $ref: ../../../../schemas/openapi/history.yaml#/HistoryRequest
       responses:
         '200':
           description: События от новых к старым с изменёнными полями
@@ -144,7 +144,7 @@ paths:
                   items:
                     type: array
                     items:
-                      $ref: ../components/schemas/contracts/models.yaml#/ContractEvent
+                      $ref: ../../../../schemas/openapi/history.yaml#/HistoryEvent
                 required:
                 - items
         '400':

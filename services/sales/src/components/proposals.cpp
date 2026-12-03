@@ -1,7 +1,7 @@
 #include <algorithm>
-#include <audit/actions.hpp>
 #include <components/proposals.hpp>
 #include <components/rfq_rules.hpp>
+#include <domain/audit.hpp>
 #include <domain/inquiry.hpp>
 #include <map>
 #include <platform/calendar_date.hpp>

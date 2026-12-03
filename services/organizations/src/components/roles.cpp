@@ -1,8 +1,8 @@
-#include <audit/actions.hpp>
 #include <components/roles.hpp>
 #include <converters/organizations.hpp>
 #include <converters/permissions.hpp>
 #include <domain/access.hpp>
+#include <domain/audit.hpp>
 #include <domain/permissions.hpp>
 #include <models/pg/organization_role_raw.hpp>
 #include <platform/audit/audit.hpp>

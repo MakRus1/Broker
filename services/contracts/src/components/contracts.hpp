@@ -20,8 +20,8 @@ class ContractsComponent final : public userver::components::ComponentBase {
         const platform::auth::Identity& identity, const models::SaveContractRequest& request) const;
     models::Contract FindContract(
         const boost::uuids::uuid& organization, const boost::uuids::uuid& id) const;
-    std::vector<models::ContractEvent> GetHistory(
-        const boost::uuids::uuid& organization, const models::ContractHistoryRequest&) const;
+    std::vector<models::HistoryEvent> GetHistory(
+        const boost::uuids::uuid& organization, const models::HistoryRequest&) const;
 
   private:
     clients::counterparties::Client counterparties_;

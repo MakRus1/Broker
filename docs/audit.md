@@ -36,8 +36,8 @@ inline constexpr auto kCounterpartyHistory = kCounterparty.History(
 Модель в `Entity<Model>` связывает действие со снимком: запись чужой модели
 (`Record(..., audit::kSetRoute, request, payment)`) — ошибка компиляции.
 
-Сервисы, которые ещё не перенесены, описывают действия секцией `audit:` в
-`service.yaml`; генератор делает из неё заголовок `audit/actions.hpp`.
+`make gen` проверяет имена в `src/**/audit.hpp`: сущности и действия — в snake_case,
+действия сервиса не повторяются (иначе в истории смешались бы записи разных действий).
 
 ## Запись
 
@@ -127,10 +127,13 @@ platform::audit::Record(transaction, organization, identity, audit::kUpdatePayme
 
 ```cpp
 inline constexpr auto kInvoiceHistory =
-    kInvoice.History({kCreateInvoice, kUpdateInvoice}, kInvoiceFields);
+    kInvoice.History({kCreateInvoice, kUpdateInvoice}, kInvoiceFields).Root("invoice");
 inline constexpr auto kInvoiceWithPaymentsHistory = kInvoice.History(
-    {kCreateInvoice, kUpdateInvoice, kCreatePayment, kUpdatePayment}, kInvoiceFields);
+    {kCreateInvoice, kUpdateInvoice, kCreatePayment, kUpdatePayment}, kInvoiceFields).Root("invoice");
 ```
+
+Что запись связанной сущности изменила для читаемой (оплата счёта платежом), дописывает
+лямбда `Read` (пример — `services/finance/src/components/financial_history.cpp`).
 
 `List` возвращает записи самой сущности и связанные с ней; `Entry::Entity` и
 `Entry::EntityId` говорят, чья это запись, а `Before` — предыдущий снимок той же

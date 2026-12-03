@@ -10,7 +10,7 @@ class FinancialHistoryComponent final : public userver::components::ComponentBas
     FinancialHistoryComponent(
         const userver::components::ComponentConfig&, const userver::components::ComponentContext&);
     models::FinancialHistoryResponse GetHistory(const boost::uuids::uuid& organization,
-        const models::FinancialHistoryRequest& body, models::FinancialHistorySource source,
+        const models::HistoryRequest& body, models::FinancialHistorySource source,
         bool include_related) const;
 
   private:

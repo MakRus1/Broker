@@ -3,9 +3,9 @@
 #include <converters/permissions.hpp>
 #include <functional>
 #include <map>
-#include <models/errors.hpp>
 #include <openapi/models.hpp>
 #include <organizations/sql_queries.hpp>
+#include <platform/handler_error.hpp>
 #include <regex>
 #include <set>
 #include <userver/components/component_context.hpp>
@@ -23,7 +23,7 @@ void ValidatePermissionRelease(const std::string& owner, const std::string& vers
     static const std::regex owner_pattern{"[a-z][a-z0-9_]*"};
     if (!std::regex_match(owner, owner_pattern) || version.empty() ||
         version.find_first_of("\r\n") != std::string::npos)
-        throw ApiError<400>{
+        throw platform::ApiError<400>{
             "invalid_permission_release", "Некорректный владелец или версия каталога"};
 }
 
@@ -31,13 +31,13 @@ void RequirePermissionReleases(userver::storages::postgres::Transaction& tx,
     const std::string& owner, const std::vector<std::string>& versions) {
     const std::set<std::string> unique{versions.begin(), versions.end()};
     if (unique.empty() || unique.size() != versions.size())
-        throw ApiError<400>{
+        throw platform::ApiError<400>{
             "invalid_permission_versions", "Укажите непустой список уникальных версий"};
     for (const auto& version : versions)
         ValidatePermissionRelease(owner, version);
     if (tx.Execute(sql::kCountPermissionReleases, owner, versions).AsSingleRow<std::int64_t>() !=
         static_cast<std::int64_t>(versions.size()))
-        throw ApiError<409>{
+        throw platform::ApiError<409>{
             "permission_release_not_found", "Каталог одной из версий не зарегистрирован"};
 }
 }  // namespace
@@ -62,13 +62,13 @@ models::PermissionReleaseResult PermissionReleasesComponent::RegisterPermissionR
             !entry.code.starts_with(request.owner + ".") || !codes.insert(entry.code).second ||
             entry.name.find_first_not_of(" \t\r\n") == std::string::npos ||
             entry.group.find_first_not_of(" \t\r\n") == std::string::npos)
-            throw ApiError<400>{
+            throw platform::ApiError<400>{
                 "invalid_permission_catalog", "Некорректное или повторяющееся право"};
         std::set<std::string> dependencies;
         for (const auto& dependency : entry.dependencies)
             if (!std::regex_match(dependency, code_pattern) || dependency == entry.code ||
                 !dependencies.insert(dependency).second)
-                throw ApiError<400>{
+                throw platform::ApiError<400>{
                     "invalid_permission_dependencies", "Некорректные зависимости права"};
     }
 
@@ -82,18 +82,19 @@ models::PermissionReleaseResult PermissionReleasesComponent::RegisterPermissionR
         if (visited.contains(code))
             return;
         if (!visiting.insert(code).second)
-            throw ApiError<400>{"invalid_permission_dependencies", "Цикл зависимостей прав"};
+            throw platform::ApiError<400>{
+                "invalid_permission_dependencies", "Цикл зависимостей прав"};
         const auto& entry = *catalog.at(code);
         for (const auto& dependency : entry.dependencies) {
             const auto found = catalog.find(dependency);
             if (found == catalog.end()) {
                 if (dependency.starts_with(request.owner + "."))
-                    throw ApiError<400>{
+                    throw platform::ApiError<400>{
                         "invalid_permission_dependencies", "Неизвестное право владельца"};
                 continue;  // Межсервисные зависимости проверяет полный каталог релиза в CI.
             }
             if (found->second->scope != entry.scope)
-                throw ApiError<400>{
+                throw platform::ApiError<400>{
                     "invalid_permission_dependencies", "Несовместимая область зависимости"};
             visit(dependency);
         }
@@ -110,7 +111,7 @@ models::PermissionReleaseResult PermissionReleasesComponent::RegisterPermissionR
     const auto existing =
         tx.Execute(sql::kGetPermissionRelease, request.owner, request.version, entries);
     if (!existing.IsEmpty() && !existing.AsSingleRow<bool>())
-        throw ApiError<409>{
+        throw platform::ApiError<409>{
             "permission_release_changed", "Каталог зарегистрированной версии нельзя изменить"};
     tx.Execute(sql::kRegisterPermissionRelease, request.owner, request.version, entries);
     tx.Commit();

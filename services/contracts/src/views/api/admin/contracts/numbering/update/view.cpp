@@ -3,10 +3,8 @@
 #include <views/api/admin/contracts/numbering/update/view.hpp>
 
 namespace contracts::views::api::admin::contracts::numbering::update {
-Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    deps.numbering->RequireAdministrator(
-        request.body.organization_id, platform::auth::GetAccessToken(context));
+Response View::Handle(Request&& request, const platform::auth::Caller& caller, Deps deps) {
+    deps.numbering->RequireAdministrator(request.body.organization_id, caller.AccessToken());
 
     const auto result = deps.numbering->SaveNumbering(request.body);
     return Response200{.number_template = result.number_template,

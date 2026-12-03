@@ -1,7 +1,7 @@
 #pragma once
-#include <models/errors.hpp>
 #include <openapi/models.hpp>
 #include <optional>
+#include <platform/handler_error.hpp>
 
 // Правила карточки работы с клиентом без SQL.
 namespace sales::domain {
@@ -13,7 +13,7 @@ inline void RequireStage(const models::SalesSettings& settings, const boost::uui
     for (const auto& stage : settings.stages)
         if (stage.id == id && (stage.enabled || previous == id))
             return;
-    throw ApiError<400>{"invalid_stage", "Выберите действующий этап продаж"};
+    throw platform::ApiError<400>{"invalid_stage", "Выберите действующий этап продаж"};
 }
 
 }  // namespace sales::domain

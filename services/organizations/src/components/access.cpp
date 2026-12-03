@@ -5,13 +5,13 @@
 #include <domain/access.hpp>
 #include <domain/permissions.hpp>
 #include <models/access_row.hpp>
-#include <models/errors.hpp>
 #include <models/pg/organization_employee_raw.hpp>
 #include <models/pg/organization_raw.hpp>
 #include <models/pg/platform_access_raw.hpp>
 #include <optional>
 #include <permissions/permissions.hpp>
 #include <platform/db.hpp>
+#include <platform/handler_error.hpp>
 #include <set>
 #include <storage/access.hpp>
 #include <storage/permissions.hpp>
@@ -49,7 +49,7 @@ models::OrganizationIdentity AccessComponent::CheckMembership(
     const auto rows = cluster_->Execute(pg::ClusterHostType::kMaster, sql::kResolveAccess,
         identity.Issuer, identity.Subject, request.organization_id);
     if (rows.Size() != 1)
-        throw ApiError<403>{"organization_access_denied", "Нет доступа к организации"};
+        throw platform::ApiError<403>{"organization_access_denied", "Нет доступа к организации"};
     const auto row = rows.AsSingleRow<models::AccessRow>(pg::kRowTag);
 
     return models::OrganizationIdentity{.organization_id = row.Organization};
@@ -61,11 +61,12 @@ models::OrganizationAccess AccessComponent::ResolveOrganizationAccess(
     const auto rows = cluster_->Execute(pg::ClusterHostType::kMaster, sql::kResolveAccess,
         identity.Issuer, identity.Subject, request.organization_id);
     if (rows.Size() != 1)
-        throw ApiError<403>{"organization_access_denied", "Выберите доступную организацию"};
+        throw platform::ApiError<403>{
+            "organization_access_denied", "Выберите доступную организацию"};
     const auto [organization, granted] = rows.AsSingleRow<models::AccessRow>(pg::kRowTag);
     const std::set<std::string> permissions(granted.begin(), granted.end());
     if (request.permission && !permissions.contains(*request.permission))
-        throw ApiError<403>{"permission_denied", "Недостаточно прав в организации"};
+        throw platform::ApiError<403>{"permission_denied", "Недостаточно прав в организации"};
 
     return models::OrganizationAccess{
         .organization_id = organization, .permissions = {permissions.begin(), permissions.end()}};
@@ -108,7 +109,7 @@ models::PlatformAccessResult AccessComponent::UpdatePlatformAccess(
         request.expected_revision == 0 ? sql::kSetPlatformAccess : sql::kUpdatePlatformAccess,
         identity.Issuer, request.subject, request.permissions, request.expected_revision);
     if (rows.IsEmpty())
-        throw ApiError<409>{"revision_conflict", "Платформенные права уже изменены"};
+        throw platform::ApiError<409>{"revision_conflict", "Платформенные права уже изменены"};
     const auto access = Convert(rows.AsSingleRow<models::pg::PlatformAccessRaw>());
     transaction.Execute(sql::kWritePlatformAccessAudit, identity.ActorId(), identity.Issuer,
         request.subject, access.permissions, access.revision);
@@ -129,7 +130,7 @@ models::PlatformAccess AccessComponent::ResolvePlatformAccess(
     if (request.permission != "authenticated" &&
         std::find(access.permissions.begin(), access.permissions.end(), request.permission) ==
             access.permissions.end())
-        throw ApiError<403>{"permission_denied", "Недостаточно платформенных прав"};
+        throw platform::ApiError<403>{"permission_denied", "Недостаточно платформенных прав"};
 
     return models::PlatformAccess{.permissions = access.permissions, .revision = access.revision};
 }
@@ -144,9 +145,9 @@ models::AccessEmployeesResult AccessComponent::ListEmployees(
             domain::RequireAdministrator(identity,
                 storage::GetAdministratorPermissions(
                     transaction, request.organization_id.value(), identity));
-        } catch (const ApiError<404>& error) {
+        } catch (const platform::ApiError<404>& error) {
             // Справочник сотрудников не раскрывает наличие недоступной организации.
-            throw ApiError<403>{error.Code, "Нет доступа к сотрудникам организации"};
+            throw platform::ApiError<403>{error.Code, "Нет доступа к сотрудникам организации"};
         }
         const auto rows = transaction.Execute(sql::kListEmployees, request.organization_id.value(),
             request.subject, request.query, request.limit);
@@ -159,11 +160,12 @@ models::AccessEmployeesResult AccessComponent::ListEmployees(
     const auto access = cluster_->Execute(pg::ClusterHostType::kMaster, sql::kResolveAccess,
         identity.Issuer, identity.Subject, request.organization_id);
     if (access.Size() != 1)
-        throw ApiError<403>{"organization_access_denied", "Нет доступа к сотрудникам организации"};
+        throw platform::ApiError<403>{
+            "organization_access_denied", "Нет доступа к сотрудникам организации"};
     const auto granted = access.AsSingleRow<models::AccessRow>(pg::kRowTag);
     const std::set<std::string> permissions(granted.Permissions.begin(), granted.Permissions.end());
     if (!permissions.contains(std::string{::permissions::ORGANIZATIONS_READ_EMPLOYEES}))
-        throw ApiError<403>{
+        throw platform::ApiError<403>{
             "permission_denied", "Недостаточно прав для просмотра справочника сотрудников"};
     const auto rows = cluster_->Execute(pg::ClusterHostType::kSlave, sql::kListEmployees,
         granted.Organization, request.subject, request.query, request.limit);

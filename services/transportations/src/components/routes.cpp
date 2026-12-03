@@ -99,12 +99,13 @@ std::optional<std::int64_t> RoutesComponent::PrepareRouteWrite(
     integrations_.PrepareRoute(access_token, request, result);
     const auto& segments = request.route_segments;
     if (segments.size() != source.route_segments.size())
-        throw ApiError<409>{"inherited_route", "Состав маршрута изменяется только в поставке"};
+        throw platform::ApiError<409>{
+            "inherited_route", "Состав маршрута изменяется только в поставке"};
     for (std::size_t i = 0; i < source.route_segments.size(); ++i) {
         const auto& input = segments[i];
         const auto& stage = source.route_segments[i];
         if (input.id != stage.id || models::EnumValue(input.mode) != stage.type)
-            throw ApiError<409>{
+            throw platform::ApiError<409>{
                 "inherited_route", "Порядок и типы участков изменяются только в поставке"};
     }
 

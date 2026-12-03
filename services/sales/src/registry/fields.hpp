@@ -1,6 +1,6 @@
 #pragma once
-#include <models/errors.hpp>
 #include <openapi/models.hpp>
+#include <platform/handler_error.hpp>
 #include <platform/registry.hpp>
 #include <platform/registry_page.hpp>
 #include <sales/sql_queries.hpp>

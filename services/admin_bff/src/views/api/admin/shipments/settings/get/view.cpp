@@ -3,8 +3,7 @@
 
 namespace admin_bff::views::api::admin::shipments::settings::get {
 Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& session = platform::browser::GetBrowserSession(context);
+    Request&& request, const platform::browser::BrowserSession& session, Deps deps) {
     namespace api = clients::shipments::ApiAdminShipmentsSettingsGet;
     const auto result = deps.shipments.ApiAdminShipmentsSettingsGet(
         api::Request{.body = {.organization_id = request.body.organization_id}}, session.Access);

@@ -6,10 +6,9 @@ namespace web_bff::views::api::v1::sales::settings {
 using namespace ::web_bff::converters::sales;
 
 Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
+    Request&& request, const platform::browser::BrowserSession& session, Deps deps) {
     namespace api = clients::sales::ApiV1SalesSettings;
     namespace api = clients::sales::ApiV1SalesSettings;
-    const auto& session = platform::browser::GetBrowserSession(context);
     const auto result = deps.sales.ApiV1SalesSettings(
         {.body = Convert<api::RequestBody>(request.body)}, session.Access);
     return Response200{.inquiry_number_template = result.inquiry_number_template,

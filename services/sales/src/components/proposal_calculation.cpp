@@ -1,13 +1,13 @@
 #include <components/proposal_calculation.hpp>
-#include <models/errors.hpp>
 #include <platform/charge_amounts.hpp>
+#include <platform/handler_error.hpp>
 #include <set>
 #include <userver/decimal64/decimal64.hpp>
 #include <userver/utils/text_light.hpp>
 
 namespace {
 namespace models = sales::models;
-using sales::ApiError;
+using platform::ApiError;
 
 models::ProposalAmounts Amounts(std::int64_t quantity, const models::ProposalPrice& value) {
     const auto a = platform::CalculateChargeAmounts(quantity, value.price_minor,
@@ -31,18 +31,19 @@ std::int64_t ConvertProposalAmount(std::int64_t amount, std::int64_t rate) {
     const auto result = (Amount{amount} * Rate::FromUnbiased(rate)).AsUnbiased();
     // Ограничиваем сумму для точного представления целых чисел в JSON у потребителей.
     if (result > 90000000000000LL)
-        throw ApiError<400>{"amount_overflow", "Сумма предложения слишком велика"};
+        throw platform::ApiError<400>{"amount_overflow", "Сумма предложения слишком велика"};
     return result;
 }
 
 void ValidateInput(const models::ProposalInput& input, const models::Inquiry& inquiry) {
     if (userver::utils::text::Trim(input.title).empty())
-        throw ApiError<400>{"empty_title", "Укажите название предложения"};
+        throw platform::ApiError<400>{"empty_title", "Укажите название предложения"};
     if (input.valid_until && *input.valid_until < input.calculation_date)
-        throw ApiError<400>{"invalid_dates", "Срок действия не может быть раньше даты расчёта"};
+        throw platform::ApiError<400>{
+            "invalid_dates", "Срок действия не может быть раньше даты расчёта"};
     if (!inquiry.cargo_description ||
         userver::utils::text::Trim(*inquiry.cargo_description).empty())
-        throw ApiError<400>{
+        throw platform::ApiError<400>{
             "cargo_required", "Перед расчётом предложения опишите груз во входящем запросе"};
 }
 
@@ -72,7 +73,7 @@ models::Proposal CalculateProposal(
     };
     for (auto& line : result.input.lines) {
         if (!ids.insert(line.id).second)
-            throw ApiError<400>{
+            throw platform::ApiError<400>{
                 "duplicate_line", "Строки предложения должны иметь разные идентификаторы"};
         models::CalculatedProposalLine row;
         row.input = line;
@@ -93,7 +94,7 @@ models::Proposal CalculateProposal(
         result.rates.push_back({.currency = currency, .rate_millionths = rate});
     if (result.reporting.sale.total_minor > 9000000000000000LL ||
         result.reporting.purchase.total_minor > 9000000000000000LL)
-        throw ApiError<400>{"amount_overflow", "Сумма предложения слишком велика"};
+        throw platform::ApiError<400>{"amount_overflow", "Сумма предложения слишком велика"};
     return result;
 }
 }  // namespace sales::proposal_rules

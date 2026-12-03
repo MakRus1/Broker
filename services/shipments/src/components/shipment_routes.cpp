@@ -3,8 +3,8 @@
 #include <components/shipment_routes.hpp>
 #include <converters/route_details.hpp>
 #include <converters/route_locations.hpp>
-#include <models/errors.hpp>
 #include <openapi/models.hpp>
+#include <platform/handler_error.hpp>
 #include <platform/http_client.hpp>
 #include <set>
 #include <userver/components/component_context.hpp>
@@ -66,10 +66,11 @@ void ShipmentRoutes::ValidateRouteCounterparties(std::string_view access_token,
             const auto response =
                 counterparties_.ApiV1CounterpartiesGet({.body = {.id = id}}, access_token);
             if (response.counterparty.archived)
-                throw ApiError<400>{
+                throw platform::ApiError<400>{
                     "invalid_route_counterparty", "Выберите действующего контрагента организации"};
         } catch (const platform::http::ErrorByStatus<404>&) {
-            throw ApiError<400>{"invalid_route_counterparty", "Контрагент не найден в организации"};
+            throw platform::ApiError<400>{
+                "invalid_route_counterparty", "Контрагент не найден в организации"};
         }
     }
 }
@@ -119,7 +120,7 @@ void ShipmentRoutes::CheckExistingRouteUsage(std::string_view access_token,
 
     for (const auto& id : result.segment_ids)
         if (std::find(changed.begin(), changed.end(), id) != changed.end())
-            throw ApiError<409>{"route_segment_in_use",
+            throw platform::ApiError<409>{"route_segment_in_use",
                 "Нельзя удалить или изменить тип участка с данными перевозок"};
 }
 

@@ -4,10 +4,8 @@
 #include <views/api/v1/service_charges/registry/view.hpp>
 
 namespace finance::views::api::v1::service_charges::registry {
-Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& identity = platform::auth::GetIdentity(context);
-    const auto organization = platform::auth::GetOrganization(identity);
+Response View::Handle(Request&& request, const platform::auth::Caller& caller, Deps deps) {
+    const auto organization = caller.Organization();
 
     auto result = deps.service_charges->ListServiceChargeRegistry(organization, request.body);
     return Response200{.invoices = std::move(result.invoices),

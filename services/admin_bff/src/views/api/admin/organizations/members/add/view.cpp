@@ -6,9 +6,7 @@ namespace admin_bff::views::api::admin::organizations::members::add {
 using converters::Convert;
 
 Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-
-    const auto& session = platform::browser::GetBrowserSession(context);
+    Request&& request, const platform::browser::BrowserSession& session, Deps deps) {
     namespace api = clients::organizations::ApiAdminOrganizationsMembersAdd;
     const auto result = deps.organizations.ApiAdminOrganizationsMembersAdd(
         api::Request{.body = Convert(request.body)}, session.Access);

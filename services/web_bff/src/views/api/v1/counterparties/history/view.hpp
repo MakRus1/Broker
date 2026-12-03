@@ -1,6 +1,6 @@
 #pragma once
 #include <deps.hpp>
-#include <userver/server/request/request_context.hpp>
+#include <platform/browser/session.hpp>
 #include <views/api/v1/counterparties/history/requests.hpp>
 #include <views/api/v1/counterparties/history/responses.hpp>
 
@@ -8,6 +8,6 @@ namespace web_bff::views::api::v1::counterparties::history {
 class View {
   public:
     static Response Handle(
-        Request&& request, userver::server::request::RequestContext& context, Deps deps);
+        Request&& request, const platform::browser::BrowserSession& session, Deps deps);
 };
 }  // namespace web_bff::views::api::v1::counterparties::history

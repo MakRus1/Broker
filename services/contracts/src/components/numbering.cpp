@@ -1,7 +1,7 @@
 #include <components/numbering.hpp>
 #include <limits>
-#include <models/errors.hpp>
 #include <platform/document_number.hpp>
+#include <platform/handler_error.hpp>
 #include <platform/http_client.hpp>
 #include <storage/numbering.hpp>
 #include <userver/components/component_context.hpp>
@@ -23,9 +23,9 @@ void NumberingComponent::RequireAdministrator(
         organizations_.ApiOrganizationsAdministrationCheck(
             {.body = {.organization_id = organization}}, token);
     } catch (const platform::http::ErrorByStatus<403>&) {
-        throw ApiError<403>{"forbidden", "Нет права управления организацией"};
+        throw platform::ApiError<403>{"forbidden", "Нет права управления организацией"};
     } catch (const platform::http::ErrorByStatus<404>&) {
-        throw ApiError<404>{"organization_not_found", "Организация не найдена"};
+        throw platform::ApiError<404>{"organization_not_found", "Организация не найдена"};
     }
 }
 
@@ -39,10 +39,10 @@ models::ContractNumbering NumberingComponent::SaveNumbering(
     platform::ValidateNumberTemplate(body.number_template);
     if (body.expected_revision < 0 ||
         body.expected_revision == std::numeric_limits<std::int64_t>::max())
-        throw ApiError<400>{"invalid_revision", "Некорректная редакция настроек"};
+        throw platform::ApiError<400>{"invalid_revision", "Некорректная редакция настроек"};
     auto result = storage::numbering::Save(cluster_, body);
     if (!result.has_value())
-        throw ApiError<409>{"revision_conflict", "Настройки изменены. Обновите форму"};
+        throw platform::ApiError<409>{"revision_conflict", "Настройки изменены. Обновите форму"};
     return std::move(*result);
 }
 }  // namespace contracts

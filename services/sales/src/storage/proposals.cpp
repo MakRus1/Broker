@@ -1,4 +1,4 @@
-#include <models/errors.hpp>
+#include <platform/handler_error.hpp>
 #include <sales/sql_queries.hpp>
 #include <storage/proposals.hpp>
 #include <userver/formats/json.hpp>
@@ -8,12 +8,12 @@
 namespace {
 namespace models = sales::models;
 namespace pg = userver::storages::postgres;
-using sales::ApiError;
+using platform::ApiError;
 
 models::Proposal Require(const pg::ResultSet& rows) {
     const auto row = rows.AsOptionalSingleRow<userver::formats::json::Value>();
     if (!row.has_value())
-        throw ApiError<404>{"proposal_not_found", "Предложение не найдено"};
+        throw platform::ApiError<404>{"proposal_not_found", "Предложение не найдено"};
     return models::ParseModelJson(*row, std::type_identity<models::Proposal>{});
 }
 }  // namespace

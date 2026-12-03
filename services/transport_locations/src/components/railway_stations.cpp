@@ -1,8 +1,8 @@
 #include <components/railway_stations.hpp>
 #include <converters/locations.hpp>
-#include <models/errors.hpp>
 #include <models/pg/railway_station_raw.hpp>
 #include <platform/db.hpp>
+#include <platform/handler_error.hpp>
 #include <platform/registry_read.hpp>
 #include <registry/stations.hpp>
 #include <transport_locations/sql_queries.hpp>
@@ -42,12 +42,12 @@ models::RailwayStation RailwayStationsComponent::Save(
     const models::SaveStationRequest& request) const {
     const auto name = userver::utils::text::Trim(request.name);
     if (name.empty())
-        throw ApiError<400>{"invalid_name", "Укажите название станции"};
+        throw platform::ApiError<400>{"invalid_name", "Укажите название станции"};
     const auto rows = cluster_->Execute(pg::ClusterHostType::kMaster, sql::kSaveRailwayStation,
         request.id, name, request.country_code, request.esr_code, request.uic_code,
         request.existing.value_or(false));
     if (rows.IsEmpty())
-        throw ApiError<409>{"station_exists", "Идентификатор станции уже используется"};
+        throw platform::ApiError<409>{"station_exists", "Идентификатор станции уже используется"};
     return Convert(rows.AsSingleRow<models::pg::RailwayStationRaw>());
 }
 
@@ -55,7 +55,7 @@ void RailwayStationsComponent::Archive(const boost::uuids::uuid& id) const {
     const auto rows =
         cluster_->Execute(pg::ClusterHostType::kMaster, sql::kArchiveRailwayStation, id);
     if (rows.IsEmpty())
-        throw ApiError<404>{"station_not_found", "Станция не найдена"};
+        throw platform::ApiError<404>{"station_not_found", "Станция не найдена"};
 }
 
 std::vector<models::RailwayStation> RailwayStationsComponent::GetBatch(

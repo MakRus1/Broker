@@ -24,7 +24,7 @@ const models::ShipmentContext& FindShipmentContext(
     const auto found = std::find_if(contexts.begin(), contexts.end(),
         [&](const auto& item) { return item.shipment_id == shipment_id; });
     if (found == contexts.end())
-        throw ApiError<404>{"shipment_not_found", "Поставка не найдена"};
+        throw platform::ApiError<404>{"shipment_not_found", "Поставка не найдена"};
     return *found;
 }
 

@@ -8,8 +8,7 @@ using converters::Convert;
 using converters::ConvertRegistryCursor;
 
 Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& session = platform::browser::GetBrowserSession(context);
+    Request&& request, const platform::browser::BrowserSession& session, Deps deps) {
     namespace api = clients::transport_locations::ApiAdminRouteLocationsList;
     const auto result = deps.transport_locations.ApiAdminRouteLocationsList(
         api::Request{

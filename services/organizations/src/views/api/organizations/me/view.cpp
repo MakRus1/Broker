@@ -4,8 +4,8 @@
 #include <views/api/organizations/me/view.hpp>
 
 namespace organizations::views::api::organizations::me {
-Response View::Handle(Request&&, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& identity = ::platform::auth::GetIdentity(context);
+Response View::Handle(Request&&, const platform::auth::Caller& caller, Deps deps) {
+    const auto& identity = caller.User();
 
     auto result = deps.access->FindMyOrganizations(identity);
 

@@ -3,8 +3,7 @@
 
 namespace admin_bff::views::api::admin::railway_stations::save {
 Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& session = platform::browser::GetBrowserSession(context);
+    Request&& request, const platform::browser::BrowserSession& session, Deps deps) {
     namespace api = clients::transport_locations::ApiAdminRailwayStationsSave;
     const auto result = deps.transport_locations.ApiAdminRailwayStationsSave(
         api::Request{.body = {.country_code = request.body.country_code,

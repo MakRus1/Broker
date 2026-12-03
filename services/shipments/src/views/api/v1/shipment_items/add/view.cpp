@@ -4,9 +4,8 @@
 #include <views/api/v1/shipment_items/add/view.hpp>
 
 namespace shipments::views::api::v1::shipment_items::add {
-Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& actor = platform::auth::GetIdentity(context);
+Response View::Handle(Request&& request, const platform::auth::Caller& caller, Deps deps) {
+    const auto& actor = caller.User();
     return Response201{.item = deps.container_plan->AddPlannedContainer(request.body, actor)};
 }
 }  // namespace shipments::views::api::v1::shipment_items::add

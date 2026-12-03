@@ -1,6 +1,6 @@
 #include <components/proposal_calculation.hpp>
 #include <components/rfq_rules.hpp>
-#include <models/errors.hpp>
+#include <platform/handler_error.hpp>
 #include <userver/utest/utest.hpp>
 #include <userver/utils/boost_uuid4.hpp>
 
@@ -71,5 +71,5 @@ UTEST(RfqQuote, AppliesStoredVersionAndRejectsChangedRoute) {
     EXPECT_EQ(line.quantity_milli, 2000);
     EXPECT_EQ(line.supplier_id, quote.supplier_id);
     inquiry.route_segments[0].type = "air";
-    EXPECT_THROW(sales::rfq_rules::ApplyQuote(input, inquiry, rfq, line), sales::ApiError<400>);
+    EXPECT_THROW(sales::rfq_rules::ApplyQuote(input, inquiry, rfq, line), platform::ApiError<400>);
 }

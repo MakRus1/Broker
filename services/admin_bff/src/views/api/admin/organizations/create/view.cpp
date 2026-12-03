@@ -6,9 +6,7 @@ namespace admin_bff::views::api::admin::organizations::create {
 using converters::Convert;
 
 Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-
-    const auto& session = platform::browser::GetBrowserSession(context);
+    Request&& request, const platform::browser::BrowserSession& session, Deps deps) {
     namespace api = clients::organizations::ApiAdminOrganizationsCreate;
     const auto result = deps.organizations.ApiAdminOrganizationsCreate(
         api::Request{.body = Convert(request.body)}, session.Access);

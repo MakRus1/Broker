@@ -2,8 +2,7 @@
 #include <views/api/session/view.hpp>
 
 namespace web_bff::views::api::session {
-Response View::Handle(Request&&, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& session = platform::browser::GetBrowserSession(context);
+Response View::Handle(Request&&, const platform::browser::BrowserSession& session, Deps deps) {
     // Для сессии нужны все права пользователя в его единственной доступной организации.
     const auto access = deps.organizations.ApiOrganizationsAccess({}, session.Access);
     const auto profile = deps.organizations.ApiOrganizationsProfile({}, session.Access);

@@ -1,10 +1,10 @@
 #pragma once
 #include <converters/json.hpp>
-#include <models/errors.hpp>
 #include <models/pg/idempotent_result.hpp>
 #include <openapi/models.hpp>
 #include <optional>
 #include <platform/audit/audit.hpp>
+#include <platform/handler_error.hpp>
 #include <shipments/sql_queries.hpp>
 #include <string>
 #include <type_traits>
@@ -27,7 +27,8 @@ std::optional<Result> ReadReplay(const pg::ResultSet& rows, const Request& reque
     // Ранее сохранённый запрос может содержать UUID в верхнем регистре.
     if (saved.Request != document &&
         Document(models::ParseModelJson(saved.Request, std::type_identity<Request>{})) != document)
-        throw ApiError<409>{"idempotency_conflict", "Ключ уже использован с другим запросом"};
+        throw platform::ApiError<409>{
+            "idempotency_conflict", "Ключ уже использован с другим запросом"};
     return models::ParseModelJson(saved.Result, std::type_identity<Result>{});
 }
 

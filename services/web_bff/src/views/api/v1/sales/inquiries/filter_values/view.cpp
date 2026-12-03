@@ -6,10 +6,9 @@ namespace web_bff::views::api::v1::sales::inquiries::filter_values {
 using namespace ::web_bff::converters::sales;
 
 Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
+    Request&& request, const platform::browser::BrowserSession& session, Deps deps) {
     namespace api = clients::sales::ApiV1SalesInquiriesFilterValues;
     namespace api = clients::sales::ApiV1SalesInquiriesFilterValues;
-    const auto& session = platform::browser::GetBrowserSession(context);
     const auto result = deps.sales.ApiV1SalesInquiriesFilterValues(
         {.body = Convert<api::RequestBody>(request.body)}, session.Access);
     return Response200{.fields = Convert(result.fields),

@@ -23,3 +23,8 @@ template <int Status> class HandlerError : public HandlerErrorBase {
         : HandlerErrorBase(std::move(code), message) {}
 };
 }  // namespace platform::http
+
+namespace platform {
+// Ошибка API сервиса: `throw platform::ApiError<404>{"not_found", "..."}`.
+template <int Status> using ApiError = http::HandlerError<Status>;
+}  // namespace platform

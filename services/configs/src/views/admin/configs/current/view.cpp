@@ -2,7 +2,7 @@
 #include <views/admin/configs/current/view.hpp>
 
 namespace configs::views::admin::configs::current {
-Response View::Handle(Request&& request, userver::server::request::RequestContext&, Deps deps) {
+Response View::Handle(Request&& request, const platform::auth::Caller&, Deps deps) {
     const auto config = deps.store->GetConfig(request.body.config_name);
     return Response200{.active_draft_id = config.ActiveDraftId,
         .allow_self_approval = deps.store->AllowSelfApproval(),

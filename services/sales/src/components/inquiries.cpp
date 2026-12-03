@@ -5,8 +5,8 @@
 #include <converters/transport_location.hpp>
 #include <domain/inquiry.hpp>
 #include <events/shipment_command.hpp>
-#include <models/errors.hpp>
 #include <platform/document_number.hpp>
+#include <platform/handler_error.hpp>
 #include <platform/http_client.hpp>
 #include <platform/outbox/component.hpp>
 #include <storage/inquiries.hpp>
@@ -39,14 +39,14 @@ models::Inquiry InquiriesComponent::SaveInquiry(const boost::uuids::uuid& organi
         number = platform::FormatDocumentNumber(
             settings.inquiry_number_template, allocation.Date, allocation.Sequence);
         if (number.size() > 128)
-            throw ApiError<400>{"number_too_long", "Номер запроса длиннее 128 символов"};
+            throw platform::ApiError<400>{"number_too_long", "Номер запроса длиннее 128 символов"};
     }
 
     const auto saved = request.expected_revision == 0
         ? storage::inquiries::Create(transaction, organization, request, number)
         : storage::inquiries::Update(transaction, organization, request);
     if (!saved)
-        throw ApiError<409>{
+        throw platform::ApiError<409>{
             "revision_conflict", "Запись уже существует, изменена или передана в поставку"};
     const auto& result = *saved;
     platform::audit::Record(transaction, organization, identity,
@@ -68,7 +68,7 @@ models::ShipmentCreationContext InquiriesComponent::PrepareShipmentCreation(
         counterparties_.ApiV1CounterpartiesGet({.body = {.id = inquiry.customer_id}}, token)
             .counterparty;
     if (party.archived)
-        throw ApiError<409>{"archived_customer", "Клиент находится в архиве"};
+        throw platform::ApiError<409>{"archived_customer", "Клиент находится в архиве"};
     models::ShipmentCreationContext creation{.InquiryRevision = inquiry.revision,
         .Logist = party.logist.value_or(std::nullopt),
         .RouteSegments = inquiry.route_segments};
@@ -77,7 +77,7 @@ models::ShipmentCreationContext InquiriesComponent::PrepareShipmentCreation(
             {.body = {.limit = 1, .organization_id = organization, .subject = creation.Logist}},
             token);
         if (employees.items.empty())
-            throw ApiError<400>{
+            throw platform::ApiError<400>{
                 "invalid_logist", "В карточке клиента назначен недействующий логист"};
     }
 
@@ -95,16 +95,17 @@ models::ShipmentCreationContext InquiriesComponent::PrepareShipmentCreation(
         const auto counterparty =
             counterparties_.ApiV1CounterpartiesGet({.body = {.id = id}}, token).counterparty;
         if (counterparty.archived)
-            throw ApiError<400>{
+            throw platform::ApiError<400>{
                 "invalid_route_counterparty", "Выберите действующего контрагента участка"};
     }
 
     return creation;
 } catch (const platform::http::ErrorByStatus<403>&) {
 
-    throw ApiError<403>{"reference_forbidden", "Нет доступа к связанным данным"};
+    throw platform::ApiError<403>{"reference_forbidden", "Нет доступа к связанным данным"};
 } catch (const platform::http::ErrorByStatus<404>&) {
-    throw ApiError<404>{"reference_not_found", "Связанный объект не найден в организации"};
+    throw platform::ApiError<404>{
+        "reference_not_found", "Связанный объект не найден в организации"};
 }
 
 models::Inquiry InquiriesComponent::StartShipmentCreation(const boost::uuids::uuid& organization,
@@ -119,9 +120,9 @@ models::Inquiry InquiriesComponent::StartShipmentCreation(const boost::uuids::uu
     }
     if (inquiry.revision != request.expected_revision ||
         inquiry.revision != creation.InquiryRevision)
-        throw ApiError<409>{"revision_conflict", "Запрос изменён. Обновите карточку"};
+        throw platform::ApiError<409>{"revision_conflict", "Запрос изменён. Обновите карточку"};
     if (inquiry.status != models::InquiryStatus::Agreed || inquiry.conversion_error.has_value())
-        throw ApiError<409>{"not_agreed", "Сначала согласуйте запрос"};
+        throw platform::ApiError<409>{"not_agreed", "Сначала согласуйте запрос"};
     const auto command = converters::ToShipmentCommand(organization, actor, inquiry, creation);
 
     const auto result =

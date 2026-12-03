@@ -4,9 +4,8 @@
 #include <views/api/admin/railway_stations/archive/view.hpp>
 
 namespace transport_locations::views::api::admin::railway_stations::archive {
-Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    if (!platform::auth::GetIdentity(context).Permissions.contains("platform.admin"))
+Response View::Handle(Request&& request, const platform::auth::Caller& caller, Deps deps) {
+    if (!caller.User().Permissions.contains("platform.admin"))
         return Response403{
             .error = "platform_admin_required", .message = "Нужны права администратора платформы"};
     deps.stations->Archive(request.body.id);

@@ -4,10 +4,8 @@
 #include <views/api/v1/transportations/container_fact/view.hpp>
 
 namespace transportations::views::api::v1::transportations::container_fact {
-Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& actor = platform::auth::GetIdentity(context);
-    const auto organization = platform::auth::GetOrganization(actor);
+Response View::Handle(Request&& request, const platform::auth::Caller& caller, Deps deps) {
+    const auto organization = caller.Organization();
 
     auto result = deps.transportations->GetContainerFacts(organization, request.body);
 

@@ -7,8 +7,7 @@ namespace web_bff::views::api::v1::transportations::history {
 using namespace ::web_bff::converters;
 
 Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& session = platform::browser::GetBrowserSession(context);
+    Request&& request, const platform::browser::BrowserSession& session, Deps deps) {
     namespace api = clients::transportations::ApiV1TransportationsHistory;
     const auto result = deps.transportations.ApiV1TransportationsHistory(
         api::Request{.body = Convert(request.body)}, session.Access);

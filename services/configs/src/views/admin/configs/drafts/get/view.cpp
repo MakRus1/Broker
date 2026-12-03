@@ -3,7 +3,7 @@
 #include <views/admin/configs/drafts/get/view.hpp>
 
 namespace configs::views::admin::configs::drafts::get {
-Response View::Handle(Request&& request, userver::server::request::RequestContext&, Deps deps) {
+Response View::Handle(Request&& request, const platform::auth::Caller&, Deps deps) {
     const auto draft = deps.store->GetDraft(request.body.id);
     return ::configs::converters::ToApiDraft<Response200>(draft);
 }

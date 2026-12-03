@@ -4,12 +4,12 @@
 #include <converters/invoice.hpp>
 #include <converters/service_charge.hpp>
 #include <domain/invoice.hpp>
-#include <models/errors.hpp>
 #include <models/pg/invoice_raw.hpp>
 #include <models/pg/service_charge_raw.hpp>
 #include <platform/auth/identity.hpp>
 #include <platform/db.hpp>
 #include <platform/document_number.hpp>
+#include <platform/handler_error.hpp>
 #include <platform/registry_read.hpp>
 #include <registry/invoice_query.hpp>
 #include <set>
@@ -24,14 +24,14 @@ namespace {
 namespace converters = finance::converters;
 namespace models = finance::models;
 namespace pg = userver::storages::postgres;
-using finance::ApiError;
+using platform::ApiError;
 
 std::vector<boost::uuids::uuid> InvoiceServiceChargeIds(const models::SaveInvoiceRequest& body) {
     std::set<boost::uuids::uuid> unique;
     for (const auto& id : body.service_charge_ids)
         unique.insert(id);
     if (unique.size() != body.service_charge_ids.size())
-        throw ApiError<400>{"duplicate_service_charge", "Услуги не должны повторяться"};
+        throw platform::ApiError<400>{"duplicate_service_charge", "Услуги не должны повторяться"};
     return {unique.begin(), unique.end()};
 }
 
@@ -48,7 +48,7 @@ std::string GenerateInvoiceNumber(pg::Transaction& transaction,
         transaction, organization, invoice.Direction, period);
     const auto number = platform::FormatDocumentNumber(mask, invoice.InvoiceDate, sequence);
     if (number.size() > 100)
-        throw ApiError<400>{"number_too_long", "Номер счёта длиннее 100 символов"};
+        throw platform::ApiError<400>{"number_too_long", "Номер счёта длиннее 100 символов"};
     return number;
 }
 
@@ -60,10 +60,10 @@ void RequireAssignment(pg::Transaction& transaction, const boost::uuids::uuid& o
         finance::storage::invoices::AssignedInvoice(transaction, organization, service_charge_id);
     if (expected.has_value()) {
         if (assigned != expected)
-            throw ApiError<409>{
+            throw platform::ApiError<409>{
                 "assignment_changed", "Привязка услуги изменилась. Обновите список"};
     } else if (assigned.has_value())
-        throw ApiError<409>{"service_charge_invoiced", "Услуга уже включена в счёт"};
+        throw platform::ApiError<409>{"service_charge_invoiced", "Услуга уже включена в счёт"};
 }
 
 // Исключает услугу из счёта; request — запрос, ради которого это делается.
@@ -88,7 +88,7 @@ finance::domain::Invoice& FindLocked(
     const auto found = std::find_if(invoices.begin(), invoices.end(),
         [&](const auto& invoice) { return invoice.Row.Id == id; });
     if (found == invoices.end())
-        throw ApiError<404>{"invoice_not_found", "Счёт не найден"};
+        throw platform::ApiError<404>{"invoice_not_found", "Счёт не найден"};
     return *found;
 }
 }  // namespace
@@ -108,10 +108,11 @@ models::InvoicePrintSnapshot InvoicesComponent::ReadInvoicePrintSnapshot(
     auto read = cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
     const auto details = storage::invoices::Find(read, organization, body.id);
     if (details.invoice.revision != body.revision)
-        throw ApiError<409>{
+        throw platform::ApiError<409>{
             "revision_conflict", "Счёт изменён. Обновите карточку перед скачиванием"};
     if (details.invoice.direction != models::InvoiceDirection::Outgoing)
-        throw ApiError<400>{"not_outgoing_invoice", "Печатная форма доступна для исходящего счёта"};
+        throw platform::ApiError<400>{
+            "not_outgoing_invoice", "Печатная форма доступна для исходящего счёта"};
     auto cached = storage::invoice_prints::Find(read, organization, body.id, body.revision);
     read.Commit();
     return {.Details = details, .Cached = std::move(cached)};
@@ -122,7 +123,7 @@ models::InvoicePrintData InvoicesComponent::SaveInvoicePrintSnapshot(
     auto write = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
     if (storage::invoice_prints::LockRevision(write, organization, data.invoice.id) !=
         data.invoice.revision)
-        throw ApiError<409>{
+        throw platform::ApiError<409>{
             "revision_conflict", "Счёт изменён. Обновите карточку перед скачиванием"};
     auto result = storage::invoice_prints::Save(write, organization, data);
     write.Commit();
@@ -140,10 +141,11 @@ models::InvoiceDetails InvoicesComponent::SaveInvoice(const boost::uuids::uuid& 
     // счета.
     auto charges = storage::service_charges::Lock(transaction, organization, ids);
     if (charges.size() != ids.size())
-        throw ApiError<404>{"service_charge_not_found", "Услуга не найдена в организации"};
+        throw platform::ApiError<404>{
+            "service_charge_not_found", "Услуга не найдена в организации"};
     if (request.previous_invoice_id.has_value()) {
         if (request.expected_revision != 0 || ids.size() != 1)
-            throw ApiError<400>{
+            throw platform::ApiError<400>{
                 "invalid_reassignment", "Новый счёт при перепривязке создаётся из одной услуги"};
         RequireAssignment(transaction, organization, ids.front(), request.previous_invoice_id);
         auto previous =
@@ -151,7 +153,8 @@ models::InvoiceDetails InvoicesComponent::SaveInvoice(const boost::uuids::uuid& 
         RemoveCharge(transaction, organization, previous, ids.front(), identity, request);
     }
     if (storage::invoices::AnyChargeInOtherInvoice(transaction, organization, ids, value.Id))
-        throw ApiError<409>{"service_charge_invoiced", "Услуга уже включена в другой счёт"};
+        throw platform::ApiError<409>{
+            "service_charge_invoiced", "Услуга уже включена в другой счёт"};
     domain::Invoice invoice;
     invoice.Row = std::move(value);
     invoice.StoredRevision = request.expected_revision;
@@ -215,7 +218,7 @@ models::InvoiceDetails InvoicesComponent::IncludeServiceCharge(
     const auto charges = storage::service_charges::Lock(
         transaction, organization, std::vector{request.service_charge_id});
     if (charges.empty())
-        throw ApiError<404>{"service_charge_not_found", "Услуга не найдена"};
+        throw platform::ApiError<404>{"service_charge_not_found", "Услуга не найдена"};
     const auto& charge = charges.front();
     const auto& previous_id = request.previous_invoice_id;
     RequireAssignment(transaction, organization, charge.Id, previous_id);
@@ -228,7 +231,7 @@ models::InvoiceDetails InvoicesComponent::IncludeServiceCharge(
     target.Include(charge, request.expected_revision);
     if (previous_id.has_value()) {
         if (*previous_id == request.invoice_id)
-            throw ApiError<400>{"same_invoice", "Выберите другой счёт"};
+            throw platform::ApiError<400>{"same_invoice", "Выберите другой счёт"};
         RemoveCharge(transaction, organization, FindLocked(invoices, *previous_id), charge.Id,
             identity, request);
     }
@@ -249,7 +252,7 @@ models::InvoiceDetails InvoicesComponent::DetachServiceCharge(
     const auto charges = storage::service_charges::Lock(
         transaction, organization, std::vector{request.service_charge_id});
     if (charges.empty())
-        throw ApiError<404>{"service_charge_not_found", "Услуга не найдена"};
+        throw platform::ApiError<404>{"service_charge_not_found", "Услуга не найдена"};
     const auto& charge = charges.front();
     RequireAssignment(transaction, organization, charge.Id, std::optional{request.invoice_id});
     auto invoice = storage::invoices::Lock(transaction, organization, request.invoice_id);

@@ -6,8 +6,7 @@ namespace web_bff::views::api::v1::payments::get {
 using namespace ::web_bff::converters;
 
 Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& session = platform::browser::GetBrowserSession(context);
+    Request&& request, const platform::browser::BrowserSession& session, Deps deps) {
     const auto result =
         deps.finance.ApiV1PaymentsGet({.body = {.id = request.body.id}}, session.Access);
     return Response200{.allocated_minor = result.allocated_minor,

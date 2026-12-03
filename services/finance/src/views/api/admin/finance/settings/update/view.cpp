@@ -1,23 +1,22 @@
 #include <components/settings.hpp>
-#include <models/errors.hpp>
 #include <permissions/permissions.hpp>
 #include <platform/auth/identity.hpp>
 #include <platform/auth/organization_admin.hpp>
+#include <platform/handler_error.hpp>
 #include <platform/http_client.hpp>
 #include <utility>
 #include <views/api/admin/finance/settings/update/view.hpp>
 
 namespace finance::views::api::admin::finance::settings::update {
-Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
+Response View::Handle(Request&& request, const platform::auth::Caller& caller, Deps deps) {
 
     try {
         platform::auth::RequireOrganizationAdministrator(
-            deps.organizations, context, request.body.organization_id);
+            deps.organizations, caller, request.body.organization_id);
     } catch (const platform::http::ErrorByStatus<403>&) {
-        throw ApiError<403>{"forbidden", "Нет права управления организацией"};
+        throw platform::ApiError<403>{"forbidden", "Нет права управления организацией"};
     } catch (const platform::http::ErrorByStatus<404>&) {
-        throw ApiError<404>{"organization_not_found", "Организация не найдена"};
+        throw platform::ApiError<404>{"organization_not_found", "Организация не найдена"};
     }
 
     auto result = deps.settings->UpdateSettings(request.body);

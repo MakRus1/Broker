@@ -1,7 +1,7 @@
 #pragma once
 #include <algorithm>
-#include <models/errors.hpp>
 #include <platform/auth/identity.hpp>
+#include <platform/handler_error.hpp>
 #include <string>
 #include <vector>
 
@@ -12,7 +12,8 @@ inline bool IsPlatformAdmin(const platform::auth::Identity& identity) {
 
 inline void RequirePlatformAdmin(const platform::auth::Identity& identity) {
     if (!IsPlatformAdmin(identity))
-        throw ApiError<403>{"platform_admin_required", "Нужны права администратора платформы"};
+        throw platform::ApiError<403>{
+            "platform_admin_required", "Нужны права администратора платформы"};
 }
 
 inline bool ManagesOrganization(const std::vector<std::string>& permissions) {
@@ -26,7 +27,7 @@ inline void RequireAdministrator(
     if (IsPlatformAdmin(identity))
         return;
     if (!ManagesOrganization(permissions))
-        throw ApiError<403>{"organization_admin_required",
+        throw platform::ApiError<403>{"organization_admin_required",
             "Нужны права управления сотрудниками и ролями организации"};
 }
 }  // namespace organizations::domain

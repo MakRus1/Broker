@@ -1,11 +1,11 @@
 #include <audit/actions.hpp>
 #include <components/organizations.hpp>
 #include <converters/organizations.hpp>
-#include <models/errors.hpp>
 #include <models/pg/organization_raw.hpp>
 #include <organizations/sql_queries.hpp>
 #include <platform/audit/audit.hpp>
 #include <platform/db.hpp>
+#include <platform/handler_error.hpp>
 #include <platform/registry_read.hpp>
 #include <registry/admin.hpp>
 #include <userver/components/component_context.hpp>
@@ -42,7 +42,7 @@ models::OrganizationResult OrganizationsComponent::CreateOrganization(
     try {
         const auto name = userver::utils::text::Trim(request.name);
         if (name.empty())
-            throw ApiError<400>{"empty_name", "Укажите название организации"};
+            throw platform::ApiError<400>{"empty_name", "Укажите название организации"};
 
         auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
         const auto organization =
@@ -55,7 +55,7 @@ models::OrganizationResult OrganizationsComponent::CreateOrganization(
         transaction.Commit();
         return models::OrganizationResult{.organization = organization};
     } catch (const userver::storages::postgres::UniqueViolation&) {
-        throw ApiError<409>{"already_exists", "Такая запись уже существует"};
+        throw platform::ApiError<409>{"already_exists", "Такая запись уже существует"};
     }
 }
 
@@ -65,14 +65,14 @@ models::OrganizationResult OrganizationsComponent::UpdateOrganization(
     try {
         const auto name = userver::utils::text::Trim(request.name);
         if (name.empty())
-            throw ApiError<400>{"empty_name", "Укажите название организации"};
+            throw platform::ApiError<400>{"empty_name", "Укажите название организации"};
 
         auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
         const auto rows = transaction.Execute(sql::kLockOrganization, request.id);
         if (rows.IsEmpty())
-            throw ApiError<404>{"organization_not_found", "Организация не найдена"};
+            throw platform::ApiError<404>{"organization_not_found", "Организация не найдена"};
         if (rows.AsSingleRow<models::pg::OrganizationRaw>().Revision != request.expected_revision)
-            throw ApiError<409>{"revision_conflict", "Организация уже изменена"};
+            throw platform::ApiError<409>{"revision_conflict", "Организация уже изменена"};
         const auto organization =
             Convert(transaction.Execute(sql::kUpdateOrganization, request.id, name, request.enabled)
                         .AsSingleRow<models::pg::OrganizationRaw>());
@@ -82,7 +82,7 @@ models::OrganizationResult OrganizationsComponent::UpdateOrganization(
         transaction.Commit();
         return models::OrganizationResult{.organization = organization};
     } catch (const userver::storages::postgres::UniqueViolation&) {
-        throw ApiError<409>{"already_exists", "Такая запись уже существует"};
+        throw platform::ApiError<409>{"already_exists", "Такая запись уже существует"};
     }
 }
 }  // namespace organizations

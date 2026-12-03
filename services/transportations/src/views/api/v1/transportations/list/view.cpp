@@ -7,17 +7,15 @@
 #include <views/api/v1/transportations/list/view.hpp>
 
 namespace transportations::views::api::v1::transportations::list {
-Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& actor = platform::auth::GetIdentity(context);
-    const auto organization = platform::auth::GetOrganization(actor);
+Response View::Handle(Request&& request, const platform::auth::Caller& caller, Deps deps) {
+    const auto organization = caller.Organization();
     auto result = deps.transportation_registry->ListTransportations(organization, request.body);
     std::set<boost::uuids::uuid> shipment_ids;
     for (const auto& item : result.items)
         shipment_ids.insert(item.shipment_id);
 
     const auto sources = deps.route_integrations->FindShipmentContexts(
-        platform::auth::GetAccessToken(context), {shipment_ids.begin(), shipment_ids.end()});
+        caller.AccessToken(), {shipment_ids.begin(), shipment_ids.end()});
     for (auto& item : result.items)
         route_rules::InheritRoute(
             item, route_rules::FindShipmentContext(sources, item.shipment_id));

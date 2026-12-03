@@ -1,10 +1,10 @@
 #include <converters/invoice.hpp>
 #include <converters/payment.hpp>
 #include <finance/sql_queries.hpp>
-#include <models/errors.hpp>
 #include <models/invoice_paid_row.hpp>
 #include <models/invoice_payment_row.hpp>
 #include <models/payment_allocation_row.hpp>
+#include <platform/handler_error.hpp>
 #include <storage/invoices.hpp>
 #include <storage/payments.hpp>
 #include <userver/storages/postgres/io/array_types.hpp>
@@ -14,16 +14,17 @@ namespace finance::storage::payments {
 void Create(pg::Transaction& transaction, const boost::uuids::uuid& organization,
     const models::pg::PaymentRaw& payment) {
     if (transaction.Execute(sql::kCreatePayment, organization, payment).IsEmpty())
-        throw ApiError<409>{"revision_conflict", "Платёж уже существует. Обновите карточку"};
+        throw platform::ApiError<409>{
+            "revision_conflict", "Платёж уже существует. Обновите карточку"};
 }
 
 void Update(pg::Transaction& transaction, const boost::uuids::uuid& organization,
     const models::pg::PaymentRaw& payment, std::int64_t expected_revision) {
     if (transaction.Execute(sql::kLockPayments, organization, payment.Id).IsEmpty())
-        throw ApiError<404>{"payment_not_found", "Платёж не найден"};
+        throw platform::ApiError<404>{"payment_not_found", "Платёж не найден"};
     if (transaction.Execute(sql::kUpdatePayment, organization, payment, expected_revision)
             .IsEmpty())
-        throw ApiError<409>{"revision_conflict", "Платёж изменён. Обновите карточку"};
+        throw platform::ApiError<409>{"revision_conflict", "Платёж изменён. Обновите карточку"};
 }
 
 std::set<boost::uuids::uuid> AllocatedInvoices(pg::Transaction& transaction,
@@ -67,7 +68,7 @@ models::PaymentDetails Find(pg::Transaction& transaction, const boost::uuids::uu
     const boost::uuids::uuid& id) {
     const auto rows = transaction.Execute(sql::kGetPayment, organization, id);
     if (rows.IsEmpty())
-        throw ApiError<404>{"payment_not_found", "Платёж не найден"};
+        throw platform::ApiError<404>{"payment_not_found", "Платёж не найден"};
     models::PaymentDetails result;
     result.payment = converters::Convert(rows.AsSingleRow<models::pg::PaymentRaw>());
     for (const auto& row : transaction.Execute(sql::kGetPaymentAllocations, organization, id)) {
@@ -85,7 +86,7 @@ models::PaymentInvoice FindInvoiceBalance(pg::Transaction& transaction,
     const boost::uuids::uuid& organization, const boost::uuids::uuid& invoice_id) {
     const auto row = invoices::FindRow(transaction, organization, invoice_id);
     if (!row.has_value())
-        throw ApiError<404>{"invoice_not_found", "Счёт не найден"};
+        throw platform::ApiError<404>{"invoice_not_found", "Счёт не найден"};
     const auto invoice = converters::Convert(*row);
     std::int64_t paid = 0;
     std::vector<models::InvoicePayment> payments;

@@ -3,10 +3,9 @@
 #include <views/api/v1/preferences/list/view.hpp>
 
 namespace user_preferences::views::api::v1::preferences::list {
-Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& identity = platform::auth::GetIdentity(context);
-    const auto& access_token = platform::auth::GetAccessToken(context);
+Response View::Handle(Request&& request, const platform::auth::Caller& caller, Deps deps) {
+    const auto& identity = caller.User();
+    const auto& access_token = caller.AccessToken();
 
     return Response200{
         .preferences = deps.preferences->ListPreferences(request.body, identity, access_token)};

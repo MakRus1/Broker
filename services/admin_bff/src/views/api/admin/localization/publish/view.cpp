@@ -4,9 +4,8 @@
 
 namespace admin_bff::views::api::admin::localization::publish {
 Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
+    Request&& request, const platform::browser::BrowserSession& session, Deps deps) {
     namespace api = clients::localization::ApiAdminLocalizationPublish;
-    const auto& session = platform::browser::GetBrowserSession(context);
     const api::RequestBody body{
         .organization_id = request.body.organization_id, .version = request.body.version};
     const auto result =

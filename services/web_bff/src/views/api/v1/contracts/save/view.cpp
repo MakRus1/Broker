@@ -6,8 +6,7 @@ namespace web_bff::views::api::v1::contracts::save {
 using namespace ::web_bff::converters;
 
 Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& session = platform::browser::GetBrowserSession(context);
+    Request&& request, const platform::browser::BrowserSession& session, Deps deps) {
     namespace api = clients::contracts::ApiV1ContractsSave;
     const auto result = deps.contracts.ApiV1ContractsSave(
         api::Request{.body = Convert(request.body)}, session.Access);

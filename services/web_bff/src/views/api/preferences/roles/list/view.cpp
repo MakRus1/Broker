@@ -5,8 +5,7 @@
 
 namespace web_bff::views::api::preferences::roles::list {
 Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& session = platform::browser::GetBrowserSession(context);
+    Request&& request, const platform::browser::BrowserSession& session, Deps deps) {
     auto result =
         deps.preferences.ListRoleRegistryDefaults(request.body.organization_id, session.Access);
     return Response200{.items = std::move(result.items), .roles = std::move(result.roles)};

@@ -1,13 +1,13 @@
 # Ошибки HTTP-ручек
 
 Ожидаемые ошибки сервиса наследуются от `platform::http::HandlerError<Status>`.
-Например, сервисный псевдоним `ApiError<409>` хранит код ошибки и сообщение для
-пользователя. Для повторяющейся бизнесовой причины можно объявить именованный
+Общий псевдоним `platform::ApiError<409>` из `<platform/handler_error.hpp>` хранит код
+ошибки и сообщение для пользователя. Для повторяющейся бизнесовой причины можно объявить именованный
 класс, производный от этого типа.
 
 ```cpp
 if (!invoice.has_value())
-    throw ApiError<404>{"invoice_not_found", "Счёт не найден"};
+    throw platform::ApiError<404>{"invoice_not_found", "Счёт не найден"};
 ```
 
 Сгенерированный handler перехватывает ошибку только тогда, когда соответствующий
@@ -35,7 +35,7 @@ handler сам обрабатывает сбой HTTP-зависимости:
 
 ```cpp
 } catch (const platform::http::ErrorByStatus<404>&) {
-    throw ApiError<400>{"invalid_customer", "Клиент не найден в организации"};
+    throw platform::ApiError<400>{"invalid_customer", "Клиент не найден в организации"};
 }
 ```
 

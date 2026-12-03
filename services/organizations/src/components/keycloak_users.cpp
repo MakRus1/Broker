@@ -1,7 +1,7 @@
 #include <boost/algorithm/string/predicate.hpp>
 #include <components/keycloak_users.hpp>
 #include <converters/users.hpp>
-#include <models/errors.hpp>
+#include <platform/handler_error.hpp>
 #include <userver/clients/http/component.hpp>
 #include <userver/clients/http/error.hpp>
 #include <userver/clients/http/request.hpp>
@@ -44,21 +44,21 @@ userver::formats::json::Value KeycloakUsers::Lookup(const std::string& username)
             .retry(1)
             .perform();
     if (response->status_code() != 200)
-        throw ApiError<503>{
+        throw platform::ApiError<503>{
             "identity_provider_unavailable", "Не удалось обратиться к провайдеру пользователей"};
     const auto items = userver::formats::json::FromString(response->body());
     if (!items.IsArray() || items.GetSize() > 1)
         throw userver::formats::json::ConversionException{
             "Ожидается не больше одного пользователя Keycloak", items.GetPath()};
     if (items.IsEmpty())
-        throw ApiError<404>{"user_not_found", "Пользователь с таким логином не найден"};
+        throw platform::ApiError<404>{"user_not_found", "Пользователь с таким логином не найден"};
     return items[0];
 }
 
 User KeycloakUsers::Find(const std::string& username) const try {
     const auto value = Lookup(username);
     if (!value["enabled"].As<bool>(false) || !value["serviceAccountClientId"].IsMissing())
-        throw ApiError<400>{
+        throw platform::ApiError<400>{
             "invalid_user", "Нельзя добавить отключённую или служебную учётную запись"};
     return converters::Convert(value);
 } catch (const userver::clients::http::CancelException&) {
@@ -69,10 +69,10 @@ User KeycloakUsers::Find(const std::string& username) const try {
 } catch (const userver::clients::http::TechnicalError&) {
     throw;
 } catch (const userver::clients::http::BaseException&) {
-    throw ApiError<503>{
+    throw platform::ApiError<503>{
         "identity_provider_unavailable", "Провайдер пользователей временно недоступен"};
 } catch (const userver::formats::json::Exception&) {
-    throw ApiError<503>{
+    throw platform::ApiError<503>{
         "identity_provider_unavailable", "Провайдер пользователей временно недоступен"};
 }
 
@@ -103,14 +103,14 @@ User KeycloakUsers::Create(const boost::uuids::uuid& request_id, const std::stri
             .retry(0)
             .perform();
     if (response->status_code() != 201 && response->status_code() != 409)
-        throw ApiError<503>{"identity_provider_unavailable",
+        throw platform::ApiError<503>{"identity_provider_unavailable",
             "Создание пользователя не завершено. Повторите с тем же идентификатором запроса"};
     // Keycloak возвращает 201 без тела. Чтение также проверяет владельца запроса при 409.
     const auto value = Lookup(username);
     const auto provisioning = value["attributes"]["broker-provisioning-id"];
     if (provisioning.IsMissing() || provisioning.GetSize() != 1 ||
         !boost::iequals(provisioning[0].As<std::string>(), provisioning_id))
-        throw ApiError<409>{
+        throw platform::ApiError<409>{
             "username_taken", "Логин уже занят. Используйте добавление существующего пользователя"};
     return converters::Convert(value);
 } catch (const userver::clients::http::CancelException&) {
@@ -121,10 +121,10 @@ User KeycloakUsers::Create(const boost::uuids::uuid& request_id, const std::stri
 } catch (const userver::clients::http::TechnicalError&) {
     throw;
 } catch (const userver::clients::http::BaseException&) {
-    throw ApiError<503>{
+    throw platform::ApiError<503>{
         "identity_provider_unavailable", "Создание пользователя не завершено. Повторите запрос"};
 } catch (const userver::formats::json::Exception&) {
-    throw ApiError<503>{
+    throw platform::ApiError<503>{
         "identity_provider_unavailable", "Создание пользователя не завершено. Повторите запрос"};
 }
 

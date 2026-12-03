@@ -3,8 +3,7 @@
 
 namespace web_bff::views::api::localization::catalog {
 Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& session = platform::browser::GetBrowserSession(context);
+    Request&& request, const platform::browser::BrowserSession& session, Deps deps) {
     namespace api = clients::localization::ApiV1LocalizationCatalog;
     namespace models = clients::localization::models;
     const auto result = deps.localization.ApiV1LocalizationCatalog(

@@ -1,7 +1,7 @@
 #include <algorithm>
 #include <components/document_parties.hpp>
 #include <converters/invoice_print.hpp>
-#include <models/errors.hpp>
+#include <platform/handler_error.hpp>
 #include <platform/http_client.hpp>
 #include <userver/components/component_context.hpp>
 
@@ -22,9 +22,10 @@ void DocumentPartiesComponent::CheckDocumentParties(
                 counterparties_.ApiV1CounterpartiesGet({.body = {.id = id}}, access_token)
                     .counterparty;
             if (party.archived && !input.Archived)
-                throw ApiError<409>{"archived_party", "Выберите действующие стороны документа"};
+                throw platform::ApiError<409>{
+                    "archived_party", "Выберите действующие стороны документа"};
             if (own_company && !party.own_company)
-                throw ApiError<400>{"not_own_company", "Выберите собственное юрлицо"};
+                throw platform::ApiError<400>{"not_own_company", "Выберите собственное юрлицо"};
             const auto& account_id =
                 own_company ? input.OwnBankAccountId : input.CounterpartyBankAccountId;
             if (account_id) {
@@ -34,7 +35,7 @@ void DocumentPartiesComponent::CheckDocumentParties(
                     [&](const auto& item) { return item.id == *account_id; });
                 if (account == accounts.items.end() || account->currency != input.Currency ||
                     (account->archived && !input.Archived))
-                    throw ApiError<400>{
+                    throw platform::ApiError<400>{
                         "invalid_account", "Выберите счёт стороны в валюте документа"};
             }
         }
@@ -46,15 +47,17 @@ void DocumentPartiesComponent::CheckDocumentParties(
             if (contract.own_company_id != input.OwnCompanyId ||
                 contract.counterparty_id != input.CounterpartyId ||
                 contract.currency != input.Currency)
-                throw ApiError<400>{
+                throw platform::ApiError<400>{
                     "wrong_contract", "Стороны и валюта должны соответствовать договору"};
             if (contract.archived && !input.Archived)
-                throw ApiError<409>{"archived_contract", "Выберите действующий договор"};
+                throw platform::ApiError<409>{"archived_contract", "Выберите действующий договор"};
         }
     } catch (const platform::http::ErrorByStatus<403>&) {
-        throw ApiError<403>{"forbidden_reference", "Нет доступа к сторонам или договору документа"};
+        throw platform::ApiError<403>{
+            "forbidden_reference", "Нет доступа к сторонам или договору документа"};
     } catch (const platform::http::ErrorByStatus<404>&) {
-        throw ApiError<404>{"reference_not_found", "Сторона или договор не найдены в организации"};
+        throw platform::ApiError<404>{
+            "reference_not_found", "Сторона или договор не найдены в организации"};
     }
 }
 
@@ -81,7 +84,7 @@ models::InvoicePrintData DocumentPartiesComponent::PrepareInvoicePrintData(
                     return account.id == data.invoice.own_bank_account_id.value();
                 });
             if (found == accounts.items.end() || found->currency != data.invoice.currency)
-                throw ApiError<409>{"invalid_print_account",
+                throw platform::ApiError<409>{"invalid_print_account",
                     "Банковские реквизиты счёта недоступны или имеют другую валюту"};
             data.supplier_bank = converters::ConvertPrintBank(*found);
         }
@@ -91,9 +94,11 @@ models::InvoicePrintData DocumentPartiesComponent::PrepareInvoicePrintData(
                     .ApiV1ContractsGet({.body = {.id = data.invoice.contract_id.value()}}, token)
                     .contract.number;
     } catch (const platform::http::ErrorByStatus<403>&) {
-        throw ApiError<403>{"forbidden_reference", "Нет доступа к реквизитам для печатной формы"};
+        throw platform::ApiError<403>{
+            "forbidden_reference", "Нет доступа к реквизитам для печатной формы"};
     } catch (const platform::http::ErrorByStatus<404>&) {
-        throw ApiError<404>{"reference_not_found", "Реквизиты для печатной формы не найдены"};
+        throw platform::ApiError<404>{
+            "reference_not_found", "Реквизиты для печатной формы не найдены"};
     }
     return data;
 }

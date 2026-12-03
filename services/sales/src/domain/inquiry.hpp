@@ -1,7 +1,7 @@
 #pragma once
-#include <models/errors.hpp>
 #include <openapi/models.hpp>
 #include <optional>
+#include <platform/handler_error.hpp>
 
 // Правила входящего запроса без SQL.
 namespace sales::domain {

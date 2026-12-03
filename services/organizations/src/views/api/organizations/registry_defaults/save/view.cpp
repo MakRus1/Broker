@@ -4,9 +4,8 @@
 #include <views/api/organizations/registry_defaults/save/view.hpp>
 
 namespace organizations::views::api::organizations::registry_defaults::save {
-Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& identity = ::platform::auth::GetIdentity(context);
+Response View::Handle(Request&& request, const platform::auth::Caller& caller, Deps deps) {
+    const auto& identity = caller.User();
 
     auto result = deps.registry_defaults->SaveRoleRegistryDefault(request.body, identity);
 

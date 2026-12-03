@@ -2,7 +2,7 @@
 #include <components/shipment_dispatcher.hpp>
 #include <converters/service_charge_import.hpp>
 #include <events/shipment_command.hpp>
-#include <models/errors.hpp>
+#include <platform/handler_error.hpp>
 #include <platform/outbox/component.hpp>
 #include <storage/inquiries.hpp>
 #include <storage/proposals.hpp>
@@ -24,7 +24,8 @@ void ShipmentDispatcher::TransferProposal(const ShipmentCommand& command,
         storage::proposals::Find(cluster_, command.organization_id, *inquiry.accepted_proposal_id);
     if (proposal.status != models::ProposalStatus::Accepted ||
         proposal.revision != *inquiry.accepted_proposal_revision)
-        throw ApiError<409>{"proposal_changed", "Согласованная версия предложения изменилась"};
+        throw platform::ApiError<409>{
+            "proposal_changed", "Согласованная версия предложения изменилась"};
     auto batch = converters::ToServiceChargeImport(command, shipment_id, inquiry, proposal);
     finance_.ApiInternalV1ServiceChargesApplyImport({.body = std::move(batch)}, token);
 }

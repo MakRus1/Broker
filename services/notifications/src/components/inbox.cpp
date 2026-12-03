@@ -10,7 +10,7 @@
 
 namespace notifications {
 namespace pg = userver::storages::postgres;
-template <int Status> using ApiError = platform::http::HandlerError<Status>;
+using platform::ApiError;
 
 InboxComponent::InboxComponent(const userver::components::ComponentConfig& config,
     const userver::components::ComponentContext& context)
@@ -25,9 +25,9 @@ void InboxComponent::CheckOrganization(
         organizations_.ApiOrganizationsMembershipGet(
             api::Request{.body = {.organization_id = organization}}, access_token);
     } catch (const platform::http::ErrorByStatus<403>&) {
-        throw ApiError<403>{"organization_access_denied", "Нет доступа к организации"};
+        throw platform::ApiError<403>{"organization_access_denied", "Нет доступа к организации"};
     } catch (const platform::http::ErrorByStatus<404>&) {
-        throw ApiError<403>{"organization_access_denied", "Нет доступа к организации"};
+        throw platform::ApiError<403>{"organization_access_denied", "Нет доступа к организации"};
     }
 }
 

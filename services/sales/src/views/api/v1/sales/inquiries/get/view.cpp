@@ -3,10 +3,8 @@
 #include <views/api/v1/sales/inquiries/get/view.hpp>
 
 namespace sales::views::api::v1::sales::inquiries::get {
-Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& actor = platform::auth::GetIdentity(context);
-    const auto organization = platform::auth::GetOrganization(actor);
+Response View::Handle(Request&& request, const platform::auth::Caller& caller, Deps deps) {
+    const auto organization = caller.Organization();
 
     return Response200{.item = deps.inquiries->FindInquiry(organization, request.body.id)};
 }

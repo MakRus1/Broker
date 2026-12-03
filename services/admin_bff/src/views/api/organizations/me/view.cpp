@@ -5,9 +5,7 @@
 namespace admin_bff::views::api::organizations::me {
 using converters::ConvertOrganizations;
 
-Response View::Handle(Request&&, userver::server::request::RequestContext& context, Deps deps) {
-
-    const auto& session = platform::browser::GetBrowserSession(context);
+Response View::Handle(Request&&, const platform::browser::BrowserSession& session, Deps deps) {
     namespace api = clients::organizations::ApiOrganizationsMe;
     const auto result = deps.organizations.ApiOrganizationsMe({}, session.Access);
     return Response200{.managed_organization_ids = result.managed_organization_ids,

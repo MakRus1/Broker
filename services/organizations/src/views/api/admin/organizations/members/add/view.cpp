@@ -4,9 +4,8 @@
 #include <views/api/admin/organizations/members/add/view.hpp>
 
 namespace organizations::views::api::admin::organizations::members::add {
-Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& identity = ::platform::auth::GetIdentity(context);
+Response View::Handle(Request&& request, const platform::auth::Caller& caller, Deps deps) {
+    const auto& identity = caller.User();
 
     auto result = deps.members->AddExistingMember(request.body, identity);
 

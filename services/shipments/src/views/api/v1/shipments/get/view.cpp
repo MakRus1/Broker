@@ -4,9 +4,8 @@
 #include <views/api/v1/shipments/get/view.hpp>
 
 namespace shipments::views::api::v1::shipments::get {
-Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto organization = platform::auth::GetOrganization(platform::auth::GetIdentity(context));
+Response View::Handle(Request&& request, const platform::auth::Caller& caller, Deps deps) {
+    const auto organization = caller.Organization();
     return Response200{
         .shipment = deps.shipments->GetShipment(organization, request.body.shipment_id)};
 }

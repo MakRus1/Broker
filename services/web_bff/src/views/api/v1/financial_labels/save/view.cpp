@@ -6,8 +6,7 @@ namespace web_bff::views::api::v1::financial_labels::save {
 using namespace ::web_bff::converters;
 
 Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& session = platform::browser::GetBrowserSession(context);
+    Request&& request, const platform::browser::BrowserSession& session, Deps deps) {
     namespace api = clients::finance::ApiV1FinancialLabelsSave;
     const auto result = deps.finance.ApiV1FinancialLabelsSave(
         api::Request{.body = Convert(request.body)}, session.Access);

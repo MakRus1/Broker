@@ -6,8 +6,7 @@ namespace web_bff::views::api::v1::counterparties::history {
 using namespace ::web_bff::converters;
 
 Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& session = platform::browser::GetBrowserSession(context);
+    Request&& request, const platform::browser::BrowserSession& session, Deps deps) {
     namespace api = clients::counterparties::ApiV1CounterpartiesHistory;
     const auto result = deps.counterparties.ApiV1CounterpartiesHistory(
         api::Request{.body = Convert(request.body)}, session.Access);

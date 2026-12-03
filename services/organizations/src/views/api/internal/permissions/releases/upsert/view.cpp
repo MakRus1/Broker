@@ -3,7 +3,7 @@
 #include <views/api/internal/permissions/releases/upsert/view.hpp>
 
 namespace organizations::views::api::internal::permissions::releases::upsert {
-Response View::Handle(Request&& request, userver::server::request::RequestContext&, Deps deps) {
+Response View::Handle(Request&& request, const platform::auth::Caller&, Deps deps) {
 
     auto result = deps.permission_releases->RegisterPermissionRelease(request.body);
 

@@ -5,12 +5,11 @@
 #include <views/api/v1/transportations/create/view.hpp>
 
 namespace transportations::views::api::v1::transportations::create {
-Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& actor = platform::auth::GetIdentity(context);
-    const auto organization = platform::auth::GetOrganization(actor);
+Response View::Handle(Request&& request, const platform::auth::Caller& caller, Deps deps) {
+    const auto& actor = caller.User();
+    const auto organization = caller.Organization();
 
-    const auto& access_token = platform::auth::GetAccessToken(context);
+    const auto& access_token = caller.AccessToken();
     const auto source =
         deps.route_integrations->GetShipmentContext(access_token, request.body.shipment_id);
 

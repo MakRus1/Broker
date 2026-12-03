@@ -3,8 +3,8 @@
 #include <views/api/organizations/profile/view.hpp>
 
 namespace organizations::views::api::organizations::profile {
-Response View::Handle(Request&&, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& identity = ::platform::auth::GetIdentity(context);
+Response View::Handle(Request&&, const platform::auth::Caller& caller, Deps deps) {
+    const auto& identity = caller.User();
 
     return Response200{.display_name = deps.members->FindProfileDisplayName(identity)};
 }

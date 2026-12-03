@@ -5,8 +5,7 @@
 
 namespace web_bff::views::api::preferences::save {
 Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& session = platform::browser::GetBrowserSession(context);
+    Request&& request, const platform::browser::BrowserSession& session, Deps deps) {
     auto result = deps.preferences.SavePersonalPreference(request.body, session.Access);
     return Response200{.preference = std::move(result)};
 }

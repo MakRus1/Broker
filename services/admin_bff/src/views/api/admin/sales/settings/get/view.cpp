@@ -6,8 +6,7 @@ namespace admin_bff::views::api::admin::sales::settings::get {
 using converters::ToAdminSalesStages;
 
 Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& session = platform::browser::GetBrowserSession(context);
+    Request&& request, const platform::browser::BrowserSession& session, Deps deps) {
     const auto result = deps.sales.ApiAdminSalesSettingsGet(
         {.body = {.organization_id = request.body.organization_id}}, session.Access);
     return Response200{.inquiry_number_template = result.inquiry_number_template,

@@ -4,9 +4,8 @@
 #include <views/api/admin/route_locations/save/view.hpp>
 
 namespace transport_locations::views::api::admin::route_locations::save {
-Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    if (!platform::auth::GetIdentity(context).Permissions.contains("platform.admin"))
+Response View::Handle(Request&& request, const platform::auth::Caller& caller, Deps deps) {
+    if (!caller.User().Permissions.contains("platform.admin"))
         return Response403{
             .error = "platform_admin_required", .message = "Нужны права администратора платформы"};
     auto result = deps.locations->Save(request.body);

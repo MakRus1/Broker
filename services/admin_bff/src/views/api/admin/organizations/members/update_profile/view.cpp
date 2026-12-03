@@ -6,8 +6,7 @@ namespace admin_bff::views::api::admin::organizations::members::update_profile {
 using converters::Convert;
 
 Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& session = platform::browser::GetBrowserSession(context);
+    Request&& request, const platform::browser::BrowserSession& session, Deps deps) {
     namespace api = clients::organizations::ApiAdminOrganizationsMembersUpdateProfile;
     const auto result = deps.organizations.ApiAdminOrganizationsMembersUpdateProfile(
         api::Request{.body = {.first_name = request.body.first_name,

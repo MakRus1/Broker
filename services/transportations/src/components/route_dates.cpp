@@ -24,7 +24,7 @@ void RouteDateValidation::ValidateDate(
         return;
     const auto maximum = kind == DateKind::Actual ? today_ : kMaximumDate;
     if (!platform::IsCalendarDateInRange(value.value(), kMinimumDate, maximum))
-        throw ApiError<400>{date_error_,
+        throw platform::ApiError<400>{date_error_,
             kind == DateKind::Actual
                 ? "Фактическая дата должна быть от 01.01.1900 до сегодняшнего дня"
                 : "Укажите корректную календарную дату от 01.01.1900"};
@@ -33,6 +33,6 @@ void RouteDateValidation::ValidateDate(
 void RouteDateValidation::ValidateOrder(const std::optional<userver::utils::datetime::Date>& from,
     const std::optional<userver::utils::datetime::Date>& to) const {
     if (from.has_value() && to.has_value() && from.value() > to.value())
-        throw ApiError<400>{sequence_error_, sequence_message_};
+        throw platform::ApiError<400>{sequence_error_, sequence_message_};
 }
 }  // namespace transportations::route_rules

@@ -4,9 +4,8 @@
 #include <views/api/organizations/administration/check/view.hpp>
 
 namespace organizations::views::api::organizations::administration::check {
-Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& identity = ::platform::auth::GetIdentity(context);
+Response View::Handle(Request&& request, const platform::auth::Caller& caller, Deps deps) {
+    const auto& identity = caller.User();
 
     auto result = deps.access->CheckAdministrator(request.body, identity);
 

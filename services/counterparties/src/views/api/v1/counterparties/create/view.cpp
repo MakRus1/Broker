@@ -6,15 +6,14 @@
 #include <views/api/v1/counterparties/create/view.hpp>
 
 namespace counterparties::views::api::v1::counterparties::create {
-Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& identity = platform::auth::GetIdentity(context);
-    const auto organization = platform::auth::GetOrganization(identity);
+Response View::Handle(Request&& request, const platform::auth::Caller& caller, Deps deps) {
+    const auto& identity = caller.User();
+    const auto organization = caller.Organization();
 
     const auto value = domain::NormalizeAndValidateCounterparty(converters::Convert(request.body));
     if (request.body.logist.has_value())
         deps.counterparties->ValidateLogist(
-            organization, platform::auth::GetAccessToken(context), request.body.logist.value());
+            organization, caller.AccessToken(), request.body.logist.value());
 
     auto result =
         deps.counterparties->CreateCounterparty(organization, identity, request.body, value);

@@ -83,10 +83,21 @@ paths:
 
 Keycloak проверяет личность и роли; middleware проверяет подпись токена и право
 ручки. В сгенерированном обработчике есть дополнительная проверка наличия
-проверенного `Identity` перед разбором запроса. Если бизнес-сценарию нужны organization
-или автор, он получает их через `platform::auth::GetIdentity(context)`;
+проверенного `Identity` перед разбором запроса. View Bearer-ручки получает
+`const platform::auth::Caller& caller` вместо контекста запроса: `caller.Organization()`
+(без организации — 403), `caller.User()`, `caller.HasPermission(...)` и `caller.AccessToken()`
+для вызова соседей. View cookie-ручки BFF получает `const platform::browser::BrowserSession& session`;
 доступ к organization и объекту проверяется владельцем данных. Открытие транзакции
 остается явным и не является частью авторизации.
+
+`RequestContext` в userver — общее хранилище данных запроса (`SetData`/`GetData`):
+middleware кладёт туда значения, обработчик их читает. Сейчас туда пишут только
+`libs/auth` и `libs/browser`, поэтому защищённые view получают `Caller` или
+`BrowserSession`, а не сырой контекст; публичные view по-прежнему получают
+`RequestContext&`. Дедлайн и трейсинг хранятся в контексте задачи, а не здесь.
+Если новой middleware понадобится передать данные во view, добавьте в `Caller`
+типизированный метод по образцу `Organization()` (ссылка на контекст в нём уже есть),
+а не строковые ключи во view.
 
 Cookie-сессии обоих BFF обрабатываются общей библиотекой `libs/browser`:
 их `/auth/*` и проверка сессии сохраняют отдельное подключение. BFF использует
@@ -159,7 +170,7 @@ OpenAPI поддерживает стандартные `components.securitySche
 Для бизнесового API добавьте `auth.organization-access: true` в `service.yaml` и
 задайте `organization-access-url` в конфигурации окружения. JWT проверяется локально;
 затем middleware запрашивает требуемое разрешение и членство в `organizations`.
-Полученный контекст доступен через `GetOrganization(GetIdentity(context))`.
+Полученная организация доступна во view через `caller.Organization()`.
 Имена сотрудников и роли из браузера не используются для принятия решения.
 Сервис организаций доступен по внутренней сети кластера, аналогично остальным
 внутренним HTTP-клиентам; проверка HTTPS issuer/JWKS Keycloak остаётся обязательной

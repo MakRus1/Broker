@@ -1,4 +1,4 @@
-#include <models/errors.hpp>
+#include <platform/handler_error.hpp>
 #include <sales/sql_queries.hpp>
 #include <storage/inquiries.hpp>
 #include <userver/formats/json.hpp>
@@ -10,7 +10,7 @@ namespace {
 namespace models = sales::models;
 namespace pg = userver::storages::postgres;
 namespace json = userver::formats::json;
-using sales::ApiError;
+using platform::ApiError;
 
 std::optional<models::Inquiry> Read(const pg::ResultSet& rows) {
     const auto row = rows.AsOptionalSingleRow<json::Value>();
@@ -22,7 +22,7 @@ std::optional<models::Inquiry> Read(const pg::ResultSet& rows) {
 models::Inquiry Require(const pg::ResultSet& rows) {
     auto inquiry = Read(rows);
     if (!inquiry.has_value())
-        throw ApiError<404>{"not_found", "Входящий запрос не найден"};
+        throw platform::ApiError<404>{"not_found", "Входящий запрос не найден"};
     return std::move(*inquiry);
 }
 }  // namespace

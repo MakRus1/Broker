@@ -1,5 +1,5 @@
 #include <domain/invoice.hpp>
-#include <models/errors.hpp>
+#include <platform/handler_error.hpp>
 #include <userver/utest/utest.hpp>
 #include <userver/utils/boost_uuid4.hpp>
 
@@ -36,7 +36,7 @@ ServiceChargeRaw MakeCharge(const Invoice& invoice, std::int64_t net, std::int64
 template <int Status> std::string ErrorCode(auto&& action) {
     try {
         action();
-    } catch (const finance::ApiError<Status>& error) {
+    } catch (const platform::ApiError<Status>& error) {
         return error.Code;
     }
     return {};

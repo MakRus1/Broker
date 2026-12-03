@@ -3,7 +3,7 @@
 #include <views/api/internal/permissions/releases/activate/view.hpp>
 
 namespace organizations::views::api::internal::permissions::releases::activate {
-Response View::Handle(Request&& request, userver::server::request::RequestContext&, Deps deps) {
+Response View::Handle(Request&& request, const platform::auth::Caller&, Deps deps) {
 
     auto result = deps.permission_releases->ActivatePermissionRelease(request.body);
 

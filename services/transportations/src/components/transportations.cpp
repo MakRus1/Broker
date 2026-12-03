@@ -17,6 +17,7 @@
 #include <models/pg/transportation_raw.hpp>
 #include <platform/auth/identity.hpp>
 #include <platform/db.hpp>
+#include <platform/handler_error.hpp>
 #include <platform/http_client.hpp>
 #include <platform/text.hpp>
 #include <set>
@@ -29,7 +30,7 @@
 
 namespace {
 namespace models = transportations::models;
-using transportations::ApiError;
+using platform::ApiError;
 
 std::optional<boost::uuids::uuid> CurrentSegmentId(const userver::formats::json::Value& route) {
     // Последний участок с фактом определяет положение перевозки.
@@ -53,7 +54,7 @@ void ValidateDetails(models::TransportationType type,
     if (type != models::TransportationType::Container &&
         (container_type.has_value() || ownership.has_value() || container_number.has_value() ||
             has_iso_code))
-        throw ApiError<400>{
+        throw platform::ApiError<400>{
             "unexpected_container", "Контейнерные поля доступны только для контейнерной перевозки"};
 }
 
@@ -63,7 +64,7 @@ void ValidateContainerCatalog(const platform::configs::Json& catalog,
     const bool known = group_code.has_value() && catalog.HasMember(group_code.value());
     if (group_changed && group_code.has_value() &&
         (!known || !catalog[group_code.value()]["active"].As<bool>()))
-        throw ApiError<400>{"invalid_container_type", "Выберите активный тип контейнера"};
+        throw platform::ApiError<400>{"invalid_container_type", "Выберите активный тип контейнера"};
     if (!iso_code.has_value())
         return;
     if (known) {
@@ -71,7 +72,7 @@ void ValidateContainerCatalog(const platform::configs::Json& catalog,
             if (allowed.As<std::string>() == iso_code.value())
                 return;
     }
-    throw ApiError<400>{
+    throw platform::ApiError<400>{
         "invalid_container_iso_code", "Код ISO не соответствует выбранному типу контейнера"};
 }
 
@@ -96,7 +97,7 @@ models::Transportation TransportationsComponent::FindTransportation(
     const auto rows =
         cluster_->Execute(pg::ClusterHostType::kMaster, sql::kGetTransportation, organization, id);
     if (rows.IsEmpty())
-        throw ApiError<404>{"not_found", "Перевозка не найдена"};
+        throw platform::ApiError<404>{"not_found", "Перевозка не найдена"};
     return converters::Convert(rows.AsSingleRow<models::pg::TransportationRaw>());
 }
 
@@ -108,7 +109,7 @@ models::TransportationHistoryResult TransportationsComponent::GetTransportationH
         cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
     if (transaction.Execute(sql::kGetTransportation, organization, request.transportation_id)
             .IsEmpty())
-        throw ApiError<404>{"not_found", "Перевозка не найдена"};
+        throw platform::ApiError<404>{"not_found", "Перевозка не найдена"};
     const auto entries = platform::audit::List(transaction, organization,
         audit::kTransportationHistory, request.transportation_id, request.before, request.limit);
     transaction.Commit();
@@ -128,7 +129,8 @@ models::Transportation TransportationsComponent::CreateTransportation(
             converters::Document(models::ParseModelJson(
                 command.Payload, std::type_identity<models::CreateTransportationRequest>{})) !=
                 converters::Document(request))
-            throw ApiError<409>{"idempotency_conflict", "Содержимое команды создания изменено"};
+            throw platform::ApiError<409>{
+                "idempotency_conflict", "Содержимое команды создания изменено"};
         auto result = converters::RestoreTransportation(command.Result);
         route_rules::InheritRoute(result, source);
         return result;
@@ -305,7 +307,7 @@ models::EnsureTransportationsResult TransportationsComponent::CreateTransportati
             converters::Document(models::ParseModelJson(
                 saved.Payload, std::type_identity<models::EnsureCreatedRequest>{})) !=
                 converters::Document(request))
-            throw ApiError<409>{"protocol_conflict", "Содержимое операции изменено"};
+            throw platform::ApiError<409>{"protocol_conflict", "Содержимое операции изменено"};
         const auto replayed =
             models::ParseModelJson(saved.Result, std::type_identity<models::CreationOperation>{});
         transaction.Commit();

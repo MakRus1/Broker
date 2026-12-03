@@ -4,14 +4,12 @@
 #include <views/api/v1/service_charges/history/view.hpp>
 
 namespace finance::views::api::v1::service_charges::history {
-Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& identity = platform::auth::GetIdentity(context);
-    const auto organization = platform::auth::GetOrganization(identity);
+Response View::Handle(Request&& request, const platform::auth::Caller& caller, Deps deps) {
+    const auto organization = caller.Organization();
 
     const auto value = deps.history->GetHistory(organization, request.body,
         models::FinancialHistorySource::ServiceCharge,
-        platform::auth::HasPermission(context, permissions::FINANCE_READ_INVOICES));
+        caller.HasPermission(permissions::FINANCE_READ_INVOICES));
     return Response200{.items = value.items};
 }
 }  // namespace finance::views::api::v1::service_charges::history

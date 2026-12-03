@@ -3,9 +3,8 @@
 #include <views/api/v1/sales/cards/filter_values/view.hpp>
 
 namespace sales::views::api::v1::sales::cards::filter_values {
-Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto organization = platform::auth::GetOrganization(platform::auth::GetIdentity(context));
+Response View::Handle(Request&& request, const platform::auth::Caller& caller, Deps deps) {
+    const auto organization = caller.Organization();
 
     const auto result = deps.registry->GetCardsFilterValues(organization, request.body);
     return Response200{

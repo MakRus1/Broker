@@ -11,15 +11,17 @@ namespace finance::converters {
 inline models::pg::ServiceChargeRaw ToServiceCharge(const models::SaveServiceChargeRequest& value,
     const models::FinancialLabel& label, const models::ConversionRate& exchange_rate) {
     if (value.expected_revision == std::numeric_limits<std::int64_t>::max())
-        throw ApiError<400>{"invalid_revision", "Некорректная редакция услуги"};
+        throw platform::ApiError<400>{"invalid_revision", "Некорректная редакция услуги"};
     if (label.archived && !value.archived)
-        throw ApiError<409>{"archived_label", "Выберите действующую финансовую метку"};
+        throw platform::ApiError<409>{"archived_label", "Выберите действующую финансовую метку"};
     if (label.direction != models::FinancialLabelDirection::Both &&
         models::EnumValue(label.direction) != models::EnumValue(value.direction))
-        throw ApiError<400>{"wrong_direction", "Метка не подходит для выбранного направления"};
+        throw platform::ApiError<400>{
+            "wrong_direction", "Метка не подходит для выбранного направления"};
     if (!platform::IsCalendarDateInRange(
             value.service_date, std::chrono::year{1900} / 1 / 1, std::chrono::year{9999} / 12 / 31))
-        throw ApiError<400>{"invalid_service_date", "Укажите дату услуги не раньше 01.01.1900"};
+        throw platform::ApiError<400>{
+            "invalid_service_date", "Укажите дату услуги не раньше 01.01.1900"};
     domain::ValidateCurrency(value.currency);
     domain::ValidateCurrency(value.invoice_currency);
     const auto amounts = platform::CalculateChargeAmounts(value.quantity_milli, value.price_minor,

@@ -1,6 +1,6 @@
 #include <components/dadata.hpp>
 #include <converters/dadata.hpp>
-#include <models/errors.hpp>
+#include <platform/handler_error.hpp>
 #include <userver/clients/http/component.hpp>
 #include <userver/clients/http/error.hpp>
 #include <userver/clients/http/request.hpp>
@@ -47,10 +47,10 @@ DaData::DaData(const userver::components::ComponentConfig& config,
 
 std::vector<models::RegistryParty> DaData::Lookup(const std::string& tax_id) const try {
     if (!IsInn(tax_id))
-        throw ApiError<400>{
+        throw platform::ApiError<400>{
             "invalid_inn", "Проверьте ИНН: нужны 10 или 12 цифр с верной контрольной суммой"};
     if (api_key_.empty())
-        throw ApiError<503>{"registry_not_configured",
+        throw platform::ApiError<503>{"registry_not_configured",
             "Поиск реквизитов пока не настроен. Заполните данные вручную"};
     userver::formats::json::ValueBuilder body;
     body["query"] = tax_id;
@@ -67,7 +67,7 @@ std::vector<models::RegistryParty> DaData::Lookup(const std::string& tax_id) con
             .SetLoggedUrl("dadata/find-party")
             .perform();
     if (response->status_code() != 200)
-        throw ApiError<503>{"registry_unavailable",
+        throw platform::ApiError<503>{"registry_unavailable",
             "DaData сейчас недоступна. Повторите поиск позже или заполните данные вручную"};
     const auto document = userver::formats::json::FromString(response->body());
     return converters::ConvertDaDataResponse(document, tax_id);
@@ -79,10 +79,10 @@ std::vector<models::RegistryParty> DaData::Lookup(const std::string& tax_id) con
 } catch (const userver::clients::http::TechnicalError&) {
     throw;
 } catch (const userver::clients::http::BaseException&) {
-    throw ApiError<503>{"registry_unavailable",
+    throw platform::ApiError<503>{"registry_unavailable",
         "Не удалось получить реквизиты из DaData. Повторите позже или заполните вручную"};
 } catch (const userver::formats::json::Exception&) {
-    throw ApiError<503>{"registry_unavailable",
+    throw platform::ApiError<503>{"registry_unavailable",
         "Не удалось получить реквизиты из DaData. Повторите позже или заполните вручную"};
 }
 

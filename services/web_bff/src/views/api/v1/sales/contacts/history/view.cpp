@@ -10,8 +10,9 @@ Response View::Handle(
     namespace api = clients::sales::ApiV1SalesContactsHistory;
     namespace api = clients::sales::ApiV1SalesContactsHistory;
     const auto result = deps.sales.ApiV1SalesContactsHistory(
-        {.body = ConvertHistoryRequest<api::RequestBody>(request.body)}, session.Access);
+        {.body = converters::ConvertHistoryRequest<api::RequestBody>(request.body)},
+        session.Access);
     return Response200{
-        .items = ConvertHistoryEvents<::web_bff::models::HistoryEvent>(result.items)};
+        .items = converters::ConvertHistoryEvents<::web_bff::models::HistoryEvent>(result.items)};
 }
 }  // namespace web_bff::views::api::v1::sales::contacts::history

@@ -9,7 +9,7 @@
 namespace {
 namespace models = sales::models;
 namespace pg = userver::storages::postgres;
-using sales::ApiError;
+using platform::ApiError;
 
 std::optional<models::Rfq> Read(const pg::ResultSet& rows) {
     const auto row = rows.AsOptionalSingleRow<userver::formats::json::Value>();

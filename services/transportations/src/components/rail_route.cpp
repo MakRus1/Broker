@@ -5,7 +5,7 @@
 
 namespace {
 namespace models = transportations::models;
-using transportations::ApiError;
+using platform::ApiError;
 
 void ResolveStation(std::optional<models::RailwayStation>& station,
     const std::optional<models::RailwayStation>& previous,

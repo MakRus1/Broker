@@ -19,7 +19,7 @@
 namespace {
 namespace models = finance::models;
 namespace pg = userver::storages::postgres;
-using finance::ApiError;
+using platform::ApiError;
 
 using Json = userver::formats::json::Value;
 using Source = models::FinancialHistorySource;

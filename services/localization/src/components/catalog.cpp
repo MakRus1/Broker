@@ -12,7 +12,7 @@
 namespace localization {
 namespace pg = userver::storages::postgres;
 namespace json = userver::formats::json;
-template <int Status> using ApiError = platform::http::HandlerError<Status>;
+using platform::ApiError;
 
 CatalogComponent::CatalogComponent(const userver::components::ComponentConfig& config,
     const userver::components::ComponentContext& context)

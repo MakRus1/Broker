@@ -10,7 +10,7 @@ namespace {
 namespace models = sales::models;
 namespace pg = userver::storages::postgres;
 namespace json = userver::formats::json;
-using sales::ApiError;
+using platform::ApiError;
 
 std::optional<models::SalesCard> Read(const pg::ResultSet& rows) {
     const auto row = rows.AsOptionalSingleRow<json::Value>();

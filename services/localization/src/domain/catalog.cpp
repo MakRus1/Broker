@@ -5,7 +5,7 @@
 
 namespace localization::domain {
 namespace json = userver::formats::json;
-template <int Status> using ApiError = platform::http::HandlerError<Status>;
+using platform::ApiError;
 
 json::Value ValidateAndEncodeCatalog(
     const models::EditableCatalog& catalog, const json::Value& source) {

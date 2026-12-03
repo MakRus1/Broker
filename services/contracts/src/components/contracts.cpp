@@ -17,7 +17,7 @@ namespace {
 namespace models = contracts::models;
 namespace pg = userver::storages::postgres;
 namespace storage = contracts::storage;
-using contracts::ApiError;
+using platform::ApiError;
 
 std::string GenerateContractNumber(pg::Transaction& transaction,
     const boost::uuids::uuid& organization, userver::utils::datetime::Date date) {

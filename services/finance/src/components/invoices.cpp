@@ -24,7 +24,7 @@ namespace {
 namespace converters = finance::converters;
 namespace models = finance::models;
 namespace pg = userver::storages::postgres;
-using finance::ApiError;
+using platform::ApiError;
 
 std::vector<boost::uuids::uuid> InvoiceServiceChargeIds(const models::SaveInvoiceRequest& body) {
     std::set<boost::uuids::uuid> unique;

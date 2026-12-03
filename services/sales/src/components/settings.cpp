@@ -9,7 +9,7 @@
 
 namespace {
 namespace models = sales::models;
-using sales::ApiError;
+using platform::ApiError;
 
 void ValidateStages(
     const models::UpdateSalesSettingsRequest& request, const models::SalesSettings& previous) {

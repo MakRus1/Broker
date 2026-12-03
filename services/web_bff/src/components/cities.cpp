@@ -13,7 +13,7 @@
 #include <userver/yaml_config/merge_schemas.hpp>
 
 namespace web_bff {
-template <int Status> using ApiError = platform::http::HandlerError<Status>;
+using platform::ApiError;
 
 Cities::Cities(const userver::components::ComponentConfig& config,
     const userver::components::ComponentContext& context)

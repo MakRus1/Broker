@@ -7,7 +7,7 @@
 
 namespace {
 namespace models = sales::models;
-using sales::ApiError;
+using platform::ApiError;
 
 models::ProposalAmounts Amounts(std::int64_t quantity, const models::ProposalPrice& value) {
     const auto a = platform::CalculateChargeAmounts(quantity, value.price_minor,

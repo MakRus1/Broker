@@ -23,7 +23,7 @@
 namespace {
 namespace models = shipments::models;
 namespace pg = userver::storages::postgres;
-using shipments::ApiError;
+using platform::ApiError;
 
 configs::ShipmentSettings ReadPlatformSettings(const platform::configs::Snapshot& snapshot,
     const boost::uuids::uuid& organization,

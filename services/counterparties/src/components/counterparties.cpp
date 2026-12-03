@@ -17,7 +17,7 @@ namespace {
 namespace models = counterparties::models;
 namespace pg = userver::storages::postgres;
 namespace sql = counterparties::sql;
-using counterparties::ApiError;
+using platform::ApiError;
 
 void CheckDuplicate(pg::Transaction& transaction, const boost::uuids::uuid& organization,
     const models::Counterparty& value) {

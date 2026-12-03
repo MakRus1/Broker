@@ -10,7 +10,7 @@
 
 namespace notifications {
 namespace pg = userver::storages::postgres;
-template <int Status> using ApiError = platform::http::HandlerError<Status>;
+using platform::ApiError;
 
 InboxComponent::InboxComponent(const userver::components::ComponentConfig& config,
     const userver::components::ComponentContext& context)

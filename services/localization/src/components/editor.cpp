@@ -14,7 +14,7 @@
 namespace localization {
 namespace pg = userver::storages::postgres;
 namespace json = userver::formats::json;
-template <int Status> using ApiError = platform::http::HandlerError<Status>;
+using platform::ApiError;
 
 // В транзакции записи версия и каталоги читаются из одного снимка.
 models::CatalogEditorState EditorComponent::ReadEditorSnapshot(pg::Transaction& tx,

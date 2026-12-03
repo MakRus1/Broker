@@ -17,6 +17,7 @@
 #include <models/pg/transportation_raw.hpp>
 #include <platform/auth/identity.hpp>
 #include <platform/db.hpp>
+#include <platform/handler_error.hpp>
 #include <platform/http_client.hpp>
 #include <platform/text.hpp>
 #include <set>
@@ -29,7 +30,7 @@
 
 namespace {
 namespace models = transportations::models;
-using transportations::ApiError;
+using platform::ApiError;
 
 std::optional<boost::uuids::uuid> CurrentSegmentId(const userver::formats::json::Value& route) {
     // Последний участок с фактом определяет положение перевозки.

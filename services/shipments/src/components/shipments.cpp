@@ -35,7 +35,7 @@ namespace models = shipments::models;
 namespace sql = shipments::sql;
 namespace pg = userver::storages::postgres;
 namespace json = userver::formats::json;
-using shipments::ApiError;
+using platform::ApiError;
 
 std::string GenerateShipmentNumber(pg::Transaction& transaction,
     const boost::uuids::uuid& organization, userver::utils::datetime::Date date,

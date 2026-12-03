@@ -23,17 +23,22 @@ def read_files(roots, boundary):
 
 
 class Documents:
-    def __init__(self, files, root, components, loader):
+    def __init__(self, files, root, components, loader, shared=None):
         self.root = root.resolve()
         self.components = components.resolve()
+        # Общие схемы платформы (schemas/openapi): на них ссылаются сервисы и BFF.
+        self.shared = shared.resolve() if shared is not None else None
         self.files = {}
         self.cache = {}
         self.loader = loader
         for path, text in files.items():
             path = path.resolve()
-            if not path.is_relative_to(self.root):
+            if not path.is_relative_to(self.root) and not self.is_shared(path):
                 raise ValueError(f'Файл выходит за каталог контрактов: {path}')
             self.files[path] = text
+
+    def is_shared(self, path):
+        return self.shared is not None and path.is_relative_to(self.shared)
 
     def document(self, path):
         path = path.resolve()
@@ -53,9 +58,9 @@ class Documents:
         if uri.scheme or uri.netloc or uri.query or uri.path.startswith('/'):
             raise ValueError(f'Разрешены только локальные относительные ссылки: {ref}')
         target = (origin.parent / unquote(uri.path)).resolve() if uri.path else origin.resolve()
-        if not target.is_relative_to(self.root):
+        if not target.is_relative_to(self.root) and not self.is_shared(target):
             raise ValueError(f'Ссылка выходит за каталог контрактов: {ref}')
-        if target != origin.resolve() and not target.is_relative_to(self.components):
+        if target != origin.resolve() and not target.is_relative_to(self.components) and not self.is_shared(target):
             raise ValueError(f'Общие схемы между файлами нужно вынести в docs/components: {ref}')
         pointer = unquote(uri.fragment)
         if not pointer.startswith('/'):
@@ -139,7 +144,7 @@ class Documents:
 
     def validate_components(self):
         for path in sorted(self.files):
-            if not path.is_relative_to(self.components):
+            if not path.is_relative_to(self.components) and not self.is_shared(path):
                 continue
             data = self.document(path)
             if not isinstance(data, dict):

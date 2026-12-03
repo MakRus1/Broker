@@ -1,7 +1,7 @@
-#include <audit/actions.hpp>
 #include <components/bank_accounts.hpp>
 #include <converters/bank_accounts.hpp>
 #include <counterparties/sql_queries.hpp>
+#include <domain/audit.hpp>
 #include <domain/bank_account.hpp>
 #include <limits>
 #include <models/pg/bank_account_raw.hpp>
@@ -67,8 +67,8 @@ models::BankAccount BankAccountsComponent::SaveBankAccount(const boost::uuids::u
             throw platform::ApiError<409>{
                 "id_conflict", "Идентификатор счёта уже занят. Обновите список"};
         const auto result = Convert(saved.AsSingleRow<models::pg::BankAccountRaw>());
-        platform::audit::Record(transaction, organization, identity, audit::kSaveBankAccount,
-            result.id, result.revision, request, result);
+        platform::audit::Record(
+            transaction, organization, identity, audit::kSaveBankAccount, request, result);
         transaction.Commit();
 
         return result;

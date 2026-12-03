@@ -24,4 +24,29 @@ std::vector<Out> ConvertHistoryChanges(const std::vector<In>& changes) {
     }
     return result;
 }
+
+// Событие истории из общей схемы schemas/openapi/history.yaml: у сервиса и web_bff она одна.
+template <typename Out, typename In>
+std::vector<Out> ConvertHistoryEvents(const std::vector<In>& events) {
+    std::vector<Out> result;
+    result.reserve(events.size());
+    for (const auto& event : events) {
+        Out value;
+        value.id = event.id;
+        value.action = event.action;
+        value.actor = event.actor;
+        value.actor_name = event.actor_name;
+        value.occurred_at = event.occurred_at;
+        value.revision = event.revision;
+        value.changes =
+            ConvertHistoryChanges<typename decltype(value.changes)::value_type>(event.changes);
+        result.push_back(std::move(value));
+    }
+    return result;
+}
+
+// Запрос истории из общей схемы в тело запроса сервиса.
+template <typename Body, typename Request> Body ConvertHistoryRequest(const Request& request) {
+    return {.before = request.before, .id = request.id, .limit = request.limit};
+}
 }  // namespace web_bff::converters

@@ -81,6 +81,19 @@ void Record(pg::Transaction& transaction, const boost::uuids::uuid& organization
         userver::formats::json::ValueBuilder(snapshot).ExtractValue(), related);
 }
 
+// То же, когда id и редакция берутся из снимка (поля id и revision модели).
+template <typename Snapshot, typename Request>
+    requires requires(const Snapshot& snapshot) {
+        snapshot.id;
+        snapshot.revision;
+    }
+void Record(pg::Transaction& transaction, const boost::uuids::uuid& organization,
+    const platform::auth::Identity& actor, const Action<Snapshot>& action, const Request& request,
+    const Snapshot& snapshot, const std::vector<boost::uuids::uuid>& related = {}) {
+    Record(transaction, organization, actor, action, snapshot.id,
+        std::optional<std::int64_t>{snapshot.revision}, request, snapshot, related);
+}
+
 // История сущности (с записями связанных сущностей), новые записи первыми.
 template <typename Snapshot, std::size_t N>
 std::vector<Entry> List(pg::Transaction& transaction, const boost::uuids::uuid& organization,

@@ -326,4 +326,31 @@ template <typename Model> std::vector<Model> ConvertChanges(const std::vector<Ch
     return result;
 }
 
+// Событие истории в модели API (HistoryEvent из schemas/openapi/history.yaml) с уже
+// посчитанными изменениями.
+template <typename Event>
+Event ConvertEvent(const Entry& entry, const std::vector<Change>& changes) {
+    Event event;
+    event.id = entry.Id;
+    event.action = entry.Action;
+    event.actor = entry.Actor;
+    if (!entry.ActorName.empty())
+        event.actor_name = entry.ActorName;
+    event.occurred_at = entry.OccurredAt.GetUnderlying();
+    event.revision = entry.Revision;
+    event.changes = ConvertChanges<typename decltype(event.changes)::value_type>(changes);
+    return event;
+}
+
+// События истории по каталогу полей сущности: изменения относительно достоверного снимка
+// «до» (ReliableBefore), новые события первыми — в порядке entries.
+template <typename Event>
+std::vector<Event> Events(const std::vector<Entry>& entries, std::span<const HistoryField> fields) {
+    std::vector<Event> result;
+    result.reserve(entries.size());
+    for (const auto& entry : entries)
+        result.push_back(ConvertEvent<Event>(entry, Changes(fields, entry)));
+    return result;
+}
+
 }  // namespace platform::audit

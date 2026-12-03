@@ -24,9 +24,8 @@ class CounterpartiesComponent final : public userver::components::ComponentBase 
         const boost::uuids::uuid& organization, const models::GetCounterpartyRequest&) const;
     models::Counterparty SetCounterpartyArchived(const boost::uuids::uuid& organization,
         const platform::auth::Identity&, const models::SetArchivedCounterpartyRequest&) const;
-    std::vector<models::CounterpartyEvent> GetCounterpartyHistory(
-        const boost::uuids::uuid& organization,
-        const models::ListCounterpartyHistoryRequest&) const;
+    std::vector<models::HistoryEvent> GetCounterpartyHistory(
+        const boost::uuids::uuid& organization, const models::HistoryRequest&) const;
 
   private:
     clients::organizations::Client organizations_;

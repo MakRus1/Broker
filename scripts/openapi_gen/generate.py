@@ -39,9 +39,17 @@ class StaleGeneration(ValueError):
 
 
 
+def shared_schemas(service):
+    """Каталог общих схем платформы: schemas/openapi рядом с services/."""
+    return service.resolve().parents[1] / 'schemas/openapi'
+
+
 def specification_files(service, additions=None):
     roots = [service / 'docs/api', service / 'docs/components']
     files = read_files(roots, service / 'docs')
+    shared = shared_schemas(service)
+    if shared.is_dir():
+        files.update(read_files([shared], shared))
     files.update({p: text for p, text in (additions or {}).items()
                   if any(p.is_relative_to(base) for base in roots) and p.suffix in EXTENSIONS})
     return files
@@ -52,7 +60,7 @@ def load(service, additions=None):
     identifier(service.name)
     files = specification_files(service, additions)
     root = service / 'docs'
-    ops = Documents(files, root, root / 'components', UniqueLoader).operations(root / 'api')
+    ops = Documents(files, root, root / 'components', UniqueLoader, shared_schemas(service)).operations(root / 'api')
     return ops
 
 

@@ -63,7 +63,11 @@ def automatic_from_disk(root, loader):
         paths = []
         docs = service / 'docs'
         files = read_files([docs / 'api', docs / 'components'], docs)
-        paths.extend(op.path for op in Documents(files, docs, docs / 'components', loader).operations(docs / 'api'))
+        shared = root / 'schemas/openapi'
+        if shared.is_dir():
+            files.update(read_files([shared], shared))
+        documents = Documents(files, docs, docs / 'components', loader, shared)
+        paths.extend(op.path for op in documents.operations(docs / 'api'))
         if paths:
             name = http_name(service.name)
             result[f'{service.name}/{name}'] = {

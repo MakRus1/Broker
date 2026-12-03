@@ -8,57 +8,87 @@
 
 ```yaml
 libraries: [common, audit]
-audit:
-  transportation:                  # вид сущности в change_log.entity
-    model: Transportation          # модель OpenAPI, которая кладётся в snapshot
-    actions: [create_transportation, set_route]
-    history: [set_route]           # необязательно: что показывать в истории, по умолчанию все actions
 ```
 
-`make gen` добавляет:
+`make gen` добавляет зависимость `broker_audit` в CMake и очередную миграцию
+`Vxxxx__create_change_log.sql` со стандартной таблицей из
+`libs/audit/postgresql/schema.sql`.
 
-- зависимость `broker_audit` в CMake;
-- очередную миграцию `Vxxxx__create_change_log.sql` со стандартной таблицей
-  из `libs/audit/postgresql/schema.sql`;
-- заголовок `audit/actions.hpp` с константами действий:
+## Описание сущности
+
+Действия и поля истории сервис описывает на C++ в `src/domain/audit.hpp`,
+в одном месте (пример: `services/counterparties/src/domain/audit.hpp`):
 
 ```cpp
-namespace transportations::audit {
-inline constexpr platform::audit::Action<models::Transportation> kSetRoute{
-    "transportation", "set_route"};
+namespace counterparties::audit {
+inline constexpr Action<models::Counterparty> kCreateCounterparty{
+    "counterparty", "create_counterparty"};   // вид сущности и действие в change_log
+
+inline constexpr platform::audit::History<models::Counterparty, 4> kCounterpartyHistory{
+    "counterparty", {kCreateCounterparty.Name, kUpdateCounterparty.Name, ...}};
+
+inline constexpr std::array<platform::audit::HistoryField, 12> kCounterpartyFields{{
+    {.Name = "name"},
+    {.Name = "country_code", .Kind = Kind::Code},
+    ...
+}};
 }
 ```
 
-и `kTransportationHistory` — список действий истории сущности.
+Модель в `Action<Model>` связывает действие со снимком: запись чужой модели
+(`Record(..., audit::kSetRoute, request, payment)`) — ошибка компиляции.
 
-Имена действий пишутся только в `service.yaml`. Опечатка в константе или
-запись чужой модели (`Record(..., audit::kSetRoute, payment.id, payment.revision, request, payment)`) —
-ошибка компиляции.
+Сервисы, которые ещё не перенесены, описывают действия секцией `audit:` в
+`service.yaml`; генератор делает из неё такой же заголовок `audit/actions.hpp`.
 
-## Запись и чтение
+## Запись
 
 ```cpp
-platform::audit::Record(transaction, organization, identity, audit::kSetRoute, result.id,
-    result.revision, request, result);
+platform::audit::Record(transaction, organization, identity, audit::kSetRoute, request, result);
+```
+
+Идентификатор и редакция берутся из полей `id` и `revision` снимка. Если их там
+нет (у настроек организации идентификатор — сама организация, у счёта редакция
+лежит в `result.invoice.revision`, у сущностей без редакций — `std::nullopt`),
+их передают явно:
+
+```cpp
+platform::audit::Record(transaction, organization, identity, audit::kUpdateInvoice,
+    result.invoice.id, result.invoice.revision, request, result);
 ```
 
 Инициатор (`Identity::ActorId()` и имя) — обязательный аргумент. Запрос
 пишется всегда, даже если почти повторяет снимок: так запись журнала у всех
 сервисов одинаковая.
-Идентификатор и редакция сущности передаются явно: у настроек организации
-идентификатор — сама организация, у счёта редакция лежит в `result.invoice.revision`,
-а у сущностей без редакций передаётся `std::nullopt`.
 
-История читается одним общим запросом, новые записи первыми:
+## Ручка истории
+
+Ручка истории остаётся в сервисе: у неё своё `x-permission` и своя проверка,
+что сущность есть в организации. Схемы общие — `schemas/openapi/history.yaml`
+(`HistoryRequest`, `HistoryEvent`, `HistoryChange`); сервис и BFF ссылаются на
+них, а не копируют:
+
+```yaml
+requestBody:
+  content:
+    application/json:
+      schema:
+        $ref: ../../../../schemas/openapi/history.yaml#/HistoryRequest
+```
+
+Компонент читает журнал и собирает события по каталогу полей:
 
 ```cpp
 const auto entries = platform::audit::List(
-    transaction, organization, audit::kTransportationHistory, id, request.before, request.limit);
+    transaction, organization, audit::kCounterpartyHistory, request.id, request.before, request.limit);
+return platform::audit::Events<models::HistoryEvent>(entries, audit::kCounterpartyFields);
 ```
 
 `Entry` содержит `Request`, `After` и `Before` (снимок предыдущей записи
-истории, для показа «было → стало») в JSON; ответ ручки собирает
-конвертер сервиса.
+истории) в JSON. `Events` сравнивает снимки «до» и «после» по полям; если
+событию нужны вложенные списки или связанные сущности, изменения собираются
+`Diff`/`ItemChanges` и передаются в `ConvertEvent`. BFF проксирует ответ
+через `ConvertHistoryEvents`.
 
 ## Связанные сущности
 
@@ -73,17 +103,14 @@ platform::audit::Record(transaction, organization, identity, audit::kUpdatePayme
 ```
 
 Чтобы запись попала в историю связанной сущности, её действие перечисляется
-в истории этой сущности. `history` может быть списком или таблицей именованных
-историй, если их несколько (например, с правами на связанные документы и без):
+в истории этой сущности. Историй у сущности может быть несколько (например, с
+правами на связанные документы и без):
 
-```yaml
-audit:
-  invoice:
-    model: InvoiceDetails
-    actions: [create_invoice, update_invoice]
-    history:
-      invoice: [create_invoice, update_invoice]
-      invoice_with_payments: [create_invoice, update_invoice, create_payment, update_payment]
+```cpp
+inline constexpr History<models::InvoiceDetails, 2> kInvoiceHistory{
+    "invoice", {kCreateInvoice.Name, kUpdateInvoice.Name}};
+inline constexpr History<models::InvoiceDetails, 4> kInvoiceWithPaymentsHistory{
+    "invoice", {kCreateInvoice.Name, kUpdateInvoice.Name, kCreatePayment.Name, kUpdatePayment.Name}};
 ```
 
 `List` возвращает записи самой сущности и связанные с ней; `Entry::Entity` и

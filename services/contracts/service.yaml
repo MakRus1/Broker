@@ -17,7 +17,3 @@ auth:
   roles-client: broker-logistics
   protected-prefix: /api/
   organization-access: true
-audit:
-  contract:
-    model: Contract
-    actions: [create_contract, update_contract]

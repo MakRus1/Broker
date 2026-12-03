@@ -14,10 +14,3 @@ clients:
   organizations:
     service: organizations
     transport: http
-audit:
-  counterparty:
-    model: Counterparty
-    actions: [create_counterparty, update_counterparty, archive_counterparty, restore_counterparty]
-  bank_account:
-    model: BankAccount
-    actions: [save_bank_account]

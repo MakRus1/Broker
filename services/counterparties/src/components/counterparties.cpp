@@ -1,8 +1,7 @@
-#include <audit/actions.hpp>
 #include <components/counterparties.hpp>
 #include <converters/counterparties.hpp>
-#include <converters/history.hpp>
 #include <counterparties/sql_queries.hpp>
+#include <domain/audit.hpp>
 #include <domain/counterparty.hpp>
 #include <models/pg/counterparty_raw.hpp>
 #include <platform/auth/identity.hpp>
@@ -75,8 +74,8 @@ models::Counterparty CounterpartiesComponent::CreateCounterparty(
         userver::formats::json::ValueBuilder(value).ExtractValue())
         throw platform::ApiError<409>{"id_conflict", "Идентификатор занят другим контрагентом"};
     if (!inserted.IsEmpty())
-        platform::audit::Record(transaction, organization, identity, audit::kCreateCounterparty,
-            result.id, result.revision, request, result);
+        platform::audit::Record(
+            transaction, organization, identity, audit::kCreateCounterparty, request, result);
     transaction.Commit();
 
     return result;
@@ -104,8 +103,8 @@ models::Counterparty CounterpartiesComponent::UpdateCounterparty(
     const auto updated =
         transaction.Execute(sql::kUpdateCounterparty, organization, Convert(value));
     const auto result = Convert(updated.AsSingleRow<models::pg::CounterpartyRaw>());
-    platform::audit::Record(transaction, organization, identity, audit::kUpdateCounterparty,
-        result.id, result.revision, request, result);
+    platform::audit::Record(
+        transaction, organization, identity, audit::kUpdateCounterparty, request, result);
     transaction.Commit();
 
     return result;
@@ -139,24 +138,23 @@ models::Counterparty CounterpartiesComponent::SetCounterpartyArchived(
         Convert(transaction.Execute(sql::kSetArchived, organization, request.id, request.archived)
                     .AsSingleRow<models::pg::CounterpartyRaw>());
     platform::audit::Record(transaction, organization, identity,
-        request.archived ? audit::kArchiveCounterparty : audit::kRestoreCounterparty, result.id,
-        result.revision, request, result);
+        request.archived ? audit::kArchiveCounterparty : audit::kRestoreCounterparty, request,
+        result);
     transaction.Commit();
 
     return result;
 }
 
-std::vector<models::CounterpartyEvent> CounterpartiesComponent::GetCounterpartyHistory(
-    const boost::uuids::uuid& organization,
-    const models::ListCounterpartyHistoryRequest& request) const {
+std::vector<models::HistoryEvent> CounterpartiesComponent::GetCounterpartyHistory(
+    const boost::uuids::uuid& organization, const models::HistoryRequest& request) const {
     // Физического удаления карточек нет, поэтому наличие и история читаются в одном снимке.
     auto transaction =
         cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
     if (transaction.Execute(sql::kGetCounterparty, organization, request.id).IsEmpty())
         throw platform::ApiError<404>{"not_found", "Контрагент не найден"};
-    const auto entries = platform::audit::List(transaction, organization,
-        audit::kCounterpartyHistory, request.id, request.before, request.limit);
+    auto events =
+        audit::kCounterpartyHistory.Read<models::HistoryEvent>(transaction, organization, request);
     transaction.Commit();
-    return Convert(entries);
+    return events;
 }
 }  // namespace counterparties

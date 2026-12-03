@@ -1,8 +1,8 @@
 #include <algorithm>
-#include <audit/actions.hpp>
 #include <components/invoices.hpp>
 #include <converters/invoice.hpp>
 #include <converters/service_charge.hpp>
+#include <domain/audit.hpp>
 #include <domain/invoice.hpp>
 #include <models/pg/invoice_raw.hpp>
 #include <models/pg/service_charge_raw.hpp>

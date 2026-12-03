@@ -14,7 +14,6 @@ from dashboards import render as render_dashboard
 from http_logging import policy as logging_policy
 from deployment import validate as validate_deployment
 from permissions import selected as selected_permissions
-from audit import section as audit_section
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -49,7 +48,7 @@ def analyze(service, loader):
     if not manifest.exists():
         return None
     spec = yaml.load(manifest.read_text(), Loader=loader)
-    if not isinstance(spec, dict) or set(spec) - {'version', 'postgresql', 'grpc', 'libraries', 'clients', 'configs', 'dashboard', 'http_logging', 'deployment', 'auth', 'service_accounts', 'audit'} or type(spec.get('version')) is not int or spec['version'] != 1:
+    if not isinstance(spec, dict) or set(spec) - {'version', 'postgresql', 'grpc', 'libraries', 'clients', 'configs', 'dashboard', 'http_logging', 'deployment', 'auth', 'service_accounts'} or type(spec.get('version')) is not int or spec['version'] != 1:
         raise ValueError('service.yaml: ожидается version: 1 и секции postgresql/grpc/libraries/clients/configs/dashboard/http_logging/deployment/auth/service_accounts/audit')
     service_accounts_policy(spec)
     if service.parent.name == 'services':
@@ -92,7 +91,6 @@ def analyze(service, loader):
         raise ValueError('service.yaml: библиотека outbox требует postgresql.enabled: true')
     if 'audit' in libraries and not pg:
         raise ValueError('service.yaml: библиотека audit требует postgresql.enabled: true')
-    audit_section(spec)
     # Сервисный дашборд собирается локальным окружением и деплоем; здесь только проверка.
     render_dashboard(name, spec)
     return Manifest(service, name, spec, libraries, pg, grpc, 'postgres-' + cluster, clients,

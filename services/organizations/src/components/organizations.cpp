@@ -1,6 +1,6 @@
-#include <audit/actions.hpp>
 #include <components/organizations.hpp>
 #include <converters/organizations.hpp>
+#include <domain/audit.hpp>
 #include <models/pg/organization_raw.hpp>
 #include <organizations/sql_queries.hpp>
 #include <platform/audit/audit.hpp>

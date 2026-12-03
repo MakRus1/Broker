@@ -65,21 +65,4 @@ inline clients::contracts::ApiV1ContractsList::RequestBody Convert(
         .sort = query.sort};
 }
 
-inline clients::contracts::ApiV1ContractsHistory::RequestBody Convert(
-    const models::contracts::ContractHistoryRequest& value) {
-    return {.before = value.before, .id = value.id, .limit = value.limit};
-}
-
-inline models::contracts::ContractEvent Convert(
-    const clients::contracts::models::ContractEvent& value) {
-    models::contracts::ContractEvent result;
-    result.id = value.id;
-    result.action = value.action;
-    result.actor = value.actor;
-    result.actor_name = value.actor_name;
-    result.occurred_at = value.occurred_at;
-    result.revision = value.revision;
-    result.changes = ConvertHistoryChanges<models::contracts::HistoryChange>(value.changes);
-    return result;
-}
 }  // namespace web_bff::converters

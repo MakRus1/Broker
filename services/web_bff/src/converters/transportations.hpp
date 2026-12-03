@@ -446,7 +446,7 @@ inline models::transportations::TransportationEvent Convert(
     result.route_segments.reserve(value.route_segments.size());
     for (const auto& route_segment : value.route_segments)
         result.route_segments.push_back(Convert(route_segment));
-    result.changes = ConvertHistoryChanges<models::transportations::HistoryChange>(value.changes);
+    result.changes = ConvertHistoryChanges<models::HistoryChange>(value.changes);
     return result;
 }
 

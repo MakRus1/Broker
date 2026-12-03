@@ -8,7 +8,7 @@ Response View::Handle(Request&& request, const platform::auth::Caller& caller, D
     const auto organization = caller.Organization();
 
     const auto value = deps.history->GetHistory(organization, request.body,
-        models::FinancialHistorySource::ServiceCharge,
+        storage::history::Source::ServiceCharge,
         caller.HasPermission(permissions::FINANCE_READ_INVOICES));
     return Response200{.items = value.items};
 }

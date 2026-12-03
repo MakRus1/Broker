@@ -1,4 +1,3 @@
-#include <audit/actions.hpp>
 #include <boost/uuid/uuid_io.hpp>
 #include <components/inherited_route.hpp>
 #include <components/routes.hpp>
@@ -8,8 +7,8 @@
 #include <converters/json.hpp>
 #include <converters/route.hpp>
 #include <converters/saved_transportation.hpp>
-#include <converters/transportation_history.hpp>
 #include <converters/transportations.hpp>
+#include <domain/audit.hpp>
 #include <exception>
 #include <map>
 #include <models/pg/container_fact.hpp>
@@ -24,6 +23,7 @@
 #include <storage/route_usage.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/dynamic_config/storage/component.hpp>
+#include <userver/formats/parse/boost_uuid.hpp>
 #include <userver/storages/postgres/component.hpp>
 #include <userver/storages/postgres/io/json_types.hpp>
 #include <userver/utils/text.hpp>
@@ -110,10 +110,24 @@ models::TransportationHistoryResult TransportationsComponent::GetTransportationH
     if (transaction.Execute(sql::kGetTransportation, organization, request.transportation_id)
             .IsEmpty())
         throw platform::ApiError<404>{"not_found", "Перевозка не найдена"};
-    const auto entries = platform::audit::List(transaction, organization,
-        audit::kTransportationHistory, request.transportation_id, request.before, request.limit);
+    // Кроме изменённых полей событие несёт причину и участок из запроса и маршрут после
+    // изменения.
+    auto events = audit::kTransportationHistory.Read<models::TransportationEvent>(transaction,
+        organization, request.transportation_id, request.before, request.limit,
+        [](const platform::audit::Entry& entry, models::TransportationEvent& event, auto&) {
+            const auto& body = entry.Request;
+            if (body.HasMember("reason"))
+                event.reason = body["reason"].As<std::string>();
+            if (body.HasMember("route_segment_id"))
+                event.route_segment_id = body["route_segment_id"].As<boost::uuids::uuid>();
+            if (body.HasMember("event_kind"))
+                event.event_kind = models::ParseEnumScalar(
+                    body["event_kind"].As<std::string>(), models::EventKind{});
+            for (const auto& route_segment : entry.After["route_segments"])
+                event.route_segments.push_back(converters::Convert(route_segment));
+        });
     transaction.Commit();
-    return models::TransportationHistoryResult{.items = converters::Convert(entries)};
+    return models::TransportationHistoryResult{.items = std::move(events)};
 }
 
 models::Transportation TransportationsComponent::CreateTransportation(

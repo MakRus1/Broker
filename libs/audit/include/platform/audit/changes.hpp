@@ -4,6 +4,7 @@
 #include <iterator>
 #include <optional>
 #include <platform/audit/audit.hpp>
+#include <platform/audit/field.hpp>
 #include <span>
 #include <string>
 #include <string_view>
@@ -14,50 +15,6 @@
 // Изменения записи истории в общем формате: сервис описывает поля снимка, библиотека
 // сравнивает снимки «до» и «после». Подписи полей и значений, формат дат и чисел выбирает фронт.
 namespace platform::audit {
-
-// Вид значения поля. Совпадает с видами полей реестров, чтобы фронт показывал значения
-// одинаково в реестре и в истории.
-// Money — сумма в минимальных единицах и валюта одним значением: «150000 RUB».
-enum class ValueKind { Text, Code, Ref, Date, Number, Flag, Set, List, Money };
-
-constexpr std::string_view ValueKindName(ValueKind kind) {
-    switch (kind) {
-    case ValueKind::Text:
-        return "text";
-    case ValueKind::Code:
-        return "code";
-    case ValueKind::Ref:
-        return "ref";
-    case ValueKind::Date:
-        return "date";
-    case ValueKind::Number:
-        return "number";
-    case ValueKind::Flag:
-        return "flag";
-    case ValueKind::Set:
-        return "set";
-    case ValueKind::List:
-        return "list";
-    case ValueKind::Money:
-        return "money";
-    }
-    return "text";
-}
-
-// Поле снимка, изменения которого показываются в истории.
-struct HistoryField {
-    // Ключ в снимке и имя поля в API; путь вложенного поля — через точку (invoice_rate.date).
-    std::string_view Name{};
-    ValueKind Kind = ValueKind::Text;
-    // Знаков после запятой у числа в целых единицах: 2 у сумм в копейках.
-    int Scale = 0;
-    // Справочник подписи ссылки или кода из другого сервиса (например, employees).
-    std::string_view Lookup{};
-    // Для List: поля элемента, из которых складывается строка значения.
-    std::span<const std::string_view> Parts{};
-    // Для Money: ключ снимка с валютой суммы.
-    std::string_view Currency{};
-};
 
 // К чему относится изменение внутри события: например, услуга в счёте или счёт,
 // который оплатил платёж. Нет — к самой сущности события.
@@ -173,22 +130,6 @@ inline std::vector<Change> Diff(std::span<const HistoryField> fields,
     }
     return result;
 }
-
-// Вложенный список снимка, элементы которого узнаются по ключу (услуги счёта, участки
-// маршрута). Изменения элемента идут с предметом {Entity, ключ элемента}.
-struct HistoryItems {
-    // Путь списка в снимке (через точку).
-    std::string_view Path{};
-    // Ключ элемента; путь вложенного ключа — через точку (input.id).
-    std::string_view Key = "id";
-    std::string_view Entity{};
-    std::span<const HistoryField> Fields{};
-    // Порядок элементов значим: номер элемента (position) меняется при перестановке.
-    bool Ordered = false;
-    // Поля появившегося или исчезнувшего элемента показываются как изменения от пустого
-    // или к пустому. Без них видно только included (и position).
-    bool Contents = true;
-};
 
 // Появление и исчезновение элемента списка: флаг included у предмета изменения.
 inline constexpr HistoryField kItemIncluded{.Name = "included", .Kind = ValueKind::Flag};
@@ -324,6 +265,102 @@ template <typename Model> std::vector<Model> ConvertChanges(const std::vector<Ch
         result.push_back(std::move(model));
     }
     return result;
+}
+
+// Заполняет общие поля события истории в модели API (HistoryEvent из
+// schemas/openapi/history.yaml) и изменения. Особые поля события не трогает.
+template <typename Event>
+void FillEvent(Event& event, const Entry& entry, const std::vector<Change>& changes) {
+    event.id = entry.Id;
+    event.action = entry.Action;
+    event.actor = entry.Actor;
+    if (!entry.ActorName.empty())
+        event.actor_name = entry.ActorName;
+    event.occurred_at = entry.OccurredAt.GetUnderlying();
+    if constexpr (requires { event.revision = entry.Revision; })
+        event.revision = entry.Revision;
+    else
+        event.revision = entry.Revision.value_or(0);
+    if constexpr (requires { event.entity = entry.Entity; })
+        event.entity = entry.Entity;
+    if constexpr (requires { event.entity_id = entry.EntityId; })
+        event.entity_id = entry.EntityId;
+    event.changes = ConvertChanges<typename decltype(event.changes)::value_type>(changes);
+}
+
+template <typename Event>
+Event ConvertEvent(const Entry& entry, const std::vector<Change>& changes) {
+    Event event;
+    FillEvent(event, entry, changes);
+    return event;
+}
+
+// События истории по каталогу полей сущности: изменения относительно достоверного снимка
+// «до» (ReliableBefore), новые события первыми — в порядке entries.
+template <typename Event>
+std::vector<Event> Events(const std::vector<Entry>& entries, std::span<const HistoryField> fields) {
+    std::vector<Event> result;
+    result.reserve(entries.size());
+    for (const auto& entry : entries)
+        result.push_back(ConvertEvent<Event>(entry, Changes(fields, entry)));
+    return result;
+}
+
+namespace detail {
+inline std::optional<userver::formats::json::Value> AtRoot(
+    const std::optional<userver::formats::json::Value>& snapshot, std::string_view root) {
+    if (!snapshot.has_value() || root.empty())
+        return snapshot;
+    return At(snapshot.value(), root);
+}
+}  // namespace detail
+
+template <typename Snapshot, std::size_t N, std::size_t F>
+template <typename Event, typename Extra>
+std::vector<Event> History<Snapshot, N, F>::Events(
+    const std::vector<Entry>& entries, Extra extra) const {
+    std::vector<Event> result;
+    result.reserve(entries.size());
+    for (const auto& entry : entries) {
+        std::vector<Change> changes;
+        if (entry.Entity == Entity) {
+            const auto before = TrustPrevious ? entry.Before : ReliableBefore(entry);
+            changes = Diff(Fields, detail::AtRoot(before, RootPath),
+                detail::AtRoot(entry.After, RootPath).value());
+            for (std::size_t index = 0; index < ListCount; ++index) {
+                auto items = ItemChanges(Lists[index], before, entry.After);
+                changes.insert(changes.end(), std::make_move_iterator(items.begin()),
+                    std::make_move_iterator(items.end()));
+            }
+        } else {
+            // Записи другой сущности: по её полям, если они описаны через With.
+            for (std::size_t index = 0; index < PartCount; ++index)
+                if (entry.Entity == Parts[index].Entity)
+                    changes = Changes(Parts[index].Fields, entry);
+        }
+        Event event;
+        extra(entry, event, changes);
+        FillEvent(event, entry, changes);
+        result.push_back(std::move(event));
+    }
+    return result;
+}
+
+template <typename Snapshot, std::size_t N, std::size_t F>
+template <typename Event, typename Request, typename Extra>
+std::vector<Event> History<Snapshot, N, F>::Read(pg::Transaction& transaction,
+    const boost::uuids::uuid& organization, const Request& request, Extra extra) const {
+    return Read<Event>(
+        transaction, organization, request.id, request.before, request.limit, std::move(extra));
+}
+
+template <typename Snapshot, std::size_t N, std::size_t F>
+template <typename Event, typename Extra>
+std::vector<Event> History<Snapshot, N, F>::Read(pg::Transaction& transaction,
+    const boost::uuids::uuid& organization, const boost::uuids::uuid& id,
+    std::optional<std::int64_t> before, std::int64_t limit, Extra extra) const {
+    return Events<Event>(
+        List(transaction, organization, *this, id, before, limit), std::move(extra));
 }
 
 }  // namespace platform::audit

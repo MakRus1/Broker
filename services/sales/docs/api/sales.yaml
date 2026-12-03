@@ -193,7 +193,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: ../components/schemas/models.yaml#/ChangeHistoryRequest
+              $ref: ../../../../schemas/openapi/history.yaml#/HistoryRequest
       responses:
         '200':
           description: Успех
@@ -206,7 +206,7 @@ paths:
                   items:
                     type: array
                     items:
-                      $ref: ../components/schemas/models.yaml#/SalesCardEvent
+                      $ref: ../../../../schemas/openapi/history.yaml#/HistoryEvent
                 required:
                 - items
         '400':
@@ -435,7 +435,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: ../components/schemas/models.yaml#/ChangeHistoryRequest
+              $ref: ../../../../schemas/openapi/history.yaml#/HistoryRequest
       responses:
         '200':
           description: Успех
@@ -448,7 +448,7 @@ paths:
                   items:
                     type: array
                     items:
-                      $ref: ../components/schemas/models.yaml#/InquiryEvent
+                      $ref: ../../../../schemas/openapi/history.yaml#/HistoryEvent
                 required:
                 - items
         '400':
@@ -976,7 +976,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: ../components/schemas/models.yaml#/ChangeHistoryRequest
+              $ref: ../../../../schemas/openapi/history.yaml#/HistoryRequest
       responses:
         '200':
           description: Успех
@@ -989,7 +989,7 @@ paths:
                   items:
                     type: array
                     items:
-                      $ref: ../components/schemas/models.yaml#/SalesContactEvent
+                      $ref: ../../../../schemas/openapi/history.yaml#/HistoryEvent
                 required:
                 - items
         '400':
@@ -1222,7 +1222,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: ../components/schemas/models.yaml#/ChangeHistoryRequest
+              $ref: ../../../../schemas/openapi/history.yaml#/HistoryRequest
       responses:
         '200':
           description: Успех
@@ -1235,7 +1235,7 @@ paths:
                   items:
                     type: array
                     items:
-                      $ref: ../components/schemas/models.yaml#/ProposalEvent
+                      $ref: ../../../../schemas/openapi/history.yaml#/HistoryEvent
                 required:
                 - items
         '400':
@@ -1470,7 +1470,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: ../components/schemas/models.yaml#/ChangeHistoryRequest
+              $ref: ../../../../schemas/openapi/history.yaml#/HistoryRequest
       responses:
         '200':
           description: Успех
@@ -1483,7 +1483,7 @@ paths:
                   items:
                     type: array
                     items:
-                      $ref: ../components/schemas/models.yaml#/RfqEvent
+                      $ref: ../../../../schemas/openapi/history.yaml#/HistoryEvent
                 required:
                 - items
         '400':

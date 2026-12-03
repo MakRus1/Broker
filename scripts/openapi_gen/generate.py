@@ -39,9 +39,17 @@ class StaleGeneration(ValueError):
 
 
 
+def shared_schemas(service):
+    """Каталог общих схем платформы: schemas/openapi рядом с services/."""
+    return service.resolve().parents[1] / 'schemas/openapi'
+
+
 def specification_files(service, additions=None):
     roots = [service / 'docs/api', service / 'docs/components']
     files = read_files(roots, service / 'docs')
+    shared = shared_schemas(service)
+    if shared.is_dir():
+        files.update(read_files([shared], shared))
     files.update({p: text for p, text in (additions or {}).items()
                   if any(p.is_relative_to(base) for base in roots) and p.suffix in EXTENSIONS})
     return files
@@ -52,7 +60,7 @@ def load(service, additions=None):
     identifier(service.name)
     files = specification_files(service, additions)
     root = service / 'docs'
-    ops = Documents(files, root, root / 'components', UniqueLoader).operations(root / 'api')
+    ops = Documents(files, root, root / 'components', UniqueLoader, shared_schemas(service)).operations(root / 'api')
     return ops
 
 
@@ -102,6 +110,7 @@ def run(service, check=False, output=None):
     manifest = service / 'service.yaml'
     spec = yaml.load(manifest.read_text(), Loader=UniqueLoader) if manifest.exists() else {}
     auth.validate(spec, ops)
+    audit.check_cpp(service)
     dependencies = {op.rel for op in ops if (service / 'src/deps.hpp').exists()}
     if check:
         static_config(service, ops, features_manifest)
@@ -117,7 +126,6 @@ def run(service, check=False, output=None):
         generated_clients = client_outputs(service, UniqueLoader, load)
         generated_clients.update(configs.outputs(service, UniqueLoader))
         generated_clients.update(permissions.outputs(service, UniqueLoader))
-        generated_clients.update(audit.outputs(service, UniqueLoader))
         generated = outputs(service.name, ops, dependencies, logging_policy(spec))
         generated.update(generated_clients)
         generated.update(features.build_outputs(service, UniqueLoader, features_manifest))
@@ -184,7 +192,6 @@ def main():
             generated.update(client_outputs(service, UniqueLoader, load))
             generated.update(configs.outputs(service, UniqueLoader))
             generated.update(permissions.outputs(service, UniqueLoader))
-            generated.update(audit.outputs(service, UniqueLoader))
             generated.update(features.build_outputs(service, UniqueLoader))
             if (service / 'configs/static_config.yaml').is_file():
                 generated['static_config.yaml'] = ''

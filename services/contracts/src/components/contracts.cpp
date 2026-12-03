@@ -1,9 +1,8 @@
 #include <algorithm>
-#include <audit/actions.hpp>
 #include <clients/counterparties.hpp>
 #include <components/contracts.hpp>
 #include <converters/contracts.hpp>
-#include <converters/history.hpp>
+#include <domain/audit.hpp>
 #include <platform/auth/identity.hpp>
 #include <platform/db.hpp>
 #include <platform/document_number.hpp>
@@ -74,17 +73,17 @@ models::Contract ContractsComponent::FindContract(
     return storage::contracts::Find(cluster_, organization, id);
 }
 
-std::vector<models::ContractEvent> ContractsComponent::GetHistory(
-    const boost::uuids::uuid& organization, const models::ContractHistoryRequest& request) const {
+std::vector<models::HistoryEvent> ContractsComponent::GetHistory(
+    const boost::uuids::uuid& organization, const models::HistoryRequest& request) const {
     // Договоры не удаляются, поэтому наличие и история читаются в одном снимке.
     auto transaction =
         cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
     if (!storage::contracts::Exists(transaction, organization, request.id))
         throw platform::ApiError<404>{"not_found", "Договор не найден"};
-    const auto entries = platform::audit::List(transaction, organization, audit::kContractHistory,
-        request.id, request.before, request.limit);
+    auto events =
+        audit::kContractHistory.Read<models::HistoryEvent>(transaction, organization, request);
     transaction.Commit();
-    return converters::ConvertHistory(entries);
+    return events;
 }
 
 models::Contract ContractsComponent::SaveContract(const boost::uuids::uuid& organization,

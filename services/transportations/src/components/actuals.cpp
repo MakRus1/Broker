@@ -1,9 +1,9 @@
-#include <audit/actions.hpp>
 #include <components/actual_changes.hpp>
 #include <components/actuals.hpp>
 #include <components/inherited_route.hpp>
 #include <components/routes.hpp>
 #include <converters/route.hpp>
+#include <domain/audit.hpp>
 #include <platform/auth/identity.hpp>
 #include <storage/route_usage.hpp>
 #include <userver/components/component_context.hpp>

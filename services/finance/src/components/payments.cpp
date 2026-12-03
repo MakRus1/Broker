@@ -1,6 +1,6 @@
-#include <audit/actions.hpp>
 #include <components/payments.hpp>
 #include <converters/payment.hpp>
+#include <domain/audit.hpp>
 #include <domain/payment.hpp>
 #include <models/invoice_balance_row.hpp>
 #include <models/payment_available_row.hpp>

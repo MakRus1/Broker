@@ -8,8 +8,8 @@ Response View::Handle(Request&& request, const platform::auth::Caller& caller, D
 
     // В истории платежа нет записей других документов: распределение по счетам
     // хранится в самом платеже, а номера счетов Web получает отдельно по своим правам.
-    const auto value = deps.history->GetHistory(organization, request.body,
-        models::FinancialHistorySource::Payment, /*include_related=*/false);
+    const auto value = deps.history->GetHistory(
+        organization, request.body, storage::history::Source::Payment, /*include_related=*/false);
     return Response200{.items = value.items};
 }
 }  // namespace finance::views::api::v1::payments::history

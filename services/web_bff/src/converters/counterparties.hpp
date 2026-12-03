@@ -179,24 +179,6 @@ inline clients::counterparties::ApiV1CounterpartiesList::RequestBody Convert(
         .sort = value.sort};
 }
 
-inline clients::counterparties::ApiV1CounterpartiesHistory::RequestBody Convert(
-    const models::counterparties::ListCounterpartyHistoryRequest& value) {
-    return {.before = value.before, .id = value.id, .limit = value.limit};
-}
-
-inline models::counterparties::CounterpartyEvent Convert(
-    const clients::counterparties::models::CounterpartyEvent& value) {
-    models::counterparties::CounterpartyEvent result;
-    result.id = value.id;
-    result.action = value.action;
-    result.actor = value.actor;
-    result.actor_name = value.actor_name;
-    result.occurred_at = value.occurred_at;
-    result.revision = value.revision;
-    result.changes = ConvertHistoryChanges<models::counterparties::HistoryChange>(value.changes);
-    return result;
-}
-
 inline clients::counterparties::models::ListCounterpartiesRequest ConvertRegistry(
     const models::counterparties::ListCounterpartiesRequest& value) {
     const auto body = Convert(value);

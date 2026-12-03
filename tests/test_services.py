@@ -219,47 +219,34 @@ class ServicesTest(unittest.TestCase):
             'postgres-component': 'postgres-queued'})
         self.assertEqual(len(list(migration.parent.glob('V*__create_outbox.sql'))), 1)
 
-    def test_audit_generates_migration_and_typed_actions(self):
+    def test_audit_library_adds_migration(self):
         directory = create_service.create('audited', postgres=True)
-        manifest = directory / 'service.yaml'
-        manifest.write_text(
-            'version: 1\nlibraries: [common, audit]\npostgresql: {enabled: true}\n'
-            'audit:\n  order:\n    model: Order\n    actions: [created, route_set]\n')
+        (directory / 'service.yaml').write_text(
+            'version: 1\nlibraries: [common, audit]\npostgresql: {enabled: true}\n')
         run(directory)
         migrations = list((directory / 'postgresql/schemas/db_1').glob('V*__create_change_log.sql'))
         self.assertEqual(len(migrations), 1)
         self.assertEqual(migrations[0].read_bytes(), (self.root / 'libs/audit/postgresql/schema.sql').read_bytes())
         self.assertIn('broker_audit', self.cmake(directory))
-        import audit
-        header = audit.outputs(directory, yaml.SafeLoader)['include/audit/actions.hpp']
-        self.assertIn('platform::audit::Action<models::Order> kRouteSet{"order", "route_set"};', header)
-        self.assertIn('platform::audit::History<models::Order, 2> kOrderHistory{"order", {"created", "route_set"}};', header)
         run(directory, check=True)
 
-    def test_audit_named_histories_include_other_entities(self):
-        directory = create_service.create('linked', postgres=True)
+    def test_audit_actions_in_cpp_are_unique(self):
+        directory = create_service.create('journaled', postgres=True)
         (directory / 'service.yaml').write_text(
-            'version: 1\nlibraries: [common, audit]\npostgresql: {enabled: true}\n'
-            'audit:\n  invoice:\n    model: Invoice\n    actions: [save_invoice]\n'
-            '    history:\n      invoice: [save_invoice]\n      invoice_with_payments: [save_invoice, save_payment]\n'
-            '  payment:\n    model: Payment\n    actions: [save_payment]\n')
+            'version: 1\nlibraries: [common, audit]\npostgresql: {enabled: true}\n')
+        header = directory / 'src/domain/audit.hpp'
+        header.parent.mkdir(parents=True, exist_ok=True)
+        header.write_text(
+            'inline constexpr Entity<models::Order> kOrder{"order"};\n'
+            'inline constexpr auto kCreateOrder = kOrder.Action("create_order");\n'
+            'inline constexpr auto kUpdateOrder = kOrder.Action("update_order");\n')
         run(directory)
-        import audit
-        header = audit.outputs(directory, yaml.SafeLoader)['include/audit/actions.hpp']
-        self.assertIn('History<models::Invoice, 1> kInvoiceHistory{"invoice", {"save_invoice"}};', header)
-        self.assertIn('History<models::Invoice, 2> kInvoiceWithPaymentsHistory{"invoice", {"save_invoice", "save_payment"}};', header)
-        (directory / 'service.yaml').write_text(
-            'version: 1\nlibraries: [common, audit]\npostgresql: {enabled: true}\n'
-            'audit:\n  invoice:\n    model: Invoice\n    actions: [save_invoice]\n    history: [save_payment]\n')
-        with self.assertRaisesRegex(ValueError, 'history'):
+        header.write_text(header.read_text() + 'inline constexpr auto kAgain = kOrder.Action("create_order");\n')
+        with self.assertRaisesRegex(ValueError, 'create_order объявлено дважды'):
             run(directory)
-
-    def test_audit_section_requires_library(self):
-        directory = create_service.create('unaudited', postgres=True)
-        (directory / 'service.yaml').write_text(
-            'version: 1\nlibraries: [common]\npostgresql: {enabled: true}\n'
-            'audit:\n  order:\n    model: Order\n    actions: [created]\n')
-        with self.assertRaisesRegex(ValueError, 'audit требует libraries: audit'):
+        header.write_text('inline constexpr Entity<models::Order> kOrder{"order"};\n'
+                          'inline constexpr auto kBad = kOrder.Action("Create-Order");\n')
+        with self.assertRaisesRegex(ValueError, 'неверное имя действия'):
             run(directory)
 
     def test_outbox_requires_postgresql(self):

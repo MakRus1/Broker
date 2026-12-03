@@ -1,7 +1,7 @@
 #include <algorithm>
-#include <audit/actions.hpp>
 #include <components/settings.hpp>
 #include <converters/business_rules.hpp>
+#include <domain/audit.hpp>
 #include <domain/dictionaries.hpp>
 #include <models/pg/organization_shipment_rules.hpp>
 #include <models/pg/shipment_business_rules.hpp>

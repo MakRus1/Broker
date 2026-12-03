@@ -5,9 +5,8 @@
 #include <userver/storages/postgres/io/uuid.hpp>
 
 namespace finance::storage::history {
-bool Exists(pg::Transaction& transaction, models::FinancialHistorySource source,
-    const boost::uuids::uuid& organization, const boost::uuids::uuid& id) {
-    using Source = models::FinancialHistorySource;
+bool Exists(pg::Transaction& transaction, Source source, const boost::uuids::uuid& organization,
+    const boost::uuids::uuid& id) {
     const auto& query = source == Source::ServiceCharge ? sql::kGetServiceCharge
         : source == Source::Invoice                     ? sql::kGetInvoice
                                                         : sql::kGetPayment;

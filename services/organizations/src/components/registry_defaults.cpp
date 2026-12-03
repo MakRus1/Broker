@@ -3,11 +3,11 @@
 #include <converters/organizations.hpp>
 #include <converters/registry_defaults.hpp>
 #include <domain/access.hpp>
-#include <models/errors.hpp>
 #include <models/pg/organization_role_raw.hpp>
 #include <models/registry_default_row.hpp>
 #include <platform/audit/audit.hpp>
 #include <platform/db.hpp>
+#include <platform/handler_error.hpp>
 #include <storage/access.hpp>
 #include <storage/journal_keys.hpp>
 #include <userver/components/component_context.hpp>
@@ -20,13 +20,15 @@ using namespace organizations;
 
 void ValidateRegistryDefault(const userver::formats::json::Value& value) {
     if (userver::formats::json::ToString(value).size() > 24 * 1024)
-        throw ApiError<400>{"registry_default_too_large", "Вид реестра не должен превышать 24 КиБ"};
+        throw platform::ApiError<400>{
+            "registry_default_too_large", "Вид реестра не должен превышать 24 КиБ"};
     // Пустое значение снимает переопределение, сохраняя ревизию для защиты от гонок.
     if (value.IsObject() && value.GetSize() == 0)
         return;
     if (!value.HasMember("columns") || !value["columns"].IsArray() || !value.HasMember("query") ||
         !value["query"].IsObject())
-        throw ApiError<400>{"invalid_registry_default", "Укажите столбцы и условия реестра"};
+        throw platform::ApiError<400>{
+            "invalid_registry_default", "Укажите столбцы и условия реестра"};
 }
 }  // namespace
 
@@ -45,7 +47,7 @@ models::RegistryDefaultsGetResult RegistryDefaultsComponent::GetOwnRegistryDefau
     const auto membership = cluster_->Execute(pg::ClusterHostType::kMaster, sql::kResolveAccess,
         identity.Issuer, identity.Subject, request.organization_id);
     if (membership.Size() != 1)
-        throw ApiError<403>{"organization_access_denied", "Нет доступа к организации"};
+        throw platform::ApiError<403>{"organization_access_denied", "Нет доступа к организации"};
 
     return models::RegistryDefaultsGetResult{
         .items = converters::ConvertRegistryDefaults(
@@ -85,7 +87,8 @@ models::RegistryDefaultsSaveResult RegistryDefaultsComponent::SaveRoleRegistryDe
             request.organization_id, request.role, request.registry, request.value,
             request.expected_revision);
     if (rows.IsEmpty())
-        throw ApiError<409>{"registry_default_changed", "Вид роли уже изменён. Обновите данные"};
+        throw platform::ApiError<409>{
+            "registry_default_changed", "Вид роли уже изменён. Обновите данные"};
     const auto item =
         converters::Convert(rows.AsSingleRow<models::RegistryDefaultRow>(pg::kRowTag));
     platform::audit::Record(transaction, request.organization_id, identity,

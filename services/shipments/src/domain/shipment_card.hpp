@@ -1,11 +1,11 @@
 #pragma once
 #include <configs/keys.hpp>
 #include <cstdint>
-#include <models/errors.hpp>
 #include <models/pg/shipment_data.hpp>
 #include <models/pg/shipment_dictionary_value.hpp>
 #include <models/pg/shipment_raw.hpp>
 #include <openapi/models.hpp>
+#include <platform/handler_error.hpp>
 
 namespace shipments::domain {
 models::pg::ShipmentData CreateShipmentCard(
@@ -19,7 +19,8 @@ void ValidateCard(const models::pg::ShipmentData& card, const configs::ShipmentS
 // Ожидаемая редакция совпадает с текущей, иначе 409 revision_conflict.
 inline void CheckRevision(std::int64_t actual, std::int64_t expected) {
     if (actual != expected)
-        throw ApiError<409>{"revision_conflict", "Объект изменен; перечитайте актуальную редакцию"};
+        throw platform::ApiError<409>{
+            "revision_conflict", "Объект изменен; перечитайте актуальную редакцию"};
 }
 
 std::vector<boost::uuids::uuid> ChangedRouteSegments(

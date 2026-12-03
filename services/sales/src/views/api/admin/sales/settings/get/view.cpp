@@ -1,15 +1,14 @@
 #include <components/settings.hpp>
-#include <models/errors.hpp>
 #include <platform/auth/identity.hpp>
 #include <platform/auth/organization_admin.hpp>
+#include <platform/handler_error.hpp>
 #include <platform/http_client.hpp>
 #include <views/api/admin/sales/settings/get/view.hpp>
 
 namespace sales::views::api::admin::sales::settings::get {
-Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) try {
+Response View::Handle(Request&& request, const platform::auth::Caller& caller, Deps deps) try {
     platform::auth::RequireOrganizationAdministrator(
-        deps.organizations, context, request.body.organization_id);
+        deps.organizations, caller, request.body.organization_id);
 
     const auto result = deps.settings->GetSettings(request.body.organization_id);
     return Response200{.inquiry_number_template = result.inquiry_number_template,
@@ -18,9 +17,10 @@ Response View::Handle(
         .stages = result.stages};
 } catch (const platform::http::ErrorByStatus<403>&) {
 
-    throw ApiError<403>{"reference_forbidden", "Нет доступа к связанным данным"};
+    throw platform::ApiError<403>{"reference_forbidden", "Нет доступа к связанным данным"};
 } catch (const platform::http::ErrorByStatus<404>&) {
-    throw ApiError<404>{"reference_not_found", "Связанный объект не найден в организации"};
+    throw platform::ApiError<404>{
+        "reference_not_found", "Связанный объект не найден в организации"};
 }
 
 }  // namespace sales::views::api::admin::sales::settings::get

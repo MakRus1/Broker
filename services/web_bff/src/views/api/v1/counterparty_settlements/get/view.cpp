@@ -3,8 +3,7 @@
 
 namespace web_bff::views::api::v1::counterparty_settlements::get {
 Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& session = platform::browser::GetBrowserSession(context);
+    Request&& request, const platform::browser::BrowserSession& session, Deps deps) {
     const auto& body = request.body;
     const auto result =
         deps.finance.ApiV1CounterpartySettlementsGet({.body = {.contract_id = body.contract_id,

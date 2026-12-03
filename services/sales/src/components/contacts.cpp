@@ -1,7 +1,7 @@
 #include <audit/actions.hpp>
 #include <components/contacts.hpp>
 #include <domain/contact.hpp>
-#include <models/errors.hpp>
+#include <platform/handler_error.hpp>
 #include <storage/cards.hpp>
 #include <storage/contacts.hpp>
 #include <userver/components/component_context.hpp>
@@ -25,7 +25,7 @@ models::ContactAddition ContactsComponent::AddContact(const boost::uuids::uuid& 
 
     auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
     if (!storage::cards::LockStage(transaction, organization, body.card_id).has_value())
-        throw ApiError<404>{"not_found", "Карточка клиента не найдена в организации"};
+        throw platform::ApiError<404>{"not_found", "Карточка клиента не найдена в организации"};
 
     const auto previous = storage::contacts::Lock(transaction, organization, body.id);
     auto card = storage::cards::Find(transaction, organization, body.card_id);
@@ -36,7 +36,7 @@ models::ContactAddition ContactsComponent::AddContact(const boost::uuids::uuid& 
             json::ValueBuilder(models::ParseModelJson(previous->Request,
                                    std::type_identity<models::AddSalesContactRequest>{}))
                     .ExtractValue() != document)
-            throw ApiError<409>{
+            throw platform::ApiError<409>{
                 "contact_conflict", "Запись контакта уже сохранена с другими данными"};
         auto contact =
             models::ParseModelJson(previous->Contact, std::type_identity<models::SalesContact>{});
@@ -44,7 +44,8 @@ models::ContactAddition ContactsComponent::AddContact(const boost::uuids::uuid& 
         return models::ContactAddition{.card = card, .item = contact};
     }
     if (card.revision != body.expected_revision)
-        throw ApiError<409>{"revision_conflict", "Карточка клиента изменена. Откройте её заново"};
+        throw platform::ApiError<409>{
+            "revision_conflict", "Карточка клиента изменена. Откройте её заново"};
     const auto contact = storage::contacts::Add(transaction, organization, body, identity);
     platform::audit::Record(transaction, organization, identity, audit::kAddContact, contact.id,
         contact.revision, body, contact);
@@ -86,14 +87,15 @@ models::SalesContact ContactsComponent::UpdateContact(const boost::uuids::uuid& 
     storage::cards::LockStage(transaction, organization, body.card_id);
     const auto stored = storage::contacts::Lock(transaction, organization, body.id);
     if (!stored.has_value())
-        throw ApiError<404>{"not_found", "Контакт не найден в организации"};
+        throw platform::ApiError<404>{"not_found", "Контакт не найден в организации"};
 
     const auto current =
         models::ParseModelJson(stored->Contact, std::type_identity<models::SalesContact>{});
     if (current.card_id != body.card_id)
-        throw ApiError<404>{"not_found", "Контакт не найден в карточке"};
+        throw platform::ApiError<404>{"not_found", "Контакт не найден в карточке"};
     if (current.revision != body.expected_revision)
-        throw ApiError<409>{"revision_conflict", "Контакт изменён. Откройте запись заново"};
+        throw platform::ApiError<409>{
+            "revision_conflict", "Контакт изменён. Откройте запись заново"};
     const auto contact = storage::contacts::Update(transaction, organization, body);
     platform::audit::Record(transaction, organization, identity, audit::kUpdateContact, contact.id,
         contact.revision, body, contact);

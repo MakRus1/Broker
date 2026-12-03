@@ -7,7 +7,7 @@ namespace sales::domain {
 
 void RequireEditable(const models::Inquiry& inquiry) {
     if (inquiry.converting || inquiry.shipment_id)
-        throw ApiError<409>{"conversion_started", "Запрос уже передан в поставку"};
+        throw platform::ApiError<409>{"conversion_started", "Запрос уже передан в поставку"};
 }
 
 void ValidateSave(
@@ -17,25 +17,27 @@ void ValidateSave(
         std::set<std::pair<std::string, models::ContainerOwnership>> positions;
         for (const auto& item : request.planned_containers.value()) {
             if (!positions.emplace(item.container_type_code, item.container_ownership).second)
-                throw ApiError<400>{"duplicate_container_position",
+                throw platform::ApiError<400>{"duplicate_container_position",
                     "Укажите одну позицию для каждого типа контейнера и принадлежности"};
         }
     }
     if (!previous.has_value()) {
         if (request.status != models::InquiryStatus::Draft)
-            throw ApiError<400>{"invalid_status", "Новый запрос должен быть черновиком"};
+            throw platform::ApiError<400>{"invalid_status", "Новый запрос должен быть черновиком"};
     } else {
         RequireEditable(*previous);
         if (previous->status == models::InquiryStatus::Agreed && request.status == previous->status)
-            throw ApiError<409>{"agreed_request", "Верните запрос в работу перед изменением"};
+            throw platform::ApiError<409>{
+                "agreed_request", "Верните запрос в работу перед изменением"};
     }
     if (request.ready_date.has_value() && request.desired_delivery_date.has_value() &&
         request.desired_delivery_date < request.ready_date)
-        throw ApiError<400>{"invalid_dates", "Дата доставки не может быть раньше готовности груза"};
+        throw platform::ApiError<400>{
+            "invalid_dates", "Дата доставки не может быть раньше готовности груза"};
     if (request.status == models::InquiryStatus::Agreed &&
         (!request.cargo_description.has_value() ||
             userver::utils::text::Trim(request.cargo_description.value()).empty()))
-        throw ApiError<400>{"cargo_required", "Перед согласованием опишите груз"};
+        throw platform::ApiError<400>{"cargo_required", "Перед согласованием опишите груз"};
 }
 
 }  // namespace sales::domain

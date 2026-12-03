@@ -5,16 +5,15 @@
 #include <views/api/v1/transportation_routes/set/view.hpp>
 
 namespace transportations::views::api::v1::transportation_routes::set {
-Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& actor = platform::auth::GetIdentity(context);
-    const auto organization = platform::auth::GetOrganization(actor);
+Response View::Handle(Request&& request, const platform::auth::Caller& caller, Deps deps) {
+    const auto& actor = caller.User();
+    const auto organization = caller.Organization();
 
     auto loaded =
         deps.transportations->FindTransportation(organization, request.body.transportation_id);
     domain::CheckRevision(loaded.revision, request.body.expected_revision);
 
-    const auto& access_token = platform::auth::GetAccessToken(context);
+    const auto& access_token = caller.AccessToken();
     const auto source =
         deps.route_integrations->GetShipmentContext(access_token, loaded.shipment_id);
     auto result = deps.routes->SaveRoute(

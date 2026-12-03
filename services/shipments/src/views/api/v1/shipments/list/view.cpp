@@ -4,9 +4,8 @@
 #include <views/api/v1/shipments/list/view.hpp>
 
 namespace shipments::views::api::v1::shipments::list {
-Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto organization = platform::auth::GetOrganization(platform::auth::GetIdentity(context));
+Response View::Handle(Request&& request, const platform::auth::Caller& caller, Deps deps) {
+    const auto organization = caller.Organization();
     auto result = deps.shipment_registry->FindShipments(request.body, organization);
     return Response200{
         .items = std::move(result.items), .next_cursor = std::move(result.next_cursor)};

@@ -16,10 +16,11 @@ json::Value ValidateAndEncodeCatalog(
         for (const auto& entry : entries) {
             if (!builtin.HasMember(entry.key) || !keys.insert(entry.key).second ||
                 entry.value.empty() || entry.value.size() > 10000)
-                throw ApiError<400>{"invalid_translation", "Некорректный перевод: " + entry.key};
+                throw platform::ApiError<400>{
+                    "invalid_translation", "Некорректный перевод: " + entry.key};
             if (Parameters(entry.value) !=
                 Parameters(builtin[entry.key].template As<std::string>()))
-                throw ApiError<400>{
+                throw platform::ApiError<400>{
                     "invalid_parameters", "Не совпадают параметры перевода: " + entry.key};
         }
     };
@@ -27,7 +28,7 @@ json::Value ValidateAndEncodeCatalog(
     validate(catalog.en, en);
     auto value = converters::EncodeCatalog(catalog);
     if (json::ToString(value).size() > 2 * 1024 * 1024)
-        throw ApiError<400>{"catalog_too_large", "Каталог превышает 2 МБ"};
+        throw platform::ApiError<400>{"catalog_too_large", "Каталог превышает 2 МБ"};
     return value;
 }
 

@@ -4,10 +4,9 @@
 #include <views/api/v1/invoices/add_service_charge/view.hpp>
 
 namespace finance::views::api::v1::invoices::add_service_charge {
-Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& identity = platform::auth::GetIdentity(context);
-    const auto organization = platform::auth::GetOrganization(identity);
+Response View::Handle(Request&& request, const platform::auth::Caller& caller, Deps deps) {
+    const auto& identity = caller.User();
+    const auto organization = caller.Organization();
 
     auto result = deps.invoices->IncludeServiceCharge(organization, identity, request.body);
     return Response200{.charges = std::move(result.charges), .invoice = std::move(result.invoice)};

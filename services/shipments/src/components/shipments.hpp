@@ -3,11 +3,11 @@
 #include <clients/organizations/client.hpp>
 #include <components/dictionaries_cache.hpp>
 #include <components/settings.hpp>
-#include <models/errors.hpp>
 #include <models/shipment_route_snapshot.hpp>
 #include <models/shipment_source.hpp>
 #include <openapi/models.hpp>
 #include <platform/auth/identity.hpp>
+#include <platform/handler_error.hpp>
 #include <string_view>
 #include <userver/components/component_base.hpp>
 #include <userver/storages/postgres/cluster.hpp>

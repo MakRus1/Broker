@@ -3,9 +3,8 @@
 #include <views/api/v1/sales/rfqs/list/view.hpp>
 
 namespace sales::views::api::v1::sales::rfqs::list {
-Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto organization = platform::auth::GetOrganization(platform::auth::GetIdentity(context));
+Response View::Handle(Request&& request, const platform::auth::Caller& caller, Deps deps) {
+    const auto organization = caller.Organization();
     return Response200{.items = deps.rfq->ListRfqs(organization, request.body.id)};
 }
 }  // namespace sales::views::api::v1::sales::rfqs::list

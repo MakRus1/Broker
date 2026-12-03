@@ -5,8 +5,7 @@
 namespace admin_bff::views::api::admin::route_locations::save {
 
 Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& session = platform::browser::GetBrowserSession(context);
+    Request&& request, const platform::browser::BrowserSession& session, Deps deps) {
     namespace api = clients::transport_locations::ApiAdminRouteLocationsSave;
     const auto result = deps.transport_locations.ApiAdminRouteLocationsSave(
         api::Request{.body = {.code = request.body.code,

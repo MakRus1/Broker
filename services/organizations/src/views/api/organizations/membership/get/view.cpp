@@ -4,9 +4,8 @@
 #include <views/api/organizations/membership/get/view.hpp>
 
 namespace organizations::views::api::organizations::membership::get {
-Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& identity = ::platform::auth::GetIdentity(context);
+Response View::Handle(Request&& request, const platform::auth::Caller& caller, Deps deps) {
+    const auto& identity = caller.User();
 
     auto result = deps.access->CheckMembership(request.body, identity);
 

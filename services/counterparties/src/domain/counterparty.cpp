@@ -1,8 +1,8 @@
 #include <algorithm>
 #include <cctype>
 #include <domain/counterparty.hpp>
-#include <models/errors.hpp>
 #include <platform/contact_validation.hpp>
+#include <platform/handler_error.hpp>
 #include <platform/text.hpp>
 #include <set>
 #include <userver/formats/json.hpp>
@@ -25,9 +25,9 @@ models::Counterparty NormalizeAndValidateCounterparty(models::Counterparty value
     value.legal_address = platform::TrimToOptional(value.legal_address);
     std::sort(value.roles.begin(), value.roles.end());
     if (value.name.empty())
-        throw ApiError<400>{"empty_name", "Укажите название контрагента"};
+        throw platform::ApiError<400>{"empty_name", "Укажите название контрагента"};
     if (value.tax_id.has_value() && !value.country_code.has_value())
-        throw ApiError<400>{"country_required", "Укажите страну для налогового номера"};
+        throw platform::ApiError<400>{"country_required", "Укажите страну для налогового номера"};
     std::set<boost::uuids::uuid> contact_ids;
     for (auto& contact : value.contacts) {
         contact.name = userver::utils::text::Trim(contact.name);
@@ -37,17 +37,19 @@ models::Counterparty NormalizeAndValidateCounterparty(models::Counterparty value
         const auto phone = platform::TrimToOptional(contact.phone.value_or(std::nullopt));
         contact.phone.emplace(phone);
         if (phone.has_value() && !platform::IsPhone(phone.value()))
-            throw ApiError<400>{"invalid_phone", "Телефон должен содержать от 7 до 15 цифр"};
+            throw platform::ApiError<400>{
+                "invalid_phone", "Телефон должен содержать от 7 до 15 цифр"};
         if (contact.name.empty())
-            throw ApiError<400>{"empty_contact", "Укажите имя контактного лица"};
+            throw platform::ApiError<400>{"empty_contact", "Укажите имя контактного лица"};
         if (email.has_value() && !platform::IsEmail(email.value()))
-            throw ApiError<400>{"invalid_email", "Проверьте email контактного лица"};
+            throw platform::ApiError<400>{"invalid_email", "Проверьте email контактного лица"};
         if (!contact.id.has_value())
             contact.id = userver::utils::generators::GenerateBoostUuidV5(value.id,
                 userver::formats::json::ToString(
                     userver::formats::json::ValueBuilder(contact).ExtractValue()));
         if (!contact_ids.insert(contact.id.value()).second)
-            throw ApiError<400>{"duplicate_contact", "Контактное лицо указано несколько раз"};
+            throw platform::ApiError<400>{
+                "duplicate_contact", "Контактное лицо указано несколько раз"};
     }
     return value;
 }

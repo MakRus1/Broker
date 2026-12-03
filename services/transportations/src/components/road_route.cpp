@@ -9,7 +9,7 @@ void ValidateRoadDetails(const models::SetRouteRequest& request) {
     for (const auto& segment : request.route_segments) {
         if (segment.international_road.has_value()) {
             if (segment.mode != models::TransportMode::InternationalRoad)
-                throw ApiError<400>{"unexpected_road_details",
+                throw platform::ApiError<400>{"unexpected_road_details",
                     "Поля международного авто доступны только соответствующему участку"};
             const auto& value = segment.international_road.value();
             dates.ValidateDate(value.planned_loading_date, DateKind::Planned);
@@ -30,7 +30,7 @@ void ValidateRoadDetails(const models::SetRouteRequest& request) {
         if (segment.pickup.has_value()) {
             if (segment.mode != models::TransportMode::Road &&
                 segment.mode != models::TransportMode::Pickup)
-                throw ApiError<400>{
+                throw platform::ApiError<400>{
                     "unexpected_pickup_details", "Поля вывоза доступны только участку вывоза"};
             const auto& value = segment.pickup.value();
             dates.ValidateDate(value.planned_pickup_date, DateKind::Planned);

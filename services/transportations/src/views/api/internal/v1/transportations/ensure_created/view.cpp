@@ -4,11 +4,10 @@
 #include <views/api/internal/v1/transportations/ensure_created/view.hpp>
 
 namespace transportations::views::api::internal::v1::transportations::ensure_created {
-Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
+Response View::Handle(Request&& request, const platform::auth::Caller& caller, Deps deps) {
 
-    auto result = deps.transportations->CreateTransportationsFromCommand(
-        request.body, platform::auth::GetIdentity(context));
+    auto result =
+        deps.transportations->CreateTransportationsFromCommand(request.body, caller.User());
 
     return Response200{.operation = std::move(result.operation)};
 }

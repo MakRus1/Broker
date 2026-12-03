@@ -1,6 +1,6 @@
 #include <converters/invoice.hpp>
 #include <finance/sql_queries.hpp>
-#include <models/errors.hpp>
+#include <platform/handler_error.hpp>
 #include <storage/financial_labels.hpp>
 #include <storage/invoices.hpp>
 
@@ -50,7 +50,7 @@ domain::Invoice Lock(pg::Transaction& transaction, const boost::uuids::uuid& org
     const boost::uuids::uuid& id) {
     auto locked = Lock(transaction, organization, std::vector{id});
     if (locked.empty())
-        throw ApiError<404>{"invoice_not_found", "Счёт не найден"};
+        throw platform::ApiError<404>{"invoice_not_found", "Счёт не найден"};
     return std::move(locked.front());
 }
 
@@ -64,7 +64,7 @@ models::InvoiceDetails Find(pg::Transaction& transaction, const boost::uuids::uu
     const boost::uuids::uuid& id) {
     const auto rows = transaction.Execute(sql::kGetInvoice, organization, id);
     if (rows.IsEmpty())
-        throw ApiError<404>{"invoice_not_found", "Счёт не найден"};
+        throw platform::ApiError<404>{"invoice_not_found", "Счёт не найден"};
     domain::Invoice invoice;
     invoice.Row = rows.AsSingleRow<models::pg::InvoiceRaw>();
     invoice.Charges = LoadCharges(transaction, organization, id);
@@ -90,7 +90,7 @@ models::InvoiceDetails Save(pg::Transaction& transaction, const boost::uuids::uu
         : transaction.Execute(
               sql::kUpdateInvoice, organization, invoice.Row, invoice.StoredRevision);
     if (saved.IsEmpty())
-        throw ApiError<409>{"revision_conflict", "Счёт изменён. Обновите карточку"};
+        throw platform::ApiError<409>{"revision_conflict", "Счёт изменён. Обновите карточку"};
     invoice.Row = saved.AsSingleRow<models::pg::InvoiceRaw>();
     invoice.StoredRevision = invoice.Row.Revision;
     return ToDetails(transaction, organization, invoice);

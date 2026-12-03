@@ -13,11 +13,10 @@ UTEST(RouteDates, ActualDatesUseMoscowCalendarAndPlannedDatesAllowFuture) {
 
     using transportations::route_rules::DateKind;
     EXPECT_NO_THROW(dates.ValidateDate(Date{2026, 11, 13}, DateKind::Actual));
-    EXPECT_THROW(
-        dates.ValidateDate(Date{2026, 11, 14}, DateKind::Actual), transportations::ApiError<400>);
+    EXPECT_THROW(dates.ValidateDate(Date{2026, 11, 14}, DateKind::Actual), platform::ApiError<400>);
     EXPECT_NO_THROW(dates.ValidateDate(Date{9999, 12, 31}, DateKind::Planned));
     EXPECT_THROW(
-        dates.ValidateDate(Date{1899, 12, 31}, DateKind::Planned), transportations::ApiError<400>);
+        dates.ValidateDate(Date{1899, 12, 31}, DateKind::Planned), platform::ApiError<400>);
     EXPECT_NO_THROW(dates.ValidateDate(std::nullopt, DateKind::Actual));
 }
 
@@ -27,6 +26,6 @@ UTEST(RouteDates, SequenceAllowsMissingOrEqualDatesAndRejectsReversedDates) {
         "invalid_rail_date", "invalid_rail_sequence", "Проверьте последовательность"};
     EXPECT_NO_THROW(dates.ValidateOrder(std::nullopt, Date{2026, 11, 12}));
     EXPECT_NO_THROW(dates.ValidateOrder(Date{2026, 11, 12}, Date{2026, 11, 12}));
-    EXPECT_THROW(dates.ValidateOrder(Date{2026, 11, 13}, Date{2026, 11, 12}),
-        transportations::ApiError<400>);
+    EXPECT_THROW(
+        dates.ValidateOrder(Date{2026, 11, 13}, Date{2026, 11, 12}), platform::ApiError<400>);
 }

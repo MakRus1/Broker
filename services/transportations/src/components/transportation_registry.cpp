@@ -71,7 +71,7 @@ models::RegistryValuesResult TransportationRegistry::GetFilterValues(
         platform::registry::FillFilterValues(result, rows, request.limit);
         return result;
     } catch (const registry::FilterError& error) {
-        throw ApiError<400>{"invalid_filter", error.what()};
+        throw platform::ApiError<400>{"invalid_filter", error.what()};
     }
 }
 

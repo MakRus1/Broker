@@ -3,10 +3,8 @@
 #include <views/api/v1/payments/history/view.hpp>
 
 namespace finance::views::api::v1::payments::history {
-Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& identity = platform::auth::GetIdentity(context);
-    const auto organization = platform::auth::GetOrganization(identity);
+Response View::Handle(Request&& request, const platform::auth::Caller& caller, Deps deps) {
+    const auto organization = caller.Organization();
 
     // В истории платежа нет записей других документов: распределение по счетам
     // хранится в самом платеже, а номера счетов Web получает отдельно по своим правам.

@@ -4,9 +4,8 @@
 #include <views/api/v1/transportation_operations/create/view.hpp>
 
 namespace shipments::views::api::v1::transportation_operations::create {
-Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& actor = platform::auth::GetIdentity(context);
+Response View::Handle(Request&& request, const platform::auth::Caller& caller, Deps deps) {
+    const auto& actor = caller.User();
     return Response202{
         .operation = deps.transportation_operations->RequestTransportations(actor, request.body)};
 }

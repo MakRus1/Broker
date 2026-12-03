@@ -1,8 +1,8 @@
 #include <components/settings.hpp>
 #include <domain/money.hpp>
 #include <limits>
-#include <models/errors.hpp>
 #include <platform/document_number.hpp>
+#include <platform/handler_error.hpp>
 #include <storage/settings.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/storages/postgres/component.hpp>
@@ -29,10 +29,10 @@ models::FinanceSettings SettingsComponent::UpdateSettings(
     platform::ValidateNumberTemplate(body.incoming_number_template, 100);
     if (body.expected_revision < 0 ||
         body.expected_revision == std::numeric_limits<std::int64_t>::max())
-        throw ApiError<400>{"invalid_revision", "Некорректная редакция настроек"};
+        throw platform::ApiError<400>{"invalid_revision", "Некорректная редакция настроек"};
     const auto saved = storage::settings::Save(cluster_, body);
     if (!saved.has_value())
-        throw ApiError<409>{"revision_conflict", "Настройки изменены. Обновите форму"};
+        throw platform::ApiError<409>{"revision_conflict", "Настройки изменены. Обновите форму"};
     return *saved;
 }
 

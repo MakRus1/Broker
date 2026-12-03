@@ -2,7 +2,7 @@
 #include <views/api/admin/localization/publish/view.hpp>
 
 namespace localization::views::api::admin::localization::publish {
-Response View::Handle(Request&& request, userver::server::request::RequestContext&, Deps deps) {
+Response View::Handle(Request&& request, const platform::auth::Caller&, Deps deps) {
     const auto state = deps.editor->PublishDraft(request.body);
     return Response200{.draft = state.draft,
         .inherited = state.inherited,

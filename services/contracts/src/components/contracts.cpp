@@ -4,10 +4,10 @@
 #include <components/contracts.hpp>
 #include <converters/contracts.hpp>
 #include <converters/history.hpp>
-#include <models/errors.hpp>
 #include <platform/auth/identity.hpp>
 #include <platform/db.hpp>
 #include <platform/document_number.hpp>
+#include <platform/handler_error.hpp>
 #include <storage/contracts.hpp>
 #include <storage/numbering.hpp>
 #include <userver/components/component_context.hpp>
@@ -26,7 +26,7 @@ std::string GenerateContractNumber(pg::Transaction& transaction,
         transaction, organization, date, settings.reset_number_yearly);
     const auto number = platform::FormatDocumentNumber(settings.number_template, date, sequence);
     if (number.size() > 128)
-        throw ApiError<400>{"number_too_long", "Номер договора длиннее 128 символов"};
+        throw platform::ApiError<400>{"number_too_long", "Номер договора длиннее 128 символов"};
     return number;
 }
 }  // namespace
@@ -48,9 +48,11 @@ void ContractsComponent::ValidateContractParties(
     for (const auto& id : {value.own_company_id, value.counterparty_id}) {
         const auto party = parties::FindParty(counterparties_, token, id);
         if (party.archived)
-            throw ApiError<409>{"archived_party", "Выберите действующие стороны договора"};
+            throw platform::ApiError<409>{
+                "archived_party", "Выберите действующие стороны договора"};
         if (id == value.own_company_id && !party.own_company)
-            throw ApiError<400>{"not_own_company", "Выберите собственное юридическое лицо"};
+            throw platform::ApiError<400>{
+                "not_own_company", "Выберите собственное юридическое лицо"};
         const auto account = id == value.own_company_id ? value.own_bank_account_id
                                                         : value.counterparty_bank_account_id;
         if (!account.has_value())
@@ -59,9 +61,11 @@ void ContractsComponent::ValidateContractParties(
         const auto found = std::find_if(accounts.begin(), accounts.end(),
             [&](const auto& item) { return item.id == account.value(); });
         if (found == accounts.end())
-            throw ApiError<400>{"invalid_account", "Счёт не принадлежит выбранной стороне"};
+            throw platform::ApiError<400>{
+                "invalid_account", "Счёт не принадлежит выбранной стороне"};
         if (found->archived || found->currency != value.currency)
-            throw ApiError<400>{"invalid_account", "Выберите действующий счёт в валюте договора"};
+            throw platform::ApiError<400>{
+                "invalid_account", "Выберите действующий счёт в валюте договора"};
     }
 }
 
@@ -76,7 +80,7 @@ std::vector<models::ContractEvent> ContractsComponent::GetHistory(
     auto transaction =
         cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
     if (!storage::contracts::Exists(transaction, organization, request.id))
-        throw ApiError<404>{"not_found", "Договор не найден"};
+        throw platform::ApiError<404>{"not_found", "Договор не найден"};
     const auto entries = platform::audit::List(transaction, organization, audit::kContractHistory,
         request.id, request.before, request.limit);
     transaction.Commit();
@@ -93,7 +97,7 @@ models::Contract ContractsComponent::SaveContract(const boost::uuids::uuid& orga
     const auto result =
         storage::contracts::Save(transaction, organization, value, request.expected_revision);
     if (!result.has_value())
-        throw ApiError<409>{"revision_conflict", "Договор изменён. Обновите карточку"};
+        throw platform::ApiError<409>{"revision_conflict", "Договор изменён. Обновите карточку"};
     platform::audit::Record(transaction, organization, identity,
         request.expected_revision == 0 ? audit::kCreateContract : audit::kUpdateContract,
         result->id, result->revision, request, *result);

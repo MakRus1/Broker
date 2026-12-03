@@ -4,10 +4,10 @@
 #include <components/transportation_operations.hpp>
 #include <converters/shipments.hpp>
 #include <domain/shipment_card.hpp>
-#include <models/errors.hpp>
 #include <models/pg/creation_operation.hpp>
 #include <models/pg/shipment_item.hpp>
 #include <platform/auth/identity.hpp>
+#include <platform/handler_error.hpp>
 #include <platform/outbox/component.hpp>
 #include <shipments/sql_queries.hpp>
 #include <storage/idempotency.hpp>
@@ -34,7 +34,7 @@ models::CreationOperation TransportationOperationsComponent::GetCreationOperatio
     const auto rows = cluster_->Execute(
         pg::ClusterHostType::kMaster, sql::kGetOperation, organization, operation_id);
     if (rows.IsEmpty())
-        throw ApiError<404>{"not_found", "Операция не найдена"};
+        throw platform::ApiError<404>{"not_found", "Операция не найдена"};
     return converters::Convert(rows.AsSingleRow<models::pg::CreationOperation>());
 }
 
@@ -53,7 +53,7 @@ models::CreationOperation TransportationOperationsComponent::RequestTransportati
     // Блокировка защищает снимок позиции при создании операции.
     const auto rows = transaction.Execute(sql::kLockItem, organization, request.item_id);
     if (rows.IsEmpty())
-        throw ApiError<404>{"not_found", "Позиция не найдена"};
+        throw platform::ApiError<404>{"not_found", "Позиция не найдена"};
     const auto item = rows.AsSingleRow<models::pg::ShipmentItem>();
     domain::CheckRevision(item.Revision, request.expected_revision);
 

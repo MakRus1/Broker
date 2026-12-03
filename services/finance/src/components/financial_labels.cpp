@@ -3,9 +3,9 @@
 #include <converters/financial_label.hpp>
 #include <converters/financial_label_input.hpp>
 #include <limits>
-#include <models/errors.hpp>
 #include <models/pg/financial_label_raw.hpp>
 #include <platform/auth/identity.hpp>
+#include <platform/handler_error.hpp>
 #include <platform/registry_read.hpp>
 #include <registry/financial_label_query.hpp>
 #include <storage/financial_labels.hpp>
@@ -40,7 +40,7 @@ models::FinancialLabel FinancialLabelsComponent::SaveFinancialLabel(
         : storage::financial_labels::Update(
               transaction, organization, value, request.expected_revision);
     if (!saved.has_value())
-        throw ApiError<409>{"revision_conflict", "Метка изменена. Обновите карточку"};
+        throw platform::ApiError<409>{"revision_conflict", "Метка изменена. Обновите карточку"};
     const auto result = converters::Convert(*saved);
     platform::audit::Record(transaction, organization, identity,
         request.expected_revision == 0 ? audit::kCreateFinancialLabel
@@ -54,7 +54,7 @@ models::FinancialLabel FinancialLabelsComponent::FindFinancialLabel(
     const boost::uuids::uuid& organization, const models::GetFinancialLabelRequest& request) const {
     const auto label = storage::financial_labels::Find(cluster_, organization, request.id);
     if (!label.has_value())
-        throw ApiError<404>{"not_found", "Финансовая метка не найдена"};
+        throw platform::ApiError<404>{"not_found", "Финансовая метка не найдена"};
     return converters::Convert(*label);
 }
 

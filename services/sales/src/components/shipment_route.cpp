@@ -1,5 +1,5 @@
 #include <components/shipment_route.hpp>
-#include <models/errors.hpp>
+#include <platform/handler_error.hpp>
 
 namespace sales::route_rules {
 models::ShipmentRouteReferences CollectReferences(
@@ -40,7 +40,7 @@ void ResolveLocations(std::vector<models::ShipmentRouteSegment>& segments,
             return;
         const auto found = locations.find(value->id);
         if (found == locations.end() || found->second.kind != kind)
-            throw ApiError<400>{
+            throw platform::ApiError<400>{
                 "invalid_route_location", "Выберите транспортный пункт из справочника"};
         value = found->second;
     };

@@ -2,12 +2,12 @@
 #include <components/members.hpp>
 #include <converters/organizations.hpp>
 #include <domain/access.hpp>
-#include <models/errors.hpp>
 #include <models/pg/member_raw.hpp>
 #include <models/provisioning_row.hpp>
 #include <platform/audit/audit.hpp>
 #include <platform/contact_validation.hpp>
 #include <platform/db.hpp>
+#include <platform/handler_error.hpp>
 #include <platform/registry_read.hpp>
 #include <platform/text.hpp>
 #include <registry/admin.hpp>
@@ -57,7 +57,8 @@ models::MemberResult MembersComponent::CreateMember(
         const auto middle_name =
             platform::TrimToOptional(request.middle_name.value_or(std::nullopt));
         if (last_name.empty() || first_name.empty() || !platform::IsEmail(email))
-            throw ApiError<400>{"invalid_profile", "Укажите фамилию, имя и корректный email"};
+            throw platform::ApiError<400>{
+                "invalid_profile", "Укажите фамилию, имя и корректный email"};
         const auto role = request.role;
         userver::formats::json::ValueBuilder intent;
         intent["username"] = request.username;
@@ -81,7 +82,7 @@ models::MemberResult MembersComponent::CreateMember(
                     .AsSingleRow<models::ProvisioningRow>(pg::kRowTag);
             if (organization != request.organization_id || actor != identity.ActorId() ||
                 saved != payload)
-                throw ApiError<409>{
+                throw platform::ApiError<409>{
                     "request_conflict", "Идентификатор запроса уже использован для других данных"};
             if (subject.has_value()) {
                 const auto member = Convert(transaction
@@ -125,7 +126,7 @@ models::MemberResult MembersComponent::CreateMember(
         transaction.Commit();
         return models::MemberResult{.member = member};
     } catch (const userver::storages::postgres::UniqueViolation&) {
-        throw ApiError<409>{"already_exists", "Такая запись уже существует"};
+        throw platform::ApiError<409>{"already_exists", "Такая запись уже существует"};
     }
 }
 
@@ -160,7 +161,7 @@ models::MemberResult MembersComponent::AddExistingMember(
         transaction.Commit();
         return models::MemberResult{.member = member};
     } catch (const userver::storages::postgres::UniqueViolation&) {
-        throw ApiError<409>{"already_exists", "Такая запись уже существует"};
+        throw platform::ApiError<409>{"already_exists", "Такая запись уже существует"};
     }
 }
 
@@ -175,10 +176,10 @@ models::MemberResult MembersComponent::UpdateMemberAccess(
         const auto rows = transaction.Execute(
             sql::kGetMembership, request.organization_id, identity.Issuer, request.subject);
         if (rows.IsEmpty())
-            throw ApiError<404>{"member_not_found", "Сотрудник не найден"};
+            throw platform::ApiError<404>{"member_not_found", "Сотрудник не найден"};
         const auto previous = rows.AsSingleRow<models::pg::MemberRaw>();
         if (previous.Revision != request.expected_revision)
-            throw ApiError<409>{"revision_conflict", "Доступ сотрудника уже изменён"};
+            throw platform::ApiError<409>{"revision_conflict", "Доступ сотрудника уже изменён"};
         const auto role = request.role;
         const auto previous_role =
             storage::GetRole(transaction, request.organization_id, previous.Role);
@@ -187,7 +188,7 @@ models::MemberResult MembersComponent::UpdateMemberAccess(
             (!request.enabled || !domain::ManagesOrganization(next_role.Permissions)) &&
             transaction.Execute(sql::kCountAdministrators, request.organization_id)
                     .AsSingleRow<std::int64_t>() <= 1)
-            throw ApiError<409>{
+            throw platform::ApiError<409>{
                 "last_administrator", "Нельзя отключить или понизить последнего администратора"};
         const auto member = Convert(transaction
                                         .Execute(sql::kUpdateMember, request.organization_id,
@@ -201,7 +202,7 @@ models::MemberResult MembersComponent::UpdateMemberAccess(
         transaction.Commit();
         return models::MemberResult{.member = member};
     } catch (const userver::storages::postgres::UniqueViolation&) {
-        throw ApiError<409>{"already_exists", "Такая запись уже существует"};
+        throw platform::ApiError<409>{"already_exists", "Такая запись уже существует"};
     }
 }
 
@@ -216,12 +217,12 @@ models::MemberResult MembersComponent::UpdateMemberProfile(
     const auto first = userver::utils::text::Trim(request.first_name);
     const auto middle = platform::TrimToOptional(request.middle_name.value_or(std::nullopt));
     if (last.empty() || first.empty())
-        throw ApiError<400>{"invalid_profile", "Укажите фамилию и имя"};
+        throw platform::ApiError<400>{"invalid_profile", "Укажите фамилию и имя"};
 
     const auto changed = transaction.Execute(sql::kUpdateMemberProfile, request.organization_id,
         identity.Issuer, request.subject, last, first, middle);
     if (changed.IsEmpty())
-        throw ApiError<404>{"member_not_found", "Сотрудник не найден"};
+        throw platform::ApiError<404>{"member_not_found", "Сотрудник не найден"};
 
     const auto member = Convert(
         transaction

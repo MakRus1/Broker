@@ -7,8 +7,7 @@ namespace web_bff::views::api::v1::payments::history {
 using namespace ::web_bff::converters;
 
 Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& session = platform::browser::GetBrowserSession(context);
+    Request&& request, const platform::browser::BrowserSession& session, Deps deps) {
     clients::finance::ApiV1PaymentsHistory::RequestBody body{
         .before = request.body.before, .id = request.body.id, .limit = request.body.limit};
     const auto value = deps.finance.ApiV1PaymentsHistory({.body = body}, session.Access);

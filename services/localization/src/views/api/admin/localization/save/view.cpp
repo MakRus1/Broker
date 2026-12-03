@@ -2,7 +2,7 @@
 #include <views/api/admin/localization/save/view.hpp>
 
 namespace localization::views::api::admin::localization::save {
-Response View::Handle(Request&& request, userver::server::request::RequestContext&, Deps deps) {
+Response View::Handle(Request&& request, const platform::auth::Caller&, Deps deps) {
     const auto state = deps.editor->SaveDraft(request.body);
     return Response200{.draft = state.draft,
         .inherited = state.inherited,

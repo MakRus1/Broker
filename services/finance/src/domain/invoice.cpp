@@ -2,7 +2,7 @@
 #include <domain/invoice.hpp>
 #include <iterator>
 #include <limits>
-#include <models/errors.hpp>
+#include <platform/handler_error.hpp>
 #include <stdexcept>
 
 namespace finance::domain {
@@ -45,7 +45,7 @@ void RequireMatches(
     if (charge.Archived || charge_direction != ServiceChargeDirectionFor(direction) ||
         charge.CounterpartyId != invoice.CounterpartyId ||
         charge.InvoiceCurrency != invoice.Currency || charge.ContractId != invoice.ContractId)
-        throw ApiError<400>{"wrong_service_charge",
+        throw platform::ApiError<400>{"wrong_service_charge",
             "Услуга не соответствует сторонам, договору, валюте или направлению счёта"};
 }
 
@@ -59,11 +59,11 @@ void Invoice::SetCharges(std::vector<models::pg::ServiceChargeRaw> charges) {
 
 void Invoice::Include(const models::pg::ServiceChargeRaw& charge, std::int64_t expected_revision) {
     if (Row.Archived)
-        throw ApiError<409>{"archived_invoice", "Выберите действующий счёт"};
+        throw platform::ApiError<409>{"archived_invoice", "Выберите действующий счёт"};
     if (Row.Revision != expected_revision || Row.Revision == kMaxRevision)
-        throw ApiError<409>{"revision_conflict", "Счёт изменён. Обновите список"};
+        throw platform::ApiError<409>{"revision_conflict", "Счёт изменён. Обновите список"};
     if (Charges.size() >= kMaxInvoiceServiceCharges)
-        throw ApiError<400>{
+        throw platform::ApiError<400>{
             "too_many_service_charges", "В одном счёте может быть не больше 500 услуг"};
     RequireMatches(Row, charge);
     Charges.push_back(charge);
@@ -74,9 +74,9 @@ void Invoice::Include(const models::pg::ServiceChargeRaw& charge, std::int64_t e
 
 void Invoice::Replace(const models::pg::ServiceChargeRaw& charge) {
     if (Row.Revision == kMaxRevision)
-        throw ApiError<409>{"invalid_revision", "Достигнут предел редакций счёта"};
+        throw platform::ApiError<409>{"invalid_revision", "Достигнут предел редакций счёта"};
     if (charge.Archived)
-        throw ApiError<409>{
+        throw platform::ApiError<409>{
             "service_charge_invoiced", "Сначала исключите услугу из счёта, затем архивируйте"};
     RequireMatches(Row, charge);
     for (auto& current : Charges) {
@@ -89,7 +89,7 @@ void Invoice::Replace(const models::pg::ServiceChargeRaw& charge) {
 
 void Invoice::Remove(const boost::uuids::uuid& service_charge_id) {
     if (Row.Archived || Row.Revision == kMaxRevision)
-        throw ApiError<409>{"invoice_unavailable", "Счёт недоступен для изменения"};
+        throw platform::ApiError<409>{"invoice_unavailable", "Счёт недоступен для изменения"};
     std::erase_if(Charges, [&](const auto& charge) { return charge.Id == service_charge_id; });
     Recalculate(*this);
     ++Row.Revision;
@@ -97,7 +97,7 @@ void Invoice::Remove(const boost::uuids::uuid& service_charge_id) {
 
 void Invoice::RequireUnpaid() const {
     if (PaidMinor > 0)
-        throw ApiError<409>{"invoice_paid_readonly",
+        throw platform::ApiError<409>{"invoice_paid_readonly",
             "Счёт частично или полностью оплачен. Сначала снимите распределение оплаты в платеже"};
 }
 

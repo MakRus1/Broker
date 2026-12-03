@@ -13,7 +13,7 @@ void CheckInterval(const std::optional<std::chrono::system_clock::time_point>& d
         return;
     const bool reversed = departure.value() > arrival.value();
     if (reversed)
-        throw transportations::ApiError<400>{"invalid_request", "Отправление позже прибытия"};
+        throw platform::ApiError<400>{"invalid_request", "Отправление позже прибытия"};
 }
 }  // namespace
 
@@ -27,11 +27,11 @@ void ValidateRoute(const models::SetRouteRequest& request) {
     std::set<boost::uuids::uuid> ids;
     for (const auto& route_segment : request.route_segments) {
         if (!ids.insert(route_segment.id).second)
-            throw ApiError<400>{"invalid_request", "ID плеч должны отличаться"};
+            throw platform::ApiError<400>{"invalid_request", "ID плеч должны отличаться"};
         CheckInterval(route_segment.planned_departure_at, route_segment.planned_arrival_at);
         if (route_segment.sea_unloading_date.has_value()) {
             if (route_segment.mode != models::TransportMode::Sea)
-                throw ApiError<400>{"unexpected_sea_unloading_date",
+                throw platform::ApiError<400>{"unexpected_sea_unloading_date",
                     "Дата морской выгрузки доступна только для морского участка"};
             sea_dates.ValidateDate(route_segment.sea_unloading_date.value(), DateKind::Actual);
         }
@@ -39,7 +39,7 @@ void ValidateRoute(const models::SetRouteRequest& request) {
             continue;
         if (route_segment.mode != models::TransportMode::Rail &&
             route_segment.mode != models::TransportMode::InternationalRail)
-            throw ApiError<400>{"unexpected_rail_details",
+            throw platform::ApiError<400>{"unexpected_rail_details",
                 "Детали ЖД доступны только для железнодорожных участков"};
         const auto& rail = route_segment.rail.value();
         dates.ValidateDate(rail.etd, DateKind::Planned);

@@ -1,8 +1,8 @@
 #include <components/locations.hpp>
 #include <converters/locations.hpp>
-#include <models/errors.hpp>
 #include <models/pg/transport_location_raw.hpp>
 #include <platform/db.hpp>
+#include <platform/handler_error.hpp>
 #include <platform/registry_read.hpp>
 #include <registry/locations.hpp>
 #include <transport_locations/sql_queries.hpp>
@@ -42,7 +42,7 @@ models::TransportLocation LocationsComponent::Save(
     try {
         const auto name = userver::utils::text::Trim(request.name);
         if (name.empty())
-            throw ApiError<400>{"invalid_name", "Укажите название"};
+            throw platform::ApiError<400>{"invalid_name", "Укажите название"};
         auto code = request.code;
         if (code.has_value()) {
             code = userver::utils::text::Trim(code.value());
@@ -53,10 +53,11 @@ models::TransportLocation LocationsComponent::Save(
             request.id, models::EnumValue(request.kind), name, request.country_code, code,
             request.existing.value_or(false));
         if (rows.IsEmpty())
-            throw ApiError<409>{"location_exists", "Запись уже существует или имеет другой тип"};
+            throw platform::ApiError<409>{
+                "location_exists", "Запись уже существует или имеет другой тип"};
         return Convert(rows.AsSingleRow<models::pg::TransportLocationRaw>());
     } catch (const userver::storages::postgres::UniqueViolation&) {
-        throw ApiError<409>{"location_code_exists", "Код уже используется в этой стране"};
+        throw platform::ApiError<409>{"location_code_exists", "Код уже используется в этой стране"};
     }
 }
 
@@ -64,7 +65,7 @@ void LocationsComponent::Archive(const boost::uuids::uuid& id) const {
     const auto rows =
         cluster_->Execute(pg::ClusterHostType::kMaster, sql::kArchiveRouteLocation, id);
     if (rows.IsEmpty())
-        throw ApiError<404>{"location_not_found", "Запись не найдена"};
+        throw platform::ApiError<404>{"location_not_found", "Запись не найдена"};
 }
 
 std::vector<models::TransportLocation> LocationsComponent::GetBatch(

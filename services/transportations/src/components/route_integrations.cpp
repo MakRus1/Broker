@@ -67,7 +67,7 @@ void RouteIntegrations::RegisterRouteUsage(std::string_view access_token,
         access_token);
 } catch (const clients::shipments::ApiV1ShipmentsRouteSegmentsRegisterUsage::Error409& error) {
 
-    throw ApiError<409>{error.response.error, error.response.message};
+    throw platform::ApiError<409>{error.response.error, error.response.message};
 }
 
 void RouteIntegrations::PrepareRoute(std::string_view access_token,
@@ -90,10 +90,11 @@ void RouteIntegrations::ValidateRouteCounterparties(std::string_view access_toke
             const auto response =
                 counterparties_.ApiV1CounterpartiesGet({.body = {.id = id}}, access_token);
             if (response.counterparty.archived)
-                throw ApiError<400>{
+                throw platform::ApiError<400>{
                     "invalid_route_counterparty", "Выберите действующего контрагента организации"};
         } catch (const platform::http::ErrorByStatus<404>&) {
-            throw ApiError<400>{"invalid_route_counterparty", "Контрагент не найден в организации"};
+            throw platform::ApiError<400>{
+                "invalid_route_counterparty", "Контрагент не найден в организации"};
         }
     }
 }

@@ -1,6 +1,6 @@
 #include <components/settings.hpp>
-#include <models/errors.hpp>
 #include <platform/document_number.hpp>
+#include <platform/handler_error.hpp>
 #include <set>
 #include <storage/settings.hpp>
 #include <userver/components/component_context.hpp>
@@ -16,12 +16,13 @@ void ValidateStages(
     std::set<boost::uuids::uuid> ids;
     for (const auto& stage : request.stages) {
         if (!ids.insert(stage.id).second || userver::utils::text::Trim(stage.name).empty())
-            throw ApiError<400>{"invalid_stage", "Этапы должны иметь уникальные коды и названия"};
+            throw platform::ApiError<400>{
+                "invalid_stage", "Этапы должны иметь уникальные коды и названия"};
     }
     // Отключение сохраняет ссылки и историю существующих карточек.
     for (const auto& stage : previous.stages)
         if (!ids.contains(stage.id))
-            throw ApiError<409>{"stage_in_use", "Отключите этап вместо его удаления"};
+            throw platform::ApiError<409>{"stage_in_use", "Отключите этап вместо его удаления"};
 }
 
 }  // namespace
@@ -46,12 +47,12 @@ models::SalesSettings SettingsComponent::UpdateSettings(
     storage::settings::Lock(transaction, value.organization_id);
     const auto previous = storage::settings::Find(transaction, value.organization_id);
     if (previous.revision != value.expected_revision)
-        throw ApiError<409>{"revision_conflict", "Настройки изменены. Обновите страницу"};
+        throw platform::ApiError<409>{"revision_conflict", "Настройки изменены. Обновите страницу"};
     ValidateStages(value, previous);
     platform::ValidateNumberTemplate(value.inquiry_number_template);
     const auto saved = storage::settings::Save(transaction, value);
     if (!saved.has_value())
-        throw ApiError<409>{"revision_conflict", "Настройки изменены"};
+        throw platform::ApiError<409>{"revision_conflict", "Настройки изменены"};
     transaction.Commit();
     return *saved;
 }

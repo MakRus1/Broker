@@ -7,11 +7,10 @@
 #include <views/api/v1/shipments/create/view.hpp>
 
 namespace shipments::views::api::v1::shipments::create {
-Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) try {
-    const auto& actor = platform::auth::GetIdentity(context);
-    const auto organization = platform::auth::GetOrganization(actor);
-    const auto& access_token = platform::auth::GetAccessToken(context);
+Response View::Handle(Request&& request, const platform::auth::Caller& caller, Deps deps) try {
+    const auto& actor = caller.User();
+    const auto organization = caller.Organization();
+    const auto& access_token = caller.AccessToken();
 
     auto& body = request.body;
     const auto source = ShipmentSource::Manual(body.idempotency_key);
@@ -34,6 +33,6 @@ Response View::Handle(
                            organization, actor, body, source, document)};
 } catch (const userver::storages::postgres::UniqueViolation&) {
 
-    throw ApiError<409>{"number_exists", "Номер поставки уже занят"};
+    throw platform::ApiError<409>{"number_exists", "Номер поставки уже занят"};
 }
 }  // namespace shipments::views::api::v1::shipments::create

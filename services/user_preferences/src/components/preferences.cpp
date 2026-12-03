@@ -27,9 +27,9 @@ void PreferencesComponent::CheckOrganization(
         organizations_.ApiOrganizationsMembershipGet(
             api::Request{.body = {.organization_id = organization}}, access_token);
     } catch (const platform::http::ErrorByStatus<403>&) {
-        throw ApiError<403>{"organization_access_denied", "Нет доступа к организации"};
+        throw platform::ApiError<403>{"organization_access_denied", "Нет доступа к организации"};
     } catch (const platform::http::ErrorByStatus<404>&) {
-        throw ApiError<403>{"organization_access_denied", "Нет доступа к организации"};
+        throw platform::ApiError<403>{"organization_access_denied", "Нет доступа к организации"};
     }
 }
 
@@ -48,7 +48,8 @@ models::Preference PreferencesComponent::SavePreference(
     CheckOrganization(access_token, request.organization_id);
 
     if (userver::formats::json::ToString(request.value).size() > 65536)
-        throw ApiError<400>{"preference_too_large", "Настройка не должна превышать 64 КиБ"};
+        throw platform::ApiError<400>{
+            "preference_too_large", "Настройка не должна превышать 64 КиБ"};
 
     const auto rows = request.expected_revision == 0
         ? cluster_->Execute(pg::ClusterHostType::kMaster, sql::kCreatePreference,
@@ -58,7 +59,8 @@ models::Preference PreferencesComponent::SavePreference(
               request.organization_id, identity.Issuer, identity.Subject, request.key,
               request.value, request.expected_revision);
     if (rows.IsEmpty())
-        throw ApiError<409>{"preference_changed", "Настройка изменена на другом устройстве"};
+        throw platform::ApiError<409>{
+            "preference_changed", "Настройка изменена на другом устройстве"};
     return converters::Convert(rows.AsSingleRow<models::PreferenceRow>(pg::kRowTag));
 }
 }  // namespace user_preferences

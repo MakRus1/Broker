@@ -7,10 +7,9 @@ namespace platform::auth {
 // Выполняется перед чтением данных и до открытия локальной транзакции.
 template <typename OrganizationsClient>
 void RequireOrganizationAdministrator(const OrganizationsClient& organizations,
-    const userver::server::request::RequestContext& context,
-    const boost::uuids::uuid& organization) {
+    const Caller& caller, const boost::uuids::uuid& organization) {
     organizations.ApiOrganizationsAdministrationCheck(
-        {.body = {.organization_id = organization}}, GetAccessToken(context));
+        {.body = {.organization_id = organization}}, caller.AccessToken());
 }
 
 }  // namespace platform::auth

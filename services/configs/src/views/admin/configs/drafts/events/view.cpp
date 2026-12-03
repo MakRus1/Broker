@@ -3,7 +3,7 @@
 #include <views/admin/configs/drafts/events/view.hpp>
 
 namespace configs::views::admin::configs::drafts::events {
-Response View::Handle(Request&& request, userver::server::request::RequestContext&, Deps deps) {
+Response View::Handle(Request&& request, const platform::auth::Caller&, Deps deps) {
     const auto events = deps.store->DraftEvents(request.body.id);
     return Response200{.items = ::configs::converters::ToApiDraftEvents(events)};
 }

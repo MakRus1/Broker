@@ -1,5 +1,5 @@
 #include <domain/payment.hpp>
-#include <models/errors.hpp>
+#include <platform/handler_error.hpp>
 #include <userver/utest/utest.hpp>
 #include <userver/utils/boost_uuid4.hpp>
 
@@ -9,7 +9,7 @@ using finance::models::PaymentAllocation;
 template <int Status> std::string PaymentErrorCode(auto&& action) {
     try {
         action();
-    } catch (const finance::ApiError<Status>& error) {
+    } catch (const platform::ApiError<Status>& error) {
         return error.Code;
     }
     return {};

@@ -103,13 +103,23 @@ def responses(service, op):
     return text
 
 
+def caller(op):
+    """Кто вызывает ручку: Bearer — Caller, cookie BFF — сессия браузера, публичная — контекст."""
+    if op.cookie_name:
+        return 'const ::platform::browser::BrowserSession&', 'session', '#include <platform/browser/session.hpp>'
+    if op.authenticated:
+        return 'const ::platform::auth::Caller&', 'caller', '#include <platform/auth/identity.hpp>'
+    return 'userver::server::request::RequestContext&', 'context', '#include <userver/server/request/request_context.hpp>'
+
+
 def view(service, op, deps):
-    params = 'Request&& request, userver::server::request::RequestContext& context' + (', Deps deps' if deps else '')
+    kind, name, include = caller(op)
+    params = f'Request&& request, {kind} {name}' + (', Deps deps' if deps else '')
     includes = '#include <deps.hpp>\n' if deps else ''
     header = f'''#pragma once
 #include <views/{op.rel}/requests.hpp>
 #include <views/{op.rel}/responses.hpp>
-#include <userver/server/request/request_context.hpp>
+{include}
 {includes}
 namespace {service}::views::{op.ns} {{
 class View {{
@@ -118,7 +128,7 @@ public:
 }};
 }}
 '''
-    params = 'Request&&, userver::server::request::RequestContext&' + (', Deps' if deps else '')
+    params = f'Request&&, {kind}' + (', Deps' if deps else '')
     source = f'''#include <views/{op.rel}/view.hpp>
 #include <userver/server/handlers/exceptions.hpp>
 namespace {service}::views::{op.ns} {{
@@ -352,12 +362,17 @@ public:
             f'catch (const ::platform::http::ContractError&) {{ {unavailable} }}',
             f'catch (const ::platform::http::ServerError&) {{ {unavailable} }}',
         ]
-    invoke = "View::Handle(std::move(request), context" + (", deps_" if deps else "") + ")"
+    _, argument, caller_include = caller(op)
+    invoke = f"View::Handle(std::move(request), {argument}" + (", deps_" if deps else "") + ")"
     response_call = ('[&]() -> Response { try { return ' + invoke + '; } '
                      + ' '.join(error_catches) + ' }()') if error_catches else invoke
-    auth_include = '#include <platform/auth/identity.hpp>\n' if op.authenticated else ''
+    auth_include = ('#include <platform/auth/identity.hpp>\n' + (caller_include + '\n' if op.cookie_name else '')) if op.authenticated else ''
     dependency_include = '#include <platform/http_client.hpp>\n' if dependency_catches else ''
     auth_check = '(void)::platform::auth::GetIdentity(context);' if op.authenticated else ''
+    if op.cookie_name:
+        auth_check += ' const auto& session = ::platform::browser::GetBrowserSession(context);'
+    elif op.authenticated:
+        auth_check += ' const ::platform::auth::Caller caller{context};'
     source = f'''{auth_include}{dependency_include}#include <views/{op.rel}/handler.hpp>
 #include <views/{op.rel}/view.hpp>
 #include <openapi/runtime.hpp>

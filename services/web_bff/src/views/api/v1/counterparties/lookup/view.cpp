@@ -6,8 +6,7 @@ namespace web_bff::views::api::v1::counterparties::lookup {
 using namespace ::web_bff::converters;
 
 Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& session = platform::browser::GetBrowserSession(context);
+    Request&& request, const platform::browser::BrowserSession& session, Deps deps) {
     namespace api = clients::counterparties::ApiV1CounterpartiesLookup;
     const auto result = deps.counterparties.ApiV1CounterpartiesLookup(
         api::Request{.body = {.tax_id = request.body.tax_id}}, session.Access);

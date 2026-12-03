@@ -4,10 +4,8 @@
 #include <views/api/v1/financial_labels/get/view.hpp>
 
 namespace finance::views::api::v1::financial_labels::get {
-Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& identity = platform::auth::GetIdentity(context);
-    const auto organization = platform::auth::GetOrganization(identity);
+Response View::Handle(Request&& request, const platform::auth::Caller& caller, Deps deps) {
+    const auto organization = caller.Organization();
 
     return Response200{
         .label = deps.financial_labels->FindFinancialLabel(organization, request.body)};

@@ -5,8 +5,7 @@
 namespace admin_bff::views::api::configs::list {
 using converters::ConvertCatalog;
 
-Response View::Handle(Request&&, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& session = platform::browser::GetBrowserSession(context);
+Response View::Handle(Request&&, const platform::browser::BrowserSession& session, Deps deps) {
     const auto result = deps.config_admin.AdminConfigsList({}, session.Access);
     Response200 response;
     response.items = ConvertCatalog<decltype(response.items)::value_type>(result.items);

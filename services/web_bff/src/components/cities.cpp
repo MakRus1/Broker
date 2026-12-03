@@ -31,7 +31,7 @@ Cities::Cities(const userver::components::ComponentConfig& config,
 std::vector<models::City> Cities::FindCities(const std::string& query) const try {
     namespace json = userver::formats::json;
     if (api_key_.empty())
-        throw ApiError<503>{
+        throw platform::ApiError<503>{
             "cities_not_configured", "Поиск городов не настроен. Введите город и страну вручную"};
     json::ValueBuilder body;
     body["query"] = userver::utils::text::Trim(query);
@@ -52,7 +52,7 @@ std::vector<models::City> Cities::FindCities(const std::string& query) const try
             .SetLoggedUrl("dadata/cities")
             .perform();
     if (response->status_code() != 200)
-        throw ApiError<503>{
+        throw platform::ApiError<503>{
             "cities_unavailable", "Не удалось загрузить города. Введите город и страну вручную"};
     const auto document = json::FromString(response->body());
     return converters::ConvertCitySuggestions(document);
@@ -64,10 +64,10 @@ std::vector<models::City> Cities::FindCities(const std::string& query) const try
 } catch (const userver::clients::http::TechnicalError&) {
     throw;
 } catch (const userver::clients::http::BaseException&) {
-    throw ApiError<503>{
+    throw platform::ApiError<503>{
         "cities_unavailable", "Не удалось загрузить города. Введите город и страну вручную"};
 } catch (const userver::formats::json::Exception&) {
-    throw ApiError<503>{
+    throw platform::ApiError<503>{
         "cities_unavailable", "Не удалось загрузить города. Введите город и страну вручную"};
 }
 

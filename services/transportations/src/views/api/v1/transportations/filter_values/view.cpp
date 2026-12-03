@@ -5,10 +5,8 @@
 #include <views/api/v1/transportations/filter_values/view.hpp>
 
 namespace transportations::views::api::v1::transportations::filter_values {
-Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& actor = platform::auth::GetIdentity(context);
-    const auto organization = platform::auth::GetOrganization(actor);
+Response View::Handle(Request&& request, const platform::auth::Caller& caller, Deps deps) {
+    const auto organization = caller.Organization();
     auto result = deps.transportation_registry->GetFilterValues(organization, request.body);
 
     return Response200{.fields = std::move(result.fields),

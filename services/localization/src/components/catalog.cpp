@@ -27,9 +27,9 @@ void CatalogComponent::CheckOrganization(
         organizations_.ApiOrganizationsMembershipGet(
             api::Request{.body = {.organization_id = organization}}, access_token);
     } catch (const platform::http::ErrorByStatus<403>&) {
-        throw ApiError<403>{"organization_access_denied", "Нет доступа к организации"};
+        throw platform::ApiError<403>{"organization_access_denied", "Нет доступа к организации"};
     } catch (const platform::http::ErrorByStatus<404>&) {
-        throw ApiError<403>{"organization_access_denied", "Нет доступа к организации"};
+        throw platform::ApiError<403>{"organization_access_denied", "Нет доступа к организации"};
     }
 }
 

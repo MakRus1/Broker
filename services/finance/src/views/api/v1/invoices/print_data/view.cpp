@@ -5,16 +5,14 @@
 #include <views/api/v1/invoices/print_data/view.hpp>
 
 namespace finance::views::api::v1::invoices::print_data {
-Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& identity = platform::auth::GetIdentity(context);
-    const auto organization = platform::auth::GetOrganization(identity);
+Response View::Handle(Request&& request, const platform::auth::Caller& caller, Deps deps) {
+    const auto organization = caller.Organization();
 
     const auto snapshot = deps.invoices->ReadInvoicePrintSnapshot(organization, request.body);
     auto result = snapshot.Cached;
     if (!result) {
-        const auto data = deps.document_parties->PrepareInvoicePrintData(
-            platform::auth::GetAccessToken(context), snapshot.Details);
+        const auto data =
+            deps.document_parties->PrepareInvoicePrintData(caller.AccessToken(), snapshot.Details);
         result = deps.invoices->SaveInvoicePrintSnapshot(organization, data);
     }
 

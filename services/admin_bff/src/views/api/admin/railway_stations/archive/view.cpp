@@ -3,8 +3,7 @@
 
 namespace admin_bff::views::api::admin::railway_stations::archive {
 Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& session = platform::browser::GetBrowserSession(context);
+    Request&& request, const platform::browser::BrowserSession& session, Deps deps) {
     namespace api = clients::transport_locations::ApiAdminRailwayStationsArchive;
     const auto result = deps.transport_locations.ApiAdminRailwayStationsArchive(
         api::Request{.body = {.id = request.body.id}}, session.Access);

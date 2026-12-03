@@ -2,8 +2,8 @@
 #include <converters/shipments.hpp>
 #include <domain/dictionaries.hpp>
 #include <domain/shipment_card.hpp>
-#include <models/errors.hpp>
 #include <platform/calendar_date.hpp>
+#include <platform/handler_error.hpp>
 #include <platform/text.hpp>
 #include <set>
 #include <userver/utils/text.hpp>
@@ -39,14 +39,14 @@ void ApplyCard(const Request& request, shipments::models::pg::ShipmentData& row)
         std::set<boost::uuids::uuid> ids;
         for (const auto& segment : request.route_segments.value()) {
             if (!ids.insert(segment.id).second)
-                throw shipments::ApiError<400>{
+                throw platform::ApiError<400>{
                     "duplicate_segment", "Идентификаторы участков должны быть уникальными"};
             row.RouteSegments.push_back(shipments::converters::Convert(segment));
         }
     }
     if (row.ShipmentDate < userver::utils::datetime::Date{1900, 1, 1} ||
         row.ShipmentDate > userver::utils::datetime::Date{9999, 12, 31})
-        throw shipments::ApiError<400>{
+        throw platform::ApiError<400>{
             "invalid_date", "Укажите корректную дату поставки не раньше 01.01.1900"};
 }
 
@@ -75,7 +75,7 @@ models::pg::ShipmentData UpdateShipmentCard(
     if (request.number.has_value()) {
         card.Number = userver::utils::text::Trim(request.number.value());
         if (card.Number.empty())
-            throw ApiError<400>{"invalid_number", "Укажите номер поставки"};
+            throw platform::ApiError<400>{"invalid_number", "Укажите номер поставки"};
     }
     ApplyCard(request, card);
     return card;
@@ -87,7 +87,7 @@ void ValidateCard(const models::pg::ShipmentData& row, const configs::ShipmentSe
     if ((previous == nullptr || previous->Status != row.Status) &&
         std::find(settings.Statuses.begin(), settings.Statuses.end(), row.Status) ==
             settings.Statuses.end())
-        throw ApiError<400>{"invalid_status", "Статус недоступен для организации"};
+        throw platform::ApiError<400>{"invalid_status", "Статус недоступен для организации"};
     for (const auto& segment : row.RouteSegments) {
         const bool unchanged = previous != nullptr &&
             std::any_of(previous->RouteSegments.begin(), previous->RouteSegments.end(),
@@ -99,7 +99,8 @@ void ValidateCard(const models::pg::ShipmentData& row, const configs::ShipmentSe
                     return ParseDictionary(entry.Dictionary) == ShipmentDictionary::kRouteType &&
                         entry.Code == segment.Type;
                 })))
-            throw ApiError<400>{"invalid_route_type", "Тип участка недоступен для организации"};
+            throw platform::ApiError<400>{
+                "invalid_route_type", "Тип участка недоступен для организации"};
     }
     const auto validate = [&](const std::optional<std::string>& value,
                               ShipmentDictionary dictionary, const std::string& message,
@@ -110,7 +111,8 @@ void ValidateCard(const models::pg::ShipmentData& row, const configs::ShipmentSe
                 return ParseDictionary(entry.Dictionary) == dictionary &&
                     entry.Code == value.value();
             }))
-            throw ApiError<400>{"invalid_" + std::string{DictionaryCode(dictionary)}, message};
+            throw platform::ApiError<400>{
+                "invalid_" + std::string{DictionaryCode(dictionary)}, message};
     };
     validate(row.Incoterms, ShipmentDictionary::kIncoterms, "Выберите Incoterms из справочника",
         previous != nullptr ? previous->Incoterms : std::nullopt);

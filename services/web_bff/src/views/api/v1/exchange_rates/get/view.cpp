@@ -3,8 +3,7 @@
 
 namespace web_bff::views::api::v1::exchange_rates::get {
 Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& session = platform::browser::GetBrowserSession(context);
+    Request&& request, const platform::browser::BrowserSession& session, Deps deps) {
     const auto& body = request.body;
     const auto result = deps.finance.ApiV1ExchangeRatesGet({.body = {.date = body.date,
                                                                 .from_currency = body.from_currency,

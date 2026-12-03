@@ -3,10 +3,9 @@
 #include <views/api/v1/sales/contacts/add/view.hpp>
 
 namespace sales::views::api::v1::sales::contacts::add {
-Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& actor = platform::auth::GetIdentity(context);
-    const auto organization = platform::auth::GetOrganization(actor);
+Response View::Handle(Request&& request, const platform::auth::Caller& caller, Deps deps) {
+    const auto& actor = caller.User();
+    const auto organization = caller.Organization();
 
     const auto result = deps.contacts->AddContact(organization, actor, request.body);
     return Response200{.card = result.card, .item = result.item};

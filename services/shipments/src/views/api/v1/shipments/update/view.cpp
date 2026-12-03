@@ -6,11 +6,10 @@
 #include <views/api/v1/shipments/update/view.hpp>
 
 namespace shipments::views::api::v1::shipments::update {
-Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& actor = platform::auth::GetIdentity(context);
-    const auto organization = platform::auth::GetOrganization(actor);
-    const auto& access_token = platform::auth::GetAccessToken(context);
+Response View::Handle(Request&& request, const platform::auth::Caller& caller, Deps deps) {
+    const auto& actor = caller.User();
+    const auto organization = caller.Organization();
+    const auto& access_token = caller.AccessToken();
 
     auto& body = request.body;
     if (body.logist.has_value())

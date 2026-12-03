@@ -1,4 +1,4 @@
-#include <models/errors.hpp>
+#include <platform/handler_error.hpp>
 #include <sales/sql_queries.hpp>
 #include <storage/cards.hpp>
 #include <userver/formats/json.hpp>
@@ -22,7 +22,7 @@ std::optional<models::SalesCard> Read(const pg::ResultSet& rows) {
 models::SalesCard Require(const pg::ResultSet& rows) {
     auto card = Read(rows);
     if (!card.has_value())
-        throw ApiError<404>{"not_found", "Карточка клиента не найдена в организации"};
+        throw platform::ApiError<404>{"not_found", "Карточка клиента не найдена в организации"};
     return std::move(*card);
 }
 }  // namespace

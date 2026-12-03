@@ -6,14 +6,13 @@
 #include <views/api/v1/payments/save/view.hpp>
 
 namespace finance::views::api::v1::payments::save {
-Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& identity = platform::auth::GetIdentity(context);
-    const auto organization = platform::auth::GetOrganization(identity);
+Response View::Handle(Request&& request, const platform::auth::Caller& caller, Deps deps) {
+    const auto& identity = caller.User();
+    const auto organization = caller.Organization();
 
     const auto& body = request.body;
     auto value = converters::ToPayment(body);
-    const auto& token = platform::auth::GetAccessToken(context);
+    const auto& token = caller.AccessToken();
     deps.document_parties->CheckDocumentParties(token,
         {.OwnCompanyId = body.own_company_id,
             .CounterpartyId = body.counterparty_id,

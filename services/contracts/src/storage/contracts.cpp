@@ -1,6 +1,6 @@
 #include <contracts/sql_queries.hpp>
 #include <converters/contracts.hpp>
-#include <models/errors.hpp>
+#include <platform/handler_error.hpp>
 #include <storage/contracts.hpp>
 #include <userver/storages/postgres/io/uuid.hpp>
 
@@ -23,7 +23,7 @@ models::Contract Find(const pg::ClusterPtr& cluster, const boost::uuids::uuid& o
     auto contract =
         Read(cluster->Execute(pg::ClusterHostType::kMaster, sql::kGetContract, organization, id));
     if (!contract.has_value())
-        throw ApiError<404>{"not_found", "Договор не найден"};
+        throw platform::ApiError<404>{"not_found", "Договор не найден"};
     return std::move(*contract);
 }
 

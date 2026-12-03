@@ -2,13 +2,13 @@
 #include <components/payments.hpp>
 #include <converters/payment.hpp>
 #include <domain/payment.hpp>
-#include <models/errors.hpp>
 #include <models/invoice_balance_row.hpp>
 #include <models/payment_available_row.hpp>
 #include <models/pg/invoice_raw.hpp>
 #include <models/pg/payment_raw.hpp>
 #include <platform/auth/identity.hpp>
 #include <platform/db.hpp>
+#include <platform/handler_error.hpp>
 #include <platform/registry_read.hpp>
 #include <registry/payment_query.hpp>
 #include <storage/invoices.hpp>
@@ -48,7 +48,7 @@ models::PaymentDetails PaymentsComponent::SavePayment(const boost::uuids::uuid& 
     const std::vector<boost::uuids::uuid> invoice_ids{affected.begin(), affected.end()};
     const auto invoices = storage::invoices::LockRows(transaction, organization, invoice_ids);
     if (invoices.size() != invoice_ids.size())
-        throw ApiError<404>{"invoice_not_found", "Счёт не найден в организации"};
+        throw platform::ApiError<404>{"invoice_not_found", "Счёт не найден в организации"};
 
     if (!value.Archived && !allocations.empty()) {
         const auto paid = storage::payments::PaidByOtherPayments(
@@ -133,9 +133,9 @@ models::AvailablePayments PaymentsComponent::ListPaymentCandidates(
         cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
     const auto invoice = storage::invoices::FindRow(transaction, organization, body.invoice_id);
     if (!invoice.has_value())
-        throw ApiError<404>{"invoice_not_found", "Счёт не найден"};
+        throw platform::ApiError<404>{"invoice_not_found", "Счёт не найден"};
     if (invoice->Archived)
-        throw ApiError<409>{"invoice_archived", "Счёт находится в архиве"};
+        throw platform::ApiError<409>{"invoice_archived", "Счёт находится в архиве"};
     const auto rows = storage::payments::Candidates(transaction, organization, *invoice, body);
     models::AvailablePayments response;
     for (std::size_t index = 0; index < rows.size() && index < static_cast<std::size_t>(body.limit);

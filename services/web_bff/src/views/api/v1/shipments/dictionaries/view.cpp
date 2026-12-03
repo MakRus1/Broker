@@ -2,8 +2,7 @@
 #include <views/api/v1/shipments/dictionaries/view.hpp>
 
 namespace web_bff::views::api::v1::shipments::dictionaries {
-Response View::Handle(Request&&, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& session = platform::browser::GetBrowserSession(context);
+Response View::Handle(Request&&, const platform::browser::BrowserSession& session, Deps deps) {
     namespace api = clients::shipments::ApiV1ShipmentsDictionaries;
     const auto source = deps.shipments.ApiV1ShipmentsDictionaries(api::Request{}, session.Access);
     const auto convert = [](const auto& values) {

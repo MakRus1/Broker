@@ -5,9 +5,8 @@
 #include <views/api/admin/organizations/update/view.hpp>
 
 namespace organizations::views::api::admin::organizations::update {
-Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& identity = ::platform::auth::GetIdentity(context);
+Response View::Handle(Request&& request, const platform::auth::Caller& caller, Deps deps) {
+    const auto& identity = caller.User();
     domain::RequirePlatformAdmin(identity);
 
     auto result = deps.organizations->UpdateOrganization(request.body, identity);

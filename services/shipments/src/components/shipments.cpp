@@ -7,7 +7,6 @@
 #include <converters/route_details.hpp>
 #include <converters/shipments.hpp>
 #include <domain/shipment_card.hpp>
-#include <models/errors.hpp>
 #include <models/pg/shipment_data.hpp>
 #include <models/pg/shipment_dictionary_value.hpp>
 #include <models/pg/shipment_raw.hpp>
@@ -17,6 +16,7 @@
 #include <platform/auth/identity.hpp>
 #include <platform/db.hpp>
 #include <platform/document_number.hpp>
+#include <platform/handler_error.hpp>
 #include <platform/http_client.hpp>
 #include <set>
 #include <shipments/sql_queries.hpp>
@@ -45,7 +45,7 @@ std::string GenerateShipmentNumber(pg::Transaction& transaction,
                               .template AsSingleRow<std::int64_t>();
     const auto result = platform::FormatDocumentNumber(settings.NumberTemplate, date, sequence);
     if (result.size() > 128)
-        throw ApiError<400>{"invalid_number_template", "Слишком длинный номер поставки"};
+        throw platform::ApiError<400>{"invalid_number_template", "Слишком длинный номер поставки"};
     return result;
 }
 
@@ -67,7 +67,7 @@ models::Shipment InsertShipment(pg::Transaction& transaction,
         ? userver::utils::text::Trim(body.number.value())
         : GenerateShipmentNumber(transaction, organization, card.ShipmentDate, settings);
     if (card.Number.empty())
-        throw ApiError<400>{"invalid_number", "Укажите номер поставки"};
+        throw platform::ApiError<400>{"invalid_number", "Укажите номер поставки"};
 
     const auto row = transaction.Execute(sql::kCreateShipment, organization, card)
                          .AsSingleRow<models::pg::ShipmentRaw>();
@@ -75,11 +75,11 @@ models::Shipment InsertShipment(pg::Transaction& transaction,
         std::set<std::pair<std::string, models::ContainerOwnership>> positions;
         for (const auto& item : body.planned_containers.value()) {
             if (!positions.emplace(item.container_type_code, item.container_ownership).second)
-                throw ApiError<400>{"duplicate_container_position",
+                throw platform::ApiError<400>{"duplicate_container_position",
                     "Укажите одну позицию для каждого типа контейнера и принадлежности"};
             if (std::ranges::find(container_types, item.container_type_code) ==
                 container_types.end())
-                throw ApiError<400>{
+                throw platform::ApiError<400>{
                     "invalid_container_type", "Тип контейнера отсутствует в справочнике"};
         }
         transaction.Execute(sql::kAddPlannedItems, organization, row.Id,
@@ -102,7 +102,8 @@ std::optional<boost::uuids::uuid> ValidateShipmentReplay(
             stored.Payload, std::type_identity<models::CreateShipmentRequest>{}));
     };
     if (stored.Payload != document && normalized() != document)
-        throw ApiError<409>{"idempotency_conflict", "Ключ уже использован с другими данными"};
+        throw platform::ApiError<409>{
+            "idempotency_conflict", "Ключ уже использован с другими данными"};
     return stored.ShipmentId;
 }
 
@@ -131,7 +132,7 @@ std::optional<std::string> ShipmentsComponent::GetCustomerLogist(
     return result.counterparty.logist.value_or(std::nullopt);
 } catch (const platform::http::ErrorByStatus<404>&) {
 
-    throw ApiError<400>{"invalid_customer", "Клиент не найден в организации"};
+    throw platform::ApiError<400>{"invalid_customer", "Клиент не найден в организации"};
 }
 
 void ShipmentsComponent::ValidateLogist(const boost::uuids::uuid& organization,
@@ -142,7 +143,8 @@ void ShipmentsComponent::ValidateLogist(const boost::uuids::uuid& organization,
     const auto employees = organizations_.ApiOrganizationsEmployeesList(
         {.body = {.limit = 1, .organization_id = organization, .subject = subject}}, access_token);
     if (employees.items.empty())
-        throw ApiError<400>{"invalid_logist", "Выберите действующего сотрудника организации"};
+        throw platform::ApiError<400>{
+            "invalid_logist", "Выберите действующего сотрудника организации"};
 }
 
 std::optional<models::Shipment> ShipmentsComponent::FindCreatedShipment(
@@ -214,7 +216,7 @@ models::Shipment ShipmentsComponent::GetShipment(
     const auto rows = cluster_->Execute(
         pg::ClusterHostType::kMaster, sql::kGetShipment, organization, shipment_id);
     if (rows.IsEmpty())
-        throw ApiError<404>{"not_found", "Поставка не найдена"};
+        throw platform::ApiError<404>{"not_found", "Поставка не найдена"};
     return converters::Convert(rows.AsSingleRow<models::pg::ShipmentRaw>());
 }
 
@@ -224,7 +226,7 @@ std::vector<models::ShipmentEvent> ShipmentsComponent::GetHistory(
     auto transaction =
         cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
     if (transaction.Execute(sql::kGetShipment, organization, request.shipment_id).IsEmpty())
-        throw ApiError<404>{"not_found", "Поставка не найдена"};
+        throw platform::ApiError<404>{"not_found", "Поставка не найдена"};
     const auto entries = platform::audit::List(transaction, organization, audit::kShipmentHistory,
         request.shipment_id, request.before, request.limit);
     transaction.Commit();
@@ -236,7 +238,7 @@ models::ShipmentRouteSnapshot ShipmentsComponent::GetShipmentRouteSnapshot(
     const auto rows = cluster_->Execute(
         pg::ClusterHostType::kMaster, sql::kGetShipmentRouteSnapshot, organization, shipment_id);
     if (rows.IsEmpty())
-        throw ApiError<404>{"not_found", "Поставка не найдена"};
+        throw platform::ApiError<404>{"not_found", "Поставка не найдена"};
 
     const auto row = rows.AsSingleRow<models::ShipmentRouteSnapshotRow>(pg::kRowTag);
     models::ShipmentRouteSnapshot result{
@@ -256,7 +258,7 @@ models::Shipment ShipmentsComponent::UpdateShipment(const boost::uuids::uuid& or
         const auto current =
             transaction.Execute(sql::kLockShipment, organization, request.shipment_id);
         if (current.IsEmpty())
-            throw ApiError<404>{"not_found", "Поставка не найдена"};
+            throw platform::ApiError<404>{"not_found", "Поставка не найдена"};
 
         const auto previous = current.AsSingleRow<models::pg::ShipmentRaw>();
         domain::CheckRevision(previous.Revision, request.expected_revision);
@@ -268,7 +270,7 @@ models::Shipment ShipmentsComponent::UpdateShipment(const boost::uuids::uuid& or
                 transaction.Execute(sql::kGetRouteUsageVersion, organization, request.shipment_id)
                     .AsSingleRow<std::int64_t>();
             if (current_usage != route_usage_version.value())
-                throw ApiError<409>{"route_usage_changed",
+                throw platform::ApiError<409>{"route_usage_changed",
                     "Данные участков изменились. Обновите поставку и повторите сохранение"};
         }
 
@@ -291,7 +293,7 @@ models::Shipment ShipmentsComponent::UpdateShipment(const boost::uuids::uuid& or
         transaction.Commit();
         return result;
     } catch (const userver::storages::postgres::UniqueViolation&) {
-        throw ApiError<409>{"number_exists", "Номер поставки уже занят"};
+        throw platform::ApiError<409>{"number_exists", "Номер поставки уже занят"};
     }
 }
 
@@ -322,16 +324,17 @@ void ShipmentsComponent::RegisterRouteUsage(const boost::uuids::uuid& organizati
     auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
     const auto rows = transaction.Execute(sql::kLockShipment, organization, request.shipment_id);
     if (rows.IsEmpty())
-        throw ApiError<404>{"not_found", "Поставка не найдена"};
+        throw platform::ApiError<404>{"not_found", "Поставка не найдена"};
     const auto shipment = rows.AsSingleRow<models::pg::ShipmentRaw>();
     if (shipment.Revision != request.expected_revision)
-        throw ApiError<409>{"shipment_revision_conflict",
+        throw platform::ApiError<409>{"shipment_revision_conflict",
             "Поставка изменилась. Обновите перевозку и повторите сохранение"};
     for (const auto& id : request.segment_ids) {
         const auto found = std::find_if(shipment.RouteSegments.begin(),
             shipment.RouteSegments.end(), [&](const auto& segment) { return segment.Id == id; });
         if (found == shipment.RouteSegments.end())
-            throw ApiError<409>{"route_changed", "Маршрут поставки изменён. Обновите перевозку"};
+            throw platform::ApiError<409>{
+                "route_changed", "Маршрут поставки изменён. Обновите перевозку"};
     }
     transaction.Execute(sql::kRegisterRouteUsage, organization, request.shipment_id);
     transaction.Commit();

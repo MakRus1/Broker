@@ -3,8 +3,7 @@
 
 namespace admin_bff::views::api::admin::contracts::numbering::update {
 Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& session = platform::browser::GetBrowserSession(context);
+    Request&& request, const platform::browser::BrowserSession& session, Deps deps) {
     const auto& body = request.body;
     const auto result = deps.contracts.ApiAdminContractsNumberingUpdate(
         {.body = {.expected_revision = body.expected_revision,

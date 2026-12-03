@@ -2,7 +2,7 @@
 #include <views/api/v1/exchange_rates/get/view.hpp>
 
 namespace finance::views::api::v1::exchange_rates::get {
-Response View::Handle(Request&& request, userver::server::request::RequestContext&, Deps deps) {
+Response View::Handle(Request&& request, const platform::auth::Caller&, Deps deps) {
     const auto& body = request.body;
     const auto result =
         deps.exchange_rates.GetConversionRate(body.from_currency, body.to_currency, body.date);

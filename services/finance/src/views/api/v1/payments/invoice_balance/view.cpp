@@ -4,10 +4,8 @@
 #include <views/api/v1/payments/invoice_balance/view.hpp>
 
 namespace finance::views::api::v1::payments::invoice_balance {
-Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& identity = platform::auth::GetIdentity(context);
-    const auto organization = platform::auth::GetOrganization(identity);
+Response View::Handle(Request&& request, const platform::auth::Caller& caller, Deps deps) {
+    const auto organization = caller.Organization();
 
     auto result = deps.payments->GetInvoiceBalance(organization, request.body);
     return Response200{.invoice = std::move(result.invoice),

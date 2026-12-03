@@ -1,5 +1,5 @@
 #include <clients/counterparties.hpp>
-#include <models/errors.hpp>
+#include <platform/handler_error.hpp>
 #include <platform/http_client.hpp>
 
 namespace contracts::clients::counterparties {
@@ -9,9 +9,9 @@ models::Counterparty FindParty(
     return client.ApiV1CounterpartiesGet({.body = {.id = id}}, token).counterparty;
 } catch (const platform::http::ErrorByStatus<403>&) {
 
-    throw ApiError<403>{"forbidden_party", "Нет доступа к сторонам или счетам договора"};
+    throw platform::ApiError<403>{"forbidden_party", "Нет доступа к сторонам или счетам договора"};
 } catch (const platform::http::ErrorByStatus<404>&) {
-    throw ApiError<404>{"party_not_found", "Сторона договора не найдена в организации"};
+    throw platform::ApiError<404>{"party_not_found", "Сторона договора не найдена в организации"};
 }
 
 std::vector<models::BankAccount> ListPartyAccounts(
@@ -20,9 +20,9 @@ std::vector<models::BankAccount> ListPartyAccounts(
         .items;
 } catch (const platform::http::ErrorByStatus<403>&) {
 
-    throw ApiError<403>{"forbidden_party", "Нет доступа к сторонам или счетам договора"};
+    throw platform::ApiError<403>{"forbidden_party", "Нет доступа к сторонам или счетам договора"};
 } catch (const platform::http::ErrorByStatus<404>&) {
-    throw ApiError<404>{"party_not_found", "Сторона договора не найдена в организации"};
+    throw platform::ApiError<404>{"party_not_found", "Сторона договора не найдена в организации"};
 }
 
 }  // namespace contracts::clients::counterparties

@@ -5,7 +5,7 @@
 #include <domain/inquiry.hpp>
 #include <events/shipment_command.hpp>
 #include <map>
-#include <models/errors.hpp>
+#include <platform/handler_error.hpp>
 #include <platform/http_client.hpp>
 #include <set>
 #include <storage/inquiries.hpp>
@@ -42,14 +42,15 @@ void RfqComponent::PrepareRfq(const boost::uuids::uuid& organization, std::strin
         counterparties_.ApiV1CounterpartiesGet({.body = {.id = inquiry.customer_id}}, token)
             .counterparty;
     if (party.archived)
-        throw ApiError<409>{"archived_customer", "Выберите действующего клиента"};
+        throw platform::ApiError<409>{"archived_customer", "Выберите действующего клиента"};
     const auto employees =
         organizations_.ApiOrganizationsEmployeesList({.body = {.limit = 1,
                                                           .organization_id = organization,
                                                           .subject = input.responsible_subject}},
             token);
     if (employees.items.empty())
-        throw ApiError<400>{"invalid_manager", "Выберите действующего сотрудника организации"};
+        throw platform::ApiError<400>{
+            "invalid_manager", "Выберите действующего сотрудника организации"};
 
     std::map<boost::uuids::uuid, std::string> suppliers;
     std::map<boost::uuids::uuid, std::string> labels;
@@ -59,7 +60,7 @@ void RfqComponent::PrepareRfq(const boost::uuids::uuid& organization, std::strin
                 counterparties_.ApiV1CounterpartiesGet({.body = {.id = quote.supplier_id}}, token)
                     .counterparty;
             if (supplier.archived)
-                throw ApiError<400>{"archived_supplier", "Поставщик в архиве"};
+                throw platform::ApiError<400>{"archived_supplier", "Поставщик в архиве"};
             suppliers.emplace(quote.supplier_id, supplier.name);
         }
         quote.supplier_name = suppliers.at(quote.supplier_id);
@@ -69,7 +70,7 @@ void RfqComponent::PrepareRfq(const boost::uuids::uuid& organization, std::strin
                     finance_.ApiV1FinancialLabelsGet({.body = {.id = line.label_id}}, token).label;
                 if (label.archived ||
                     label.direction == clients::finance::models::FinancialLabelDirection::Income)
-                    throw ApiError<400>{"invalid_label", "Выберите метку для расхода"};
+                    throw platform::ApiError<400>{"invalid_label", "Выберите метку для расхода"};
                 labels.emplace(line.label_id, label.name);
             }
             line.label_name = labels.at(line.label_id);
@@ -77,9 +78,10 @@ void RfqComponent::PrepareRfq(const boost::uuids::uuid& organization, std::strin
     }
 } catch (const platform::http::ErrorByStatus<403>&) {
 
-    throw ApiError<403>{"reference_forbidden", "Нет доступа к справочникам котировок"};
+    throw platform::ApiError<403>{"reference_forbidden", "Нет доступа к справочникам котировок"};
 } catch (const platform::http::ErrorByStatus<404>&) {
-    throw ApiError<404>{"reference_not_found", "Связанный объект не найден в организации"};
+    throw platform::ApiError<404>{
+        "reference_not_found", "Связанный объект не найден в организации"};
 }
 
 models::Rfq RfqComponent::SaveRfq(const boost::uuids::uuid& organization,
@@ -93,20 +95,21 @@ models::Rfq RfqComponent::SaveRfq(const boost::uuids::uuid& organization,
     const auto segment = std::find_if(inquiry.route_segments.begin(), inquiry.route_segments.end(),
         [&](const auto& value) { return value.id == input.route_segment_id; });
     if (segment == inquiry.route_segments.end())
-        throw ApiError<400>{"wrong_segment", "Участок не принадлежит входящему запросу"};
+        throw platform::ApiError<400>{"wrong_segment", "Участок не принадлежит входящему запросу"};
     const auto previous = storage::rfqs::FindIfExists(transaction, organization, input.id);
     if ((previous ? previous->revision : 0) != expected ||
         (previous && previous->input.inquiry_id != input.inquiry_id))
-        throw ApiError<409>{"revision_conflict", "Запрос ставок изменён. Откройте его заново"};
+        throw platform::ApiError<409>{
+            "revision_conflict", "Запрос ставок изменён. Откройте его заново"};
     if (!previous && storage::rfqs::Count(transaction, organization, input.inquiry_id) >= 100)
-        throw ApiError<409>{"rfq_limit", "Во входящем запросе уже 100 запросов ставок"};
+        throw platform::ApiError<409>{"rfq_limit", "Во входящем запросе уже 100 запросов ставок"};
     models::Rfq value{.input = std::move(input),
         .inquiry_number = inquiry.number,
         .revision = expected + 1,
         .route_segment = *segment};
 
     if (!storage::rfqs::Save(transaction, organization, value, expected))
-        throw ApiError<409>{"revision_conflict", "Запрос ставок изменён"};
+        throw platform::ApiError<409>{"revision_conflict", "Запрос ставок изменён"};
     platform::audit::Record(transaction, organization, identity,
         previous ? audit::kUpdateRfq : audit::kCreateRfq, value.input.id, value.revision, request,
         value);
@@ -168,6 +171,6 @@ models::ProposalSuggestionResult RfqComponent::SuggestMinimumPurchase(
     return rfq_rules::SuggestMinimumPurchase(inquiry, items, date, currency, rates);
 } catch (const platform::http::ErrorByStatus<403>&) {
 
-    throw ApiError<403>{"reference_forbidden", "Нет доступа к справочникам расчёта"};
+    throw platform::ApiError<403>{"reference_forbidden", "Нет доступа к справочникам расчёта"};
 }
 }  // namespace sales

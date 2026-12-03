@@ -3,8 +3,7 @@
 
 namespace web_bff::views::api::organizations::employees::list {
 Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& session = platform::browser::GetBrowserSession(context);
+    Request&& request, const platform::browser::BrowserSession& session, Deps deps) {
     namespace api = clients::organizations::ApiOrganizationsEmployeesList;
     const auto response = deps.organizations.ApiOrganizationsEmployeesList(
         api::Request{.body = {.limit = request.body.limit,

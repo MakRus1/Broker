@@ -3,12 +3,12 @@
 #include <components/settings.hpp>
 #include <converters/business_rules.hpp>
 #include <domain/dictionaries.hpp>
-#include <models/errors.hpp>
 #include <models/pg/organization_shipment_rules.hpp>
 #include <models/pg/shipment_business_rules.hpp>
 #include <models/pg/shipment_dictionary_value.hpp>
 #include <platform/auth/identity.hpp>
 #include <platform/document_number.hpp>
+#include <platform/handler_error.hpp>
 #include <set>
 #include <shipments/sql_queries.hpp>
 #include <userver/components/component_context.hpp>
@@ -61,13 +61,13 @@ void ValidateBusinessRules(
         std::set<std::string> seen;
         for (const auto& value : values)
             if (userver::utils::text::Trim(value).empty() || !seen.insert(value).second)
-                throw ApiError<400>{
+                throw platform::ApiError<400>{
                     "invalid_rules", "Значения не должны быть пустыми или повторяться"};
     };
     unique(rules.Statuses);
     unique(rules.RouteTypes);
     if (rules.Statuses.empty())
-        throw ApiError<400>{"invalid_statuses", "Нужен хотя бы один статус поставки"};
+        throw platform::ApiError<400>{"invalid_statuses", "Нужен хотя бы один статус поставки"};
     const auto subset = [](const auto& values, const auto& allowed) {
         return std::all_of(values.begin(), values.end(), [&](const auto& value) {
             return std::find(allowed.begin(), allowed.end(), value) != allowed.end();
@@ -75,7 +75,7 @@ void ValidateBusinessRules(
     };
     if (!subset(rules.RouteTypes, limits.RouteTypes) ||
         (rules.PlannedContainers && !limits.PlannedContainers))
-        throw ApiError<400>{
+        throw platform::ApiError<400>{
             "platform_limit", "Настройки выходят за доступные организации возможности"};
 }
 
@@ -197,7 +197,8 @@ models::ShipmentBusinessSettings SettingsComponent::SaveBusinessSettings(
     const auto changed = transaction.Execute(
         sql::kSaveOrganizationShipmentRules, organization, expected_revision, rules);
     if (changed.IsEmpty())
-        throw ApiError<409>{"revision_conflict", "Настройки уже изменились. Обновите страницу"};
+        throw platform::ApiError<409>{
+            "revision_conflict", "Настройки уже изменились. Обновите страницу"};
     const auto revision = changed.AsSingleRow<std::int64_t>();
     platform::audit::Record(transaction, organization, actor, audit::kUpdateShipmentRules,
         organization, revision, requested_rules, requested_rules);

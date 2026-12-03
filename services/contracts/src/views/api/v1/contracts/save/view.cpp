@@ -4,14 +4,13 @@
 #include <views/api/v1/contracts/save/view.hpp>
 
 namespace contracts::views::api::v1::contracts::save {
-Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& identity = platform::auth::GetIdentity(context);
-    const auto organization = platform::auth::GetOrganization(identity);
+Response View::Handle(Request&& request, const platform::auth::Caller& caller, Deps deps) {
+    const auto& identity = caller.User();
+    const auto organization = caller.Organization();
 
     auto body = request.body;
     domain::NormalizeAndValidateContract(body);
-    deps.contracts->ValidateContractParties(platform::auth::GetAccessToken(context), body);
+    deps.contracts->ValidateContractParties(caller.AccessToken(), body);
 
     auto result = deps.contracts->SaveContract(organization, identity, body);
 

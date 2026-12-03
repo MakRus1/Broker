@@ -6,8 +6,7 @@ namespace admin_bff::views::api::admin::organizations::roles::list {
 using converters::ConvertOrganizations;
 
 Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& session = platform::browser::GetBrowserSession(context);
+    Request&& request, const platform::browser::BrowserSession& session, Deps deps) {
     namespace api = clients::organizations::ApiAdminOrganizationsRolesList;
     const auto result = deps.organizations.ApiAdminOrganizationsRolesList(
         api::Request{.body = api::RequestBody{.organization_id = request.body.organization_id}},

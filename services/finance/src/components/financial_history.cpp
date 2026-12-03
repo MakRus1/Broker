@@ -3,10 +3,10 @@
 #include <boost/uuid/uuid_io.hpp>
 #include <components/financial_history.hpp>
 #include <map>
-#include <models/errors.hpp>
 #include <openapi/models.hpp>
 #include <platform/audit/changes.hpp>
 #include <platform/db.hpp>
+#include <platform/handler_error.hpp>
 #include <set>
 #include <span>
 #include <storage/history.hpp>
@@ -231,7 +231,7 @@ models::FinancialHistoryResponse FinancialHistoryComponent::GetHistory(
     auto transaction =
         cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
     if (!storage::history::Exists(transaction, source, organization, body.id))
-        throw ApiError<404>{"not_found", "Документ не найден в организации"};
+        throw platform::ApiError<404>{"not_found", "Документ не найден в организации"};
     // Связанные документы попадают в историю, только если их можно читать.
     const auto read = [&](const auto& history) {
         return platform::audit::List(

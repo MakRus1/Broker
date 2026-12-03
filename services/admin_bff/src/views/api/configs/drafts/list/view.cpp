@@ -6,8 +6,7 @@ namespace admin_bff::views::api::configs::drafts::list {
 using converters::ConvertDrafts;
 
 Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& session = platform::browser::GetBrowserSession(context);
+    Request&& request, const platform::browser::BrowserSession& session, Deps deps) {
     const auto result = deps.config_admin.AdminConfigsDraftsList(
         {.body = {.before_id = std::move(request.body.before_id),
              .config_name = std::move(request.body.config_name)}},

@@ -4,10 +4,10 @@
 #include <converters/permissions.hpp>
 #include <domain/access.hpp>
 #include <domain/permissions.hpp>
-#include <models/errors.hpp>
 #include <models/pg/organization_role_raw.hpp>
 #include <platform/audit/audit.hpp>
 #include <platform/db.hpp>
+#include <platform/handler_error.hpp>
 #include <storage/access.hpp>
 #include <storage/journal_keys.hpp>
 #include <storage/permissions.hpp>
@@ -47,7 +47,7 @@ models::OrganizationRoleResult RolesComponent::CreateRole(
     try {
         const auto name = userver::utils::text::Trim(request.name);
         if (name.empty())
-            throw ApiError<400>{"empty_role_name", "Укажите название роли"};
+            throw platform::ApiError<400>{"empty_role_name", "Укажите название роли"};
 
         auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
         domain::RequireAdministrator(identity,
@@ -65,7 +65,7 @@ models::OrganizationRoleResult RolesComponent::CreateRole(
         transaction.Commit();
         return models::OrganizationRoleResult{.role = role};
     } catch (const userver::storages::postgres::UniqueViolation&) {
-        throw ApiError<409>{"already_exists", "Такая запись уже существует"};
+        throw platform::ApiError<409>{"already_exists", "Такая запись уже существует"};
     }
 }
 
@@ -74,7 +74,7 @@ models::OrganizationRoleResult RolesComponent::UpdateRole(
     try {
         const auto name = userver::utils::text::Trim(request.name);
         if (name.empty())
-            throw ApiError<400>{"empty_role_name", "Укажите название роли"};
+            throw platform::ApiError<400>{"empty_role_name", "Укажите название роли"};
 
         auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
         storage::LockOrganization(transaction, request.organization_id);
@@ -84,7 +84,7 @@ models::OrganizationRoleResult RolesComponent::UpdateRole(
         domain::ValidatePermissions(
             storage::ListPermissions(transaction), request.permissions, previous.Permissions);
         if (previous.Revision != request.expected_revision)
-            throw ApiError<409>{"revision_conflict", "Роль уже изменена"};
+            throw platform::ApiError<409>{"revision_conflict", "Роль уже изменена"};
         if (transaction.Execute(sql::kCountRoleMembers, request.organization_id, request.id)
                     .AsSingleRow<std::int64_t>() > 0 &&
             domain::ManagesOrganization(previous.Permissions) &&
@@ -93,7 +93,7 @@ models::OrganizationRoleResult RolesComponent::UpdateRole(
                     .Execute(
                         sql::kCountAdministratorsExceptRole, request.organization_id, request.id)
                     .AsSingleRow<std::int64_t>() == 0)
-            throw ApiError<409>{"last_administrator",
+            throw platform::ApiError<409>{"last_administrator",
                 "Нельзя убрать управление у последнего администратора организации"};
         const models::pg::OrganizationRoleRaw value{
             request.id, name, request.description, request.permissions, 1};
@@ -107,7 +107,7 @@ models::OrganizationRoleResult RolesComponent::UpdateRole(
         transaction.Commit();
         return models::OrganizationRoleResult{.role = role};
     } catch (const userver::storages::postgres::UniqueViolation&) {
-        throw ApiError<409>{"already_exists", "Такая запись уже существует"};
+        throw platform::ApiError<409>{"already_exists", "Такая запись уже существует"};
     }
 }
 }  // namespace organizations

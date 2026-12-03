@@ -1,5 +1,5 @@
 #include <components/cargo_suggestions.hpp>
-#include <models/errors.hpp>
+#include <platform/handler_error.hpp>
 #include <shipments/sql_queries.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/storages/postgres/component.hpp>

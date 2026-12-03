@@ -1,4 +1,4 @@
-#include <models/errors.hpp>
+#include <platform/handler_error.hpp>
 #include <sales/sql_queries.hpp>
 #include <storage/rfqs.hpp>
 #include <userver/formats/json.hpp>
@@ -21,7 +21,7 @@ std::optional<models::Rfq> Read(const pg::ResultSet& rows) {
 models::Rfq Require(const pg::ResultSet& rows) {
     auto rfq = Read(rows);
     if (!rfq.has_value())
-        throw ApiError<404>{"rfq_not_found", "Запрос ставок не найден в организации"};
+        throw platform::ApiError<404>{"rfq_not_found", "Запрос ставок не найден в организации"};
     return std::move(*rfq);
 }
 }  // namespace

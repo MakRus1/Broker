@@ -52,4 +52,34 @@ inline bool HasPermission(
     const userver::server::request::RequestContext& context, std::string_view permission) {
     return GetIdentity(context).Permissions.contains(std::string(permission));
 }
+
+// Вызывающий Bearer-ручки: пользователь или сервисный клиент, его организация и права.
+// Генерируемый обработчик создаёт его после проверки токена и передаёт во view.
+class Caller {
+  public:
+    explicit Caller(const userver::server::request::RequestContext& context)
+        : context_(context), identity_(GetIdentity(context)) {}
+
+    const Identity& User() const {
+        return identity_;
+    }
+
+    // Организация из токена; без неё — 403.
+    const boost::uuids::uuid& Organization() const {
+        return GetOrganization(identity_);
+    }
+
+    bool HasPermission(std::string_view permission) const {
+        return identity_.Permissions.contains(std::string(permission));
+    }
+
+    // Токен для вызова соседних сервисов от имени пользователя.
+    const std::string& AccessToken() const {
+        return GetAccessToken(context_);
+    }
+
+  private:
+    const userver::server::request::RequestContext& context_;
+    const Identity& identity_;
+};
 }  // namespace platform::auth

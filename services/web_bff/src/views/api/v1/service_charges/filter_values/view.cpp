@@ -7,9 +7,8 @@ namespace web_bff::views::api::v1::service_charges::filter_values {
 using namespace ::web_bff::converters;
 
 Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
+    Request&& request, const platform::browser::BrowserSession& session, Deps deps) {
     namespace api = clients::finance::ApiV1ServiceChargesFilterValues;
-    const auto& session = platform::browser::GetBrowserSession(context);
     const auto response = deps.finance.ApiV1ServiceChargesFilterValues(
         api::Request{.body = {.after = request.body.after,
                          .candidates = request.body.candidates,

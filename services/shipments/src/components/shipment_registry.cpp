@@ -1,7 +1,7 @@
 #include <components/shipment_registry.hpp>
 #include <converters/registry.hpp>
-#include <models/errors.hpp>
 #include <models/shipment_registry_row.hpp>
+#include <platform/handler_error.hpp>
 #include <platform/registry_read.hpp>
 #include <registry/query.hpp>
 #include <shipments/sql_queries.hpp>
@@ -59,7 +59,7 @@ models::ShipmentsFilterValuesResult ShipmentRegistryComponent::GetShipmentFilter
         platform::registry::FillFilterValues(result, rows, request.limit);
         return result;
     } catch (const registry::FilterError& error) {
-        throw ApiError<400>{"invalid_filter", error.what()};
+        throw platform::ApiError<400>{"invalid_filter", error.what()};
     }
 }
 

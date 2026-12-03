@@ -6,8 +6,7 @@ namespace web_bff::views::api::v1::invoices::add_service_charge {
 using namespace ::web_bff::converters;
 
 Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& session = platform::browser::GetBrowserSession(context);
+    Request&& request, const platform::browser::BrowserSession& session, Deps deps) {
     const auto result = deps.finance.ApiV1InvoicesAddServiceCharge(
         {.body = {.expected_revision = request.body.expected_revision,
              .invoice_id = request.body.invoice_id,

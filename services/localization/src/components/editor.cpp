@@ -65,7 +65,7 @@ models::CatalogEditorState EditorComponent::SaveDraft(
         for (const auto* entries : {&catalog.ru, &catalog.en})
             for (const auto& entry : *entries)
                 if (entry.key.starts_with("login.") || entry.key.starts_with("keycloak."))
-                    throw ApiError<400>{"global_translation_only",
+                    throw platform::ApiError<400>{"global_translation_only",
                         "Переводы входа доступны только в общем каталоге"};
     }
 
@@ -74,7 +74,7 @@ models::CatalogEditorState EditorComponent::SaveDraft(
     const auto row =
         tx.Execute(sql::kLockEditor, scope).AsSingleRow<models::EditorRow>(pg::kRowTag);
     if (row.Version != request.version)
-        throw ApiError<409>{
+        throw platform::ApiError<409>{
             "catalog_changed", "Переводы изменены. Обновите редактор перед сохранением"};
 
     const auto source = tx.Execute(sql::kGetSourceCatalog).AsSingleRow<json::Value>();
@@ -96,10 +96,10 @@ models::CatalogEditorState EditorComponent::PublishDraft(
     const auto row =
         tx.Execute(sql::kLockEditor, scope).AsSingleRow<models::EditorRow>(pg::kRowTag);
     if (row.Version != request.version)
-        throw ApiError<409>{
+        throw platform::ApiError<409>{
             "catalog_changed", "Переводы изменены. Обновите редактор перед сохранением"};
     if (!row.Draft.has_value())
-        throw ApiError<409>{"draft_required", "Нет черновика для публикации"};
+        throw platform::ApiError<409>{"draft_required", "Нет черновика для публикации"};
 
     // Исходные тексты могли обновиться после сохранения черновика.
     const auto source = tx.Execute(sql::kGetSourceCatalog).AsSingleRow<json::Value>();

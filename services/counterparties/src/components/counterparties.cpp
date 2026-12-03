@@ -4,10 +4,10 @@
 #include <converters/history.hpp>
 #include <counterparties/sql_queries.hpp>
 #include <domain/counterparty.hpp>
-#include <models/errors.hpp>
 #include <models/pg/counterparty_raw.hpp>
 #include <platform/auth/identity.hpp>
 #include <platform/db.hpp>
+#include <platform/handler_error.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/storages/postgres/component.hpp>
 #include <userver/storages/postgres/io/json_types.hpp>
@@ -28,7 +28,7 @@ void CheckDuplicate(pg::Transaction& transaction, const boost::uuids::uuid& orga
     const auto duplicate = transaction.Execute(
         sql::kFindDuplicate, organization, value.country_code, value.tax_id, value.id);
     if (!duplicate.IsEmpty())
-        throw ApiError<409>{"duplicate_requisites",
+        throw platform::ApiError<409>{"duplicate_requisites",
             "Такие реквизиты уже есть у контрагента: " + duplicate.AsSingleRow<std::string>()};
 }
 
@@ -53,7 +53,8 @@ void CounterpartiesComponent::ValidateLogist(const boost::uuids::uuid& organizat
     const auto response = organizations_.ApiOrganizationsEmployeesList(
         {.body = {.limit = 1, .organization_id = organization, .subject = subject}}, token);
     if (response.items.empty())
-        throw ApiError<400>{"invalid_logist", "Выберите действующего сотрудника организации"};
+        throw platform::ApiError<400>{
+            "invalid_logist", "Выберите действующего сотрудника организации"};
 }
 
 models::Counterparty CounterpartiesComponent::CreateCounterparty(
@@ -72,7 +73,7 @@ models::Counterparty CounterpartiesComponent::CreateCounterparty(
     const auto result = Convert(rows.AsSingleRow<models::pg::CounterpartyRaw>());
     if (userver::formats::json::ValueBuilder(result).ExtractValue() !=
         userver::formats::json::ValueBuilder(value).ExtractValue())
-        throw ApiError<409>{"id_conflict", "Идентификатор занят другим контрагентом"};
+        throw platform::ApiError<409>{"id_conflict", "Идентификатор занят другим контрагентом"};
     if (!inserted.IsEmpty())
         platform::audit::Record(transaction, organization, identity, audit::kCreateCounterparty,
             result.id, result.revision, request, result);
@@ -89,13 +90,13 @@ models::Counterparty CounterpartiesComponent::UpdateCounterparty(
     transaction.Execute(sql::kLockCounterpartyIdentity, organization, id);
     const auto rows = transaction.Execute(sql::kLockCounterparty, organization, id);
     if (rows.IsEmpty())
-        throw ApiError<404>{"not_found", "Контрагент не найден"};
+        throw platform::ApiError<404>{"not_found", "Контрагент не найден"};
     const auto previous = Convert(rows.AsSingleRow<models::pg::CounterpartyRaw>());
     if (previous.revision != request.expected_revision)
-        throw ApiError<409>{
+        throw platform::ApiError<409>{
             "revision_conflict", "Контрагент изменился. Обновите карточку перед редактированием"};
     if (previous.archived)
-        throw ApiError<409>{"archived", "Сначала восстановите контрагента из архива"};
+        throw platform::ApiError<409>{"archived", "Сначала восстановите контрагента из архива"};
 
     const auto value = domain::NormalizeAndValidateCounterparty(Convert(request, previous));
     CheckDuplicate(transaction, organization, value);
@@ -115,7 +116,7 @@ models::Counterparty CounterpartiesComponent::FindCounterparty(
     const auto rows = cluster_->Execute(
         pg::ClusterHostType::kMaster, sql::kGetCounterparty, organization, request.id);
     if (rows.IsEmpty())
-        throw ApiError<404>{"not_found", "Контрагент не найден"};
+        throw platform::ApiError<404>{"not_found", "Контрагент не найден"};
     return Convert(rows.AsSingleRow<models::pg::CounterpartyRaw>());
 }
 
@@ -125,10 +126,11 @@ models::Counterparty CounterpartiesComponent::SetCounterpartyArchived(
     auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
     const auto rows = transaction.Execute(sql::kLockCounterparty, organization, request.id);
     if (rows.IsEmpty())
-        throw ApiError<404>{"not_found", "Контрагент не найден"};
+        throw platform::ApiError<404>{"not_found", "Контрагент не найден"};
     const auto previous = Convert(rows.AsSingleRow<models::pg::CounterpartyRaw>());
     if (previous.revision != request.expected_revision)
-        throw ApiError<409>{"revision_conflict", "Контрагент изменился. Обновите карточку"};
+        throw platform::ApiError<409>{
+            "revision_conflict", "Контрагент изменился. Обновите карточку"};
     if (previous.archived == request.archived) {
         transaction.Commit();
         return previous;
@@ -151,7 +153,7 @@ std::vector<models::CounterpartyEvent> CounterpartiesComponent::GetCounterpartyH
     auto transaction =
         cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
     if (transaction.Execute(sql::kGetCounterparty, organization, request.id).IsEmpty())
-        throw ApiError<404>{"not_found", "Контрагент не найден"};
+        throw platform::ApiError<404>{"not_found", "Контрагент не найден"};
     const auto entries = platform::audit::List(transaction, organization,
         audit::kCounterpartyHistory, request.id, request.before, request.limit);
     transaction.Commit();

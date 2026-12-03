@@ -1,7 +1,7 @@
 #include <algorithm>
 #include <cctype>
 #include <domain/bank_account.hpp>
-#include <models/errors.hpp>
+#include <platform/handler_error.hpp>
 #include <platform/text.hpp>
 
 namespace counterparties::domain {
@@ -26,8 +26,9 @@ void NormalizeAndValidateBankAccount(models::BankAccount& value) {
         uppercase(iban);
     }
     if (value.name.empty() || value.number.empty() || value.bank_name.empty())
-        throw ApiError<400>{"empty_bank_requisites", "Укажите название счёта, номер и банк"};
+        throw platform::ApiError<400>{
+            "empty_bank_requisites", "Укажите название счёта, номер и банк"};
     if (value.archived && value.is_primary)
-        throw ApiError<400>{"archived_primary", "Архивный счёт не может быть основным"};
+        throw platform::ApiError<400>{"archived_primary", "Архивный счёт не может быть основным"};
 }
 }  // namespace counterparties::domain

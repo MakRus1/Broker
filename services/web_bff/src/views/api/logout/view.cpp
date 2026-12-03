@@ -2,8 +2,7 @@
 #include <views/api/logout/view.hpp>
 
 namespace web_bff::views::api::logout {
-Response View::Handle(Request&&, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& session = platform::browser::GetBrowserSession(context);
+Response View::Handle(Request&&, const platform::browser::BrowserSession& session, Deps deps) {
     deps.sessions->Logout(session.Id);
     session.Request->GetHttpResponse().SetCookie(
         deps.sessions->Cookie(deps.sessions->SessionCookie, "", 0));

@@ -4,10 +4,9 @@
 #include <views/api/admin/shipments/settings/get/view.hpp>
 
 namespace shipments::views::api::admin::shipments::settings::get {
-Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
+Response View::Handle(Request&& request, const platform::auth::Caller& caller, Deps deps) {
     clients::organizations::RequireOrganizationAdministrator(
-        deps.organizations, context, request.body.organization_id);
+        deps.organizations, caller, request.body.organization_id);
 
     const auto organization = request.body.organization_id;
     auto result = deps.settings->GetBusinessSettings(organization);

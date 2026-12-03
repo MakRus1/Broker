@@ -1,9 +1,9 @@
 #include <components/settlements.hpp>
 #include <converters/financial_label.hpp>
-#include <models/errors.hpp>
 #include <models/reconciliation_row.hpp>
 #include <models/settlement_total_row.hpp>
 #include <platform/date_validation.hpp>
+#include <platform/handler_error.hpp>
 #include <storage/settlements.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/storages/postgres/cluster.hpp>
@@ -25,9 +25,10 @@ models::ReconciliationResponse SettlementsComponent::GetReconciliation(
     for (const auto date : {body.date_from, body.date_to})
         if (!platform::IsCalendarDateInRange(
                 date, std::chrono::year{1900} / 1 / 1, std::chrono::year{9999} / 12 / 31))
-            throw ApiError<400>{"invalid_date", "Дата должна быть не раньше 01.01.1900"};
+            throw platform::ApiError<400>{"invalid_date", "Дата должна быть не раньше 01.01.1900"};
     if (body.date_from.GetSysDays() > body.date_to.GetSysDays())
-        throw ApiError<400>{"invalid_period", "Начало периода не может быть позже окончания"};
+        throw platform::ApiError<400>{
+            "invalid_period", "Начало периода не может быть позже окончания"};
     // Один запрос: сводка и все строки относятся к одному снимку данных.
     const auto rows = storage::settlements::Reconciliation(cluster_, organization, body);
     models::ReconciliationResponse response;
@@ -41,7 +42,7 @@ models::ReconciliationResponse SettlementsComponent::GetReconciliation(
             continue;
         }
         if (response.operations.size() == 10000)
-            throw ApiError<400>{"report_too_large",
+            throw platform::ApiError<400>{"report_too_large",
                 "В акте больше 10000 операций. Сузьте период или выберите своё юрлицо, договор и "
                 "валюту"};
         response.operations.push_back({.balance_minor = row.BalanceMinor,

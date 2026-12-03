@@ -3,7 +3,7 @@
 #include <views/api/v1/shipments/dictionaries/view.hpp>
 
 namespace shipments::views::api::v1::shipments::dictionaries {
-Response View::Handle(Request&&, userver::server::request::RequestContext&, Deps deps) {
+Response View::Handle(Request&&, const platform::auth::Caller&, Deps deps) {
     auto result = deps.settings->GetDictionaries();
     return Response200{.carriage_terms = std::move(result.carriage_terms),
         .incoterms = std::move(result.incoterms),

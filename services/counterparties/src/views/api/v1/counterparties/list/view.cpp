@@ -4,10 +4,8 @@
 #include <views/api/v1/counterparties/list/view.hpp>
 
 namespace counterparties::views::api::v1::counterparties::list {
-Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& identity = platform::auth::GetIdentity(context);
-    const auto organization = platform::auth::GetOrganization(identity);
+Response View::Handle(Request&& request, const platform::auth::Caller& caller, Deps deps) {
+    const auto organization = caller.Organization();
 
     auto result = deps.registry->ListCounterparties(organization, request.body);
 

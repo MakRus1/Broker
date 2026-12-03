@@ -4,8 +4,8 @@
 #include <components/rfq_rules.hpp>
 #include <domain/inquiry.hpp>
 #include <map>
-#include <models/errors.hpp>
 #include <platform/calendar_date.hpp>
+#include <platform/handler_error.hpp>
 #include <platform/http_client.hpp>
 #include <set>
 #include <storage/inquiries.hpp>
@@ -48,14 +48,14 @@ models::ProposalCalculation ProposalsComponent::PrepareProposalCalculation(
             const auto& source = *line.quote_source;
             const auto rfq = rfqs.find(source.rfq_id);
             if (rfq == rfqs.end())
-                throw ApiError<400>{
+                throw platform::ApiError<400>{
                     "wrong_quote_source", "Выберите готовую котировку этого запроса"};
             if (rfq->second.revision != source.revision)
-                throw ApiError<409>{
+                throw platform::ApiError<409>{
                     "rfq_changed", "Запрос ставок обновлён. Обновите строки предложения"};
             rfq_rules::ApplyQuote(input, inquiry, rfq->second, line);
             if (!quoted_services.emplace(*line.route_segment_id, line.label_id).second)
-                throw ApiError<400>{
+                throw platform::ApiError<400>{
                     "duplicate_quote_service", "Выберите один вариант услуги на участке маршрута"};
         }
         auto label_position = labels.find(line.label_id);
@@ -72,7 +72,7 @@ models::ProposalCalculation ProposalsComponent::PrepareProposalCalculation(
             label.direction == clients::finance::models::FinancialLabelDirection::Expense ||
             (line.purchase &&
                 label.direction != clients::finance::models::FinancialLabelDirection::Both))
-            throw ApiError<400>{
+            throw platform::ApiError<400>{
                 "invalid_label", "Выберите действующую метку, подходящую для дохода и расхода"};
         data.LabelNames.emplace(line.label_id, label.name);
         if (line.supplier_id && !data.SupplierNames.contains(*line.supplier_id)) {
@@ -80,7 +80,7 @@ models::ProposalCalculation ProposalsComponent::PrepareProposalCalculation(
                 counterparties_.ApiV1CounterpartiesGet({.body = {.id = *line.supplier_id}}, token)
                     .counterparty;
             if (supplier.archived)
-                throw ApiError<400>{"archived_supplier", "Поставщик находится в архиве"};
+                throw platform::ApiError<400>{"archived_supplier", "Поставщик находится в архиве"};
             data.SupplierNames.emplace(*line.supplier_id, supplier.name);
         }
     }
@@ -104,9 +104,10 @@ models::ProposalCalculation ProposalsComponent::PrepareProposalCalculation(
     return data;
 } catch (const platform::http::ErrorByStatus<403>&) {
 
-    throw ApiError<403>{"reference_forbidden", "Нет доступа к справочникам расчёта"};
+    throw platform::ApiError<403>{"reference_forbidden", "Нет доступа к справочникам расчёта"};
 } catch (const platform::http::ErrorByStatus<404>&) {
-    throw ApiError<404>{"reference_not_found", "Связанный объект не найден в организации"};
+    throw platform::ApiError<404>{
+        "reference_not_found", "Связанный объект не найден в организации"};
 }
 
 models::Proposal ProposalsComponent::SaveProposal(const boost::uuids::uuid& organization,
@@ -119,23 +120,25 @@ models::Proposal ProposalsComponent::SaveProposal(const boost::uuids::uuid& orga
         storage::inquiries::Lock(transaction, organization, value.input.inquiry_id);
     domain::RequireEditable(inquiry);
     if (inquiry.revision != value.inquiry_revision)
-        throw ApiError<409>{"inquiry_changed", "Входящий запрос изменился во время расчёта"};
+        throw platform::ApiError<409>{
+            "inquiry_changed", "Входящий запрос изменился во время расчёта"};
     for (const auto& line : value.input.lines) {
         if (line.route_segment_id &&
             std::none_of(inquiry.route_segments.begin(), inquiry.route_segments.end(),
                 [&](const auto& segment) { return segment.id == *line.route_segment_id; }))
-            throw ApiError<400>{"wrong_segment", "Участок не принадлежит запросу"};
+            throw platform::ApiError<400>{"wrong_segment", "Участок не принадлежит запросу"};
     }
     if (expected_revision != 0) {
         const auto previous = storage::proposals::Find(transaction, organization, value.input.id);
         if (previous.status != models::ProposalStatus::Draft)
-            throw ApiError<409>{
+            throw platform::ApiError<409>{
                 "proposal_frozen", "Создайте новый вариант на основе согласованной версии"};
     } else if (storage::proposals::Count(transaction, organization, value.input.inquiry_id) >= 100)
-        throw ApiError<409>{"proposal_limit", "В запросе уже 100 вариантов предложения"};
+        throw platform::ApiError<409>{"proposal_limit", "В запросе уже 100 вариантов предложения"};
     value.revision = expected_revision + 1;
     if (!storage::proposals::Save(transaction, organization, value, expected_revision))
-        throw ApiError<409>{"revision_conflict", "Предложение изменено. Откройте его заново"};
+        throw platform::ApiError<409>{
+            "revision_conflict", "Предложение изменено. Откройте его заново"};
     platform::audit::Record(transaction, organization, identity,
         expected_revision == 0 ? audit::kCreateProposal : audit::kUpdateProposal, value.input.id,
         value.revision, request, value);
@@ -159,40 +162,45 @@ models::Proposal ProposalsComponent::ApplyProposalAction(const boost::uuids::uui
     domain::RequireEditable(inquiry);
     auto value = storage::proposals::Find(transaction, organization, request.id);
     if (value.revision != request.expected_revision || value.revision != before.revision)
-        throw ApiError<409>{"revision_conflict", "Предложение изменено"};
+        throw platform::ApiError<409>{"revision_conflict", "Предложение изменено"};
     const bool has_cargo_description = inquiry.cargo_description &&
         !userver::utils::text::Trim(*inquiry.cargo_description).empty();
     if (inquiry.revision != value.inquiry_revision)
-        throw ApiError<409>{
+        throw platform::ApiError<409>{
             "inquiry_changed", "Запрос изменился после расчёта. Создайте копию предложения"};
     const auto today = platform::CurrentUtcDate();
     if (value.input.valid_until && *value.input.valid_until < today)
-        throw ApiError<400>{"proposal_expired", "Срок действия предложения истёк. Обновите расчёт"};
+        throw platform::ApiError<400>{
+            "proposal_expired", "Срок действия предложения истёк. Обновите расчёт"};
 
     // Срок котировки скопирован в строку при расчёте.
     for (const auto& line : value.input.lines)
         if (line.quote_source && line.quote_source->valid_until &&
             *line.quote_source->valid_until < today)
-            throw ApiError<400>{"quote_expired", "Срок действия котировки истёк. Обновите расчёт"};
+            throw platform::ApiError<400>{
+                "quote_expired", "Срок действия котировки истёк. Обновите расчёт"};
 
     if (!has_cargo_description)
-        throw ApiError<400>{
+        throw platform::ApiError<400>{
             "cargo_required", "Перед предложением клиенту опишите груз во входящем запросе"};
     if (request.action == models::ProposalActionRequest_action::Offer) {
         if (value.status != models::ProposalStatus::Draft)
-            throw ApiError<409>{"invalid_status", "Предложение уже зафиксировано"};
+            throw platform::ApiError<409>{"invalid_status", "Предложение уже зафиксировано"};
         value.status = models::ProposalStatus::Offered;
     } else {
         if (value.status != models::ProposalStatus::Offered)
-            throw ApiError<409>{"invalid_status", "Сначала зафиксируйте предложение клиенту"};
+            throw platform::ApiError<409>{
+                "invalid_status", "Сначала зафиксируйте предложение клиенту"};
         for (const auto& line : value.input.lines)
             if (line.purchase && !line.supplier_id)
-                throw ApiError<400>{"supplier_required", "Для переноса закупки укажите поставщика"};
+                throw platform::ApiError<400>{
+                    "supplier_required", "Для переноса закупки укажите поставщика"};
         value.status = models::ProposalStatus::Accepted;
     }
     ++value.revision;
     if (!storage::proposals::Save(transaction, organization, value, request.expected_revision))
-        throw ApiError<409>{"revision_conflict", "Предложение изменено. Откройте его заново"};
+        throw platform::ApiError<409>{
+            "revision_conflict", "Предложение изменено. Откройте его заново"};
     platform::audit::Record(transaction, organization, identity,
         value.status == models::ProposalStatus::Accepted ? audit::kAcceptProposal
                                                          : audit::kOfferProposal,

@@ -2,7 +2,7 @@
 #include <views/api/v1/container_catalog/view.hpp>
 
 namespace web_bff::views::api::v1::container_catalog {
-Response View::Handle(Request&&, userver::server::request::RequestContext&, Deps deps) {
+Response View::Handle(Request&&, const platform::browser::BrowserSession&, Deps deps) {
     const auto catalog = deps.configs.GetSnapshot().Get(configs::CONTAINER_CATALOG);
     Response200 response;
     for (auto group = catalog.begin(); group != catalog.end(); ++group) {

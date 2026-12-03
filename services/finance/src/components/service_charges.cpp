@@ -5,7 +5,6 @@
 #include <converters/service_charge_input.hpp>
 #include <domain/money.hpp>
 #include <map>
-#include <models/errors.hpp>
 #include <models/pg/financial_label_raw.hpp>
 #include <models/pg/service_charge_raw.hpp>
 #include <models/reporting_charge_row.hpp>
@@ -14,6 +13,7 @@
 #include <platform/charge_amounts.hpp>
 #include <platform/date_validation.hpp>
 #include <platform/db.hpp>
+#include <platform/handler_error.hpp>
 #include <platform/registry_read.hpp>
 #include <registry/service_charge_query.hpp>
 #include <set>
@@ -47,7 +47,7 @@ models::ServiceCharge ServiceChargesComponent::SaveServiceCharge(
         storage::service_charges::Lock(transaction, organization, std::vector{request.id});
     const auto label = storage::financial_labels::Find(transaction, organization, request.label_id);
     if (!label.has_value())
-        throw ApiError<404>{"label_not_found", "Финансовая метка не найдена"};
+        throw platform::ApiError<404>{"label_not_found", "Финансовая метка не найдена"};
     const auto value =
         converters::ToServiceCharge(request, converters::Convert(*label), exchange_rate);
     const auto saved = request.expected_revision == 0
@@ -55,7 +55,7 @@ models::ServiceCharge ServiceChargesComponent::SaveServiceCharge(
         : storage::service_charges::Update(
               transaction, organization, value, request.expected_revision);
     if (!saved.has_value())
-        throw ApiError<409>{"revision_conflict", "Услуга изменена. Обновите список"};
+        throw platform::ApiError<409>{"revision_conflict", "Услуга изменена. Обновите список"};
     auto result = converters::Convert(*saved);
     result.label_name = label->Name;
     platform::audit::Record(transaction, organization, identity,
@@ -64,7 +64,7 @@ models::ServiceCharge ServiceChargesComponent::SaveServiceCharge(
     const auto assigned = storage::invoices::AssignedInvoice(transaction, organization, value.Id);
     if (assigned.has_value()) {
         if (!can_write_invoices)
-            throw ApiError<403>{"forbidden", "Нет права изменения счетов"};
+            throw platform::ApiError<403>{"forbidden", "Нет права изменения счетов"};
 
         auto invoice = storage::invoices::Lock(transaction, organization, *assigned);
         invoice.Replace(value);
@@ -76,13 +76,13 @@ models::ServiceCharge ServiceChargesComponent::SaveServiceCharge(
     }
     if (body.target_invoice_id.has_value()) {
         if (!can_write_invoices)
-            throw ApiError<403>{"forbidden", "Нет права изменения счетов"};
+            throw platform::ApiError<403>{"forbidden", "Нет права изменения счетов"};
 
         if (body.expected_revision != 0 || !body.target_invoice_revision.has_value())
-            throw ApiError<400>{
+            throw platform::ApiError<400>{
                 "invalid_invoice_target", "Создавать услугу из счёта можно только с его редакцией"};
         if (assigned.has_value())
-            throw ApiError<409>{"service_charge_invoiced", "Услуга уже включена в счёт"};
+            throw platform::ApiError<409>{"service_charge_invoiced", "Услуга уже включена в счёт"};
         auto invoice = storage::invoices::Lock(transaction, organization, *body.target_invoice_id);
         const auto included = invoice.IncludedCharges();
         invoice.Include(value, *body.target_invoice_revision);
@@ -93,7 +93,7 @@ models::ServiceCharge ServiceChargesComponent::SaveServiceCharge(
             domain::ChangedCharges(included, invoice.IncludedCharges()));
         storage::invoices::AddCharge(transaction, organization, invoice.Row.Id, value);
     } else if (body.target_invoice_revision.has_value())
-        throw ApiError<400>{"invalid_invoice_target", "Укажите счёт для новой услуги"};
+        throw platform::ApiError<400>{"invalid_invoice_target", "Укажите счёт для новой услуги"};
     transaction.Commit();
     return result;
 }
@@ -146,7 +146,7 @@ models::ServiceCharge ServiceChargesComponent::FindServiceCharge(
     const boost::uuids::uuid& organization, const models::GetServiceChargeRequest& request) const {
     const auto charge = storage::service_charges::Find(cluster_, organization, request.id);
     if (!charge.has_value())
-        throw ApiError<404>{"service_charge_not_found", "Услуга не найдена"};
+        throw platform::ApiError<404>{"service_charge_not_found", "Услуга не найдена"};
     std::vector result{converters::Convert(*charge)};
     storage::financial_labels::NameCharges(cluster_, organization, result);
     return std::move(result.front());
@@ -157,7 +157,7 @@ bool ServiceChargesComponent::ApplyServiceChargeImport(const platform::auth::Ide
     const auto& command = request;
     auto actor = identity;
     if (actor.Issuer != command.actor_issuer)
-        throw ApiError<400>{"invalid_actor", "Некорректный провайдер пользователя"};
+        throw platform::ApiError<400>{"invalid_actor", "Некорректный провайдер пользователя"};
     const auto producer = actor.ClientId;
     actor.Subject = command.actor_subject;
     const auto document = userver::formats::json::ValueBuilder(command).ExtractValue();
@@ -171,7 +171,7 @@ bool ServiceChargesComponent::ApplyServiceChargeImport(const platform::auth::Ide
                 models::ParseModelJson(
                     saved, std::type_identity<models::ImportServiceChargesRequest>{}))
                     .ExtractValue() != document)
-            throw ApiError<409>{
+            throw platform::ApiError<409>{
                 "import_conflict", "Ключ переноса уже использован для другого расчёта"};
         transaction.Commit();
         return true;
@@ -188,10 +188,11 @@ bool ServiceChargesComponent::ApplyServiceChargeImport(const platform::auth::Ide
             charge.currency != charge.invoice_currency || charge.contract_id ||
             (charge.manual_invoice_rate_millionths &&
                 *charge.manual_invoice_rate_millionths != 1000000))
-            throw ApiError<400>{"invalid_import", "Некорректные услуги для переноса в поставку"};
+            throw platform::ApiError<400>{
+                "invalid_import", "Некорректные услуги для переноса в поставку"};
         const auto stored_label = labels.find(charge.label_id);
         if (stored_label == labels.end())
-            throw ApiError<404>{"label_not_found", "Метка не найдена в организации"};
+            throw platform::ApiError<404>{"label_not_found", "Метка не найдена в организации"};
         auto label = converters::Convert(stored_label->second);
         // Суммы и НДС берём из согласованного снимка, а не из текущего справочника.
         label.archived = false;
@@ -201,7 +202,7 @@ bool ServiceChargesComponent::ApplyServiceChargeImport(const platform::auth::Ide
         const auto saved =
             storage::service_charges::Create(transaction, command.organization_id, value);
         if (!saved.has_value())
-            throw ApiError<409>{"charge_conflict", "Услуга уже существует вне переноса"};
+            throw platform::ApiError<409>{"charge_conflict", "Услуга уже существует вне переноса"};
         auto result = converters::Convert(*saved);
         result.label_name = label.name;
         platform::audit::Record(transaction, command.organization_id, actor,
@@ -256,7 +257,7 @@ models::ReportingSummary ServiceChargesComponent::BuildReporting(const std::stri
                 try {
                     rates.emplace(key,
                         exchange_rates_.GetConversionRate(charge.Currency, currency, charge.Date));
-                } catch (const ApiError<503>&) {
+                } catch (const platform::ApiError<503>&) {
                     rates.emplace(key, std::nullopt);
                 }
             }

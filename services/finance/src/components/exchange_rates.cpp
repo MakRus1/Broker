@@ -4,8 +4,8 @@
 #include <fmt/chrono.h>
 #include <map>
 #include <models/cached_exchange_quote.hpp>
-#include <models/errors.hpp>
 #include <platform/date_validation.hpp>
+#include <platform/handler_error.hpp>
 #include <platform/http_client.hpp>
 #include <storage/exchange_rates.hpp>
 #include <userver/clients/http/component.hpp>
@@ -56,7 +56,7 @@ void ExchangeRates::LoadRatesForDate(userver::utils::datetime::Date date) const 
     } catch (const std::bad_alloc&) {
         throw;
     } catch (const std::exception&) {
-        throw ApiError<503>{"exchange_rate_unavailable",
+        throw platform::ApiError<503>{"exchange_rate_unavailable",
             "Не удалось получить курс ЦБ. Повторите позже или укажите курс вручную"};
     }
 }
@@ -65,7 +65,8 @@ models::ConversionRate ExchangeRates::GetConversionRate(
     const std::string& from, const std::string& to, userver::utils::datetime::Date date) const {
     if (!platform::IsCalendarDateInRange(
             date, std::chrono::year{1900} / 1 / 1, std::chrono::year{9999} / 12 / 31))
-        throw ApiError<400>{"invalid_rate_date", "Дата курса должна быть не раньше 01.01.1900"};
+        throw platform::ApiError<400>{
+            "invalid_rate_date", "Дата курса должна быть не раньше 01.01.1900"};
     domain::ValidateCurrency(from);
     domain::ValidateCurrency(to);
     if (from == to)
@@ -73,7 +74,7 @@ models::ConversionRate ExchangeRates::GetConversionRate(
     LoadRatesForDate(date);
     const auto quotes = storage::exchange_rates::Quotes(pg_, date, std::vector{from, to});
     if (!quotes.contains(from) || !quotes.contains(to))
-        throw ApiError<503>{"exchange_rate_missing",
+        throw platform::ApiError<503>{"exchange_rate_missing",
             "ЦБ не публикует курс выбранной валюты на эту дату. Укажите курс вручную"};
     const auto& from_quote = quotes.at(from);
     const auto& to_quote = quotes.at(to);
@@ -82,7 +83,7 @@ models::ConversionRate ExchangeRates::GetConversionRate(
         (domain::WideAmount{from_quote.Value} * to_quote.Nominal * 1000000 + denominator / 2) /
         denominator;
     if (rate <= 0 || rate > 1000000000000LL)
-        throw ApiError<503>{
+        throw platform::ApiError<503>{
             "exchange_rate_range", "Курс выходит за допустимый диапазон. Укажите курс вручную"};
     return {.Millionths = rate.convert_to<std::int64_t>(),
         .Date = from_quote.EffectiveDate,

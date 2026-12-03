@@ -6,8 +6,7 @@ namespace admin_bff::views::api::admin::platform_access::update {
 using converters::ConvertOrganizations;
 
 Response View::Handle(
-    Request&& request, userver::server::request::RequestContext& context, Deps deps) {
-    const auto& session = platform::browser::GetBrowserSession(context);
+    Request&& request, const platform::browser::BrowserSession& session, Deps deps) {
     namespace api = clients::organizations::ApiAdminPlatformAccessUpdate;
     const auto result = deps.organizations.ApiAdminPlatformAccessUpdate(
         api::Request{.body = api::RequestBody{.expected_revision = request.body.expected_revision,

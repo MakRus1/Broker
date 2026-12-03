@@ -27,24 +27,7 @@
 
 #include <openapi/handlers.hpp>
 
-// SERVICE_INCLUDES_BEGIN
-#include <clients/counterparties/client.hpp>
-#include <clients/finance/client.hpp>
-#include <clients/notifications/client.hpp>
-#include <clients/organizations/client.hpp>
-#include <clients/shipments/client.hpp>
-#include <clients/transport_locations/client.hpp>
-#include <configs/keys.hpp>
-#include <platform/auth/component.hpp>
-#include <platform/configs/components.hpp>
-#include <platform/configs/runtime.hpp>
-#include <platform/outbox/component.hpp>
-#include <userver/clients/http/component.hpp>
-#include <userver/dynamic_config/storage/component.hpp>
-#include <userver/dynamic_config/updater/component_list.hpp>
-#include <userver/storages/postgres/component.hpp>
-
-// SERVICE_INCLUDES_END
+#include <manifest/components.hpp>
 
 int main(int argc, char* argv[]) {
     auto component_list =
@@ -62,21 +45,7 @@ int main(int argc, char* argv[]) {
             .Append<userver::ugrpc::client::ClientFactoryComponent>("grpc-otlp-factory")
             .Append<userver::otlp::LoggerComponent>();
 
-    // SERVICE_REGISTRATION_BEGIN
-    component_list.Append<platform::auth::Component>();
-    component_list.Append<userver::components::HttpClient>("auth-http-client");
-    component_list.AppendComponentList(userver::dynamic_config::updater::ComponentList());
-    component_list.Append<platform::configs::DeliverySink<::configs::DeliveryContract>>();
-    component_list.Append<platform::configs::ConfigStartup<::configs::DeliveryContract>>();
-    component_list.Append<sales::clients::counterparties::Component>();
-    component_list.Append<sales::clients::finance::Component>();
-    component_list.Append<sales::clients::notifications::Component>();
-    component_list.Append<sales::clients::organizations::Component>();
-    component_list.Append<sales::clients::shipments::Component>();
-    component_list.Append<sales::clients::transport_locations::Component>();
-    component_list.Append<userver::components::Postgres>("postgres-sales");
-    component_list.Append<platform::outbox::Component>();
-    // SERVICE_REGISTRATION_END
+    sales::manifest::AppendComponents(component_list);
 
     component_list.Append<platform::auth::ServiceTokenProvider>();
     component_list.Append<sales::ShipmentDispatcher>();

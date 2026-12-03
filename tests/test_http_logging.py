@@ -7,8 +7,7 @@ import unittest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'scripts/openapi_gen'))
 from http_logging import body_limits, policy, redacted_fields
-from generate import UniqueLoader, configuration, load
-import yaml
+from generate import load, static_config
 
 
 class HttpLoggingTest(unittest.TestCase):
@@ -64,10 +63,7 @@ class HttpLoggingTest(unittest.TestCase):
     def test_generated_routes_use_defaults_except_auth(self):
         for service in ('admin_bff', 'configs', 'broker'):
             path = ROOT / 'services' / service
-            generated = configuration(path, load(path))
-            components = yaml.load(generated, Loader=UniqueLoader)['components_manager'][
-                'components'
-            ]
+            components = static_config(path)['components_manager']['components']
             for operation in load(path):
                 with self.subTest(service=service, path=operation.path):
                     handler = components[operation.handler]

@@ -6,6 +6,7 @@ import json
 import re
 import yaml
 from model import identifier
+from dataclasses import dataclass
 from render import format_cpp
 from clients import client_specs
 from configs import selected
@@ -26,11 +27,27 @@ def replace_block(text, tag, body, prefix='//'):
                   lambda _: begin + '\n' + body.rstrip() + '\n' + end, text, flags=re.S)
 
 
-def prepare(service, loader):
-    """Вернуть ожидаемые файлы; проверка и сборка ничего не записывают."""
+@dataclass
+class Manifest:
+    service: Path
+    name: str
+    spec: dict
+    libraries: list
+    pg: bool
+    grpc: bool
+    pg_component: str
+    clients: list
+    config_enabled: bool
+    auth: dict
+    outbox: bool
+    enabled: dict
+
+
+def analyze(service, loader):
+    """Проверить service.yaml и вернуть включенные возможности; None без манифеста."""
     manifest = service / 'service.yaml'
     if not manifest.exists():
-        return {}
+        return None
     spec = yaml.load(manifest.read_text(), Loader=loader)
     if not isinstance(spec, dict) or set(spec) - {'version', 'postgresql', 'grpc', 'libraries', 'clients', 'configs', 'dashboard', 'http_logging', 'deployment', 'auth', 'service_accounts', 'audit'} or type(spec.get('version')) is not int or spec['version'] != 1:
         raise ValueError('service.yaml: ожидается version: 1 и секции postgresql/grpc/libraries/clients/configs/dashboard/http_logging/deployment/auth/service_accounts/audit')
@@ -58,16 +75,6 @@ def prepare(service, loader):
     cluster = spec.get('postgresql', {}).get('cluster', 'main')
     if not isinstance(cluster, str) or not re.fullmatch(r'[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*', cluster):
         raise ValueError('service.yaml: postgresql.cluster — имя из строчных букв, цифр, разделителей - или _')
-    pg_component = 'postgres-' + cluster
-    state_path = service / '.service-features.json'
-    previous = {}
-    if state_path.exists():
-        previous = json.loads(state_path.read_text())
-        if not isinstance(previous, dict) or set(previous) != {'postgresql', 'grpc'} or any(type(value) is not bool for value in previous.values()):
-            raise ValueError('Поврежден .service-features.json: ожидаются признаки postgresql/grpc')
-        for key, value in previous.items():
-            if value and not enabled[key]:
-                raise ValueError(f'Отключение {key} требует ручного удаления использующего его кода; автоматическое удаление запрещено')
     name = "broker" if service.resolve() == (ROOT / "scripts/templates/service").resolve() else service.name
     identifier(name)
     clients = client_specs(service, loader)
@@ -79,44 +86,141 @@ def prepare(service, loader):
         libraries = [*libraries, 'configs']
     if auth and 'auth' not in libraries:
         libraries = [*libraries, 'auth']
-    auth_includes = '#include <platform/auth/component.hpp>\n#include <userver/clients/http/component.hpp>\n' if auth else ''
-    auth_registration = '    component_list.Append<platform::auth::Component>();\n    component_list.Append<userver::components::HttpClient>("auth-http-client");\n' if auth else ''
-    config_includes = '#include <platform/configs/components.hpp>\n#include <configs/keys.hpp>\n#include <platform/configs/runtime.hpp>\n#include <userver/dynamic_config/storage/component.hpp>\n#include <userver/dynamic_config/updater/component_list.hpp>\n' if config_enabled else ''
-    client_includes = ''.join(f'#include <clients/{alias}/client.hpp>\n' for alias, _ in clients)
     pg, grpc = enabled['postgresql'], enabled['grpc']
     outbox = 'outbox' in libraries
     if outbox and not pg:
         raise ValueError('service.yaml: библиотека outbox требует postgresql.enabled: true')
-    audit = 'audit' in libraries
-    if audit and not pg:
+    if 'audit' in libraries and not pg:
         raise ValueError('service.yaml: библиотека audit требует postgresql.enabled: true')
     audit_section(spec)
-    outbox_include = '#include <platform/outbox/component.hpp>\n' if outbox else ''
-    outbox_registration = '    component_list.Append<platform::outbox::Component>();\n' if outbox else ''
     # Сервисный дашборд собирается локальным окружением и деплоем; здесь только проверка.
     render_dashboard(name, spec)
+    return Manifest(service, name, spec, libraries, pg, grpc, 'postgres-' + cluster, clients,
+                    config_enabled, auth, outbox, enabled)
+
+
+def prepare(service, loader, m=None):
+    """Вернуть ожидаемые отслеживаемые файлы; проверка и сборка ничего не записывают."""
+    m = m or analyze(service, loader)
+    if m is None:
+        return {}
+    state_path = service / '.service-features.json'
+    if state_path.exists():
+        previous = json.loads(state_path.read_text())
+        if not isinstance(previous, dict) or set(previous) != {'postgresql', 'grpc'} or any(type(value) is not bool for value in previous.values()):
+            raise ValueError('Поврежден .service-features.json: ожидаются признаки postgresql/grpc')
+        for key, value in previous.items():
+            if value and not m.enabled[key]:
+                raise ValueError(f'Отключение {key} требует ручного удаления использующего его кода; автоматическое удаление запрещено')
     files = {}
-    def edit(relative, blocks, prefix='//'):
-        path = service / relative
-        text = path.read_text()
-        for tag, body in blocks.items():
-            text = replace_block(text, tag, body, prefix)
-        files[path] = format_cpp(text) if path.suffix in {'.cpp', '.hpp'} else text
-    main_path = 'src/main.cpp' if (service / 'src/main.cpp').exists() else 'main.cpp'
-    edit(main_path, {
-        'INCLUDES': auth_includes + config_includes + client_includes + outbox_include + ('#include <userver/storages/postgres/component.hpp>\n' if pg else '') + ('#include <platform/grpc_telemetry.hpp>\n' if grpc else ''),
-        'REGISTRATION': auth_registration + ('    component_list.AppendComponentList(userver::dynamic_config::updater::ComponentList());\n    component_list.Append<platform::configs::DeliverySink<::configs::DeliveryContract>>();\n    component_list.Append<platform::configs::ConfigStartup<::configs::DeliveryContract>>();\n' if config_enabled else '') + ''.join(f'    component_list.Append<{name}::clients::{alias}::Component>();\n' for alias, _ in clients) + (f'    component_list.Append<userver::components::Postgres>("{pg_component}");\n' if pg else '') + outbox_registration + (f'    component_list.AppendComponentList(userver::ugrpc::server::MinimalComponentList()).Append<platform::GrpcTelemetryFactory>();\n' if grpc else ''),
-    })
-    edit('src/deps.hpp', {
-        'DEPS_INCLUDES': config_includes + client_includes + ('#include <userver/storages/postgres/cluster.hpp>\n#include <userver/storages/postgres/component.hpp>\n' if pg else ''),
-        'DEPS_FIELDS': ('    platform::configs::Source configs;\n' if config_enabled else '') + ''.join(f'    clients::{alias}::Client {alias};\n' for alias, _ in clients) + ('    userver::storages::postgres::ClusterPtr pg_cluster;\n' if pg else ''),
-        'DEPS_INIT': ('        .configs = platform::configs::Source{component_context.FindComponent<userver::components::DynamicConfig>().GetSource()},\n' if config_enabled else '') + ''.join(f'        .{alias} = component_context.FindComponent<clients::{alias}::Component>().GetClient(),\n' for alias, _ in clients) + (f'        .pg_cluster = component_context.FindComponent<userver::components::Postgres>("{pg_component}").GetCluster(),\n' if pg else ''),
-    })
-    cmake = 'foreach(service_library IN ITEMS ' + ' '.join('broker_' + lib for lib in libraries) + ')\n'
-    cmake += '    if(NOT TARGET ${service_library})\n        message(FATAL_ERROR "Не найден target библиотеки: ${service_library}")\n    endif()\nendforeach()\n'
-    cmake += 'target_link_libraries(${PROJECT_NAME}_objs PUBLIC ' + ' '.join('broker_' + lib for lib in libraries) + ')\n'
+    directory = service / 'postgresql/schemas/db_1'
+    for library, table in (('outbox', 'outbox'), ('audit', 'change_log')):
+        if library in m.libraries and not list(directory.glob(f'V*__create_{table}.sql')):
+            versions = [int(path.name[1:5]) for path in directory.glob('V[0-9][0-9][0-9][0-9]__*.sql')]
+            version = max(versions, default=0) + 1
+            files[directory / f'V{version:04d}__create_{table}.sql'] = (ROOT / f'libs/{library}/postgresql/schema.sql').read_text()
+    if m.pg:
+        for directory in ('postgresql/schemas/db_1', 'postgresql/queries'):
+            if not any((service / directory).glob('*.sql')):
+                files[service / directory / '.gitkeep'] = ''
+    if m.grpc and not any((service / 'proto').rglob('*.proto')):
+        files[service / 'proto/.gitkeep'] = ''
+    plugins = ['pytest_userver.plugins.core']
+    tests = 'import pytest\n'
+    if m.pg:
+        plugins.append('pytest_userver.plugins.postgresql')
+        tests += f'''from testsuite.databases.pgsql import discover
+@pytest.fixture(scope='session')
+def initial_data_path(service_source_dir):
+    return [service_source_dir / 'postgresql/data']
+@pytest.fixture(scope='session')
+def pgsql_local(service_source_dir, pgsql_local_create):
+    databases = discover.find_schemas('{m.name}', [service_source_dir / 'postgresql/schemas'])
+    return pgsql_local_create(list(databases.values()))
+'''
+    if m.grpc:
+        plugins.append('pytest_userver.plugins.grpc')
+    tests += f'pytest_plugins = {plugins!r}\n'
+    conftest = service / 'tests/conftest.py'
+    files[conftest] = replace_block(conftest.read_text(), 'TESTS', tests, '#')
+    for path in (service / 'configs').glob('config_vars*.yaml'):
+        values = yaml.load(path.read_text(), Loader=loader)
+        additions = {}
+        if m.auth:
+            for key, value in {
+                'auth-issuer': 'http://localhost:18888/realms/broker',
+                'auth-jwks-url': 'http://localhost:18888/realms/broker/protocol/openid-connect/certs',
+                'auth-allow-http': True,
+            }.items():
+                if key not in values:
+                    additions[key] = value
+        if m.config_enabled:
+            for key, value in {'config-updates-enabled': False, 'config-server-url': 'http://localhost:8090', 'config-cache-path': '', 'config-wait-for-snapshot': False}.items():
+                if key not in values:
+                    additions[key] = value
+        for alias, _ in m.clients:
+            key = f'client-{alias}-base-url'
+            if key not in values:
+                additions[key] = 'http://localhost:8080'
+        if m.pg and 'pg-connection' not in values:
+            additions['pg-connection'] = f'postgresql://testsuite:testsuite@127.0.0.1:15433/{m.name}_db_1'
+        if m.grpc and 'grpc-server-port' not in values:
+            additions['grpc-server-port'] = 8081
+        if additions:
+            files[path] = path.read_text().rstrip() + '\n' + yaml.safe_dump(additions, sort_keys=False)
+    files[state_path] = json.dumps(m.enabled, indent=2) + '\n'
+    return files
+
+
+def build_outputs(service, loader, m=None):
+    """Регистрация компонентов и зависимости из service.yaml; создаются только при сборке."""
+    m = m or analyze(service, loader)
+    if m is None:
+        return {}
+    name, pg, grpc, clients = m.name, m.pg, m.grpc, m.clients
+    config_includes = '#include <platform/configs/components.hpp>\n#include <configs/keys.hpp>\n#include <platform/configs/runtime.hpp>\n#include <userver/dynamic_config/storage/component.hpp>\n#include <userver/dynamic_config/updater/component_list.hpp>\n' if m.config_enabled else ''
+    client_includes = ''.join(f'#include <clients/{alias}/client.hpp>\n' for alias, _ in clients)
+    includes = ('#include <platform/auth/component.hpp>\n#include <userver/clients/http/component.hpp>\n' if m.auth else '') + config_includes + client_includes
+    includes += '#include <platform/outbox/component.hpp>\n' if m.outbox else ''
+    includes += '#include <userver/storages/postgres/component.hpp>\n' if pg else ''
+    includes += '#include <platform/grpc_telemetry.hpp>\n#include <userver/ugrpc/server/component_list.hpp>\n' if grpc else ''
+    registration = ''
+    if m.auth:
+        registration += '    component_list.Append<platform::auth::Component>();\n    component_list.Append<userver::components::HttpClient>("auth-http-client");\n'
+    if m.config_enabled:
+        registration += '    component_list.AppendComponentList(userver::dynamic_config::updater::ComponentList());\n    component_list.Append<platform::configs::DeliverySink<::configs::DeliveryContract>>();\n    component_list.Append<platform::configs::ConfigStartup<::configs::DeliveryContract>>();\n'
+    registration += ''.join(f'    component_list.Append<{name}::clients::{alias}::Component>();\n' for alias, _ in clients)
     if pg:
-        cmake += '''target_link_libraries(${PROJECT_NAME}_objs PUBLIC userver::postgresql)
+        registration += f'    component_list.Append<userver::components::Postgres>("{m.pg_component}");\n'
+    if m.outbox:
+        registration += '    component_list.Append<platform::outbox::Component>();\n'
+    if grpc:
+        registration += '    component_list.AppendComponentList(userver::ugrpc::server::MinimalComponentList()).Append<platform::GrpcTelemetryFactory>();\n'
+    components = ('#pragma once\n\n#include <userver/components/component_list.hpp>\n' + includes
+                  + f'\nnamespace {name}::manifest {{\n\n'
+                  + '// Компоненты из service.yaml.\ninline void AppendComponents(userver::components::ComponentList& component_list) {\n'
+                  + registration + '}\n\n}\n')
+    deps_includes = config_includes + client_includes + ('#include <userver/storages/postgres/cluster.hpp>\n#include <userver/storages/postgres/component.hpp>\n' if pg else '')
+    fields = ('    platform::configs::Source configs;\n' if m.config_enabled else '') + ''.join(f'    clients::{alias}::Client {alias};\n' for alias, _ in clients) + ('    userver::storages::postgres::ClusterPtr pg_cluster;\n' if pg else '')
+    init = ('        .configs = platform::configs::Source{component_context.FindComponent<userver::components::DynamicConfig>().GetSource()},\n' if m.config_enabled else '') + ''.join(f'        .{alias} = component_context.FindComponent<clients::{alias}::Component>().GetClient(),\n' for alias, _ in clients) + (f'        .pg_cluster = component_context.FindComponent<userver::components::Postgres>("{m.pg_component}").GetCluster(),\n' if pg else '')
+    deps = ('#pragma once\n\n#include <userver/components/component_context.hpp>\n' + deps_includes
+            + f'\nnamespace {name}::manifest {{\n\n'
+            + '// Зависимости из service.yaml: база для Deps сервиса.\nstruct Deps {\n' + fields + '};\n\n'
+            + 'inline Deps ResolveDeps([[maybe_unused]] const userver::components::ComponentContext& component_context) {\n    return Deps{\n' + init + '    };\n}\n\n}\n')
+    return {'include/manifest/components.hpp': format_cpp(components), 'include/manifest/deps.hpp': format_cpp(deps)}
+
+
+def cmake(service, loader, m=None):
+    """Фрагмент CMake: библиотеки, SQL и protobuf; подключается при конфигурации."""
+    m = m or analyze(service, loader)
+    if m is None:
+        return ''
+    targets = ' '.join('broker_' + lib for lib in m.libraries)
+    text = 'foreach(service_library IN ITEMS ' + targets + ')\n'
+    text += '    if(NOT TARGET ${service_library})\n        message(FATAL_ERROR "Не найден target библиотеки: ${service_library}")\n    endif()\nendforeach()\n'
+    text += 'target_link_libraries(${PROJECT_NAME}_objs PUBLIC ' + targets + ')\n'
+    if m.pg:
+        text += '''target_link_libraries(${PROJECT_NAME}_objs PUBLIC userver::postgresql)
 file(GLOB_RECURSE service_sql CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/postgresql/queries/*.sql")
 if(service_sql)
 userver_add_sql_library(${PROJECT_NAME}_sql
@@ -127,68 +231,41 @@ userver_add_sql_library(${PROJECT_NAME}_sql
 target_link_libraries(${PROJECT_NAME}_objs PUBLIC ${PROJECT_NAME}_sql)
 endif()
 '''
-    if grpc:
-        cmake += '''target_link_libraries(${PROJECT_NAME}_objs PUBLIC userver::grpc)
+    if m.grpc:
+        text += '''target_link_libraries(${PROJECT_NAME}_objs PUBLIC userver::grpc)
 file(GLOB_RECURSE service_protos CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/proto/*.proto")
 if(service_protos)
 userver_add_grpc_library(${PROJECT_NAME}_proto PROTOS ${service_protos})
 target_link_libraries(${PROJECT_NAME}_objs PUBLIC ${PROJECT_NAME}_proto)
 endif()
 '''
-    edit('CMakeLists.txt', {'CMAKE': cmake}, '#')
-    directory = service / 'postgresql/schemas/db_1'
-    for library, table in (('outbox', 'outbox'), ('audit', 'change_log')):
-        if library in libraries and not list(directory.glob(f'V*__create_{table}.sql')):
-            versions = [int(path.name[1:5]) for path in directory.glob('V[0-9][0-9][0-9][0-9]__*.sql')]
-            version = max(versions, default=0) + 1
-            files[directory / f'V{version:04d}__create_{table}.sql'] = (ROOT / f'libs/{library}/postgresql/schema.sql').read_text()
-    if pg:
-        for directory in ('postgresql/schemas/db_1', 'postgresql/queries'):
-            if not any((service / directory).glob('*.sql')):
-                files[service / directory / '.gitkeep'] = ''
-    if grpc and not any((service / 'proto').rglob('*.proto')):
-        files[service / 'proto/.gitkeep'] = ''
-    plugins = ['pytest_userver.plugins.core']
-    tests = 'import pytest\n'
-    if pg:
-        plugins.append('pytest_userver.plugins.postgresql')
-        tests += f'''from testsuite.databases.pgsql import discover
-@pytest.fixture(scope='session')
-def initial_data_path(service_source_dir):
-    return [service_source_dir / 'postgresql/data']
-@pytest.fixture(scope='session')
-def pgsql_local(service_source_dir, pgsql_local_create):
-    databases = discover.find_schemas('{name}', [service_source_dir / 'postgresql/schemas'])
-    return pgsql_local_create(list(databases.values()))
-'''
-    if grpc:
-        plugins.append('pytest_userver.plugins.grpc')
-    tests += f'pytest_plugins = {plugins!r}\n'
-    edit('tests/conftest.py', {'TESTS': tests}, '#')
-    components = {f'client-{alias}': {'base-url': f'$client-{alias}-base-url'} for alias, _ in clients}
-    if config_enabled:
-        components['platform-config-delivery'] = {'load-enabled': '$config-updates-enabled'}
-        components['platform-config-startup'] = {'load-enabled': '$config-wait-for-snapshot'}
-    if outbox:
-        components['platform-outbox'] = {**(yaml.load((service / 'configs/static_config.yaml').read_text(), Loader=loader)['components_manager']['components'].get('platform-outbox', {}) or {}), 'postgres-component': pg_component}
-    if pg:
-        components[pg_component] = {'dbconnection': '$pg-connection', 'dbconnection#env': 'DB_CONNECTION', 'blocking_task_processor': 'fs-task-processor', 'dns_resolver': 'async', 'sync-start': True, 'connlimit_mode': 'manual'}
-    if grpc:
-        components.update({'platform-grpc-telemetry': {}, 'grpc-server-middlewares-pipeline': {'middlewares': {'platform-grpc-telemetry': {'enabled': True}}}, 'grpc-server-logging': {'msg-log-level': 'none'}, 'grpc-server': {'port': '$grpc-server-port', 'completion-queue-count': 3}})
-    path = service / 'configs/static_config.yaml'
-    static_source = path.read_text()
-    managed = static_source.split('# SERVICE_CONFIG_BEGIN', 1)[1].split('# SERVICE_CONFIG_END', 1)[0]
-    if not auth and re.search(r'(?m)^        platform-auth:', managed):
-        raise ValueError('service.yaml: удаление auth требует явного удаления его сгенерированной обвязки и защищенных ручек')
-    if auth:
-        existing_components = yaml.load(static_source, Loader=loader)['components_manager']['components']
-        pipeline = dict(existing_components.get('platform-http-pipeline', {}))
-        extras = pipeline.get('extra-middlewares', [])
+    return text
+
+
+def components(service, loader, manual, m=None):
+    """Компоненты static_config из service.yaml; manual — ручная часть конфигурации."""
+    m = m or analyze(service, loader)
+    if m is None:
+        return {}
+    result = {f'client-{alias}': {'base-url': f'$client-{alias}-base-url'} for alias, _ in m.clients}
+    if m.config_enabled:
+        result['platform-config-delivery'] = {'load-enabled': '$config-updates-enabled'}
+        result['platform-config-startup'] = {'load-enabled': '$config-wait-for-snapshot'}
+    if m.outbox:
+        result['platform-outbox'] = {'postgres-component': m.pg_component}
+    if m.pg:
+        result[m.pg_component] = {'dbconnection': '$pg-connection', 'dbconnection#env': 'DB_CONNECTION', 'blocking_task_processor': 'fs-task-processor', 'dns_resolver': 'async', 'sync-start': True, 'connlimit_mode': 'manual'}
+    if m.grpc:
+        result.update({'platform-grpc-telemetry': {}, 'grpc-server-middlewares-pipeline': {'middlewares': {'platform-grpc-telemetry': {'enabled': True}}}, 'grpc-server-logging': {'msg-log-level': 'none'}, 'grpc-server': {'port': '$grpc-server-port', 'completion-queue-count': 3}})
+    if m.auth:
+        auth = m.auth
+        if manual.get('server', {}).get('middleware-pipeline-builder') != 'platform-http-pipeline':
+            raise ValueError('service.yaml: auth требует server.middleware-pipeline-builder: platform-http-pipeline')
+        extras = (manual.get('platform-http-pipeline') or {}).get('extra-middlewares', [])
         if not isinstance(extras, list) or any(not isinstance(item, str) for item in extras):
             raise ValueError('platform-http-pipeline.extra-middlewares должен быть списком')
-        pipeline['extra-middlewares'] = [item for item in extras if item != 'platform-auth'] + ['platform-auth']
-        components['platform-http-pipeline'] = pipeline
-        components['platform-auth'] = {
+        result['platform-http-pipeline'] = {'extra-middlewares': [item for item in extras if item != 'platform-auth'] + ['platform-auth']}
+        result['platform-auth'] = {
             'issuer': '$auth-issuer', 'audience': auth['audience'],
             'roles-client': auth['roles-client'], 'jwks-url': '$auth-jwks-url',
             'protected-prefix': auth['protected-prefix'], 'allow-http': '$auth-allow-http',
@@ -197,59 +274,19 @@ def pgsql_local(service_source_dir, pgsql_local_create):
         rights = selected_permissions(service, loader)
         dependencies = {code: value['requires'] for code, value in rights.items() if value['requires']}
         if dependencies:
-            components['platform-auth']['permission-dependencies'] = dependencies
+            result['platform-auth']['permission-dependencies'] = dependencies
         if auth.get('service-clients'):
-            components['platform-auth']['service-clients'] = {
+            result['platform-auth']['service-clients'] = {
                 code: [names] if isinstance(names, str) else names
                 for code, names in auth['service-clients'].items()
             }
         if auth.get('platform-access'):
-            components['platform-auth']['platform-url'] = '$platform-access-url'
+            result['platform-auth']['platform-url'] = '$platform-access-url'
         if auth.get('organization-access'):
-            components['platform-auth']['organization-url'] = '$organization-access-url'
-        components['auth-http-client'] = {'wait-for-dynamic-configs': False}
-        # Эти компоненты принадлежат генератору; остальная ручная конфигурация сохраняется.
-        for component in ('platform-auth', 'auth-http-client', 'platform-http-pipeline'):
-            static_source = re.sub(r'(?m)^        ' + component + r':[^\n]*\n(?: {9,}.*\n| *\n)*', '', static_source)
-        if existing_components['server'].get('middleware-pipeline-builder') != 'platform-http-pipeline':
-            raise ValueError('service.yaml: auth требует server.middleware-pipeline-builder: platform-http-pipeline')
-    if config_enabled:
-        existing = yaml.load(static_source, Loader=loader)['components_manager']['components'].get('dynamic-config', {}) or {}
-        components['dynamic-config'] = {**existing, 'updates-enabled': '$config-updates-enabled', 'fs-cache-path': '$config-cache-path', 'fs-task-processor': 'fs-task-processor'}
-        components['dynamic-config-client'] = {'load-enabled': '$config-updates-enabled', 'config-url': '$config-server-url', 'http-client': 'dynamic-config-http-client', 'service-name': name, 'get-configs-overrides-for-service': False, 'http-timeout': '1s', 'http-retries': 1}
-        components['dynamic-config-client-updater'] = {'load-enabled': '$config-updates-enabled', 'config-settings': False, 'first-update-fail-ok': True, 'updates-sink': 'platform-config-delivery', 'update-types': 'only-full', 'deduplicate-update-types': 'none', 'update-interval': '1s'}
-        static_source = re.sub(r'(?m)^        dynamic-config:\n(?: {12}.*\n| *\n)*', '', static_source)
-    body = yaml.safe_dump(components, sort_keys=False, indent=4) if components else ''
-    text = replace_block(static_source, 'CONFIG', body, '#')
-    # Блок компонентов всегда имеет тот же отступ, что и HTTP-ручки.
-    start = text.index('# SERVICE_CONFIG_BEGIN');end = text.index('# SERVICE_CONFIG_END', start) + len('# SERVICE_CONFIG_END')
-    text = text[:start] + '\n'.join('        ' + line if line else '' for line in text[start:end].splitlines()) + text[end:]
-    files[path] = text
-    for path in (service / 'configs').glob('config_vars*.yaml'):
-        values = yaml.load(path.read_text(), Loader=loader)
-        additions = {}
-        if auth:
-            for key, value in {
-                'auth-issuer': 'http://localhost:18888/realms/broker',
-                'auth-jwks-url': 'http://localhost:18888/realms/broker/protocol/openid-connect/certs',
-                'auth-allow-http': True,
-            }.items():
-                if key not in values:
-                    additions[key] = value
-        if config_enabled:
-            for key, value in {'config-updates-enabled': False, 'config-server-url': 'http://localhost:8090', 'config-cache-path': '', 'config-wait-for-snapshot': False}.items():
-                if key not in values:
-                    additions[key] = value
-        for alias, _ in clients:
-            for suffix, value in [('base-url', 'http://localhost:8080')]:
-                key = f'client-{alias}-{suffix}'
-                if key not in values:
-                    additions[key] = value
-        if pg and 'pg-connection' not in values:
-            additions['pg-connection'] = f'postgresql://testsuite:testsuite@127.0.0.1:15433/{name}_db_1'
-        if grpc and 'grpc-server-port' not in values:
-            additions['grpc-server-port'] = 8081
-        if additions:
-            files[path] = path.read_text().rstrip() + '\n' + yaml.safe_dump(additions, sort_keys=False)
-    files[state_path] = json.dumps(enabled, indent=2) + '\n'
-    return files
+            result['platform-auth']['organization-url'] = '$organization-access-url'
+        result['auth-http-client'] = {'wait-for-dynamic-configs': False}
+    if m.config_enabled:
+        result['dynamic-config'] = {'updates-enabled': '$config-updates-enabled', 'fs-cache-path': '$config-cache-path', 'fs-task-processor': 'fs-task-processor'}
+        result['dynamic-config-client'] = {'load-enabled': '$config-updates-enabled', 'config-url': '$config-server-url', 'http-client': 'dynamic-config-http-client', 'service-name': m.name, 'get-configs-overrides-for-service': False, 'http-timeout': '1s', 'http-retries': 1}
+        result['dynamic-config-client-updater'] = {'load-enabled': '$config-updates-enabled', 'config-settings': False, 'first-update-fail-ok': True, 'updates-sink': 'platform-config-delivery', 'update-types': 'only-full', 'deduplicate-update-types': 'none', 'update-interval': '1s'}
+    return result

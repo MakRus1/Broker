@@ -13,14 +13,7 @@ target_link_libraries(
     PUBLIC userver::core userver::otlp
 )
 
-# SERVICE_CMAKE_BEGIN
-foreach(service_library IN ITEMS broker_common)
-    if(NOT TARGET ${service_library})
-        message(FATAL_ERROR "Не найден target библиотеки: ${service_library}")
-    endif()
-endforeach()
-target_link_libraries(${PROJECT_NAME}_objs PUBLIC broker_common)
-# SERVICE_CMAKE_END
+broker_service_manifest()
 broker_openapi_apply(${PROJECT_NAME}_objs)
 target_compile_definitions(${PROJECT_NAME}_objs PUBLIC BROKER_VERSION="${CMAKE_PROJECT_VERSION}")
 
@@ -33,7 +26,7 @@ if(OPENAPI_VIEW_SRCS)
 endif()
 
 if(BUILD_TESTING)
-    userver_testsuite_add_simple()
+    userver_testsuite_add_simple(CONFIG_PATH "${OPENAPI_STATIC_CONFIG}")
 endif()
 
 include(GNUInstallDirs)
@@ -44,7 +37,8 @@ if(DEFINED ENV{PREFIX})
     set(CMAKE_INSTALL_PREFIX "${PREFIX_PATH}")
 endif()
 
-file(GLOB CONFIGS_FILES ${CMAKE_CURRENT_SOURCE_DIR}/configs/*.yaml ${CMAKE_CURRENT_SOURCE_DIR}/configs/*.json)
+file(GLOB CONFIGS_FILES ${CMAKE_CURRENT_SOURCE_DIR}/configs/config_vars*.yaml ${CMAKE_CURRENT_SOURCE_DIR}/configs/*.json)
+list(APPEND CONFIGS_FILES "${OPENAPI_STATIC_CONFIG}")
 
 install(
     TARGETS ${PROJECT_NAME}

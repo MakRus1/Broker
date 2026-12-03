@@ -5,10 +5,16 @@ import re
 import sys
 import yaml
 
+sys.path.insert(0, str(Path(__file__).resolve().parent / 'openapi_gen'))
+from generate import static_config
+from configs import cached_http_catalog
+
 
 def check(service):
-    text = (service / 'configs/static_config.yaml').read_text()
-    config = yaml.safe_load(text)['components_manager']['components']
+    # Проверяется собранная конфигурация: ручная часть, HTTP-ручки и service.yaml.
+    full = static_config(service)
+    text = yaml.safe_dump(full)
+    config = full['components_manager']['components']
     refs = set(re.findall(r'(?<![\w$])\$([a-zA-Z][a-zA-Z0-9_-]*)', text))
     for path in sorted((service / 'configs').glob('config_vars*.yaml')):
         values = yaml.safe_load(path.read_text())
@@ -25,8 +31,9 @@ def check(service):
 
 if __name__ == '__main__':
     try:
-        for directory in Path('services').iterdir():
-            if directory.is_dir():
-                check(directory)
+        with cached_http_catalog():
+            for directory in Path('services').iterdir():
+                if directory.is_dir():
+                    check(directory)
     except (ValueError, KeyError, OSError) as exc:
         sys.exit(str(exc))

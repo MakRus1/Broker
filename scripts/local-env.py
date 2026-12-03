@@ -12,7 +12,8 @@ import yaml
 from service_catalog import discover as discover_services
 from migrations import discover, render
 sys.path.insert(0, str(Path(__file__).resolve().parent / 'openapi_gen'))
-from generate import UniqueLoader
+from generate import UniqueLoader, static_config
+from configs import cached_http_catalog
 from dashboards import provision as provision_dashboards
 from service_accounts import load as load_accounts, secret_key, variables as account_variables
 
@@ -168,7 +169,7 @@ def prepare():
         variables['platform-access-url'] = 'http://organizations:8130/api/platform/access'
         variables["config-updates-enabled"] = name != "configs"
         variables["config-wait-for-snapshot"] = name != "configs"
-        config = yaml.safe_load((ROOT / f"services/{name}/configs/static_config.yaml").read_text())
+        config = static_config(ROOT / f"services/{name}")
 
         variables.update(client_variables(name))
         config = resolve(config, variables)
@@ -299,7 +300,7 @@ def prepare():
     })
     variables.update(account_variables(accounts, 'admin_bff', auth_secrets, 'http://keycloak:8080/realms/broker/protocol/openid-connect/token'))
     variables.update(client_variables('admin_bff'))
-    config = resolve(yaml.safe_load((ROOT / "services/admin_bff/configs/static_config.yaml").read_text()), variables)
+    config = resolve(static_config(ROOT / "services/admin_bff"), variables)
     config["components_manager"]["components"]["server"]["listener"]["port"] = 8180
     admin_components = config["components_manager"]["components"]
     admin_components["server"]["listener-monitor"]["address"] = "0.0.0.0"
@@ -349,7 +350,7 @@ def prepare():
         'otlp-endpoint': 'collector:4317',
     })
     variables.update(client_variables('web_bff'))
-    config = resolve(yaml.safe_load((ROOT / 'services/web_bff/configs/static_config.yaml').read_text()), variables)
+    config = resolve(static_config(ROOT / 'services/web_bff'), variables)
     config['components_manager']['components']['server']['listener-monitor']['address'] = '0.0.0.0'
     (STATE / 'web_bff.yaml').write_text(yaml.safe_dump(config, sort_keys=False))
     services['web_bff'] = {
@@ -404,7 +405,7 @@ def prepare():
             "config-wait-for-snapshot": True,
         }
     )
-    config = resolve(yaml.safe_load((fixture / "static_config.yaml").read_text()), variables)
+    config = resolve(static_config(fixture.parent), variables)
     components = config["components_manager"]["components"]
     components["server"]["listener-monitor"]["address"] = "0.0.0.0"
     broker_components = yaml.safe_load((STATE / "broker.yaml").read_text())["components_manager"][
@@ -629,4 +630,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    # Каталог HTTP-настроек для сборки static_config читается один раз.
+    with cached_http_catalog():
+        main()

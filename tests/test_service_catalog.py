@@ -39,6 +39,9 @@ class CatalogTest(unittest.TestCase):
             shutil.copytree(ROOT / 'tools/keycloak', root / 'tools/keycloak')
             shutil.copytree(ROOT / 'tools/deploy', root / 'tools/deploy')
             shutil.copytree(ROOT / 'schemas/permissions', root / 'schemas/permissions')
+            # Полный static_config собирается из service.yaml и схем конфигов.
+            shutil.copytree(ROOT / 'schemas/configs', root / 'schemas/configs')
+            shutil.copytree(ROOT / 'schemas/config_contexts', root / 'schemas/config_contexts')
             shutil.copytree(ROOT / 'frontend/shared/i18n', root / 'frontend/shared/i18n')
             shutil.copy(ROOT / 'tools/container-images.json', root / 'tools/container-images.json')
             shutil.copy(ROOT / 'platform.yaml', root / 'platform.yaml')

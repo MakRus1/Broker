@@ -24,16 +24,7 @@
 #include <openapi/handlers.hpp>
 #include <transport/grpc/hello_grpc.hpp>
 
-// SERVICE_INCLUDES_BEGIN
-#include <configs/keys.hpp>
-#include <platform/configs/components.hpp>
-#include <platform/configs/runtime.hpp>
-#include <platform/grpc_telemetry.hpp>
-#include <userver/dynamic_config/storage/component.hpp>
-#include <userver/dynamic_config/updater/component_list.hpp>
-#include <userver/storages/postgres/component.hpp>
-
-// SERVICE_INCLUDES_END
+#include <manifest/components.hpp>
 
 int main(int argc, char* argv[]) {
     auto component_list =
@@ -60,14 +51,7 @@ int main(int argc, char* argv[]) {
     }
 #endif
 
-    // SERVICE_REGISTRATION_BEGIN
-    component_list.AppendComponentList(userver::dynamic_config::updater::ComponentList());
-    component_list.Append<platform::configs::DeliverySink<::configs::DeliveryContract>>();
-    component_list.Append<platform::configs::ConfigStartup<::configs::DeliveryContract>>();
-    component_list.Append<userver::components::Postgres>("postgres-broker");
-    component_list.AppendComponentList(userver::ugrpc::server::MinimalComponentList())
-        .Append<platform::GrpcTelemetryFactory>();
-    // SERVICE_REGISTRATION_END
+    broker::manifest::AppendComponents(component_list);
 
     component_list.Append<broker::HelloGrpc>();
     component_list = broker::openapi::AppendGeneratedHandlers(component_list);

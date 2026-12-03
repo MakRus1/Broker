@@ -1,6 +1,7 @@
 #include "support/client_probe.hpp"
 #include "support/local_scenario.hpp"
 #include <cstdlib>
+#include <manifest/components.hpp>
 #include <openapi/handlers.hpp>
 #include <platform/telemetry.hpp>
 #include <userver/clients/dns/component.hpp>
@@ -13,15 +14,7 @@
 #include <userver/testsuite/testsuite_support.hpp>
 #include <userver/ugrpc/client/component_list.hpp>
 #include <userver/utils/daemon_run.hpp>
-// SERVICE_INCLUDES_BEGIN
-#include <clients/broker/client.hpp>
-#include <configs/keys.hpp>
-#include <platform/configs/components.hpp>
-#include <platform/configs/runtime.hpp>
-#include <userver/dynamic_config/storage/component.hpp>
-#include <userver/dynamic_config/updater/component_list.hpp>
 
-// SERVICE_INCLUDES_END
 int main(int argc, char* argv[]) {
     auto component_list = userver::components::MinimalServerComponentList()
                               .AppendComponentList(userver::clients::http::ComponentList())
@@ -40,12 +33,7 @@ int main(int argc, char* argv[]) {
     }
     component_list.Append<contract_service::ClientProbe>();
     component_list.Append<userver::server::handlers::Ping>();
-    // SERVICE_REGISTRATION_BEGIN
-    component_list.AppendComponentList(userver::dynamic_config::updater::ComponentList());
-    component_list.Append<platform::configs::DeliverySink<::configs::DeliveryContract>>();
-    component_list.Append<platform::configs::ConfigStartup<::configs::DeliveryContract>>();
-    component_list.Append<contract_service::clients::broker::Component>();
-    // SERVICE_REGISTRATION_END
+    contract_service::manifest::AppendComponents(component_list);
     component_list = contract_service::openapi::AppendGeneratedHandlers(component_list);
     return userver::utils::DaemonMain(argc, argv, component_list);
 }

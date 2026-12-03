@@ -195,7 +195,7 @@ class CodegenTest(unittest.TestCase):
             (service / 'docs/api').mkdir(parents=True)
             (service / 'configs').mkdir()
             (service / 'docs/api/api.yaml').write_text(yaml.safe_dump(spec()))
-            (service / 'configs/static_config.yaml').write_text('components_manager:\n    components:\n        # OPENAPI_HANDLERS_BEGIN\n        # OPENAPI_HANDLERS_END\n')
+            (service / 'configs/static_config.yaml').write_text('components_manager:\n    components: {}\n')
             before = self.snapshot(service)
             with self.assertRaises(ValueError):
                 run(service, check=True)
@@ -285,7 +285,7 @@ class CodegenTest(unittest.TestCase):
             for path, method in [(service / 'docs/api/external.yaml', 'get'), (service / 'docs/api/internal.yaml', 'post')]:
                 path.write_text(yaml.safe_dump({'openapi': '3.0.3', 'paths': {
                     '/foo': {method: {'responses': {'204': {'description': 'Нет тела'}}}}}}))
-            (service / 'configs/static_config.yaml').write_text('# OPENAPI_HANDLERS_BEGIN\n# OPENAPI_HANDLERS_END\n')
+            (service / 'configs/static_config.yaml').write_text('components_manager:\n    components: {}\n')
             before = self.snapshot(root)
             with self.assertRaisesRegex(ValueError, 'Colliding path'):
                 run(service)

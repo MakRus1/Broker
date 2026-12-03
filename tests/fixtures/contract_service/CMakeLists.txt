@@ -16,16 +16,9 @@ if(NOT TARGET broker_proto)
         PROTOS ${broker_contract_protos})
 endif()
 target_link_libraries(contract_service PRIVATE userver::core userver::grpc userver::otlp broker_proto broker_common)
-userver_testsuite_add_simple()
+userver_testsuite_add_simple(CONFIG_PATH "${OPENAPI_STATIC_CONFIG}")
 
-# SERVICE_CMAKE_BEGIN
-foreach(service_library IN ITEMS broker_common broker_configs)
-    if(NOT TARGET ${service_library})
-        message(FATAL_ERROR "Не найден target библиотеки: ${service_library}")
-    endif()
-endforeach()
-target_link_libraries(${PROJECT_NAME}_objs PUBLIC broker_common broker_configs)
-# SERVICE_CMAKE_END
+broker_service_manifest()
 
 set(client_contract "${CMAKE_CURRENT_BINARY_DIR}/client_test/client_contract.hpp")
 file(GLOB client_generator_files CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/scripts/openapi_gen/*.py")

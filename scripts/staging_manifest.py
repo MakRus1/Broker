@@ -17,7 +17,8 @@ import staging_lan
 sys.path.insert(0, str(Path(__file__).parent / 'openapi_gen'))
 from platform_resources import infrastructure, memory_budget, load as load_platform
 import staging_postgres
-from generate import UniqueLoader
+from generate import UniqueLoader, static_config
+from configs import cached_http_catalog
 from migrations import discover, render as migration_sql
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -138,6 +139,12 @@ def port(name, number):
 
 
 def render(release, directory, *, root=ROOT, environment='staging'):
+    # Каталог HTTP-настроек всех сервисов читается один раз на весь рендер.
+    with cached_http_catalog():
+        return render_services(release, directory, root=root, environment=environment)
+
+
+def render_services(release, directory, *, root=ROOT, environment='staging'):
     services = discover_services(root)
     platform = read_yaml(root / 'platform.yaml')
     if set(platform) != {'version', 'environments'} or platform['version'] != 1:
@@ -374,7 +381,7 @@ def render(release, directory, *, root=ROOT, environment='staging'):
     migrations, apps, jobs = [], [], []
     for name in services:
         app_start, migration_start = len(apps), len(migrations)
-        static = read_yaml(root / f'services/{name}/configs/static_config.yaml')
+        static = static_config(root / f'services/{name}')
         variables = read_yaml(root / f'services/{name}/configs/config_vars.yaml')
         overrides = root / f'services/{name}/configs/config_vars.{environment}.yaml'
         if overrides.is_file():

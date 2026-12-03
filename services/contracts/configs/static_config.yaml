@@ -6,124 +6,15 @@ components_manager:
             worker_threads: $worker-fs-threads
     default_task_processor: main-task-processor
     components:
-        contracts-contracts: {}
-        contracts-registry: {}
-        contracts-numbering: {}
-        # OPENAPI_HANDLERS_BEGIN
-        handler-api-admin-contracts-numbering-get:
-            path: /api/admin/contracts/numbering/get
-            method: POST
-            task_processor: main-task-processor
-            request_body_size_log_limit: 32768
-            response_data_size_log_limit: 32768
-        handler-api-admin-contracts-numbering-update:
-            path: /api/admin/contracts/numbering/update
-            method: POST
-            task_processor: main-task-processor
-            request_body_size_log_limit: 32768
-            response_data_size_log_limit: 32768
-        handler-api-v1-contracts-filter_values:
-            path: /api/v1/contracts/filter-values
-            method: POST
-            task_processor: main-task-processor
-            request_body_size_log_limit: 32768
-            response_data_size_log_limit: 32768
-        handler-api-v1-contracts-get:
-            path: /api/v1/contracts/get
-            method: POST
-            task_processor: main-task-processor
-            request_body_size_log_limit: 32768
-            response_data_size_log_limit: 32768
-        handler-api-v1-contracts-history:
-            path: /api/v1/contracts/history
-            method: POST
-            task_processor: main-task-processor
-            request_body_size_log_limit: 32768
-            response_data_size_log_limit: 32768
-        handler-api-v1-contracts-list:
-            path: /api/v1/contracts/list
-            method: POST
-            task_processor: main-task-processor
-            request_body_size_log_limit: 32768
-            response_data_size_log_limit: 32768
-        handler-api-v1-contracts-save:
-            path: /api/v1/contracts/save
-            method: POST
-            task_processor: main-task-processor
-            request_body_size_log_limit: 32768
-            response_data_size_log_limit: 32768
-        # OPENAPI_HANDLERS_END
-        # SERVICE_CONFIG_BEGIN
-        client-counterparties:
-            base-url: $client-counterparties-base-url
-        client-organizations:
-            base-url: $client-organizations-base-url
-        platform-config-delivery:
-            load-enabled: $config-updates-enabled
-        platform-config-startup:
-            load-enabled: $config-wait-for-snapshot
-        postgres-contracts:
-            dbconnection: $pg-connection
-            dbconnection#env: DB_CONNECTION
-            blocking_task_processor: fs-task-processor
-            dns_resolver: async
-            sync-start: true
-            connlimit_mode: manual
-        platform-http-pipeline:
-            extra-middlewares:
-            - platform-auth
-        platform-auth:
-            issuer: $auth-issuer
-            audience: broker-logistics
-            roles-client: broker-logistics
-            jwks-url: $auth-jwks-url
-            protected-prefix: /api/
-            allow-http: $auth-allow-http
-            permissions:
-                /api/admin/contracts/numbering/get: authenticated
-                /api/admin/contracts/numbering/update: authenticated
-                /api/v1/contracts/filter-values: contracts.read
-                /api/v1/contracts/get: contracts.read
-                /api/v1/contracts/history: contracts.read
-                /api/v1/contracts/list: contracts.read
-                /api/v1/contracts/save: contracts.write
-            permission-dependencies:
-                contracts.read:
-                - counterparties.read
-                contracts.write:
-                - contracts.read
-                - counterparties.read_bank_accounts
-                counterparties.read_bank_accounts:
-                - counterparties.read
-            organization-url: $organization-access-url
-        auth-http-client:
-            wait-for-dynamic-configs: false
         dynamic-config:
             defaults:
                 HTTP_CLIENT_CONNECTION_POOL_SIZE: 1000
                 POSTGRES_DEFAULT_COMMAND_CONTROL:
                     network_timeout_ms: 750
                     statement_timeout_ms: 500
-            updates-enabled: $config-updates-enabled
-            fs-cache-path: $config-cache-path
-            fs-task-processor: fs-task-processor
-        dynamic-config-client:
-            load-enabled: $config-updates-enabled
-            config-url: $config-server-url
-            http-client: dynamic-config-http-client
-            service-name: contracts
-            get-configs-overrides-for-service: false
-            http-timeout: 1s
-            http-retries: 1
-        dynamic-config-client-updater:
-            load-enabled: $config-updates-enabled
-            config-settings: false
-            first-update-fail-ok: true
-            updates-sink: platform-config-delivery
-            update-types: only-full
-            deduplicate-update-types: none
-            update-interval: 1s
-        # SERVICE_CONFIG_END
+        contracts-contracts: {}
+        contracts-registry: {}
+        contracts-numbering: {}
         platform-http-telemetry:
             service-name: contracts
             environment: $environment

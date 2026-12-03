@@ -69,7 +69,7 @@ $(addprefix test-all-,$(PRESETS)): test-all-%: cmake-%
 	$(REPO_ROOT)/.venv-gen/bin/cmake --build build-$* -j $(NPROCS)
 	$(REPO_ROOT)/.venv-gen/bin/ctest --test-dir build-$* --output-on-failure --no-tests=error
 $(addprefix run-,$(PRESETS)): run-%: build-%
-	./build-$*/services/$(SERVICE)/$(SERVICE) -c services/$(SERVICE)/configs/static_config.yaml --config_vars services/$(SERVICE)/configs/config_vars.yaml
+	./build-$*/services/$(SERVICE)/$(SERVICE) -c build-$*/services/$(SERVICE)/generated/static_config.yaml --config_vars services/$(SERVICE)/configs/config_vars.yaml
 $(addprefix start-,$(PRESETS)): start-%: cmake-%
 	$(REPO_ROOT)/.venv-gen/bin/cmake --build build-$* --target start-$(SERVICE)
 

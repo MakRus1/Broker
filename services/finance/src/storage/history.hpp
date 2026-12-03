@@ -7,7 +7,10 @@
 namespace finance::storage::history {
 namespace pg = userver::storages::postgres;
 
+// Документ, историю которого читают.
+enum class Source { ServiceCharge, Invoice, Payment };
+
 // Документ, историю которого читают, есть в организации.
-bool Exists(pg::Transaction& transaction, models::FinancialHistorySource source,
-    const boost::uuids::uuid& organization, const boost::uuids::uuid& id);
+bool Exists(pg::Transaction& transaction, Source source, const boost::uuids::uuid& organization,
+    const boost::uuids::uuid& id);
 }  // namespace finance::storage::history

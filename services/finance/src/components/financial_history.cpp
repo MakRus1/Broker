@@ -122,8 +122,8 @@ FinancialHistoryComponent::FinancialHistoryComponent(
 
 models::FinancialHistoryResponse FinancialHistoryComponent::GetHistory(
     const boost::uuids::uuid& organization, const models::HistoryRequest& body,
-    models::FinancialHistorySource source, bool include_related) const {
-    using Source = models::FinancialHistorySource;
+    storage::history::Source source, bool include_related) const {
+    using storage::history::Source;
     auto transaction =
         cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
     if (!storage::history::Exists(transaction, source, organization, body.id))

@@ -1621,12 +1621,6 @@ InvoicePrintData:
   - supplier
   - customer
   - contract_number
-FinancialHistorySource:
-  type: string
-  enum:
-  - service_charge
-  - invoice
-  - payment
 FinancialHistoryResponse:
   type: object
   additionalProperties: false

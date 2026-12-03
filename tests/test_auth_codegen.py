@@ -73,8 +73,6 @@ class AuthContractTest(unittest.TestCase):
         self.assertEqual(admin, set(component['permissions']))
         for operation in operations:
             self.assertEqual(operation.authenticated, operation.path.startswith('/admin/'))
-        self.assertEqual({op.path: op.authenticated for op in operations},
-                         {op.path: op.authenticated for op in load(service, public_only=True)})
 
 
 class CookieContractTest(unittest.TestCase):
@@ -111,13 +109,12 @@ class CookieContractTest(unittest.TestCase):
 
     def test_bff_exports_cookie_contract_for_all_api_routes(self):
         service = ROOT / 'services/admin_bff'
-        for public in [False, True]:
-            operations = load(service, public_only=public)
-            self.assertGreater(len(operations), 10)
-            for operation in operations:
-                expected = operation.path.startswith('/api/')
-                self.assertEqual(operation.authenticated, expected)
-                self.assertEqual(operation.cookie_name, 'broker_admin' if expected else None)
+        operations = load(service)
+        self.assertGreater(len(operations), 10)
+        for operation in operations:
+            expected = operation.path.startswith('/api/')
+            self.assertEqual(operation.authenticated, expected)
+            self.assertEqual(operation.cookie_name, 'broker_admin' if expected else None)
 
 
 class ServiceAuthPolicyTest(unittest.TestCase):

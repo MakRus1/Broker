@@ -146,9 +146,6 @@ def select(paths, services, dependencies, consumers, shared_paths, schema_consum
             add(services, 'Общая платформа: ' + path)
         elif parts[0] == 'libs' and len(parts) > 1:
             add(dependencies.get(parts[1], services), 'Библиотека: ' + path)
-        elif parts[:2] == ['schemas', 'services'] and len(parts) > 2 and parts[2] in services:
-            add([parts[2], 'configs'], 'Публичный контракт: ' + path)
-            public.add(parts[2])
         elif schema_consumers is not None and path in schema_consumers:
             add(schema_consumers[path], 'Схема конфигурации: ' + path)
         elif parts[0] == 'schemas':

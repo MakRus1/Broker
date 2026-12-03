@@ -280,10 +280,8 @@ class CodegenTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             service = root / 'services/example'
-            public = root / 'schemas/services/example'
             (service / 'docs/api').mkdir(parents=True)
             (service / 'configs').mkdir()
-            public.mkdir(parents=True)
             for path, method in [(service / 'docs/api/external.yaml', 'get'), (service / 'docs/api/internal.yaml', 'post')]:
                 path.write_text(yaml.safe_dump({'openapi': '3.0.3', 'paths': {
                     '/foo': {method: {'responses': {'204': {'description': 'Нет тела'}}}}}}))

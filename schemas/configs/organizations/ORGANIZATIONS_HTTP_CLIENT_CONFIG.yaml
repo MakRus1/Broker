@@ -15,6 +15,9 @@ paths:
 - /api/admin/organizations/update
 - /api/admin/platform-access/get
 - /api/admin/platform-access/update
+- /api/internal/permissions/releases/activate
+- /api/internal/permissions/releases/reconcile
+- /api/internal/permissions/releases/upsert
 - /api/organizations/access
 - /api/organizations/administration/check
 - /api/organizations/employees/list

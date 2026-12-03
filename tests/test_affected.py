@@ -112,8 +112,8 @@ class AffectedTest(unittest.TestCase):
             git('add', '.')
             git('commit', '-m', 'Клиенты')
             base = git('rev-parse', 'HEAD')
-            contract = repo / 'schemas/services/broker/openapi.yaml'
-            contract.parent.mkdir(parents=True)
+            contract = repo / 'services/broker/docs/api/openapi.yaml'
+            contract.parent.mkdir(parents=True, exist_ok=True)
             contract.write_text('contract')
             git('add', '.')
             git('commit', '-m', 'Изменение публичного контракта')

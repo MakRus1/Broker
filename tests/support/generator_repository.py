@@ -16,8 +16,6 @@ def copy_generator_repository(destination):
         'scripts/templates/service',
         'services/broker',
         'services/configs',
-        'schemas/services/broker',
-        'schemas/services/configs',
         'schemas/configs/shipment',
         'schemas/config_contexts/shipment',
         'schemas/permissions',

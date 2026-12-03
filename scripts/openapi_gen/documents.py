@@ -1,8 +1,7 @@
 """Локальные OpenAPI-документы и ссылки на общие схемы без сетевого доступа."""
 from copy import deepcopy
 from pathlib import Path
-from urllib.parse import quote, unquote, urlsplit
-import posixpath
+from urllib.parse import unquote, urlsplit
 
 import yaml
 from model import identifier, parse_spec, validate_operations
@@ -162,36 +161,3 @@ class Documents:
                     raise ValueError(f'{path}: {error}') from error
         validate_operations(result)
         return sorted(result, key=lambda op: op.rel)
-
-    def dependencies(self, data, path):
-        visited = {path.resolve()}
-        def visit(value, origin):
-            if isinstance(value, list):
-                for item in value:
-                    visit(item, origin)
-            elif isinstance(value, dict):
-                if '$ref' in value:
-                    target, _, _, _ = self.target(origin, value['$ref'])
-                    if target not in visited:
-                        visited.add(target)
-                        visit(self.document(target), target)
-                else:
-                    for item in value.values():
-                        visit(item, origin)
-        visit(data, path.resolve())
-        return visited - {path.resolve()}
-
-    def rewrite(self, data, path, destination):
-        """Сохраняем ссылки после удаления уровня docs/api при клиентском экспорте."""
-        def visit(value):
-            if isinstance(value, list):
-                return [visit(item) for item in value]
-            if not isinstance(value, dict):
-                return value
-            if '$ref' in value:
-                target, pointer, _, _ = self.target(path, value['$ref'])
-                relative = '' if target == path.resolve() else posixpath.relpath(
-                    destination(target).as_posix(), destination(path).parent.as_posix())
-                return {'$ref': quote(relative, safe='/.-_') + '#' + quote(pointer, safe='/~')}
-            return {key: visit(item) for key, item in value.items()}
-        return visit(data)

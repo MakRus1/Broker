@@ -46,7 +46,6 @@ GENERATOR_TESTS = {
     'test_configs',
     'test_dashboards',
     'test_documents',
-    'test_export_clients',
     'test_http_logging',
     'test_models',
     'test_runtime',

@@ -53,7 +53,6 @@ class SelectionTest(unittest.TestCase):
         self.assertEqual(
             tools.select(
                 [
-                    'schemas/services/transportations/components/schemas/models.yaml',
                     'services/transportations/docs/components/schemas/models.yaml',
                     'libs/auth/src/verifier.cpp',
                     'services/transportations/CMakeLists.txt',

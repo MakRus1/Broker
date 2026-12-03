@@ -5,18 +5,14 @@ from configs import cached_http_catalog
 from pathlib import Path
 import yaml
 
-from export_clients import export
 from generate import run, StaleGeneration
 
 
 def refresh(service, invalidate):
-    # Записываем обвязку до экспорта: service.yaml может добавлять ручки.
     run(service)
-    if (service / 'client-api.yaml').is_file():
-        export(service)
-        invalidate()
-        # HTTP-настройка должна учитывать уже обновлённый публичный API.
-        run(service)
+    # Клиенты и HTTP-настройки потребителей строятся по docs/api поставщика.
+    invalidate()
+    run(service)
 
 
 def update(service):

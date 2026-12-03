@@ -61,7 +61,7 @@ broker_openapi_generate("${CMAKE_SOURCE_DIR}/tests/fixtures/contract_service")
             run('cmake', '--build', str(build), '--target', 'consumer_codegen')
             header = build / 'generated/include/clients/broker/client.hpp'
             self.assertIn('Hello', header.read_text())
-            spec = root / 'schemas/services/broker/hello.yaml'
+            spec = root / 'services/broker/docs/api/hello.yaml'
             spec.write_text(spec.read_text().replace('  /hello:', '  /hello-renamed:'))
             # Клиент обновляется при сборке без изменения lock или исходников.
             before = {p: p.read_bytes() for p in root.rglob('*') if p.is_file() and '__pycache__' not in str(p)}

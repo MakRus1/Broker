@@ -53,26 +53,10 @@ class ClientTest(unittest.TestCase):
         self.assertIn('Validate_RequestBody_', code)
 
     def test_operation_id_is_rejected(self):
-        data = yaml.safe_load((ROOT / 'schemas/services/broker/foo.yaml').read_text())
+        data = yaml.safe_load((ROOT / 'services/broker/docs/api/foo.yaml').read_text())
         data['paths']['/foo/bar']['get']['operationId'] = 'arbitraryName'
         with self.assertRaisesRegex(ValueError, 'operationId'):
             parse_spec(data)
-
-    def test_public_contract_excludes_internal_operations(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            repo = Path(tmp)
-            service = repo / 'services/example'
-            public = repo / 'schemas/services/example'
-            (service / 'docs/api').mkdir(parents=True)
-            public.mkdir(parents=True)
-            def spec(path, operation):
-                return {'openapi': '3.0.3', 'info': {'title': 'Тест', 'version': '1'},
-                        'paths': {path: {'get': {'responses': {'204': {'description': 'Нет тела'}}}}}}
-            (public / 'openapi.yaml').write_text(yaml.safe_dump(spec('/external', 'Public')))
-            (service / 'docs/api/openapi.yaml').write_text(yaml.safe_dump(spec('/external', 'Public')))
-            (service / 'docs/api/private.yaml').write_text(yaml.safe_dump(spec('/internal', 'Private')))
-            self.assertEqual({op.name for op in load(service)}, {'External', 'Internal'})
-            self.assertEqual({op.name for op in load(service, public_only=True)}, {'External'})
 
     def test_success_return_and_api_error_types(self):
         from dataclasses import replace

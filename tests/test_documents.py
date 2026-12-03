@@ -75,14 +75,16 @@ class DocumentsTest(unittest.TestCase):
                              'properties': {'change': {'$ref': '#/HistoryChange'}}},
             'HistoryChange': {'type': 'object', 'additionalProperties': False,
                               'properties': {'field': {'type': 'string'}}}})
-        self.data['paths']['/history'] = response(
-            '../../../../../../schemas/openapi/history.yaml#/HistoryEvent')
+        self.data['paths']['/history'] = response('platform:history.yaml#/HistoryEvent')
+        self.data['paths']['/relative'] = response(
+            '../../../../../../schemas/openapi/history.yaml#/HistoryChange')
         self.write(self.source, self.data)
         operations = load(self.service)
         history = next(op for op in operations if op.path == '/history')
         self.assertLessEqual({'HistoryEvent', 'HistoryChange'}, {model.name for model in history.models})
         self.assertIn(shared / 'history.yaml', specification_files(self.service))
         # Вне общего каталога и docs/components ссылки по-прежнему запрещены.
+        del self.data['paths']['/relative']
         outside = self.root / 'schemas/other.yaml'
         self.write(outside, {'Other': {'type': 'string'}})
         self.data['paths']['/history'] = response('../../../../../../schemas/other.yaml#/Other')

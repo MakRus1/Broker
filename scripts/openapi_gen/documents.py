@@ -55,9 +55,14 @@ class Documents:
         if not isinstance(ref, str) or '\\' in ref:
             raise ValueError(f'Неверная ссылка: {ref!r}')
         uri = urlsplit(ref)
-        if uri.scheme or uri.netloc or uri.query or uri.path.startswith('/'):
-            raise ValueError(f'Разрешены только локальные относительные ссылки: {ref}')
-        target = (origin.parent / unquote(uri.path)).resolve() if uri.path else origin.resolve()
+        # platform:history.yaml#/HistoryEvent — общая схема платформы из schemas/openapi.
+        platform = uri.scheme == 'platform' and self.shared is not None
+        if (uri.scheme and not platform) or uri.netloc or uri.query or uri.path.startswith('/'):
+            raise ValueError(f'Разрешены только локальные относительные ссылки и platform:имя.yaml: {ref}')
+        if platform:
+            target = (self.shared / unquote(uri.path)).resolve()
+        else:
+            target = (origin.parent / unquote(uri.path)).resolve() if uri.path else origin.resolve()
         if not target.is_relative_to(self.root) and not self.is_shared(target):
             raise ValueError(f'Ссылка выходит за каталог контрактов: {ref}')
         if target != origin.resolve() and not target.is_relative_to(self.components) and not self.is_shared(target):

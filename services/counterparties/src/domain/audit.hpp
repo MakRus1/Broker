@@ -1,44 +1,39 @@
 #pragma once
-#include <array>
 #include <openapi/models.hpp>
 #include <platform/audit/audit.hpp>
 #include <platform/audit/changes.hpp>
 
-// Журнал изменений контрагентов: действия, которые пишутся в change_log, и поля истории.
+// Журнал изменений контрагентов: действия, которые пишутся в change_log, и история.
 // Подписи полей и значений показывает фронт.
 namespace counterparties::audit {
-using platform::audit::Action;
+using platform::audit::Entity;
 using Kind = platform::audit::ValueKind;
 
-inline constexpr Action<models::Counterparty> kCreateCounterparty{
-    "counterparty", "create_counterparty"};
-inline constexpr Action<models::Counterparty> kUpdateCounterparty{
-    "counterparty", "update_counterparty"};
-inline constexpr Action<models::Counterparty> kArchiveCounterparty{
-    "counterparty", "archive_counterparty"};
-inline constexpr Action<models::Counterparty> kRestoreCounterparty{
-    "counterparty", "restore_counterparty"};
-inline constexpr Action<models::BankAccount> kSaveBankAccount{"bank_account", "save_bank_account"};
+inline constexpr Entity<models::Counterparty> kCounterparty{"counterparty"};
+inline constexpr auto kCreateCounterparty = kCounterparty.Action("create_counterparty");
+inline constexpr auto kUpdateCounterparty = kCounterparty.Action("update_counterparty");
+inline constexpr auto kArchiveCounterparty = kCounterparty.Action("archive_counterparty");
+inline constexpr auto kRestoreCounterparty = kCounterparty.Action("restore_counterparty");
 
-inline constexpr platform::audit::History<models::Counterparty, 4> kCounterpartyHistory{
-    "counterparty",
-    {kCreateCounterparty.Name, kUpdateCounterparty.Name, kArchiveCounterparty.Name,
-        kRestoreCounterparty.Name}};
+inline constexpr Entity<models::BankAccount> kBankAccount{"bank_account"};
+inline constexpr auto kSaveBankAccount = kBankAccount.Action("save_bank_account");
 
-inline constexpr std::array<std::string_view, 4> kContactParts{
-    "name", "position", "email", "phone"};
-inline constexpr std::array<platform::audit::HistoryField, 12> kCounterpartyFields{{
-    {.Name = "name"},
-    {.Name = "legal_name"},
-    {.Name = "country_code", .Kind = Kind::Code},
-    {.Name = "tax_id"},
-    {.Name = "kpp"},
-    {.Name = "registration_id"},
-    {.Name = "legal_address"},
-    {.Name = "roles", .Kind = Kind::Set},
-    {.Name = "contacts", .Kind = Kind::List, .Parts = kContactParts},
-    {.Name = "logist", .Kind = Kind::Code, .Lookup = "employees"},
-    {.Name = "archived", .Kind = Kind::Flag},
-    {.Name = "own_company", .Kind = Kind::Flag},
-}};
+inline constexpr std::string_view kContactParts[]{"name", "position", "email", "phone"};
+
+inline constexpr auto kCounterpartyHistory = kCounterparty.History(
+    {kCreateCounterparty, kUpdateCounterparty, kArchiveCounterparty, kRestoreCounterparty},
+    {
+        {.Name = "name"},
+        {.Name = "legal_name"},
+        {.Name = "country_code", .Kind = Kind::Code},
+        {.Name = "tax_id"},
+        {.Name = "kpp"},
+        {.Name = "registration_id"},
+        {.Name = "legal_address"},
+        {.Name = "roles", .Kind = Kind::Set},
+        {.Name = "contacts", .Kind = Kind::List, .Parts = kContactParts},
+        {.Name = "logist", .Kind = Kind::Code, .Lookup = "employees"},
+        {.Name = "archived", .Kind = Kind::Flag},
+        {.Name = "own_company", .Kind = Kind::Flag},
+    });
 }  // namespace counterparties::audit

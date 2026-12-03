@@ -321,7 +321,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: ../../../../schemas/openapi/history.yaml#/HistoryRequest
+              $ref: platform:history.yaml#/HistoryRequest
       responses:
         '200':
           description: События от новых к старым со снимками сохранённых полей
@@ -334,7 +334,7 @@ paths:
                   items:
                     type: array
                     items:
-                      $ref: ../../../../schemas/openapi/history.yaml#/HistoryEvent
+                      $ref: platform:history.yaml#/HistoryEvent
                 required:
                 - items
         '400':

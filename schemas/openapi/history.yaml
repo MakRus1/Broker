@@ -1,5 +1,5 @@
 # Общие схемы истории изменений (libs/audit). Сервисы и BFF ссылаются на них, а не копируют:
-# $ref: ../../../../schemas/openapi/history.yaml#/HistoryEvent
+# $ref: platform:history.yaml#/HistoryEvent
 HistoryRequest:
   type: object
   additionalProperties: false

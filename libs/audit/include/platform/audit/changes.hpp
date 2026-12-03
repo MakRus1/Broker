@@ -4,6 +4,7 @@
 #include <iterator>
 #include <optional>
 #include <platform/audit/audit.hpp>
+#include <platform/audit/field.hpp>
 #include <span>
 #include <string>
 #include <string_view>
@@ -14,50 +15,6 @@
 // Изменения записи истории в общем формате: сервис описывает поля снимка, библиотека
 // сравнивает снимки «до» и «после». Подписи полей и значений, формат дат и чисел выбирает фронт.
 namespace platform::audit {
-
-// Вид значения поля. Совпадает с видами полей реестров, чтобы фронт показывал значения
-// одинаково в реестре и в истории.
-// Money — сумма в минимальных единицах и валюта одним значением: «150000 RUB».
-enum class ValueKind { Text, Code, Ref, Date, Number, Flag, Set, List, Money };
-
-constexpr std::string_view ValueKindName(ValueKind kind) {
-    switch (kind) {
-    case ValueKind::Text:
-        return "text";
-    case ValueKind::Code:
-        return "code";
-    case ValueKind::Ref:
-        return "ref";
-    case ValueKind::Date:
-        return "date";
-    case ValueKind::Number:
-        return "number";
-    case ValueKind::Flag:
-        return "flag";
-    case ValueKind::Set:
-        return "set";
-    case ValueKind::List:
-        return "list";
-    case ValueKind::Money:
-        return "money";
-    }
-    return "text";
-}
-
-// Поле снимка, изменения которого показываются в истории.
-struct HistoryField {
-    // Ключ в снимке и имя поля в API; путь вложенного поля — через точку (invoice_rate.date).
-    std::string_view Name{};
-    ValueKind Kind = ValueKind::Text;
-    // Знаков после запятой у числа в целых единицах: 2 у сумм в копейках.
-    int Scale = 0;
-    // Справочник подписи ссылки или кода из другого сервиса (например, employees).
-    std::string_view Lookup{};
-    // Для List: поля элемента, из которых складывается строка значения.
-    std::span<const std::string_view> Parts{};
-    // Для Money: ключ снимка с валютой суммы.
-    std::string_view Currency{};
-};
 
 // К чему относится изменение внутри события: например, услуга в счёте или счёт,
 // который оплатил платёж. Нет — к самой сущности события.
@@ -351,6 +308,14 @@ std::vector<Event> Events(const std::vector<Entry>& entries, std::span<const His
     for (const auto& entry : entries)
         result.push_back(ConvertEvent<Event>(entry, Changes(fields, entry)));
     return result;
+}
+
+template <typename Snapshot, std::size_t N, std::size_t F>
+template <typename Event, typename Request>
+std::vector<Event> History<Snapshot, N, F>::Read(pg::Transaction& transaction,
+    const boost::uuids::uuid& organization, const Request& request) const {
+    return Events<Event>(
+        List(transaction, organization, *this, request.id, request.before, request.limit), Fields);
 }
 
 }  // namespace platform::audit

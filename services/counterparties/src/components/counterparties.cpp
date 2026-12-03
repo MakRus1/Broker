@@ -152,9 +152,9 @@ std::vector<models::HistoryEvent> CounterpartiesComponent::GetCounterpartyHistor
         cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
     if (transaction.Execute(sql::kGetCounterparty, organization, request.id).IsEmpty())
         throw platform::ApiError<404>{"not_found", "Контрагент не найден"};
-    const auto entries = platform::audit::List(transaction, organization,
-        audit::kCounterpartyHistory, request.id, request.before, request.limit);
+    auto events =
+        audit::kCounterpartyHistory.Read<models::HistoryEvent>(transaction, organization, request);
     transaction.Commit();
-    return platform::audit::Events<models::HistoryEvent>(entries, audit::kCounterpartyFields);
+    return events;
 }
 }  // namespace counterparties

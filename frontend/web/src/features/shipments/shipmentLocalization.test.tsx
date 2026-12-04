@@ -1,9 +1,9 @@
+import type { ShipmentsSeaDetails } from '../../shared/api/bff';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { translate } from '../../../../shared/i18n/catalog';
 import { SharedRouteDetailsView, sharedRouteDirection } from '../routes/SharedRouteDetails';
 import { ShipmentRoute } from './ShipmentRoute';
-import type { SeaDetails } from '../routes/types';
 import type { Session } from '../../shared/api/session';
 
 vi.mock('../localization/Localization', () => ({
@@ -14,7 +14,7 @@ vi.mock('../localization/Localization', () => ({
   }),
 }));
 
-const sea: SeaDetails = {
+const sea: ShipmentsSeaDetails = {
   pol: { id: 'port', kind: 'sea_port', name: 'Порт клиента', country_code: 'RU' },
   vessel: 'Судно заказчика',
   voyage: 'Рейс №42',

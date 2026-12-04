@@ -1,8 +1,13 @@
+import type {
+  ShipmentsSeaDetails,
+  AirWaybill,
+  BillOfLading,
+  RouteBooking,
+} from '../../shared/api/bff';
 import { IsoDateInput } from '../../shared/dates/DateInput';
 import { calendarDate } from '../../shared/dates/calendar';
 import { Select } from '../../shared/ui/Select';
 import { useLocalization } from '../localization/Localization';
-import type { AirWaybill, BillOfLading, RouteBooking, SeaDetails } from './types';
 
 const events = [
   ['original_received', 'route.documents.original'],
@@ -15,10 +20,10 @@ export function RouteDocumentsEditor({
   onDocuments,
   onSea,
 }: {
-  sea?: SeaDetails;
+  sea?: ShipmentsSeaDetails;
   documents?: (BillOfLading | AirWaybill)[];
   onDocuments: (documents?: (BillOfLading | AirWaybill)[]) => void;
-  onSea?: (sea: SeaDetails) => void;
+  onSea?: (sea: ShipmentsSeaDetails) => void;
 }) {
   const { translate } = useLocalization();
   const booking = sea?.booking ?? {};
@@ -64,15 +69,15 @@ export function RouteDocumentsEditor({
           <label>
             <span className="field-label">{translate('route.documents.placedDate')}</span>
             <IsoDateInput
-              value={booking.placed_date ?? ''}
-              onChange={(value) => updateBooking({ placed_date: value || undefined })}
+              value={booking.placed_date}
+              onChange={(value) => updateBooking({ placed_date: value })}
             />
           </label>
           <label>
             <span className="field-label">{translate('route.documents.confirmedDate')}</span>
             <IsoDateInput
-              value={booking.confirmed_date ?? ''}
-              onChange={(value) => updateBooking({ confirmed_date: value || undefined })}
+              value={booking.confirmed_date}
+              onChange={(value) => updateBooking({ confirmed_date: value })}
             />
           </label>
           {events.map(([key, label]) => (
@@ -90,8 +95,8 @@ export function RouteDocumentsEditor({
               {sea[key] && (
                 <IsoDateInput
                   aria-label={translate(label)}
-                  value={sea[key]?.date ?? ''}
-                  onChange={(value) => onSea({ ...sea, [key]: { date: value || undefined } })}
+                  value={sea[key]?.date}
+                  onChange={(value) => onSea({ ...sea, [key]: { date: value } })}
                 />
               )}
             </div>
@@ -129,7 +134,7 @@ export function RouteDocumentsView({
   sea,
   documents = [],
 }: {
-  sea?: SeaDetails;
+  sea?: ShipmentsSeaDetails;
   documents?: (BillOfLading | AirWaybill)[];
 }) {
   const { translate } = useLocalization();
@@ -267,8 +272,8 @@ function RouteDocumentTable({
                   {onChange ? (
                     <IsoDateInput
                       aria-label={dateLabel}
-                      value={document.date ?? ''}
-                      onChange={(value) => onChange(index, { date: value || undefined })}
+                      value={document.date}
+                      onChange={(value) => onChange(index, { date: value })}
                     />
                   ) : document.date ? (
                     calendarDate(document.date)

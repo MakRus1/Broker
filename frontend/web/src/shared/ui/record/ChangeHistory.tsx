@@ -1,3 +1,4 @@
+import type { HistoryChange } from '../../api/bff';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { MessageKey } from '../../../../../shared/i18n/catalog';
 import { useLocalization } from '../../../features/localization/Localization';
@@ -8,7 +9,6 @@ import { AutoLoadMore } from '../AutoLoadMore';
 import {
   HistoryChanges,
   historyBeforeUnknown,
-  type HistoryChange,
   type HistorySubjects,
   type HistoryValueFormat,
 } from './HistoryChanges';

@@ -1,10 +1,10 @@
 import { translate, type Locale, type MessageKey } from '../../../../shared/i18n/catalog';
 import { registryValueLabel } from '../registry/registryLabels';
 import { transportationTypes } from '../routes/logisticsLabels';
-import { type Transportation } from './types';
 import type { HistoryValueFormat } from '../../shared/ui/record/HistoryChanges';
+import type { RouteSegment, Transportation } from '../../shared/api/bff';
+import { isoDatePart } from '../../shared/dates/calendar';
 
-export type RouteSegment = Transportation['route_segments'][number];
 export type PlannedRouteSegment = Omit<RouteSegment, 'actual_departure_at' | 'actual_arrival_at'>;
 
 export function currentRouteSegmentId(segments: readonly RouteSegment[]) {
@@ -124,16 +124,16 @@ export function routeSegment(value: RouteSegment): PlannedRouteSegment {
         ? {
             rail: {
               ...(value.planned_departure_at
-                ? { etd: localDateTime(value.planned_departure_at).slice(0, 10) }
+                ? { etd: isoDatePart(localDateTime(value.planned_departure_at)) }
                 : {}),
               ...(value.planned_arrival_at
-                ? { eta: localDateTime(value.planned_arrival_at).slice(0, 10) }
+                ? { eta: isoDatePart(localDateTime(value.planned_arrival_at)) }
                 : {}),
               ...(value.actual_departure_at
-                ? { departure_date: localDateTime(value.actual_departure_at).slice(0, 10) }
+                ? { departure_date: isoDatePart(localDateTime(value.actual_departure_at)) }
                 : {}),
               ...(value.actual_arrival_at
-                ? { arrival_date: localDateTime(value.actual_arrival_at).slice(0, 10) }
+                ? { arrival_date: isoDatePart(localDateTime(value.actual_arrival_at)) }
                 : {}),
             },
           }

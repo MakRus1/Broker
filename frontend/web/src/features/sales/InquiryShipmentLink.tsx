@@ -1,5 +1,5 @@
+import { api } from '../../shared/api/bff';
 import { useCallback, useState } from 'react';
-import { request } from '../../shared/api/http';
 import { useActivationLoad } from '../../shared/api/useActivationLoad';
 import type { Session } from '../../shared/api/session';
 import { useLocalization } from '../localization/Localization';
@@ -19,12 +19,7 @@ export function InquiryShipmentLink({
 
   const load = useCallback(
     async (signal: AbortSignal) => {
-      const { shipment } = await request<{ shipment: { number: string } }>(
-        '/api/v1/shipments/get',
-        session,
-        { shipment_id: id },
-        signal,
-      );
+      const { shipment } = await api('/api/v1/shipments/get', session, { shipment_id: id }, signal);
       if (!signal.aborted) setShipment({ id, number: shipment.number });
     },
     [id, session],

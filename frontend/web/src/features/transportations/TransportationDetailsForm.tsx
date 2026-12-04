@@ -1,6 +1,6 @@
+import { api, type Transportation, type Shipment, type Counterparty } from '../../shared/api/bff';
 import { useContainerTypes } from '../../shared/api/useContainerTypes';
 import { RouteEditorFields } from '../routes/RouteEditor';
-import type { Counterparty } from '../counterparties/CustomerSelect';
 import { routeSegment, routeRequest } from './transportation';
 import { RecordPage } from '../../shared/ui/record/RecordPage';
 import { draftStorageKey, useDraftRecovery } from '../../shared/forms/useDraftRecovery';
@@ -14,8 +14,6 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { request } from '../../shared/api/http';
 import { transportationTypes } from '../routes/logisticsLabels';
 import { type Session } from '../../shared/api/session';
-import { type Transportation } from './types';
-import type { Shipment } from '../shipments/types';
 import { Select } from '../../shared/ui/Select';
 import { useDiscardConfirmation } from '../../shared/ui/Dialog';
 
@@ -340,7 +338,7 @@ export function NewTransportation(props: Omit<Props, 'initial' | 'shipmentRoute'
   const { session, shipmentId } = props;
   useEffect(() => {
     const controller = new AbortController();
-    request<{ shipment: Shipment }>(
+    api(
       '/api/v1/shipments/get',
       session,
       {

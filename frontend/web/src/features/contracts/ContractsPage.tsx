@@ -1,3 +1,4 @@
+import { api, type BankAccount, type Counterparty, type Contract } from '../../shared/api/bff';
 import {
   RecordFields,
   RecordHeading,
@@ -14,11 +15,9 @@ import { saveErrorMessage } from '../../shared/forms/saveError';
 import { useLocalization } from '../localization/Localization';
 import { BankAccountSelect } from '../counterparties/BankAccountSelect';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { request } from '../../shared/api/http';
 import { type Session } from '../../shared/api/session';
-import { CustomerSelect, type Counterparty } from '../counterparties/CustomerSelect';
+import { CustomerSelect } from '../counterparties/CustomerSelect';
 import { initialContractQuery, restoreContractQuery } from '../registry/registryQueryPreferences';
-import { type BankAccount } from '../counterparties/BankAccounts';
 import { Select } from '../../shared/ui/Select';
 import { currenciesWithCurrent } from '../finance/currencies';
 import { CalendarDate } from '../../shared/dates/CalendarDate';
@@ -34,21 +33,6 @@ import type { MessageKey } from '../../../../shared/i18n/catalog';
 
 const emptyParties: Counterparty[] = [];
 
-export interface Contract {
-  id: string;
-  own_company_id: string;
-  counterparty_id: string;
-  number: string;
-  contract_date: string;
-  valid_until: string | null;
-  currency: string;
-  own_bank_account_id: string | null;
-  counterparty_bank_account_id: string | null;
-  payment_delay_days: number | null;
-  note: string | null;
-  archived: boolean;
-  revision: number;
-}
 // Строка реестра договоров из BFF: договор и названия сторон.
 type ContractRegistryRow = Contract & { counterparty_name?: string; own_company_name?: string };
 type Draft = Omit<Contract, 'contract_date' | 'valid_until'> & {
@@ -93,12 +77,7 @@ function PartyDetails({
   const [account, setAccount] = useState('');
   useEffect(() => {
     const controller = new AbortController();
-    request<{ counterparty: { name: string } }>(
-      '/api/v1/counterparties/get',
-      session,
-      { id },
-      controller.signal,
-    )
+    api('/api/v1/counterparties/get', session, { id }, controller.signal)
       .then((result) => {
         if (!controller.signal.aborted) setName(result.counterparty.name);
       })
@@ -106,7 +85,7 @@ function PartyDetails({
         if (!controller.signal.aborted) setName(translate('forms.companyUnavailable'));
       });
     if (accountId && session.permissions.includes('counterparties.read_bank_accounts'))
-      request<{ items: BankAccount[] }>(
+      api(
         '/api/v1/counterparties/bank-accounts/list',
         session,
         { counterparty_id: id },
@@ -182,7 +161,7 @@ function BankAccountName({
     const controller = new AbortController();
     Promise.all(
       owners.map((owner) =>
-        request<{ items: BankAccount[] }>(
+        api(
           '/api/v1/counterparties/bank-accounts/list',
           session,
           { counterparty_id: owner },
@@ -272,7 +251,7 @@ export function ContractsPage({
     const controller = new AbortController();
     setLoading(true);
     setFailure('');
-    request<{ contract: Contract }>('/api/v1/contracts/get', session, { id }, controller.signal)
+    api('/api/v1/contracts/get', session, { id }, controller.signal)
       .then((result) => {
         if (controller.signal.aborted) return;
         setValue(result.contract);
@@ -435,6 +414,11 @@ export function ContractsPage({
   async function save(event: FormEvent) {
     event.preventDefault();
     if (!draft || busy || recovery.candidate) return;
+    // Поле помечено required, но черновик допускает пустую дату: сообщаем, а не молчим.
+    if (!draft.contract_date) {
+      setFailure(translate('forms.enterTheContractDate'));
+      return;
+    }
     if (draft.own_company_id === draft.counterparty_id) {
       setFailure(translate('forms.selectDifferentPartiesToTheContract'));
       return;
@@ -443,8 +427,10 @@ export function ContractsPage({
     setFailure('');
     try {
       const { revision, ...body } = draft;
-      const result = await request<{ contract: Contract }>('/api/v1/contracts/save', session, {
+      const result = await api('/api/v1/contracts/save', session, {
         ...body,
+        contract_date: draft.contract_date.toIso(),
+        valid_until: draft.valid_until?.toIso() ?? null,
         number: creating && !draft.number.trim() ? null : draft.number,
         expected_revision: revision,
       });
@@ -588,7 +574,6 @@ export function ContractsPage({
                     <DateInput
                       required
                       name="contract_date"
-                      min={CalendarDate.fromISO('1900-01-01')}
                       value={draft.contract_date}
                       onChange={(contract_date) => setDraft({ ...draft, contract_date })}
                     />
@@ -597,7 +582,7 @@ export function ContractsPage({
                     {translate('registryField.valid_until')}
                     <DateInput
                       value={draft.valid_until}
-                      min={draft.contract_date ?? CalendarDate.fromISO('1900-01-01')}
+                      min={draft.contract_date ?? undefined}
                       onChange={(valid_until) => setDraft({ ...draft, valid_until })}
                     />
                   </label>

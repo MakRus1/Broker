@@ -1,3 +1,5 @@
+import { isoDate } from '../../shared/dates/calendar';
+import type { IsoDate } from '../../shared/api/bff';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
 import { translate } from '../../../../shared/i18n/catalog';
@@ -78,8 +80,8 @@ it('translates the calendar control without changing its date format', () => {
 it('shows the latest customs milestone in the route cell', () => {
   const route = transportationColumns.find((column) => column.id === 'route')!;
   const renderRoad = (international_road: {
-    customs_arrival_date?: string;
-    customs_departure_date?: string;
+    customs_arrival_date?: IsoDate;
+    customs_departure_date?: IsoDate;
   }) =>
     renderToStaticMarkup(
       route.render({
@@ -92,12 +94,12 @@ it('shows the latest customs milestone in the route cell', () => {
       }),
     );
 
-  expect(renderRoad({ customs_arrival_date: '2020-01-11' })).toContain(
+  expect(renderRoad({ customs_arrival_date: isoDate('2020-01-11') })).toContain(
     'Arrived at temporary storage on 11.01.2020',
   );
   const departed = renderRoad({
-    customs_arrival_date: '2020-01-11',
-    customs_departure_date: '2020-01-12',
+    customs_arrival_date: isoDate('2020-01-11'),
+    customs_departure_date: isoDate('2020-01-12'),
   });
   expect(departed).toContain('Departed temporary storage on 12.01.2020');
   expect(departed).not.toContain('11.01.2020');

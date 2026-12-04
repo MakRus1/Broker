@@ -1,10 +1,6 @@
 import type { MessageKey } from '../../../../shared/i18n/catalog';
+import type { Preference } from '../../shared/api/bff';
 
-export interface Preference {
-  key: string;
-  value: { value?: unknown };
-  revision: number;
-}
 export interface PreferenceTransport {
   list(): Promise<Preference[]>;
   save(key: string, value: { value: unknown }, revision: number): Promise<Preference>;

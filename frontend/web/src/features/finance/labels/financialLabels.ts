@@ -1,4 +1,5 @@
 import { translate, type Locale } from '../../../../../shared/i18n/catalog';
+import type { FinancialLabel } from '../../../shared/api/bff';
 export const financialLabelDirections = {
   income: 'Доход',
   expense: 'Расход',
@@ -11,19 +12,6 @@ export const financialLabelUnits = {
   day: 'Сутки',
   piece: 'Штука',
 } as const;
-export type VatMode = 'exempt' | 'rate';
-export interface FinancialLabel {
-  id: string;
-  name: string;
-  direction: keyof typeof financialLabelDirections;
-  unit: keyof typeof financialLabelUnits;
-  currency: string;
-  vat_mode: VatMode;
-  vat_rate_basis_points: number | null;
-  note: string | null;
-  archived: boolean;
-  revision: number;
-}
 // Десятичный ввод переводится в целое число без промежуточного float.
 export function parseVatRate(text: string): number | undefined {
   const match = /^(\d{1,3})(?:[.,](\d{1,2}))?$/.exec(text.trim());

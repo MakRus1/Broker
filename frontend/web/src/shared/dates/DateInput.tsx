@@ -1,4 +1,5 @@
 import { useLocalization } from '../../features/localization/Localization';
+import type { IsoDate } from '../api/bff';
 import { CalendarDate } from './CalendarDate';
 import { useEffect, useLayoutEffect, useRef, useState, type InputHTMLAttributes } from 'react';
 import { displayDateInput, parseDateInput, maskDateInput } from './dateText';
@@ -152,36 +153,46 @@ type CalendarProps = Omit<TextProps, 'type' | 'value' | 'min' | 'max' | 'onChang
   onChange: (value: CalendarDate | null) => void;
 };
 
-export function DateInput({ value, min, max, onChange, ...props }: CalendarProps) {
+// Границы по умолчанию: даты вне них считаются опечаткой.
+const earliest = CalendarDate.fromISO('1900-01-01');
+const latest = CalendarDate.fromISO('9999-12-31');
+
+export function DateInput({
+  value,
+  min = earliest,
+  max = latest,
+  onChange,
+  ...props
+}: CalendarProps) {
   return (
     <DateTextControl
       {...props}
       value={value?.toString() ?? ''}
-      min={min?.toString()}
-      max={max?.toString()}
+      min={min.toString()}
+      max={max.toString()}
       onChange={(iso) => onChange(iso ? CalendarDate.fromISO(iso) : null)}
     />
   );
 }
 
-// Адаптер для форм, которые редактируют JSON DTO. Преобразование сосредоточено здесь.
-export function IsoDateInput({
-  value,
-  min,
-  max,
-  onChange,
-  onDraftChange,
-  ...props
-}: Omit<TextProps, 'type'>) {
+// Адаптер для форм, которые редактируют DTO BFF: дата в них — IsoDate, пустое поле — undefined.
+type IsoProps = Omit<TextProps, 'type' | 'value' | 'min' | 'max' | 'onChange'> & {
+  value: IsoDate | undefined;
+  min?: IsoDate;
+  max?: IsoDate;
+  onChange: (value: IsoDate | undefined) => void;
+};
+
+export function IsoDateInput({ value, min, max, onChange, onDraftChange, ...props }: IsoProps) {
   return (
     <DateInput
       {...props}
       value={value ? CalendarDate.fromISO(value) : null}
       min={min ? CalendarDate.fromISO(min) : undefined}
       max={max ? CalendarDate.fromISO(max) : undefined}
-      onChange={(date) => onChange(date?.toString() ?? '')}
+      onChange={(date) => onChange(date?.toIso())}
       onDraftChange={(draft) => {
-        if (!draft.valid) onChange('');
+        if (!draft.valid) onChange(undefined);
         onDraftChange?.(draft);
       }}
     />

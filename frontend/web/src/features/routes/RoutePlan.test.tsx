@@ -1,3 +1,4 @@
+import { isoDate } from '../../shared/dates/calendar';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
@@ -12,8 +13,8 @@ const plan = {
   destination_name: 'Москва',
   destination_country: 'RU',
   destination_address: 'Склад',
-  departure_date: '2030-01-10',
-  arrival_date: '2030-01-15',
+  departure_date: isoDate('2030-01-10'),
+  arrival_date: isoDate('2030-01-15'),
 };
 it('shows both endpoints and calendar dates in inquiry and shipment plans', () => {
   const html = renderToStaticMarkup(createElement(RoutePlanView, { value: plan }));

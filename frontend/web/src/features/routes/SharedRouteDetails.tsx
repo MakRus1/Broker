@@ -1,11 +1,18 @@
+import {
+  api,
+  type ShipmentsSeaDetails,
+  type ShipmentsAirDetails,
+  type IsoDate,
+  type TransportLocation,
+  type RoutePlan,
+  type Counterparty,
+} from '../../shared/api/bff';
 import { translate as translateMessage, type Locale } from '../../../../shared/i18n/catalog';
 import { useLocalization } from '../localization/Localization';
 import { IsoDateInput } from '../../shared/dates/DateInput';
 import { useEffect, useState, type ReactNode } from 'react';
-import { request } from '../../shared/api/http';
 import { type Session } from '../../shared/api/session';
-import { type SeaDetails, type AirDetails, type TransportLocation, type RoutePlan } from './types';
-import { CustomerSelect, type Counterparty } from '../counterparties/CustomerSelect';
+import { CustomerSelect } from '../counterparties/CustomerSelect';
 import { TransportLocationLookup } from '../directories/TransportLocationLookup';
 import { RouteDocumentsEditor, RouteDocumentsView } from './RouteDocuments';
 import { businessDate, calendarDate } from '../../shared/dates/calendar';
@@ -22,29 +29,24 @@ export function SharedRouteFields({
 }: {
   planningOnly?: boolean;
   type: string;
-  sea?: SeaDetails;
-  air?: AirDetails;
+  sea?: ShipmentsSeaDetails;
+  air?: ShipmentsAirDetails;
   session: Session;
   customers: Counterparty[];
-  onSea: (value: SeaDetails) => void;
-  onAir: (value: AirDetails) => void;
+  onSea: (value: ShipmentsSeaDetails) => void;
+  onAir: (value: ShipmentsAirDetails) => void;
 }) {
   const { translate } = useLocalization();
   function date(
     label: string,
-    value: string | undefined,
+    value: IsoDate | undefined,
     actual: boolean,
-    change: (value?: string) => void,
+    change: (value?: IsoDate) => void,
   ) {
     return (
       <label>
         {label}
-        <IsoDateInput
-          min="1900-01-01"
-          max={actual ? businessDate() : '9999-12-31'}
-          value={value ?? ''}
-          onChange={(dateValue) => change(dateValue || undefined)}
-        />
+        <IsoDateInput max={actual ? businessDate() : undefined} value={value} onChange={change} />
       </label>
     );
   }
@@ -176,12 +178,7 @@ export function CompanyName({
   useEffect(() => {
     if (!id || known || !session) return;
     const controller = new AbortController();
-    request<{ counterparty: Counterparty }>(
-      '/api/v1/counterparties/get',
-      session,
-      { id },
-      controller.signal,
-    )
+    api('/api/v1/counterparties/get', session, { id }, controller.signal)
       .then((value) => {
         if (!controller.signal.aborted) setName(value.counterparty.name);
       })
@@ -193,7 +190,7 @@ export function CompanyName({
   return <>{id ? known || name || translate('filter.loading') : '—'}</>;
 }
 export function sharedRouteDirection(
-  value: { sea?: SeaDetails; air?: AirDetails; plan?: RoutePlan },
+  value: { sea?: ShipmentsSeaDetails; air?: ShipmentsAirDetails; plan?: RoutePlan },
   locale: Locale,
 ) {
   const from = value.sea?.pol ?? value.air?.origin_airport;
@@ -210,8 +207,8 @@ export function SharedRouteDetailsView({
 }: {
   planningOnly?: boolean;
   mode?: 'sea' | 'air';
-  sea?: SeaDetails;
-  air?: AirDetails;
+  sea?: ShipmentsSeaDetails;
+  air?: ShipmentsAirDetails;
   customers: Counterparty[];
   session?: Session;
 }) {

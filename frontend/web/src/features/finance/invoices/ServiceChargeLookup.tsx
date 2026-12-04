@@ -1,11 +1,10 @@
+import { api, type FinancialLabel, type Contract } from '../../../shared/api/bff';
 import { useRelatedCreate } from '../../../shared/forms/RelatedCreation';
 import { useLocalization } from '../../localization/Localization';
 import { useCallback, useEffect, useState } from 'react';
 import { request } from '../../../shared/api/http';
 import { type Session } from '../../../shared/api/session';
 import { LookupField } from '../../../shared/ui/LookupField';
-import type { FinancialLabel } from '../labels/financialLabels';
-import type { Contract } from '../../contracts/ContractsPage';
 
 // Эти два справочника используют одинаковый поиск, но сохраняют тип выбранной модели.
 export function ServiceChargeLookup<T extends FinancialLabel | Contract>({
@@ -43,12 +42,7 @@ export function ServiceChargeLookup<T extends FinancialLabel | Contract>({
   useEffect(() => {
     if (kind !== 'contracts' || !value || contract?.id === value) return;
     const controller = new AbortController();
-    void request<{ contract: Contract }>(
-      '/api/v1/contracts/get',
-      session,
-      { id: value },
-      controller.signal,
-    )
+    void api('/api/v1/contracts/get', session, { id: value }, controller.signal)
       .then((result) => {
         if (!controller.signal.aborted) setContract(result.contract);
       })

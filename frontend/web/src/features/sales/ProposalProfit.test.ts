@@ -1,8 +1,8 @@
+import type { ProposalLine } from '../../shared/api/bff';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
 import { ProposalProfit } from './ProposalProfit';
-import type { ProposalLine } from './proposals';
 
 const line: ProposalLine = {
   id: 'line',

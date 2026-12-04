@@ -14,12 +14,12 @@ import { type RegistryColumn } from '../registry/RegistryTable';
 import { RegistryView, useRegistry } from '../registry/useRegistry';
 import { EmployeeName } from '../../shared/profile/EmployeeName';
 import { useCallback, useEffect, useState } from 'react';
-import { api } from '../../shared/api/bff';
+import { api, type Counterparty } from '../../shared/api/bff';
 import { type Session } from '../../shared/api/session';
 import { CardNavigation } from '../../shared/ui/CardNavigation';
 import { Dialog } from '../../shared/ui/Dialog';
 import { CounterpartyHistory } from './CounterpartyHistory';
-import { counterpartyRoles, type Counterparty } from './counterparties';
+import { counterpartyRoles } from './counterparties';
 import { CounterpartyForm } from './CounterpartyForm';
 import { CounterpartyContacts } from './CounterpartyContacts';
 

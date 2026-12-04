@@ -1,13 +1,12 @@
+import { api, type ServiceCharge, type ServiceChargeInvoice } from '../../../shared/api/bff';
 import { useEffect, useState } from 'react';
-import { request } from '../../../shared/api/http';
 import type { Session } from '../../../shared/api/session';
 import { RecordSection } from '../../../shared/ui/record/RecordLayout';
 import { CalendarDate } from '../../../shared/dates/CalendarDate';
 import { useLocalization } from '../../localization/Localization';
 import { registryValueLabel } from '../../registry/registryLabels';
 import { financialLabelUnits, formatVatRate } from '../labels/financialLabels';
-import { formatFixed, type ServiceCharge } from './serviceCharges';
-import type { ServiceChargeInvoice } from '../invoices/invoices';
+import { formatFixed } from './serviceCharges';
 
 export function ServiceChargeSummary({
   charge,
@@ -26,7 +25,7 @@ export function ServiceChargeSummary({
   useEffect(() => {
     if (!charge.shipment_id || !session.permissions.includes('shipments.read')) return;
     const controller = new AbortController();
-    void request<{ shipment: { id: string; number: string } }>(
+    void api(
       '/api/v1/shipments/get',
       session,
       { shipment_id: charge.shipment_id },

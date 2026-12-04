@@ -1,3 +1,4 @@
+import type { Inquiry, SalesCard, SalesSettings } from '../../shared/api/bff';
 import { SalesWorkFilters } from './SalesWorkFilters';
 import { toggleWorkFilter } from './salesWorkFilterState';
 import { NextActionDate } from './NextActionDate';
@@ -7,7 +8,7 @@ import { type RegistryColumn } from '../registry/RegistryTable';
 import { restoreColumnFilters, type ColumnFilter } from '../registry/registryFilters';
 import { RegistryView, useRegistry } from '../registry/useRegistry';
 import { useLocalization } from '../localization/Localization';
-import type { Inquiry, SalesCard, SalesEntity, SalesResource, SalesSettings } from './types';
+import type { SalesEntity, SalesResource } from './types';
 // Строка реестра продаж из BFF: карточка или запрос, клиент и номер поставки запроса.
 type SalesRegistryItem = SalesEntity & { customer_name?: string; shipment_number?: string };
 type SalesQuery = { sort: string; descending: boolean; filters?: ColumnFilter[] };

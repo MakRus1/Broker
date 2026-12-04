@@ -5,9 +5,9 @@ import { calendarDate } from '../../shared/dates/calendar';
 import { routePoint } from './transportation';
 import { RegistryRoute } from '../routes/RegistryRoute';
 import { ownership } from '../routes/logisticsLabels';
-import { type Transportation } from './types';
+import type { TransportationRegistryRow } from '../../shared/api/bff';
 
-export const transportationColumns: RegistryColumn<Transportation>[] = [
+export const transportationColumns: RegistryColumn<TransportationRegistryRow>[] = [
   {
     id: 'container_number',
     labelKey: 'entity.transportation',
@@ -73,9 +73,9 @@ export const transportationColumns: RegistryColumn<Transportation>[] = [
   },
 ];
 
-function RouteRegistrySummary({ item }: { item: Transportation }) {
+function RouteRegistrySummary({ item }: { item: TransportationRegistryRow }) {
   const { translate } = useLocalization();
-  const routeDetail = (stage: Transportation['route_segments'][number]) => {
+  const routeDetail = (stage: TransportationRegistryRow['route_segments'][number]) => {
     if (stage.mode === 'sea')
       return stage.sea_unloading_date
         ? translate('transport.seaUnloadedOn', { date: calendarDate(stage.sea_unloading_date) })
@@ -111,7 +111,7 @@ function RouteRegistrySummary({ item }: { item: Transportation }) {
 }
 
 // Перевозки внутри карточки поставки и плана контейнеров: без фильтров и сохранённых колонок.
-export function TransportationTable({ items }: { items: Transportation[] }) {
+export function TransportationTable({ items }: { items: TransportationRegistryRow[] }) {
   const columns = useRegistryColumns('', 'transportations', transportationColumns);
   return (
     <RegistryTable
@@ -125,7 +125,7 @@ export function TransportationTable({ items }: { items: Transportation[] }) {
   );
 }
 
-function TransportationIdentity({ item }: { item: Transportation }) {
+function TransportationIdentity({ item }: { item: TransportationRegistryRow }) {
   const { translate, locale } = useLocalization();
   return (
     <>

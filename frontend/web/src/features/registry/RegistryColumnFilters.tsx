@@ -1,3 +1,9 @@
+import {
+  api,
+  type RegistryCursor,
+  type RegistryField,
+  type RegistryValue,
+} from '../../shared/api/bff';
 import './registryControls.css';
 import {
   hasRegistryValueLabels,
@@ -31,22 +37,20 @@ import {
   type MoneyCondition,
   type NumberCondition,
   type NumberOperator,
-  type RegistryField,
-  type RegistryFieldMetadata,
-  type RegistryValue,
+  type LabeledRegistryField,
 } from './registryFilters';
 
 export interface ColumnFilterController {
-  fields: RegistryField[];
+  fields: LabeledRegistryField[];
   filters: ColumnFilter[];
   sort: string;
   descending: boolean;
   failure: string;
-  scope?: (field: RegistryField) => string;
+  scope?: (field: LabeledRegistryField) => string;
   change: (filters: ColumnFilter[]) => void;
   order: (field: string, descending: boolean) => void;
   values: (
-    field: RegistryField,
+    field: LabeledRegistryField,
     search: string,
     after?: string,
     signal?: AbortSignal,
@@ -66,13 +70,13 @@ export function useColumnFilters({
   onSort: (field: string, descending: boolean) => void;
 }): ColumnFilterController {
   const { translate, locale } = useLocalization();
-  const [fields, setFields] = useState<RegistryFieldMetadata[]>([]);
+  const [fields, setFields] = useState<RegistryField[]>([]);
   const [failure, setFailure] = useState('');
   useEffect(() => {
     if (!session) return;
     const controller = new AbortController();
     setFailure('');
-    request<{ fields: RegistryFieldMetadata[] }>(
+    request<{ fields: RegistryField[] }>(
       `/api/v1/${registry}/filter-values`,
       session ?? undefined,
       { registry: {} },
@@ -85,13 +89,13 @@ export function useColumnFilters({
     return () => controller.abort();
   }, [registry, session]);
   const load = useCallback(
-    async (field: RegistryField, search: string, after?: string, signal?: AbortSignal) => {
+    async (field: LabeledRegistryField, search: string, after?: string, signal?: AbortSignal) => {
       const body = { ...query, filters: filterRequest(query.filters) };
       const endpoint = `/api/v1/${registry}/filter-values`;
       const source = field.lookup;
-      const sourceRequest = async (ids?: string[], cursor?: unknown) => {
+      const sourceRequest = async (ids?: string[], cursor?: RegistryCursor) => {
         if (source === 'employees') {
-          const result = await request<{ items: { subject: string; display_name: string }[] }>(
+          const result = await api(
             '/api/organizations/employees/list',
             session ?? undefined,
             { query: search || undefined, limit: 100 },
@@ -105,10 +109,7 @@ export function useColumnFilters({
           };
         }
         if (source === 'transportations') {
-          const result = await request<{
-            items: { id: string; container_number: string | null }[];
-            next_cursor?: unknown;
-          }>(
+          const result = await api(
             '/api/v1/transportations/list',
             session ?? undefined,
             {
@@ -132,7 +133,7 @@ export function useColumnFilters({
           };
         }
         if (source === 'shipments')
-          return request<{ items: { id: string; number: string }[]; next_cursor?: unknown }>(
+          return api(
             '/api/v1/shipments/list',
             session ?? undefined,
             {
@@ -145,10 +146,7 @@ export function useColumnFilters({
             },
             signal,
           );
-        const response = await request<{
-          items: { id: string; name: string }[];
-          next_cursor?: unknown;
-        }>(
+        const response = await api(
           '/api/v1/counterparties/list',
           session ?? undefined,
           {
@@ -169,7 +167,11 @@ export function useColumnFilters({
         };
       };
       if (source && search) {
-        const found = await sourceRequest(undefined, after ? JSON.parse(after) : undefined);
+        // after — курсор, который сами же отдали выше через JSON.stringify(next_cursor).
+        const found = await sourceRequest(
+          undefined,
+          after ? (JSON.parse(after) as RegistryCursor) : undefined,
+        );
         const labels = Object.fromEntries(found.items.map((item) => [item.id, item.number]));
         const available = await request<{ values: RegistryValue[] }>(
           endpoint,
@@ -222,7 +224,12 @@ export function useColumnFilters({
     values: load,
   };
 }
-function valueLabel(field: RegistryField, value: string, label?: string, locale: Locale = 'ru') {
+function valueLabel(
+  field: LabeledRegistryField,
+  value: string,
+  label?: string,
+  locale: Locale = 'ru',
+) {
   const translate = (key: Parameters<typeof translateMessage>[1]) => translateMessage(locale, key);
   if (!value) return translate('filter.empty');
   if (field.id === 'archived')
@@ -234,7 +241,7 @@ function valueLabel(field: RegistryField, value: string, label?: string, locale:
   return label || value;
 }
 export function filterLabel(
-  field: RegistryField | undefined,
+  field: LabeledRegistryField | undefined,
   filter: ColumnFilter,
   locale: Locale = 'ru',
 ) {
@@ -574,7 +581,7 @@ function FilterSection({
   primary: boolean;
   grouped: boolean;
   controller: ColumnFilterController;
-  field: RegistryField;
+  field: LabeledRegistryField;
   value?: ColumnFilter;
   onChange: (value?: ColumnFilter) => void;
 }) {
@@ -620,7 +627,7 @@ function FieldEditor({
   onChange,
 }: {
   controller: ColumnFilterController;
-  field: RegistryField;
+  field: LabeledRegistryField;
   value?: ColumnFilter;
   onChange: (value?: ColumnFilter) => void;
 }) {
@@ -935,7 +942,7 @@ function NumberEditor({
   value,
   onChange,
 }: {
-  field: RegistryField;
+  field: LabeledRegistryField;
   value?: NumberCondition;
   onChange: (value?: ColumnFilter) => void;
 }) {
@@ -1027,7 +1034,7 @@ function MoneyEditor({
   onChange,
 }: {
   controller: ColumnFilterController;
-  field: RegistryField;
+  field: LabeledRegistryField;
   value?: ColumnFilter;
   onChange: (value?: ColumnFilter) => void;
 }) {
@@ -1050,34 +1057,22 @@ function MoneyEditor({
     (value?.money ?? (value?.number ? [{ number: value.number }] : [{}])).map((item) => row(item)),
   );
   const [currencies, setCurrencies] = useState<string[]>([]);
-  const currencyField = field.currency_field;
-  const currencyScope = currencyField
-    ? controller.scope?.(
-        controller.fields.find((item) => item.id === currencyField) ?? {
-          id: currencyField,
-          kind: 'values',
-          sortable: false,
-          label: '',
-        },
-      )
-    : undefined;
+  // Поле валюты всегда есть в метаданных реестра: без него сервис не принимает фильтр по сумме.
+  const currencySource = controller.fields.find((item) => item.id === field.currency_field);
+  const currencyField = currencySource?.id;
+  const currencyScope = currencySource ? controller.scope?.(currencySource) : undefined;
   useEffect(() => {
-    if (!currencyField) return;
+    if (!currencySource) return;
     const abort = new AbortController();
-    const source = controller.fields.find((item) => item.id === currencyField) ?? {
-      id: currencyField,
-      kind: 'values' as const,
-      sortable: false,
-      label: '',
-    };
     controller
-      .values(source, '', undefined, abort.signal)
+      .values(currencySource, '', undefined, abort.signal)
       .then((result) => {
         if (!abort.signal.aborted)
           setCurrencies(result.values.map((item) => item.value).filter(Boolean));
       })
       .catch(() => undefined);
     return () => abort.abort();
+    // Метаданные полей пересоздаются при каждом рендере, поэтому зависим от id поля.
   }, [currencyField, currencyScope]);
   const invalid = (text: string) =>
     text.trim() !== '' && parseScaledNumber(text, scale) === undefined;

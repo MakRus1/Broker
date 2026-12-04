@@ -1,3 +1,4 @@
+import type { RegistryField, RegistryValue } from '../../shared/api/bff';
 import { useLocalization } from '../localization/Localization';
 import { localizeRegistryFields } from '../registry/registryLabels';
 import { useEffect, useState } from 'react';
@@ -11,9 +12,7 @@ import {
 import {
   filterRequest,
   type ColumnFilter,
-  type RegistryField,
-  type RegistryFieldMetadata,
-  type RegistryValue,
+  type LabeledRegistryField,
 } from '../registry/registryFilters';
 interface RouteFilterGroup {
   filters: ColumnFilter[];
@@ -30,7 +29,7 @@ export function useRouteRegistryFilters(
   registry: 'transportations' | 'shipments' = 'transportations',
 ) {
   const { translate, locale } = useLocalization();
-  const [rawFields, setFields] = useState<RegistryFieldMetadata[]>([]);
+  const [rawFields, setFields] = useState<RegistryField[]>([]);
   const fields = localizeRegistryFields(rawFields, locale);
   const [failure, setFailure] = useState('');
   const [anchor, setAnchor] = useState<HTMLElement>();
@@ -38,7 +37,7 @@ export function useRouteRegistryFilters(
     if (!session?.permissions.includes(`${registry}.read`)) return;
     const abort = new AbortController();
     setFailure('');
-    request<{ fields: RegistryFieldMetadata[] }>(
+    request<{ fields: RegistryField[] }>(
       `/api/v1/${registry}/filter-values`,
       session,
       { registry: {}, scope: 'route' },
@@ -133,7 +132,7 @@ function RouteEditor({
   registry: 'transportations' | 'shipments';
   session: Session;
   query: RegistryQuery;
-  fields: RegistryField[];
+  fields: LabeledRegistryField[];
   anchor: HTMLElement;
   onClose: () => void;
   onChange: (groups: RouteFilterGroup[]) => void;

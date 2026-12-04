@@ -1,12 +1,12 @@
+import { api, type ExchangeRate } from '../../../shared/api/bff';
 import { useLocalization } from '../../localization/Localization';
 import { DecimalInput } from '../../../shared/ui/DecimalInput';
 import { useEffect, useState, type ReactNode } from 'react';
-import { request } from '../../../shared/api/http';
 import { type Session } from '../../../shared/api/session';
 import { CalendarDate } from '../../../shared/dates/CalendarDate';
 import { Select } from '../../../shared/ui/Select';
 import { currenciesWithCurrent } from '../currencies';
-import { formatFixed, inputFixed, type ExchangeRate } from './serviceCharges';
+import { formatFixed, inputFixed } from './serviceCharges';
 
 export function ServiceExchangeFields({
   session,
@@ -52,10 +52,10 @@ export function ServiceExchangeFields({
     setLoading(true);
     setQuote(undefined);
     setFailure('');
-    request<ExchangeRate>(
+    api(
       '/api/v1/exchange-rates/get',
       session,
-      { from_currency: currency, to_currency: invoiceCurrency, date },
+      { from_currency: currency, to_currency: invoiceCurrency, date: date.toIso() },
       abort.signal,
     )
       .then((value) => {

@@ -1,8 +1,7 @@
+import { api, type InvoiceDirection, type PaymentDetails } from '../../../shared/api/bff';
 import { translate, type Locale } from '../../../../../shared/i18n/catalog';
-import { request } from '../../../shared/api/http';
-import type { InvoiceDirection } from './invoices';
 import type { Session } from '../../../shared/api/session';
-import type { Allocation, InvoiceBalance, PaymentDetails } from '../payments/payments';
+import type { Allocation, InvoiceBalance } from '../payments/payments';
 import { parseFixed, inputFixed } from '../services/serviceCharges';
 export function invoicePaymentLabels(
   locale: Locale = 'ru',
@@ -95,7 +94,7 @@ export async function saveInvoicePayments(
   if (allocations.length > 100) throw new Error(translate(locale, 'payment.invoiceLimit'));
   const p = details.payment;
   // Редакция взята при выборе платежа: параллельные изменения не перезаписываем.
-  return request<PaymentDetails>('/api/v1/payments/save', session, {
+  return api('/api/v1/payments/save', session, {
     id: p.id,
     kind: p.kind,
     number: p.number,

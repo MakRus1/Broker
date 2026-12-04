@@ -1,12 +1,13 @@
+import type { HistoryChange, SalesSettings } from '../../shared/api/bff';
 import { CustomerContactPerson } from './CustomerContacts';
 import { translate as translateMessage, type MessageKey } from '../../../../shared/i18n/catalog';
 import type { Session } from '../../shared/api/session';
 import { useLocalization } from '../localization/Localization';
 import { ChangeHistory } from '../../shared/ui/record/ChangeHistory';
-import type { HistoryChange, HistoryValueFormat } from '../../shared/ui/record/HistoryChanges';
+import type { HistoryValueFormat } from '../../shared/ui/record/HistoryChanges';
 import { SalesCustomerName } from './SalesCustomerName';
 import { InquiryShipmentLink } from './InquiryShipmentLink';
-import type { SalesResource, SalesSettings } from './types';
+import type { SalesResource } from './types';
 
 /** Подписи полей карточки и запроса в истории. */
 export const salesHistoryFields: Record<SalesResource, Readonly<Record<string, MessageKey>>> = {

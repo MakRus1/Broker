@@ -1,6 +1,5 @@
+import type { Inquiry, Rfq } from '../../../shared/api/bff';
 import { calendarDate } from '../../../shared/dates/calendar';
-import type { Inquiry } from '../types';
-import type { Rfq } from './types';
 import { quotationRouteState } from './quotationRoute';
 import { sharedRouteDirection } from '../../routes/SharedRouteDetails';
 import { registryValueLabel } from '../../registry/registryLabels';

@@ -1,3 +1,4 @@
+import type { Rfq } from '../../../shared/api/bff';
 import { useLocalization } from '../../localization/Localization';
 import { formatFixed } from '../../finance/services/serviceCharges';
 import {
@@ -6,7 +7,6 @@ import {
   comparableQuotationServices,
   quotationServiceKey,
 } from './quotationComparison';
-import type { Rfq } from './types';
 
 export type QuoteSelection = {
   routeUnavailable?: boolean;

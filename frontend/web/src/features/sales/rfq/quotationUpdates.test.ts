@@ -1,7 +1,8 @@
+import type { Rfq } from '../../../shared/api/bff';
+import { isoDate } from '../../../shared/dates/calendar';
 import { expect, it } from 'vitest';
 import { quotationUpdates } from './quotationUpdates';
 import { quotationLines } from './quotationImport';
-import type { Rfq } from './types';
 const rfq: Rfq = {
   revision: 1,
   inquiry_number: 'ENQ',
@@ -18,7 +19,7 @@ const rfq: Rfq = {
         id: 'quote',
         title: 'Direct',
         supplier_id: 'supplier',
-        valid_until: '2026-11-30',
+        valid_until: isoDate('2026-11-30'),
         lines: [
           {
             id: 'line',
@@ -49,7 +50,7 @@ it('keeps removed, expired and unready sources visible but unavailable', () => {
     const current = structuredClone(rfq);
     current.revision = 2;
     if (mode === 'removed') current.input.quotes[0].lines = [];
-    if (mode === 'expired') current.input.quotes[0].valid_until = '2026-11-21';
+    if (mode === 'expired') current.input.quotes[0].valid_until = isoDate('2026-11-21');
     if (mode === 'unready') current.input.status = 'in_progress';
     const updates = quotationUpdates(lines, [current], '2026-11-22');
     expect(updates).toHaveLength(1);

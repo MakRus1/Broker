@@ -1,16 +1,14 @@
+import { api, type Inquiry, type Rfq } from '../../../shared/api/bff';
 import { QuotationRouteNotice } from './QuotationRouteNotice';
 import { useEffect, useState } from 'react';
-import { request } from '../../../shared/api/http';
 import type { Session } from '../../../shared/api/session';
 import { sharedRouteDirection } from '../../routes/SharedRouteDetails';
 import { EmployeeName } from '../../../shared/profile/EmployeeName';
 import { useLocalization } from '../../localization/Localization';
 import { registryValueLabel } from '../../registry/registryLabels';
 import { useRegistryFreshness } from '../../registry/useRegistryFreshness';
-import type { Inquiry } from '../types';
 import { RfqEditor } from './RfqEditor';
 import { RfqDetails } from './RfqDetails';
-import type { Rfq } from './types';
 import './rfq.css';
 export function SalesRfqs({
   inquiry,
@@ -32,7 +30,7 @@ export function SalesRfqs({
     if (!active || freshness.isFresh()) return;
     setError('');
     const c = new AbortController();
-    request<{ items: Rfq[] }>('/api/v1/sales/rfqs/list', session, { id: inquiry.id }, c.signal)
+    api('/api/v1/sales/rfqs/list', session, { id: inquiry.id }, c.signal)
       .then((r) => {
         if (c.signal.aborted) return;
         setItems(r.items);

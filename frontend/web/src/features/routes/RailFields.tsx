@@ -1,8 +1,8 @@
+import type { RailDetails } from '../../shared/api/bff';
 import { useLocalization } from '../localization/Localization';
 import { IsoDateInput } from '../../shared/dates/DateInput';
 import { StationLookup } from '../directories/StationLookup';
 import { type Session } from '../../shared/api/session';
-import { type RailDetails } from './types';
 import { businessDate, calendarDate } from '../../shared/dates/calendar';
 
 export const railDates = [
@@ -40,10 +40,9 @@ export function RailFields({
         <label key={key}>
           {translate(label)}
           <IsoDateInput
-            min="1900-01-01"
             max={key === 'etd' || key === 'eta' ? undefined : businessDate()}
-            value={value[key] ?? ''}
-            onChange={(dateValue) => onChange({ ...value, [key]: dateValue || undefined })}
+            value={value[key]}
+            onChange={(dateValue) => onChange({ ...value, [key]: dateValue })}
           />
         </label>
       ))}

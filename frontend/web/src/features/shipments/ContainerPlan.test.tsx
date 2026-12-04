@@ -1,8 +1,8 @@
+import type { ContainerPlanItem } from '../../shared/api/bff';
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { PlanQuantityForm } from './ContainerPlan';
 import type { Session } from '../../shared/api/session';
-import type { Item } from './types';
 
 const session: Session = {
   actor: 'author',
@@ -12,7 +12,7 @@ const session: Session = {
   csrf_token: 'test',
   permissions: [],
 };
-const item: Item = {
+const item: ContainerPlanItem = {
   id: 'plan',
   revision: 1,
   shipment_id: 'shipment',

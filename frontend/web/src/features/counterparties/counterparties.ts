@@ -1,6 +1,5 @@
 import { translate, type Locale } from '../../../../shared/i18n/catalog';
 import type { Counterparty, CounterpartyRole } from '../../shared/api/bff';
-export type { Counterparty, CounterpartyContact, CounterpartyRole } from '../../shared/api/bff';
 export const counterpartyRoles: Record<CounterpartyRole, string> = {
   customer: 'Клиент',
   carrier: 'Перевозчик',

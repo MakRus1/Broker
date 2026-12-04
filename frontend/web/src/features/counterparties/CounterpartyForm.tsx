@@ -15,7 +15,7 @@ import { useLocalization } from '../localization/Localization';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { DirectoryLookup } from '../directories/DirectoryLookup';
 import { RegistryLookup } from './RegistryLookup';
-import { api } from '../../shared/api/bff';
+import { api, type Counterparty, type CounterpartyRole } from '../../shared/api/bff';
 import { ApiError } from '../../shared/api/http';
 import { type Session } from '../../shared/api/session';
 import { useDiscardConfirmation } from '../../shared/ui/Dialog';
@@ -25,9 +25,7 @@ import {
   counterpartyPayload,
   counterpartyRoles,
   restoreCounterpartyDraft,
-  type Counterparty,
   type CounterpartyDetails,
-  type CounterpartyRole,
 } from './counterparties';
 
 export function CounterpartyForm({

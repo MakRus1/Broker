@@ -1,5 +1,6 @@
+import type { Proposal } from '../../shared/api/bff';
 import { describe, it, expect, vi } from 'vitest';
-import { copyProposal, proposalMargin, type Proposal } from './proposals';
+import { copyProposal, proposalMargin } from './proposals';
 describe('proposal calculations and copies', () => {
   it('does not invent a margin for a zero sale', () => {
     expect(

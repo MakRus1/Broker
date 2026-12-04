@@ -1,5 +1,6 @@
+import type { Preference } from '../../shared/api/bff';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { PreferenceStore, type Preference, type PreferenceTransport } from './preferenceStore';
+import { PreferenceStore, type PreferenceTransport } from './preferenceStore';
 
 const key = 'broker:registry:author:shipments:columns:v1';
 const entry = (value: unknown, revision = 1): Preference => ({

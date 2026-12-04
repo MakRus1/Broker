@@ -1,6 +1,6 @@
+import { api } from '../../../shared/api/bff';
 import { useLocalization } from '../../localization/Localization';
 import { useEffect, useState } from 'react';
-import { request } from '../../../shared/api/http';
 import type { Session } from '../../../shared/api/session';
 import { referenceLabel } from '../../../shared/references/referenceLabels';
 import { CalendarDate } from '../../../shared/dates/CalendarDate';
@@ -50,7 +50,7 @@ export function CounterpartyReconciliation({
     setVisible(50);
     void (async () => {
       const [data, owner] = await Promise.all([
-        request<Reconciliation>(
+        api(
           '/api/v1/counterparty-reconciliation/get',
           session,
           {
@@ -58,13 +58,13 @@ export function CounterpartyReconciliation({
             own_company_id: filters.own_company_id || undefined,
             contract_id: filters.contract_id || undefined,
             currency: filters.currency || undefined,
-            date_from: from,
-            date_to: to,
+            date_from: from.toIso(),
+            date_to: to.toIso(),
           },
           controller.signal,
         ),
         filters.own_company_id
-          ? request<{ counterparty: { name: string } }>(
+          ? api(
               '/api/v1/counterparties/get',
               session,
               { id: filters.own_company_id },

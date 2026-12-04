@@ -1,3 +1,4 @@
+import { api, type FinancialLabel } from '../../../shared/api/bff';
 import {
   RecordFields,
   RecordHeading,
@@ -15,7 +16,6 @@ import { registryValueLabel } from '../../registry/registryLabels';
 import { useLocalization } from '../../localization/Localization';
 import { VatRateSelect } from '../services/VatRateSelect';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { request } from '../../../shared/api/http';
 import { type Session } from '../../../shared/api/session';
 import {
   financialLabelDirections,
@@ -23,7 +23,6 @@ import {
   formatVatRate,
   parseVatRate,
   vatLabel,
-  type FinancialLabel,
 } from './financialLabels';
 import { Select } from '../../../shared/ui/Select';
 import { currenciesWithCurrent } from '../currencies';
@@ -149,12 +148,7 @@ export function FinancialLabelsPage({
     const controller = new AbortController();
     setLoading(true);
     setFailure('');
-    request<{ label: FinancialLabel }>(
-      '/api/v1/financial-labels/get',
-      session,
-      { id },
-      controller.signal,
-    )
+    api('/api/v1/financial-labels/get', session, { id }, controller.signal)
       .then((result) => {
         if (!controller.signal.aborted) {
           setValue(result.label);
@@ -253,11 +247,11 @@ export function FinancialLabelsPage({
     setFailure('');
     try {
       const { revision, vatRate, ...body } = draft;
-      const result = await request<{ label: FinancialLabel }>(
-        '/api/v1/financial-labels/save',
-        session,
-        { ...body, vat_rate_basis_points: rate, expected_revision: revision },
-      );
+      const result = await api('/api/v1/financial-labels/save', session, {
+        ...body,
+        vat_rate_basis_points: rate,
+        expected_revision: revision,
+      });
       setValue(result.label);
       setDraft(draftOf(result.label));
       recovery.markSaved();

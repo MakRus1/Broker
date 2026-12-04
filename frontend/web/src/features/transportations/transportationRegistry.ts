@@ -1,4 +1,5 @@
 import { type ColumnFilter } from '../registry/registryFilters';
+// Состояние фильтров на экране: фильтры хранят подписи выбранных значений, в запрос они не уходят.
 export interface RouteFilterGroup {
   filters: ColumnFilter[];
 }

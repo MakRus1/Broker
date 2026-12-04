@@ -1,6 +1,7 @@
+import type { InvoicePrintData } from '../../../../shared/api/bff';
 import { expect, it, vi } from 'vitest';
 import { autoTable } from 'jspdf-autotable';
-import { createInvoicePdf, type InvoicePrintData } from './invoicePdf';
+import { createInvoicePdf } from './invoicePdf';
 
 vi.mock('jspdf', () => ({
   jsPDF: class {

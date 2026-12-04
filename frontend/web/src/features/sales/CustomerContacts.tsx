@@ -1,10 +1,9 @@
+import { api, type Counterparty } from '../../shared/api/bff';
 import { useEffect, useState } from 'react';
 import './customerContacts.css';
-import { request } from '../../shared/api/http';
 import type { Session } from '../../shared/api/session';
 import { Select } from '../../shared/ui/Select';
 import { CounterpartyContacts } from '../counterparties/CounterpartyContacts';
-import type { Counterparty } from '../counterparties/counterparties';
 import { useLocalization } from '../localization/Localization';
 import { useRegistryFreshness } from '../registry/useRegistryFreshness';
 
@@ -18,12 +17,7 @@ function useCustomerContacts({ customerId, session, active }: Props) {
     if (!active || !customerId || freshness.isFresh()) return;
     const controller = new AbortController();
     setFailure('');
-    request<{ counterparty: Counterparty }>(
-      '/api/v1/counterparties/get',
-      session,
-      { id: customerId },
-      controller.signal,
-    )
+    api('/api/v1/counterparties/get', session, { id: customerId }, controller.signal)
       .then(({ counterparty }) => {
         if (controller.signal.aborted) return;
         setLoaded({ id: customerId, session, customer: counterparty });

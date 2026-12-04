@@ -1,8 +1,8 @@
+import { api, type RegistryDefault } from '../../shared/api/bff';
 import { useNotifications } from '../notifications/Notifications';
 import { useState, type ReactNode } from 'react';
 import { useLocalization } from '../localization/Localization';
-import { usePreferencesSession, type RoleRegistryDefault } from '../preferences/UserPreferences';
-import { request } from '../../shared/api/http';
+import { usePreferencesSession } from '../preferences/UserPreferences';
 import { Dialog, DialogActions } from '../../shared/ui/Dialog';
 import { Select } from '../../shared/ui/Select';
 import type { RegistryColumns } from './RegistryTable';
@@ -18,7 +18,7 @@ export function RegistryRoleDefaults({
   const [session] = usePreferencesSession();
   const [open, setOpen] = useState(false);
   const [roles, setRoles] = useState<{ id: string; name: string }[]>([]);
-  const [items, setItems] = useState<RoleRegistryDefault[]>([]);
+  const [items, setItems] = useState<RegistryDefault[]>([]);
   const [role, setRole] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -29,11 +29,9 @@ export function RegistryRoleDefaults({
     setBusy(true);
     setError('');
     try {
-      const data = await request<{ roles: typeof roles; items: RoleRegistryDefault[] }>(
-        '/api/preferences/roles/list',
-        session!,
-        { organization_id: session!.organization_id },
-      );
+      const data = await api('/api/preferences/roles/list', session!, {
+        organization_id: session!.organization_id,
+      });
       setRoles(data.roles);
       setItems(data.items);
       setRole(data.roles.some((item) => item.id === role) ? role : (data.roles[0]?.id ?? ''));
@@ -44,16 +42,17 @@ export function RegistryRoleDefaults({
     }
   }
   async function save(reset = false) {
+    const registry = state.registry;
+    if (!registry) return;
     setBusy(true);
     setError('');
     try {
-      await request('/api/preferences/roles/save', session!, {
+      await api('/api/preferences/roles/save', session!, {
         organization_id: session!.organization_id,
         role,
-        registry: state.registry,
+        registry,
         expected_revision:
-          items.find((item) => item.role === role && item.registry === state.registry)?.revision ??
-          0,
+          items.find((item) => item.role === role && item.registry === registry)?.revision ?? 0,
         value: reset ? {} : { columns: state.columns, query: state.view!.query },
       });
       setOpen(false);

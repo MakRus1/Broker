@@ -1,4 +1,4 @@
-import type { RoutePlan as Plan } from './types';
+import type { RoutePlan as Plan } from '../../shared/api/bff';
 import type { Session } from '../../shared/api/session';
 import { useLocalization } from '../localization/Localization';
 import { DirectoryLookup } from '../directories/DirectoryLookup';
@@ -61,13 +61,12 @@ export function RoutePlanFields({
           <label>
             {translate(point === 'origin' ? 'route.planDeparture' : 'route.planArrival')}
             <IsoDateInput
-              min={point === 'destination' ? (value.departure_date ?? '1900-01-01') : '1900-01-01'}
-              max="9999-12-31"
-              value={value[point === 'origin' ? 'departure_date' : 'arrival_date'] ?? ''}
+              min={point === 'destination' ? value.departure_date : undefined}
+              value={value[point === 'origin' ? 'departure_date' : 'arrival_date']}
               onChange={(date) =>
                 onChange({
                   ...value,
-                  [point === 'origin' ? 'departure_date' : 'arrival_date']: date || undefined,
+                  [point === 'origin' ? 'departure_date' : 'arrival_date']: date,
                 })
               }
             />

@@ -1,3 +1,9 @@
+import {
+  api,
+  type ServiceChargeInvoice,
+  type ServiceCharge,
+  type Counterparty,
+} from '../../../shared/api/bff';
 import { RecordPage } from '../../../shared/ui/record/RecordPage';
 import { RecordHeading } from '../../../shared/ui/record/RecordLayout';
 import { CardNavigation } from '../../../shared/ui/CardNavigation';
@@ -5,12 +11,8 @@ import { FinancialHistory } from '../history/FinancialHistory';
 import { ServiceChargeSummary } from './ServiceChargeSummary';
 import { useLocalization } from '../../localization/Localization';
 import { useEffect, useRef, useState } from 'react';
-import { request } from '../../../shared/api/http';
 import type { Session } from '../../../shared/api/session';
-import type { Counterparty } from '../../counterparties/CustomerSelect';
-import type { ServiceChargeInvoice } from '../invoices/invoices';
 import { ServiceChargeEditor } from './ServiceChargeEditor';
-import type { ServiceCharge } from './serviceCharges';
 
 export function openServiceCharge(charge: Pick<ServiceCharge, 'id'>) {
   location.hash = `/service-charges/${charge.id}`;
@@ -46,15 +48,7 @@ export function ServiceChargePage({
     const controller = new AbortController();
     setFailure('');
     setValue(undefined);
-    request<{
-      items: (ServiceCharge & {
-        invoice?: ServiceChargeInvoice;
-        counterparty_name?: string;
-        contract_number?: string;
-        shipment_number?: string;
-        container_number?: string;
-      })[];
-    }>(
+    api(
       '/api/v1/service-charges/registry',
       session,
       { filters: [{ field: 'id', values: [id] }], limit: 1 },

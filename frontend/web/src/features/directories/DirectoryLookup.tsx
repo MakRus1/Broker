@@ -1,3 +1,4 @@
+import { api } from '../../shared/api/bff';
 import {
   cachedEmployee,
   loadEmployee,
@@ -5,7 +6,6 @@ import {
 } from '../../shared/profile/employeeDirectory';
 import { useLocalization } from '../localization/Localization';
 import { useCallback, useEffect, useState } from 'react';
-import { request } from '../../shared/api/http';
 import { type Session } from '../../shared/api/session';
 import { LookupField } from '../../shared/ui/LookupField';
 
@@ -53,12 +53,7 @@ export function DirectoryLookup({
   const load = useCallback(
     async (query: string, signal: AbortSignal) => {
       if (employees) {
-        const result = await request<{ items: { subject: string; display_name: string }[] }>(
-          '/api/organizations/employees/list',
-          session,
-          { query },
-          signal,
-        );
+        const result = await api('/api/organizations/employees/list', session, { query }, signal);
         rememberEmployees(session, result.items);
         return {
           items: result.items.map((item) => ({
@@ -68,9 +63,7 @@ export function DirectoryLookup({
           })),
         };
       }
-      const result = await request<{
-        items: { name: string; label: string; country_code: string }[];
-      }>('/api/geography/cities', session, { query }, signal);
+      const result = await api('/api/geography/cities', session, { query }, signal);
       return {
         items: result.items.map((item) => ({
           id: `${item.country_code}:${item.label}`,

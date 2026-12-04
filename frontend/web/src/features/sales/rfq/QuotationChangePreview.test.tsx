@@ -1,7 +1,7 @@
+import type { ProposalLine } from '../../../shared/api/bff';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
 import { QuotationChangePreview } from './QuotationChangePreview';
-import type { ProposalLine } from '../proposals';
 const before: ProposalLine = {
   id: 'line',
   label_id: 'label',

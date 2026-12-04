@@ -1,8 +1,8 @@
+import type { Invoice } from '../../../../shared/api/bff';
 import { useLocalization } from '../../../localization/Localization';
 import { useEffect, useState } from 'react';
 import { Dialog, DialogActions } from '../../../../shared/ui/Dialog';
 import type { Session } from '../../../../shared/api/session';
-import type { Invoice } from '../invoices';
 import type { ArchiveResult } from './invoicePdfArchive';
 import './invoicePrint.css';
 export function InvoicePdfArchiveDialog({

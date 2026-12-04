@@ -1,3 +1,12 @@
+import {
+  api,
+  type ContainerPlanItem,
+  type ApiResponse,
+  type ContainerFact,
+  type Shipment,
+  type Transportation,
+  type CreationOperation,
+} from '../../shared/api/bff';
 import { useActivationLoad } from '../../shared/api/useActivationLoad';
 import { draftStorageKey, useDraftRecovery } from '../../shared/forms/useDraftRecovery';
 import { DraftRecovery } from '../../shared/ui/record/DraftRecovery';
@@ -6,18 +15,10 @@ import { Select } from '../../shared/ui/Select';
 import { PlanQuantityForm, IncompleteContainers } from './ContainerPlan';
 import { AutoLoadMore } from '../../shared/ui/AutoLoadMore';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { ApiError, request } from '../../shared/api/http';
+import { ApiError } from '../../shared/api/http';
 import { Commands } from '../../shared/api/commands';
 import { operationStorageKey, readOperationIds } from './operations';
 import { ownership } from '../routes/logisticsLabels';
-import {
-  type Item,
-  type ContainerFact,
-  type ContainerPlanPage,
-  type Operation,
-  type Shipment,
-} from './types';
-import { type Transportation } from '../transportations/types';
 import { type Session } from '../../shared/api/session';
 import { CardNavigation } from '../../shared/ui/CardNavigation';
 import { Dialog, useDiscardConfirmation } from '../../shared/ui/Dialog';
@@ -32,7 +33,7 @@ const operationStatusKeys = {
 type Props = {
   active?: boolean;
   initial: Shipment;
-  loadFirstItemPage?: () => Promise<ContainerPlanPage>;
+  loadFirstItemPage?: () => Promise<ApiResponse<'/api/v1/shipment-items/list'>>;
   containerTypes: string[];
   containerCatalogFailure: string;
   embedded?: boolean;
@@ -65,16 +66,16 @@ export function ShipmentPanel({
   useEffect(() => {
     if (!embedded) document.title = `${shipment.number} · Broker`;
   }, [shipment.number]);
-  const [items, setItems] = useState<Item[]>([]);
+  const [items, setItems] = useState<ContainerPlanItem[]>([]);
   const [unplanned, setUnplanned] = useState<ContainerFact[]>([]);
   // Редакция плана контейнеров: отдельна от редакции поставки.
   const [planRevision, setPlanRevision] = useState<number>();
-  const [editPlan, setEditPlan] = useState<Item | null>(null);
+  const [editPlan, setEditPlan] = useState<ContainerPlanItem | null>(null);
   const [transportations, setTransportations] = useState<Transportation[]>([]);
   const [selectedTab, setTab] = useState<'items' | 'transportations'>('items');
   const tab = section ?? selectedTab;
-  const [form, setForm] = useState<'item' | Item | null>(null);
-  const [operations, setOperations] = useState<Operation[]>([]);
+  const [form, setForm] = useState<'item' | ContainerPlanItem | null>(null);
+  const [operations, setOperations] = useState<CreationOperation[]>([]);
   const [loading, setLoading] = useState(true);
   const [failure, setFailure] = useState('');
   const [moreItems, setMoreItems] = useState(false);
@@ -92,24 +93,19 @@ export function ShipmentPanel({
       const [selected, positions, deliveries] = await Promise.all([
         activation && embedded
           ? undefined
-          : request<{ shipment: Shipment }>(
-              '/api/v1/shipments/get',
-              session,
-              { shipment_id: shipment.id },
-              signal,
-            ),
+          : api('/api/v1/shipments/get', session, { shipment_id: shipment.id }, signal),
         tab === 'transportations'
           ? undefined
           : activation && loadFirstItemPage
             ? loadFirstItemPage()
-            : request<ContainerPlanPage>(
+            : api(
                 '/api/v1/shipment-items/list',
                 session,
                 { shipment_id: shipment.id, limit: 100 },
                 signal,
               ),
         loadDeliveries
-          ? request<{ items: Transportation[] }>(
+          ? api(
               '/api/v1/transportations/list',
               session,
               { filters: [{ field: 'shipment_id', values: [shipment.id] }], limit: 50 },
@@ -158,7 +154,7 @@ export function ShipmentPanel({
           ids.map(async (id) => {
             try {
               return (
-                await request<{ operation: Operation }>(
+                await api(
                   '/api/v1/transportation-operations/get',
                   session,
                   { operation_id: id },
@@ -172,7 +168,7 @@ export function ShipmentPanel({
           }),
         );
         if (controller.signal.aborted) return;
-        const found = values.filter((value): value is Operation => value !== null);
+        const found = values.filter((value): value is CreationOperation => value !== null);
         setOperations(found);
         warned = false;
         await refresh(controller.signal);
@@ -201,7 +197,7 @@ export function ShipmentPanel({
     setFailure('');
     try {
       if (kind === 'items') {
-        const result = await request<{ items: Item[] }>('/api/v1/shipment-items/list', session, {
+        const result = await api('/api/v1/shipment-items/list', session, {
           shipment_id: shipment.id,
           after: items.at(-1)!.id,
           limit: 100,
@@ -209,15 +205,11 @@ export function ShipmentPanel({
         setItems((old) => [...old, ...result.items]);
         setMoreItems(result.items.length === 100);
       } else {
-        const result = await request<{ items: Transportation[] }>(
-          '/api/v1/transportations/list',
-          session,
-          {
-            filters: [{ field: 'shipment_id', values: [shipment.id] }],
-            after: transportations.at(-1)!.id,
-            limit: 50,
-          },
-        );
+        const result = await api('/api/v1/transportations/list', session, {
+          filters: [{ field: 'shipment_id', values: [shipment.id] }],
+          after: transportations.at(-1)!.id,
+          limit: 50,
+        });
         setTransportations((old) => [...old, ...result.items]);
         setMoreTransportations(result.items.length === 50);
       }
@@ -236,7 +228,7 @@ export function ShipmentPanel({
         expected_plan_revision: planRevision,
       });
     else if (form) {
-      const result = await commands.current.send<{ operation: Operation }>(
+      const result = await commands.current.send<{ operation: CreationOperation }>(
         '/api/v1/transportation-operations/create',
         session,
         { ...body, item_id: form.id, expected_revision: form.revision },
@@ -529,7 +521,7 @@ export function ShipmentPanel({
             item={editPlan}
             onError={onError}
             onSubmit={async (quantity) => {
-              await request('/api/v1/shipment-items/update', session, {
+              await api('/api/v1/shipment-items/update', session, {
                 item_id: editPlan.id,
                 expected_revision: editPlan.revision,
                 planned_quantity: quantity,
@@ -556,7 +548,7 @@ function PositionForm({
   session: Session;
   shipment: Shipment;
   planRevision?: number;
-  item?: Item;
+  item?: ContainerPlanItem;
   containerTypes: string[];
   onSubmit: (body: object) => Promise<void>;
   onError: (value: unknown) => void;

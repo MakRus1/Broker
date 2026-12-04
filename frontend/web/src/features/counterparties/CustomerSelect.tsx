@@ -2,10 +2,8 @@ import { useRelatedCreate } from '../../shared/forms/RelatedCreation';
 import { useLocalization } from '../localization/Localization';
 import { LookupField } from '../../shared/ui/LookupField';
 import { useCallback, useEffect, useState } from 'react';
-import { api } from '../../shared/api/bff';
+import { api, type Counterparty } from '../../shared/api/bff';
 import { type Session } from '../../shared/api/session';
-export type { Counterparty } from './counterparties';
-import type { Counterparty } from './counterparties';
 
 export function CustomerSelect({
   items,

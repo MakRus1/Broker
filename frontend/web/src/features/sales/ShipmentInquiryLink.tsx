@@ -1,8 +1,7 @@
+import { api, type Inquiry } from '../../shared/api/bff';
 import { useEffect, useState } from 'react';
-import { request } from '../../shared/api/http';
 import type { Session } from '../../shared/api/session';
 import { useLocalization } from '../localization/Localization';
-import type { Inquiry } from './types';
 
 export function ShipmentInquiryLink({ shipment, session }: { shipment: string; session: Session }) {
   const { translate } = useLocalization();
@@ -10,7 +9,7 @@ export function ShipmentInquiryLink({ shipment, session }: { shipment: string; s
   useEffect(() => {
     if (!session.permissions.includes('sales.read')) return;
     const controller = new AbortController();
-    request<{ items: Inquiry[] }>(
+    api(
       '/api/v1/sales/inquiries/list',
       session,
       { shipment_id: shipment, limit: 1 },

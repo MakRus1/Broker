@@ -1,6 +1,7 @@
+import type { InvoicePrintData } from '../../../../shared/api/bff';
 import { interfaceLocale, interfaceText } from '../../../../shared/localization/interfaceText';
 import { loadPdfFonts } from '../../../../shared/printing/pdfFonts';
-import { createInvoicePdf, type InvoicePrintData } from './invoicePdf';
+import { createInvoicePdf } from './invoicePdf';
 export async function invoicePdfDocument(data: InvoicePrintData) {
   return createInvoicePdf(data, await loadPdfFonts(), interfaceLocale());
 }

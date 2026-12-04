@@ -1,9 +1,9 @@
+import type { Rfq } from '../../../shared/api/bff';
 import { Chevron } from '../../../shared/ui/Select';
 import { sharedRouteDirection } from '../../routes/SharedRouteDetails';
 import { useLocalization } from '../../localization/Localization';
 import { formatFixed } from '../../finance/services/serviceCharges';
 import { registryValueLabel } from '../../registry/registryLabels';
-import type { Rfq } from './types';
 import { RfqComparison } from './RfqComparison';
 
 export function RfqDetails({ value, showRoute = true }: { value: Rfq; showRoute?: boolean }) {

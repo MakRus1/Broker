@@ -1,3 +1,12 @@
+import {
+  api,
+  type ApiResponse,
+  type ShipmentRouteProgress,
+  type Shipment,
+  type ShipmentDictionaries,
+  type Counterparty,
+  type ShipmentSettings,
+} from '../../shared/api/bff';
 import { useContainerTypes } from '../../shared/api/useContainerTypes';
 import { CardNavigation } from '../../shared/ui/CardNavigation';
 import { rememberEmployees } from '../../shared/profile/employeeDirectory';
@@ -23,8 +32,8 @@ import { CalendarDate } from '../../shared/dates/CalendarDate';
 import { useLocalization } from '../localization/Localization';
 import { ServiceCharges } from '../finance/FinancePanel';
 import { IsoDateInput } from '../../shared/dates/DateInput';
-import { ShipmentRoute, type ShipmentRouteProgress } from './ShipmentRoute';
-import { createPayload, draftOf, updatePayload, type CardDraft } from './shipmentDraft';
+import { ShipmentRoute } from './ShipmentRoute';
+import { createPayload, draftOf, isSavable, updatePayload, type CardDraft } from './shipmentDraft';
 import { useFieldValidation } from '../../shared/forms/fieldValidation';
 import { changeShipmentCustomer } from './shipmentParticipants';
 import {
@@ -37,31 +46,21 @@ import {
   type FormEvent,
 } from 'react';
 import { Commands } from '../../shared/api/commands';
-import { request } from '../../shared/api/http';
 import { useActivationLoad } from '../../shared/api/useActivationLoad';
 import { type Session } from '../../shared/api/session';
-import { type ContainerPlanPage, type Shipment } from './types';
-import { CustomerSelect, type Counterparty } from '../counterparties/CustomerSelect';
+import { CustomerSelect } from '../counterparties/CustomerSelect';
 import { Select } from '../../shared/ui/Select';
 import { useDiscardConfirmation } from '../../shared/ui/Dialog';
 import { scrollIntent } from '../../shared/ui/scrollIntent';
 import { ShipmentPanel } from './ShipmentPanel';
 import { ShipmentOverview } from './ShipmentOverview';
 import { DirectoryLookup } from '../directories/DirectoryLookup';
-import { ShipmentConditionsFields, type ShipmentDictionaries } from './ShipmentConditionsFields';
+import { ShipmentConditionsFields } from './ShipmentConditionsFields';
 import './shipmentCard.css';
 import { ChangeHistory } from '../../shared/ui/record/ChangeHistory';
 import { SalesCustomerName } from '../sales/SalesCustomerName';
 import { routeSegmentName, shipmentHistoryFields, shipmentHistoryFormat } from './shipmentHistory';
 
-export interface ShipmentSettings {
-  number_template: string;
-  reset_number_yearly: boolean;
-  statuses: string[];
-  route_types: string[];
-  planned_containers: boolean;
-  customer_logist?: string | null;
-}
 type DictionaryValue = { code: string; name: string };
 
 type Props = {
@@ -85,7 +84,9 @@ export function ShipmentWorkspace(props: Props) {
   const [failure, setFailure] = useState('');
   const loadShipment = useCallback(
     async (signal: AbortSignal) => {
-      const { shipment, ...names } = await request<{ shipment: Shipment } & ShipmentPartyNames>(
+      // Загрузка включается только для сохранённой поставки (см. useActivationLoad ниже).
+      if (id === undefined) return;
+      const { shipment, ...names } = await api(
         '/api/v1/shipments/get',
         props.session,
         { shipment_id: id },
@@ -166,7 +167,7 @@ function ShipmentCard({
   });
   const storageKey = draftStorageKey(props.session, 'shipment', initial?.id ?? 'new');
   const [baseline, setBaseline] = useState(() => draftOf(initial));
-  const [draft, setDraft] = useState(baseline);
+  const [draft, setDraft] = useState<CardDraft>(baseline);
   const dirty = draft !== baseline && JSON.stringify(draft) !== JSON.stringify(baseline);
   const [tab, setTab] = useState(props.route.endsWith('/route') ? 'route' : 'details');
   useLayoutEffect(() => {
@@ -202,12 +203,7 @@ function ShipmentCard({
   const [dictionaries, setDictionaries] = useState<ShipmentDictionaries>();
   useEffect(() => {
     const controller = new AbortController();
-    request<ShipmentDictionaries>(
-      '/api/v1/shipments/dictionaries',
-      props.session,
-      {},
-      controller.signal,
-    )
+    api('/api/v1/shipments/dictionaries', props.session, {}, controller.signal)
       .then(setDictionaries)
       .catch((error) => {
         if (!controller.signal.aborted) setFailure(error.message);
@@ -234,19 +230,23 @@ function ShipmentCard({
   const write = props.session.permissions.includes(
     initial ? 'shipments.write' : 'shipments.create',
   );
-  const [revision, setRevision] = useState(initial?.revision);
-  useEffect(() => {
-    if (!initial || dirty) return;
-    const next = draftOf(initial);
+  // Редакция, от которой начат черновик: с ней сохраняем, чтобы не затереть чужие изменения.
+  // У новой поставки редакция 0, как и во всех ручках сохранения.
+  const [baseRevision, setBaseRevision] = useState(initial?.revision ?? 0);
+  const startFrom = useCallback((value: Shipment) => {
+    const next = draftOf(value);
     setDraft(next);
     setBaseline(next);
-    setRevision(initial.revision);
-  }, [initial, dirty]);
+    setBaseRevision(value.revision);
+  }, []);
+  useEffect(() => {
+    if (initial && !dirty) startFrom(initial);
+  }, [initial, dirty, startFrom]);
   const set = <K extends keyof CardDraft>(key: K, value: CardDraft[K]) =>
     setDraft((old) => ({ ...old, [key]: value }));
   const recovery = useDraftRecovery({
     storageKey,
-    revision: revision ?? 0,
+    revision: baseRevision,
     value: draft,
     dirty,
     enabled: editing && write,
@@ -282,7 +282,7 @@ function ShipmentCard({
     const controller = new AbortController();
     setSettingsFailure('');
     setSettings(undefined);
-    request<ShipmentSettings>(
+    api(
       '/api/v1/shipments/settings',
       props.session,
       draft.customer_id ? { customer_id: draft.customer_id } : {},
@@ -333,7 +333,7 @@ function ShipmentCard({
     setCargoLoading(true);
     setSuggestions([]);
     const timer = setTimeout(() => {
-      request<{ items: string[] }>(
+      api(
         '/api/v1/shipments/cargo-suggestions',
         props.session,
         { customer_id: draft.customer_id, query: draft.cargo_description.slice(0, 200) },
@@ -359,7 +359,7 @@ function ShipmentCard({
   }, [props.session, draft.customer_id, draft.cargo_description, cargoOpen]);
   async function removeSuggestion(value: string) {
     try {
-      await request('/api/v1/shipments/cargo-suggestions/remove', props.session, {
+      await api('/api/v1/shipments/cargo-suggestions/remove', props.session, {
         customer_id: draft.customer_id,
         value,
       });
@@ -378,14 +378,19 @@ function ShipmentCard({
       setTab('details');
       return;
     }
+    if (!isSavable(draft)) {
+      setFailure(translate('shipment.enterTheDate'));
+      setTab('details');
+      return;
+    }
     setBusy(true);
     setFailure('');
     try {
       const result = initial
-        ? await request<{ shipment: Shipment }>('/api/v1/shipments/update', props.session, {
+        ? await api('/api/v1/shipments/update', props.session, {
             ...updatePayload(draft, baseline, initial.logist, manualNumber),
             shipment_id: initial.id,
-            expected_revision: revision,
+            expected_revision: baseRevision,
           })
         : await commands.current.send<{ shipment: Shipment }>(
             '/api/v1/shipments/create',
@@ -393,10 +398,7 @@ function ShipmentCard({
             createPayload(draft, manualNumber),
           );
       validation.reset();
-      const next = draftOf(result.shipment);
-      setDraft(next);
-      setBaseline(next);
-      setRevision(result.shipment.revision);
+      startFrom(result.shipment);
       recovery.markSaved();
       if (initial) {
         onSaved(result.shipment);
@@ -411,15 +413,10 @@ function ShipmentCard({
   }
   const updateFromItems = useCallback(
     (value: Shipment) => {
-      if (!dirty) {
-        const next = draftOf(value);
-        setDraft(next);
-        setBaseline(next);
-        setRevision(value.revision);
-      }
+      if (!dirty) startFrom(value);
       onSaved(value);
     },
-    [onSaved, dirty],
+    [onSaved, dirty, startFrom],
   );
   const list = (values: DictionaryValue[]) => [
     { value: '', label: translate('ui.notSelected') },
@@ -520,7 +517,7 @@ function ShipmentCard({
   useEffect(() => {
     if (!loadRouteProgress || !shipmentId) return;
     const controller = new AbortController();
-    request<ShipmentRouteProgress>(
+    api(
       '/api/v1/transportations/shipment-route-progress',
       props.session,
       { shipment_id: shipmentId },
@@ -606,7 +603,6 @@ function ShipmentCard({
                     aria-describedby={
                       validation.errors.shipment_date ? `${formId}-date-error` : undefined
                     }
-                    min="1900-01-01"
                     required
                     value={draft.shipment_date}
                     onChange={(dateValue) => set('shipment_date', dateValue)}
@@ -822,12 +818,20 @@ function ShipmentCard({
     </form>
   );
   const itemPageRequest = useRef<AbortController | undefined>(undefined);
-  const pendingItemPage = useRef<Promise<ContainerPlanPage> | undefined>(undefined);
+  const pendingItemPage = useRef<Promise<ApiResponse<'/api/v1/shipment-items/list'>> | undefined>(
+    undefined,
+  );
   const loadFirstItemPage = useCallback(() => {
     if (pendingItemPage.current) return pendingItemPage.current;
+    if (shipmentId === undefined)
+      return Promise.resolve<ApiResponse<'/api/v1/shipment-items/list'>>({
+        items: [],
+        unplanned_items: [],
+        plan_revision: 0,
+      });
     const controller = new AbortController();
     itemPageRequest.current = controller;
-    const pending = request<ContainerPlanPage>(
+    const pending = api(
       '/api/v1/shipment-items/list',
       props.session,
       { shipment_id: shipmentId, limit: 100 },
@@ -895,7 +899,7 @@ function ShipmentCard({
         metadata={
           initial ? (
             <>
-              {`${translate('registryField.shipment_date')}: ${initial.shipment_date ? CalendarDate.fromISO(initial.shipment_date).toDisplayString() : '—'} · ${translate('shipment.revision', { revision: revision ?? 0 })}`}
+              {`${translate('registryField.shipment_date')}: ${initial.shipment_date ? CalendarDate.fromISO(initial.shipment_date).toDisplayString() : '—'} · ${translate('shipment.revision', { revision: initial.revision })}`}
               <ShipmentInquiryLink shipment={initial.id} session={props.session} />
             </>
           ) : (
@@ -1176,7 +1180,7 @@ function ShipmentSummary({
       return;
     }
     const controller = new AbortController();
-    request<{ items: { subject: string; display_name: string }[] }>(
+    api(
       '/api/organizations/employees/list',
       session,
       { subject: shipment.logist, limit: 1 },

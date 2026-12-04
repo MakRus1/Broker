@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { isoDate } from '../../shared/dates/calendar';
 import { createPayload, draftOf, updatePayload } from './shipmentDraft';
 
 it('sends the route and only a manually assigned number on creation', () => {
@@ -17,6 +18,8 @@ it('omits unchanged route and logist and sends explicit clears', () => {
     customer_id: 'customer',
     number: 'S-42',
     logist: 'logist',
+    shipment_date: isoDate('2026-12-01'),
+    status: 'new',
     route_segments: [{ id: 'leg', type: 'road' }],
   };
   const baseline = draftOf(shipment);

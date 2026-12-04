@@ -1,4 +1,14 @@
 import {
+  api,
+  type ReferenceLabel,
+  type Contract,
+  type ServiceCharge,
+  type Invoice,
+  type InvoiceDetails,
+  type InvoiceDirection,
+  type Counterparty,
+} from '../../../shared/api/bff';
+import {
   RecordFields,
   RecordHeading,
   RecordSection,
@@ -25,9 +35,8 @@ import { InvoiceRegistry } from './InvoiceRegistry';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { request } from '../../../shared/api/http';
 import { type Session } from '../../../shared/api/session';
-import { referenceLabel, type ReferenceLabel } from '../../../shared/references/referenceLabels';
-import { CustomerSelect, type Counterparty } from '../../counterparties/CustomerSelect';
-import type { Contract } from '../../contracts/ContractsPage';
+import { referenceLabel } from '../../../shared/references/referenceLabels';
+import { CustomerSelect } from '../../counterparties/CustomerSelect';
 import { BankAccountSelect } from '../../counterparties/BankAccountSelect';
 import { CalendarDate } from '../../../shared/dates/CalendarDate';
 import { DateInput } from '../../../shared/dates/DateInput';
@@ -37,13 +46,8 @@ import { ServiceChargeLookup } from './ServiceChargeLookup';
 import { Dialog, useDiscardConfirmation } from '../../../shared/ui/Dialog';
 import { useFieldValidation } from '../../../shared/forms/fieldValidation';
 import { currenciesWithCurrent } from '../currencies';
-import { formatFixed, type ServiceCharge } from '../services/serviceCharges';
-import {
-  invoiceRegistry,
-  type Invoice,
-  type InvoiceDetails,
-  type InvoiceDirection,
-} from './invoices';
+import { formatFixed } from '../services/serviceCharges';
+import { invoiceRegistry } from './invoices';
 
 type Draft = Omit<Invoice, 'invoice_date' | 'due_date'> & {
   invoice_date: CalendarDate | null;
@@ -203,7 +207,7 @@ export function InvoicesPage({
         };
         let services: ServiceCharge[] = [];
         if (sourceEntry) {
-          const { charge } = await request<{ charge: ServiceCharge }>(
+          const { charge } = await api(
             '/api/v1/service-charges/get',
             session,
             { id: sourceEntry },
@@ -217,7 +221,7 @@ export function InvoicesPage({
           services = [charge];
         }
         if (d.contract_id) {
-          const { contract } = await request<{ contract: Contract }>(
+          const { contract } = await api(
             '/api/v1/contracts/get',
             session,
             { id: d.contract_id },
@@ -248,7 +252,7 @@ export function InvoicesPage({
       return;
     }
     {
-      request<InvoiceDetails>('/api/v1/invoices/get', session, { id }, controller.signal)
+      api('/api/v1/invoices/get', session, { id }, controller.signal)
         .then((r) => {
           if (!controller.signal.aborted) {
             setDetails(r);
@@ -284,7 +288,7 @@ export function InvoicesPage({
     if (!draft?.counterparty_id) return;
     const controller = new AbortController();
     setCandidateLoading(true);
-    request<{ items: ServiceCharge[]; next_after: string | null; labels?: ReferenceLabel[] }>(
+    api(
       '/api/v1/invoices/service-charge-candidates',
       session,
       {
@@ -326,11 +330,7 @@ export function InvoicesPage({
     setCandidateLoading(true);
     setCandidateFailure('');
     try {
-      const r = await request<{
-        items: ServiceCharge[];
-        next_after: string | null;
-        labels?: ReferenceLabel[];
-      }>('/api/v1/invoices/service-charge-candidates', session, {
+      const r = await api('/api/v1/invoices/service-charge-candidates', session, {
         direction,
         counterparty_id: draft.counterparty_id,
         currency: draft.currency,
@@ -377,15 +377,20 @@ export function InvoicesPage({
     e.preventDefault();
     if (!draft || busy || recovery.candidate) return;
     if (!e.currentTarget.checkValidity()) return;
+    // Поле помечено required, но черновик допускает пустую дату: сообщаем, а не молчим.
+    if (!draft.invoice_date) {
+      setFailure(translate('forms.enterTheInvoiceDate'));
+      return;
+    }
     setBusy(true);
     setFailure('');
     try {
       const { revision, net_minor, vat_minor, total_minor, ...body } = draft;
-      const r = await request<InvoiceDetails>('/api/v1/invoices/save', session, {
+      const r = await api('/api/v1/invoices/save', session, {
         ...body,
         number: creating && !draft.number.trim() ? null : draft.number,
-        invoice_date: draft.invoice_date?.toString(),
-        due_date: draft.due_date?.toString() ?? null,
+        invoice_date: draft.invoice_date.toIso(),
+        due_date: draft.due_date?.toIso() ?? null,
         expected_revision: revision,
         service_charge_ids: selected.map((x) => x.id),
       });

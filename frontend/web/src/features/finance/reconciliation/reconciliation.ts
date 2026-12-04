@@ -1,33 +1,18 @@
-import type { ReferenceLabel } from '../../../shared/references/referenceLabels';
 import { translate, type Locale } from '../../../../../shared/i18n/catalog';
 import { CalendarDate } from '../../../shared/dates/CalendarDate';
 import { formatFixed } from '../services/serviceCharges';
-export type ReconciliationKind =
-  'outgoing_invoice' | 'incoming_invoice' | 'receipt' | 'disbursement';
+import type {
+  ReconciliationKind,
+  ReconciliationTotal,
+  ReconciliationOperation,
+  ReferenceLabel,
+} from '../../../shared/api/bff';
 export const reconciliationLabelKeys = {
   outgoing_invoice: 'forms.outgoingInvoice',
   incoming_invoice: 'forms.incomingInvoice',
   receipt: 'entity.receipt',
   disbursement: 'entity.disbursement',
 } as const;
-export type ReconciliationTotal = {
-  currency: string;
-  opening_minor: string;
-  debit_minor: string;
-  credit_minor: string;
-  closing_minor: string;
-};
-export type ReconciliationOperation = {
-  id: string;
-  kind: ReconciliationKind;
-  date: string;
-  number: string;
-  own_company_id: string;
-  currency: string;
-  debit_minor: string;
-  credit_minor: string;
-  balance_minor: string;
-};
 export type Reconciliation = {
   totals: ReconciliationTotal[];
   operations: ReconciliationOperation[];

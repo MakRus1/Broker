@@ -1,15 +1,14 @@
+import {
+  api,
+  type ContainerPlanItem,
+  type CurrencyTotal,
+  type Shipment,
+} from '../../shared/api/bff';
 import { useCallback, useState } from 'react';
-import { request } from '../../shared/api/http';
 import type { Session } from '../../shared/api/session';
 import { useActivationLoad } from '../../shared/api/useActivationLoad';
-import {
-  formatFixed,
-  type CurrencyTotal,
-  type ReportingSummary,
-  type ServiceChargeSummary,
-} from '../finance/services/serviceCharges';
+import { formatFixed } from '../finance/services/serviceCharges';
 import { useLocalization } from '../localization/Localization';
-import type { Item, Shipment } from './types';
 
 const countLimit = 51;
 
@@ -19,13 +18,13 @@ async function loadContainerPlan(
   shipmentId: string,
   session: Session,
   signal: AbortSignal,
-  loadFirstItemPage: () => Promise<{ items: Item[] }>,
+  loadFirstItemPage: () => Promise<{ items: ContainerPlanItem[] }>,
 ): Promise<ContainerPlanFacts | null> {
   const totals = { planned: 0, created: 0, pending: 0, remaining: 0 };
   let after: string | undefined;
   for (;;) {
     const { items } = after
-      ? await request<{ items: Item[] }>(
+      ? await api(
           '/api/v1/shipment-items/list',
           session,
           { shipment_id: shipmentId, limit: 100, after },
@@ -59,7 +58,7 @@ export function ShipmentOverview({
 }: {
   active: boolean;
   shipment: Shipment;
-  loadFirstItemPage: () => Promise<{ items: Item[] }>;
+  loadFirstItemPage: () => Promise<{ items: ContainerPlanItem[] }>;
   plannedContainers?: boolean;
   transportationCount?: number | null;
   session: Session;
@@ -81,7 +80,7 @@ export function ShipmentOverview({
   );
   const loadFallbackCount = useCallback(
     async (signal: AbortSignal) => {
-      const { items } = await request<{ items: { id: string }[] }>(
+      const { items } = await api(
         '/api/v1/transportations/list',
         session,
         { filters: [{ field: 'shipment_id', values: [shipmentId] }], limit: countLimit },
@@ -93,10 +92,7 @@ export function ShipmentOverview({
   );
   const loadFinance = useCallback(
     async (signal: AbortSignal) => {
-      const { summary, reporting } = await request<{
-        summary: ServiceChargeSummary;
-        reporting?: ReportingSummary;
-      }>(
+      const { summary, reporting } = await api(
         '/api/v1/service-charges/list',
         session,
         {

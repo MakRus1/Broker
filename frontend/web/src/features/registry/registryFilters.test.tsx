@@ -56,6 +56,7 @@ describe('фильтры заголовков реестра', () => {
       sortable: true,
       scale: 2,
       currency_field: 'currency',
+      case_insensitive: false,
     };
     expect(filterLabel(field, { field: 'total_minor', money }, 'en')).toBe(
       'RUB > 100,000 or USD or Any currency 1 — 5',
@@ -117,7 +118,15 @@ describe('фильтры заголовков реестра', () => {
     const original = JSON.stringify(query);
     const columns = restoreColumns([{ id: 'number', visible: false, width: 180 }], definitions);
     const controller: ColumnFilterController = {
-      fields: [{ id: 'number', label: 'Поставка', kind: 'values', sortable: true }],
+      fields: [
+        {
+          id: 'number',
+          label: 'Поставка',
+          kind: 'values',
+          sortable: true,
+          case_insensitive: false,
+        },
+      ],
       ...query,
       failure: '',
       change: () => {},

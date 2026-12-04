@@ -1,8 +1,7 @@
+import { api, type RailwayStation } from '../../shared/api/bff';
 import { useCallback } from 'react';
 import { useLocalization } from '../localization/Localization';
-import { request } from '../../shared/api/http';
 import type { Session } from '../../shared/api/session';
-import type { RailwayStation } from '../routes/types';
 import { LookupField } from '../../shared/ui/LookupField';
 
 export function StationLookup({
@@ -19,12 +18,7 @@ export function StationLookup({
   const { translate } = useLocalization();
   const load = useCallback(
     async (query: string, signal: AbortSignal) => {
-      const result = await request<{ items: RailwayStation[] }>(
-        '/api/geography/railway-stations',
-        session,
-        { query },
-        signal,
-      );
+      const result = await api('/api/geography/railway-stations', session, { query }, signal);
       return { items: result.items, hasMore: result.items.length === 20 };
     },
     [session],

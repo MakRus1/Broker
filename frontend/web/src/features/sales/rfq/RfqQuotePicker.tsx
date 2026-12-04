@@ -1,3 +1,11 @@
+import {
+  api,
+  type IsoDate,
+  type Inquiry,
+  type ProposalLine,
+  type Rfq,
+  type ProposalSuggestionResult,
+} from '../../../shared/api/bff';
 import { quotationRouteState } from './quotationRoute';
 import { QuotationRouteNotice } from './QuotationRouteNotice';
 import { quotationUpdates } from './quotationUpdates';
@@ -17,9 +25,6 @@ import { useEffect, useRef, useState } from 'react';
 import type { Session } from '../../../shared/api/session';
 import { request } from '../../../shared/api/http';
 import { useLocalization } from '../../localization/Localization';
-import type { Inquiry } from '../types';
-import type { ProposalLine } from '../proposals';
-import type { Rfq, ProposalSuggestionResult } from './types';
 import './rfq.css';
 
 export function RfqQuotePicker({
@@ -33,7 +38,7 @@ export function RfqQuotePicker({
   inquiry: Inquiry;
   session: Session;
   lines: ProposalLine[];
-  calculationDate: string;
+  calculationDate: IsoDate;
   onAdd: (lines: ProposalLine[], names: Record<string, string>) => void;
   onUpdates?: (count: number) => void;
 }) {
@@ -75,7 +80,7 @@ export function RfqQuotePicker({
     setAutomatic(false);
     setError('');
     try {
-      const result = await request<ProposalSuggestionResult>(
+      const result = await api(
         '/api/v1/sales/proposals/suggest',
         session,
         { inquiry_id: inquiry.id, calculation_date: calculationDate, strategy: 'minimum_purchase' },
@@ -109,12 +114,7 @@ export function RfqQuotePicker({
     const controller = new AbortController();
     setLoading(true);
     setError('');
-    request<{ items: Rfq[] }>(
-      '/api/v1/sales/rfqs/list',
-      session,
-      { id: inquiry.id },
-      controller.signal,
-    )
+    api('/api/v1/sales/rfqs/list', session, { id: inquiry.id }, controller.signal)
       .then(({ items }) => {
         if (!controller.signal.aborted) setItems(items);
       })

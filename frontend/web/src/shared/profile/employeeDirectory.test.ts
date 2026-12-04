@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Session } from '../api/session';
-import { request } from '../api/http';
+import { api } from '../api/bff';
 import { cachedEmployee, loadEmployee, rememberEmployees } from './employeeDirectory';
 
-vi.mock('../api/http', () => ({ request: vi.fn() }));
+vi.mock('../api/bff', () => ({ api: vi.fn() }));
 const session = (): Session => ({
   actor: 'author',
   subject: 'author',
@@ -26,14 +26,14 @@ describe('employee captions', () => {
     const current = session();
     rememberEmployees(current, [employee]);
     const changed = { ...employee, display_name: 'Updated' };
-    vi.mocked(request).mockResolvedValueOnce({ items: [changed] });
+    vi.mocked(api).mockResolvedValueOnce({ items: [changed] });
     await loadEmployee(current, employee.subject, new AbortController().signal);
     expect(cachedEmployee(current, employee.subject)).toEqual(changed);
   });
   it('does not cache an aborted response', async () => {
     const current = session();
     const controller = new AbortController();
-    vi.mocked(request).mockResolvedValueOnce({ items: [employee] });
+    vi.mocked(api).mockResolvedValueOnce({ items: [employee] });
     controller.abort();
     await loadEmployee(current, employee.subject, controller.signal);
     expect(cachedEmployee(current, employee.subject)).toBeUndefined();

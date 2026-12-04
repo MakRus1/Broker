@@ -1,5 +1,5 @@
+import type { HistoryChange } from '../../shared/api/bff';
 import { translate, type Locale, type MessageKey } from '../../../../shared/i18n/catalog';
-import type { HistoryChange } from '../../shared/ui/record/HistoryChanges';
 import { registryValueLabel } from '../registry/registryLabels';
 
 /** Подписи полей поставки, её плановых позиций и участков маршрута в истории. */

@@ -1,8 +1,8 @@
+import { api, type Contract } from '../../../shared/api/bff';
 import { useLocalization } from '../../localization/Localization';
 import './settlements.css';
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { request } from '../../../shared/api/http';
 import type { Session } from '../../../shared/api/session';
 import { CalendarDate } from '../../../shared/dates/CalendarDate';
 import { DateInput } from '../../../shared/dates/DateInput';
@@ -10,7 +10,6 @@ import { CounterpartyReconciliation } from '../reconciliation/CounterpartyReconc
 import { Select } from '../../../shared/ui/Select';
 import { CustomerSelect } from '../../counterparties/CustomerSelect';
 import { ServiceChargeLookup } from '../invoices/ServiceChargeLookup';
-import type { Contract } from '../../contracts/ContractsPage';
 import { currenciesWithCurrent } from '../currencies';
 import { formatFixed } from '../services/serviceCharges';
 import { InvoiceRegistry } from '../invoices/InvoiceRegistry';
@@ -79,7 +78,7 @@ export function CounterpartySettlements({
     setLoading(true);
     setFailure('');
     setTotals([]);
-    request<{ totals: SettlementTotal[] }>(
+    api(
       '/api/v1/counterparty-settlements/get',
       session,
       {

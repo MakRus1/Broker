@@ -1,12 +1,10 @@
+import { api, type ShipmentSettings, type PlannedContainer } from '../../shared/api/bff';
 import { useContainerTypes } from '../../shared/api/useContainerTypes';
 import { useEffect, useState } from 'react';
-import { request } from '../../shared/api/http';
 import type { Session } from '../../shared/api/session';
 import { RecordSection } from '../../shared/ui/record/RecordLayout';
 import { Select } from '../../shared/ui/Select';
 import { useLocalization } from '../localization/Localization';
-import type { ShipmentSettings } from '../shipments/ShipmentWorkspace';
-import type { PlannedContainer } from './types';
 
 const ownerships = ['COC', 'SOC'] as const;
 
@@ -32,12 +30,7 @@ export function InquiryContainerPlan({
     const controller = new AbortController();
     setLoaded(undefined);
     setFailed(undefined);
-    request<ShipmentSettings>(
-      '/api/v1/shipments/settings',
-      session,
-      { customer_id: customerId },
-      controller.signal,
-    )
+    api('/api/v1/shipments/settings', session, { customer_id: customerId }, controller.signal)
       .then((settings) => {
         if (!controller.signal.aborted) setLoaded({ customerId, settings });
       })

@@ -1,8 +1,8 @@
+import { api } from '../../../shared/api/bff';
 import { useLocalization } from '../../localization/Localization';
 import { InvoicePaymentPicker } from './InvoicePaymentPicker';
 import { CalendarDate } from '../../../shared/dates/CalendarDate';
 import { useEffect, useState } from 'react';
-import { request } from '../../../shared/api/http';
 import { type Session } from '../../../shared/api/session';
 import { formatFixed } from '../services/serviceCharges';
 import type { InvoiceBalance } from '../payments/payments';
@@ -31,7 +31,7 @@ export function InvoiceSettlement({
     const controller = new AbortController();
     setFailure('');
     onReadOnly(undefined);
-    request<InvoiceBalance>('/api/v1/payments/invoice-balance', session, { id }, controller.signal)
+    api('/api/v1/payments/invoice-balance', session, { id }, controller.signal)
       .then((v) => {
         if (!controller.signal.aborted) {
           setValue(v);

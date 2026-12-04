@@ -1,7 +1,14 @@
+import {
+  api,
+  type FinancialLabel,
+  type Inquiry,
+  type Rfq,
+  type RfqInput,
+  type RfqQuote,
+} from '../../../shared/api/bff';
 import { sharedRouteDirection } from '../../routes/SharedRouteDetails';
 import { useRef, useState, type FormEvent } from 'react';
 import type { Session } from '../../../shared/api/session';
-import { request } from '../../../shared/api/http';
 import { RecordSection, RecordActions } from '../../../shared/ui/record/RecordLayout';
 import { useDiscardConfirmation } from '../../../shared/ui/Dialog';
 import { useFieldValidation } from '../../../shared/forms/fieldValidation';
@@ -12,12 +19,10 @@ import { IsoDateInput } from '../../../shared/dates/DateInput';
 import { DirectoryLookup } from '../../directories/DirectoryLookup';
 import { CustomerSelect } from '../../counterparties/CustomerSelect';
 import { ServiceChargeLookup } from '../../finance/invoices/ServiceChargeLookup';
-import { financialLabelUnits, type FinancialLabel } from '../../finance/labels/financialLabels';
+import { financialLabelUnits } from '../../finance/labels/financialLabels';
 import { registryValueLabel } from '../../registry/registryLabels';
 import { useLocalization } from '../../localization/Localization';
 import { NumberField, PriceFields } from '../ProposalFields';
-import type { Inquiry } from '../types';
-import type { Rfq, RfqInput, RfqQuote } from './types';
 const empty: never[] = [];
 export function RfqEditor({
   value,
@@ -62,7 +67,7 @@ export function RfqEditor({
     setBusy(true);
     setError('');
     try {
-      const result = await request<{ item: Rfq }>('/api/v1/sales/rfqs/save', session, {
+      const result = await api('/api/v1/sales/rfqs/save', session, {
         ...draft,
         expected_revision: value.revision,
       });
@@ -119,10 +124,8 @@ export function RfqEditor({
               <label>
                 {translate('rfq.answerBy')}
                 <IsoDateInput
-                  value={draft.answer_by ?? ''}
-                  onChange={(answer_by) =>
-                    setDraft({ ...draft, answer_by: answer_by || undefined })
-                  }
+                  value={draft.answer_by}
+                  onChange={(answer_by) => setDraft({ ...draft, answer_by: answer_by })}
                 />
               </label>
               <Select
@@ -175,9 +178,9 @@ export function RfqEditor({
                   <label>
                     {translate('proposal.validUntil')}
                     <IsoDateInput
-                      value={quote.valid_until ?? ''}
+                      value={quote.valid_until}
                       onChange={(valid_until) =>
-                        updateQuote(index, { ...quote, valid_until: valid_until || undefined })
+                        updateQuote(index, { ...quote, valid_until: valid_until })
                       }
                     />
                   </label>

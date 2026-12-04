@@ -1,3 +1,14 @@
+import { localDate } from '../../../shared/dates/calendar';
+import {
+  api,
+  type Invoice,
+  type ServiceChargeInvoice,
+  type FinancialLabel,
+  type Contract,
+  type ServiceChargeScope,
+  type ServiceCharge,
+  type Counterparty,
+} from '../../../shared/api/bff';
 import { RecordFields, RecordSection, RecordActions } from '../../../shared/ui/record/RecordLayout';
 
 import { restoreDraft } from '../../../shared/forms/restoreDraft';
@@ -13,7 +24,6 @@ import { useLocalization } from '../../localization/Localization';
 import { FinancialHistory } from '../history/FinancialHistory';
 import { CardNavigation } from '../../../shared/ui/CardNavigation';
 import { DecimalInput } from '../../../shared/ui/DecimalInput';
-import type { Invoice, ServiceChargeInvoice } from '../invoices/invoices';
 import {
   ServiceInvoiceActions,
   attachServiceInvoice,
@@ -24,25 +34,13 @@ import { ServiceExchangeFields } from './ServiceExchangeFields';
 import { CalendarDate } from '../../../shared/dates/CalendarDate';
 import { VatRateSelect } from './VatRateSelect';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { request } from '../../../shared/api/http';
 import { type Session } from '../../../shared/api/session';
-import { CustomerSelect, type Counterparty } from '../../counterparties/CustomerSelect';
+import { CustomerSelect } from '../../counterparties/CustomerSelect';
 import { ServiceChargeLookup } from '../invoices/ServiceChargeLookup';
 import { Select } from '../../../shared/ui/Select';
 import { useDiscardConfirmation } from '../../../shared/ui/Dialog';
-import {
-  financialLabelUnits,
-  parseVatRate,
-  formatVatRate,
-  type FinancialLabel,
-} from '../labels/financialLabels';
-import type { Contract } from '../../contracts/ContractsPage';
-import {
-  inputFixed,
-  parseFixed,
-  type ServiceChargeScope,
-  type ServiceCharge,
-} from './serviceCharges';
+import { financialLabelUnits, parseVatRate, formatVatRate } from '../labels/financialLabels';
+import { inputFixed, parseFixed } from './serviceCharges';
 
 type Draft = Omit<
   ServiceCharge,
@@ -68,8 +66,7 @@ function draftOf(value: ServiceCharge): Draft {
   };
 }
 export function newCharge(scope: ServiceChargeScope, direction: ServiceCharge['direction']): Draft {
-  const now = new Date();
-  const serviceDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const serviceDate = localDate();
   return draftOf({
     ...scope,
     id: crypto.randomUUID(),
@@ -219,37 +216,33 @@ export function ServiceChargeEditor({
     setBusy(true);
     setFailure('');
     try {
-      const saved = await request<{ charge: ServiceCharge }>(
-        '/api/v1/service-charges/save',
-        session,
-        {
-          id: draft.id,
-          ...(invoice && draft.revision === 0
-            ? { target_invoice_id: invoice.id, target_invoice_revision: invoice.revision }
-            : {}),
-          shipment_id: draft.shipment_id,
-          transportation_id: draft.transportation_id,
-          label_id: draft.label_id,
-          direction: draft.direction,
-          unit: draft.unit,
-          counterparty_id: draft.counterparty_id,
-          contract_id: draft.contract_id,
-          quantity_milli: quantity,
-          price_minor: price,
-          price_mode: draft.price_mode,
-          currency: draft.currency,
-          service_date: draft.service_date?.toString(),
-          invoice_currency: draft.invoice_currency,
-          manual_invoice_rate_millionths: draft.manualExchange
-            ? parseFixed(draft.exchangeValue, 6, 1000000000000)
-            : null,
-          vat_mode: draft.vat_mode,
-          vat_rate_basis_points: rate,
-          note: draft.note,
-          archived: draft.archived,
-          expected_revision: draft.revision,
-        },
-      );
+      const saved = await api('/api/v1/service-charges/save', session, {
+        id: draft.id,
+        ...(invoice && draft.revision === 0
+          ? { target_invoice_id: invoice.id, target_invoice_revision: invoice.revision }
+          : {}),
+        shipment_id: draft.shipment_id,
+        transportation_id: draft.transportation_id,
+        label_id: draft.label_id,
+        direction: draft.direction,
+        unit: draft.unit,
+        counterparty_id: draft.counterparty_id,
+        contract_id: draft.contract_id,
+        quantity_milli: quantity,
+        price_minor: price,
+        price_mode: draft.price_mode,
+        currency: draft.currency,
+        service_date: draft.service_date.toIso(),
+        invoice_currency: draft.invoice_currency,
+        manual_invoice_rate_millionths: draft.manualExchange
+          ? (parseFixed(draft.exchangeValue, 6, 1000000000000) ?? null)
+          : null,
+        vat_mode: draft.vat_mode,
+        vat_rate_basis_points: rate,
+        note: draft.note,
+        archived: draft.archived,
+        expected_revision: draft.revision,
+      });
       if (invoiceSelection) {
         try {
           await attachServiceInvoice(saved.charge.id, invoiceSelection, session);
@@ -436,7 +429,7 @@ export function ServiceChargeEditor({
                               read_only: false,
                             });
                           } else {
-                            await request('/api/v1/invoices/detach-service-charge', session, {
+                            await api('/api/v1/invoices/detach-service-charge', session, {
                               invoice_id: previous.invoice_id,
                               service_charge_id: draft.id,
                             });

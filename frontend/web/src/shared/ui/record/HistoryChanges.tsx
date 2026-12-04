@@ -7,23 +7,11 @@ import { CalendarDate } from '../../dates/CalendarDate';
 import { EmployeeName } from '../../profile/EmployeeName';
 import type { Session } from '../../api/session';
 import { RecordHistoryDiff } from './RecordHistory';
+import type { HistoryChange } from '../../api/bff';
 
 /** Вид значения в записи истории; совпадает с видами полей реестров. */
-export type HistoryValueKind =
-  'text' | 'code' | 'ref' | 'date' | 'number' | 'flag' | 'set' | 'list' | 'money';
 
 /** Изменённое поле в общем формате истории: значения — строки, [] — не заполнено. */
-export interface HistoryChange {
-  field: string;
-  kind: HistoryValueKind;
-  scale?: number;
-  lookup?: string;
-  /** Нет — состояние до изменения не известно (создание или пропуск редакций). */
-  before?: string[];
-  after?: string[];
-  /** К чему относится изменение внутри события; нет — к самой сущности. */
-  subject?: { entity: string; id: string };
-}
 
 /** Подпись предмета изменения: вид («Услуга») и название по id; changes — изменения события. */
 export type HistorySubjects = Readonly<

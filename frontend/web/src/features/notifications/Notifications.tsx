@@ -1,3 +1,4 @@
+import { api } from '../../shared/api/bff';
 import {
   createContext,
   useContext,
@@ -59,7 +60,7 @@ function ServerNotifications() {
     let running = false;
     let failures = 0;
     store.setRemoteRead(async (ids, dismiss = false) => {
-      await request(
+      await api(
         '/api/notifications/mark-read',
         session,
         {
@@ -76,7 +77,7 @@ function ServerNotifications() {
       if (document.visibilityState === 'hidden') return;
       running = true;
       try {
-        const result = await request<{ items: ServerNotification[] }>(
+        const result = await api(
           '/api/notifications/list',
           session,
           { organization_id: session.organization_id, limit: 100 },

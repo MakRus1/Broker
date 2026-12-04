@@ -1,5 +1,5 @@
+import type { ProposalLine, ProposalPrice } from '../../shared/api/bff';
 import { proposalAmounts } from './proposalAmounts';
-import type { ProposalLine, ProposalPrice } from './proposals';
 
 function roundedRatio(value: bigint, divisor: bigint): bigint {
   return value < 0n ? -((-value + divisor / 2n) / divisor) : (value + divisor / 2n) / divisor;

@@ -1,33 +1,29 @@
+import {
+  api,
+  type SaveInvoiceRequest,
+  type ServiceCharge,
+  type Invoice,
+  type InvoiceDetails,
+  type InvoiceRegistryRow,
+} from '../../../shared/api/bff';
 import { useLocalization } from '../../localization/Localization';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useRelatedCreate } from '../../../shared/forms/RelatedCreation';
 import { LookupField } from '../../../shared/ui/LookupField';
-import { request } from '../../../shared/api/http';
 import type { Session } from '../../../shared/api/session';
 import { Dialog } from '../../../shared/ui/Dialog';
 import { CalendarDate } from '../../../shared/dates/CalendarDate';
-import { formatFixed, type ServiceCharge } from '../services/serviceCharges';
-import type { Invoice, InvoiceDetails, InvoiceRegistryRow, InvoiceDirection } from './invoices';
+import { formatFixed } from '../services/serviceCharges';
 
 type ServiceContext = Pick<
   ServiceCharge,
   'direction' | 'counterparty_id' | 'contract_id' | 'invoice_currency'
 >;
-type Creation = {
-  id: string;
-  direction: InvoiceDirection;
-  number: string | null;
-  invoice_date: string;
-  due_date: string | null;
-  own_company_id: string;
-  counterparty_id: string;
-  own_bank_account_id: string | null;
-  counterparty_bank_account_id: string | null;
-  contract_id: string | null;
-  currency: string;
-  note: string | null;
-  archived: boolean;
-};
+// Новый счёт из связанного создания: сохраняется вместе с услугой.
+type Creation = Omit<
+  SaveInvoiceRequest,
+  'service_charge_ids' | 'expected_revision' | 'previous_invoice_id'
+>;
 export type ServiceInvoiceSelection =
   { kind: 'existing'; invoice: Invoice } | { kind: 'new'; body: Creation };
 export async function attachServiceInvoice(
@@ -39,13 +35,13 @@ export async function attachServiceInvoice(
   const invoiceId = selection.kind === 'existing' ? selection.invoice.id : selection.body.id;
   try {
     return selection.kind === 'existing'
-      ? await request<InvoiceDetails>('/api/v1/invoices/add-service-charge', session, {
+      ? await api('/api/v1/invoices/add-service-charge', session, {
           invoice_id: invoiceId,
           service_charge_id: serviceChargeId,
           expected_revision: selection.invoice.revision,
           ...(previousInvoiceId ? { previous_invoice_id: previousInvoiceId } : {}),
         })
-      : await request<InvoiceDetails>('/api/v1/invoices/save', session, {
+      : await api('/api/v1/invoices/save', session, {
           ...selection.body,
           service_charge_ids: [serviceChargeId],
           expected_revision: 0,
@@ -54,7 +50,7 @@ export async function attachServiceInvoice(
   } catch (error) {
     // A response may be lost after commit; checking the same ID makes a retry safe.
     try {
-      const saved = await request<InvoiceDetails>('/api/v1/invoices/get', session, {
+      const saved = await api('/api/v1/invoices/get', session, {
         id: invoiceId,
       });
       if (!saved.invoice.archived && saved.charges.some((charge) => charge.id === serviceChargeId))
@@ -139,7 +135,7 @@ export function ServiceInvoiceActions({
   }, [initialMode, create]);
   const load = useCallback(
     async (query: string, signal: AbortSignal) => {
-      const result = await request<{ items: InvoiceRegistryRow[]; next_cursor?: unknown }>(
+      const result = await api(
         '/api/v1/invoices/list',
         session,
         {

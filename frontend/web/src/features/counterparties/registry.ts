@@ -1,14 +1,6 @@
 import type { CounterpartyDetails } from './counterparties';
+import type { RegistryParty } from '../../shared/api/bff';
 
-export interface RegistryParty {
-  name: string;
-  legal_name: string | null;
-  tax_id: string;
-  kpp: string | null;
-  registration_id: string | null;
-  legal_address: string | null;
-  status: string | null;
-}
 export const registryFields = {
   name: 'Краткое наименование',
   legal_name: 'Юридическое наименование',

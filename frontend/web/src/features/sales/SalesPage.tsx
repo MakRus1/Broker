@@ -1,3 +1,9 @@
+import {
+  api,
+  type ShipmentDictionaries,
+  type SalesCard,
+  type SalesSettings,
+} from '../../shared/api/bff';
 import { CardNavigation } from '../../shared/ui/CardNavigation';
 import { RegistryPage } from '../../shared/ui/RegistryPage';
 import { RecordPage } from '../../shared/ui/record/RecordPage';
@@ -21,24 +27,13 @@ import { DirectoryLookup } from '../directories/DirectoryLookup';
 import { useLocalization } from '../localization/Localization';
 import { InquiryContainerPlan } from './InquiryContainerPlan';
 import { ShipmentRoute } from '../shipments/ShipmentRoute';
-import {
-  ShipmentConditionsFields,
-  type ShipmentDictionaries,
-} from '../shipments/ShipmentConditionsFields';
+import { ShipmentConditionsFields } from '../shipments/ShipmentConditionsFields';
 import { SalesRegistry } from './SalesRegistry';
 import { SalesHistory } from './SalesHistory';
 import { SalesInteractions } from './SalesInteractions';
 import { CustomerContacts, CustomerContactPerson } from './CustomerContacts';
 import { InquiryShipmentLink } from './InquiryShipmentLink';
-import {
-  saveSalesBody,
-  statuses,
-  type Inquiry,
-  type SalesCard,
-  type SalesEntity,
-  type SalesResource,
-  type SalesSettings,
-} from './types';
+import { saveSalesBody, statuses, type SalesEntity, type SalesResource } from './types';
 const emptyParties: never[] = [];
 export function SalesPage({
   route,
@@ -79,7 +74,7 @@ export function SalesPage({
   const { confirmDiscard, confirmation } = useDiscardConfirmation();
   useEffect(() => {
     const controller = new AbortController();
-    request<SalesSettings>('/api/v1/sales/settings', session, {}, controller.signal)
+    api('/api/v1/sales/settings', session, {}, controller.signal)
       .then((result) => {
         if (!controller.signal.aborted) setSettings(result);
       })
@@ -91,7 +86,7 @@ export function SalesPage({
   useEffect(() => {
     if (resource !== 'inquiries' || !editing) return;
     const controller = new AbortController();
-    request<ShipmentDictionaries>('/api/v1/shipments/dictionaries', session, {}, controller.signal)
+    api('/api/v1/shipments/dictionaries', session, {}, controller.signal)
       .then((result) => {
         if (!controller.signal.aborted) setDictionaries(result);
       })
@@ -148,12 +143,7 @@ export function SalesPage({
     const timer = setInterval(() => {
       if (pending) return;
       pending = true;
-      void request<{ item: Inquiry }>(
-        '/api/v1/sales/inquiries/get',
-        session,
-        { id: value.id },
-        controller.signal,
-      )
+      void api('/api/v1/sales/inquiries/get', session, { id: value.id }, controller.signal)
         .then(({ item }) => {
           if (!controller.signal.aborted) {
             setValue(item);
@@ -232,11 +222,10 @@ export function SalesPage({
     setBusy(true);
     setFailure('');
     try {
-      const { item } = await request<{ item: Inquiry }>(
-        '/api/v1/sales/inquiries/create-shipment',
-        session,
-        { id: value.id, expected_revision: value.revision },
-      );
+      const { item } = await api('/api/v1/sales/inquiries/create-shipment', session, {
+        id: value.id,
+        expected_revision: value.revision,
+      });
       setValue(item);
       setDraft(item);
     } catch (e) {
@@ -364,7 +353,7 @@ export function SalesPage({
           inquiry={inquiry}
           session={session}
           onChanged={() => {
-            void request<{ item: Inquiry }>('/api/v1/sales/inquiries/get', session, {
+            void api('/api/v1/sales/inquiries/get', session, {
               id: inquiry.id,
             })
               .then(({ item }) => {
@@ -477,7 +466,7 @@ export function SalesPage({
                     <label>
                       {translate('sales.nextActionDate')}
                       <IsoDateInput
-                        value={draft.next_action_date ?? ''}
+                        value={draft.next_action_date}
                         onChange={(date) => set('next_action_date', date)}
                       />
                     </label>
@@ -516,14 +505,14 @@ export function SalesPage({
                         <label>
                           {translate('sales.readyDate')}
                           <IsoDateInput
-                            value={draft.ready_date ?? ''}
+                            value={draft.ready_date}
                             onChange={(v) => set('ready_date', v)}
                           />
                         </label>
                         <label>
                           {translate('sales.deliveryDate')}
                           <IsoDateInput
-                            value={draft.desired_delivery_date ?? ''}
+                            value={draft.desired_delivery_date}
                             min={draft.ready_date}
                             onChange={(v) => set('desired_delivery_date', v)}
                           />

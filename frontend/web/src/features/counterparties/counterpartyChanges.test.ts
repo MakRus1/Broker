@@ -1,5 +1,6 @@
+import type { HistoryChange } from '../../shared/api/bff';
 import { describe, expect, it } from 'vitest';
-import { historyValueText, type HistoryChange } from '../../shared/ui/record/HistoryChanges';
+import { historyValueText } from '../../shared/ui/record/HistoryChanges';
 import { counterpartyHistoryFormat } from './counterpartyChanges';
 
 const text = (change: HistoryChange, values?: string[], locale: 'ru' | 'en' = 'ru') =>

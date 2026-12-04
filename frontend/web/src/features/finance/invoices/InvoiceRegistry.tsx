@@ -1,3 +1,4 @@
+import type { Invoice, InvoiceDirection, InvoiceRegistryRow } from '../../../shared/api/bff';
 import { useNotifications } from '../../notifications/Notifications';
 import { registryValueLabel } from '../../registry/registryLabels';
 import { useLocalization } from '../../localization/Localization';
@@ -15,12 +16,7 @@ import { initialInvoiceQuery, restoreInvoiceQuery } from '../../registry/registr
 import { type RegistryColumn } from '../../registry/RegistryTable';
 import { RegistryView, useRegistry } from '../../registry/useRegistry';
 import { formatFixed } from '../services/serviceCharges';
-import {
-  invoiceRegistry,
-  type Invoice,
-  type InvoiceDirection,
-  type InvoiceRegistryRow,
-} from './invoices';
+import { invoiceRegistry } from './invoices';
 const date = (value: string | null) =>
   value ? CalendarDate.fromISO(value).toDisplayString() : '—';
 export function InvoiceRegistry({

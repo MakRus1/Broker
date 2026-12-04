@@ -1,3 +1,11 @@
+import {
+  api,
+  type Shipment,
+  type Transportation,
+  type TransportationEvent,
+  type RouteSegment,
+  type Counterparty,
+} from '../../shared/api/bff';
 import { RouteStageTitle } from '../routes/RouteStageTitle';
 import { TransportationRouteHeading } from '../routes/TransportationRouteHeading';
 import { RecordPage } from '../../shared/ui/record/RecordPage';
@@ -24,11 +32,8 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { request } from '../../shared/api/http';
 import { modes, transportationTypes } from '../routes/logisticsLabels';
 import { type Session } from '../../shared/api/session';
-import { type Shipment } from '../shipments/types';
-import { type Transportation, type TransportationEvent } from './types';
 import { CardNavigation } from '../../shared/ui/CardNavigation';
 import { Dialog, useDiscardConfirmation } from '../../shared/ui/Dialog';
-import type { Counterparty } from '../counterparties/CustomerSelect';
 import {
   routeSegment,
   formatDate,
@@ -38,7 +43,6 @@ import {
   transportationHistoryFormat,
   localDateTime,
   utcDateTime,
-  type RouteSegment,
 } from './transportation';
 import { TransportationDetailsForm } from './TransportationDetailsForm';
 
@@ -90,14 +94,7 @@ export function TransportationPage({
     ].filter((id) => !suppliedCustomers.some((item) => item.id === id));
     const controller = new AbortController();
     void Promise.allSettled(
-      ids.map((id) =>
-        request<{ counterparty: Counterparty }>(
-          '/api/v1/counterparties/get',
-          session,
-          { id },
-          controller.signal,
-        ),
-      ),
+      ids.map((id) => api('/api/v1/counterparties/get', session, { id }, controller.signal)),
     ).then((results) => {
       if (!controller.signal.aborted)
         setLinkedCustomers(
@@ -127,7 +124,7 @@ export function TransportationPage({
   }>();
   const refresh = useCallback(
     async (signal?: AbortSignal) => {
-      const result = await request<{ transportation: Transportation }>(
+      const result = await api(
         '/api/v1/transportations/get',
         session,
         { transportation_id: id },
@@ -137,7 +134,7 @@ export function TransportationPage({
       setTransportation(result.transportation);
       setFailure('');
       if (session.permissions.includes('shipments.read')) {
-        const parent = await request<{ shipment: Shipment }>(
+        const parent = await api(
           '/api/v1/shipments/get',
           session,
           { shipment_id: result.transportation.shipment_id },
@@ -725,7 +722,7 @@ function History({
   const [failure, setFailure] = useState('');
   useEffect(() => {
     const controller = new AbortController();
-    request<{ items: TransportationEvent[] }>(
+    api(
       '/api/v1/transportations/history',
       session,
       { transportation_id: id, limit: 50 },
@@ -751,11 +748,11 @@ function History({
   async function next() {
     setBusy(true);
     try {
-      const page = await request<{ items: TransportationEvent[] }>(
-        '/api/v1/transportations/history',
-        session,
-        { transportation_id: id, before: items.at(-1)!.id, limit: 50 },
-      );
+      const page = await api('/api/v1/transportations/history', session, {
+        transportation_id: id,
+        before: items.at(-1)!.id,
+        limit: 50,
+      });
       setItems((old) => [...old, ...page.items]);
       setMore(page.items.length === 50);
       setFailure('');

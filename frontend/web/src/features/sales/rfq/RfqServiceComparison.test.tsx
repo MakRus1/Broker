@@ -1,7 +1,8 @@
+import type { Rfq } from '../../../shared/api/bff';
+import { isoDate } from '../../../shared/dates/calendar';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
 import { RfqServiceComparison } from './RfqServiceComparison';
-import type { Rfq } from './types';
 
 it('disables expired and imported services and distinguishes missing services', () => {
   const line = {
@@ -34,7 +35,7 @@ it('disables expired and imported services and distinguishes missing services', 
           supplier_id: 'a',
           supplier_name: 'A',
           title: 'Old',
-          valid_until: '2026-11-20',
+          valid_until: isoDate('2026-11-20'),
           lines: [line],
         },
         {
@@ -42,7 +43,7 @@ it('disables expired and imported services and distinguishes missing services', 
           supplier_id: 'b',
           supplier_name: 'B',
           title: 'Current',
-          valid_until: '2026-11-21',
+          valid_until: isoDate('2026-11-21'),
           lines: [line],
         },
         { id: 'missing', supplier_id: 'c', supplier_name: 'C', title: 'Missing', lines: [] },
@@ -53,7 +54,7 @@ it('disables expired and imported services and distinguishes missing services', 
     <RfqServiceComparison
       value={rfq}
       selection={{
-        calculationDate: '2026-11-21',
+        calculationDate: isoDate('2026-11-21'),
         selected: new Set(['rfq:1:expired:line']),
         added: new Set(['rfq:1:current:line']),
         onToggle() {},
@@ -111,7 +112,7 @@ it.each([
       <RfqServiceComparison
         value={rfq}
         selection={{
-          calculationDate: '2026-11-21',
+          calculationDate: isoDate('2026-11-21'),
           added: new Set(added.map((id) => `rfq:1:quote:${id}`)),
           selected: new Set(selected.map((id) => `rfq:1:quote:${id}`)),
           onToggle() {},

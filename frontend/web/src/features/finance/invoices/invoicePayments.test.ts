@@ -6,10 +6,9 @@ import {
   saveInvoicePayments,
   type PaymentTarget,
 } from './invoicePayments';
-import { request } from '../../../shared/api/http';
-import type { PaymentDetails } from '../payments/payments';
+import { api, type PaymentDetails } from '../../../shared/api/bff';
 import type { Session } from '../../../shared/api/session';
-vi.mock('../../../shared/api/http', () => ({ request: vi.fn() }));
+vi.mock('../../../shared/api/bff', () => ({ api: vi.fn() }));
 const first = {
   invoice: {
     id: 'a',
@@ -23,7 +22,7 @@ const first = {
   outstanding_minor: 12000,
 } as PaymentTarget;
 const second = { ...first, invoice: { ...first.invoice, id: 'b', number: 'B' } };
-beforeEach(() => vi.mocked(request).mockReset());
+beforeEach(() => vi.mocked(api).mockReset());
 it('распределяет доступный остаток по порядку, включая частичную оплату', () => {
   expect(automaticInvoiceAmounts([first, second], 15000)).toEqual({ a: '120,00', b: '30,00' });
   expect(automaticInvoiceAmounts([first, second], 5000)).toEqual({ a: '50,00', b: '0,00' });
@@ -73,7 +72,7 @@ it('сохраняет прежние распределения, добавля
     ],
     {} as Session,
   );
-  expect(request).toHaveBeenCalledExactlyOnceWith(
+  expect(api).toHaveBeenCalledExactlyOnceWith(
     '/api/v1/payments/save',
     {},
     expect.objectContaining({
@@ -88,7 +87,7 @@ it('сохраняет прежние распределения, добавля
   expect(details.allocations[1].amount_minor).toBe(1000);
 });
 it('не повторяет сохранение после конфликта редакции', async () => {
-  vi.mocked(request).mockRejectedValueOnce(new Error('Платёж изменён'));
+  vi.mocked(api).mockRejectedValueOnce(new Error('Платёж изменён'));
   const details = {
     payment: { id: 'payment', revision: 3 },
     allocations: [],
@@ -96,7 +95,7 @@ it('не повторяет сохранение после конфликта �
   await expect(
     saveInvoicePayments(details, [{ invoice_id: 'a', amount_minor: 100 }], {} as Session),
   ).rejects.toThrow('Платёж изменён');
-  expect(request).toHaveBeenCalledTimes(1);
+  expect(api).toHaveBeenCalledTimes(1);
 });
 
 it('не отправляет запрос при превышении лимита распределений с учётом уже существующих', async () => {
@@ -110,7 +109,7 @@ it('не отправляет запрос при превышении лими�
   await expect(
     saveInvoicePayments(details, [{ invoice_id: 'new', amount_minor: 100 }], {} as Session),
   ).rejects.toThrow('100');
-  expect(request).not.toHaveBeenCalled();
+  expect(api).not.toHaveBeenCalled();
 });
 it('отсекает больше 100 выбранных счетов до открытия распределения', () => {
   expect(
@@ -139,7 +138,7 @@ it('распределяет списание по входящим счетам
     allocations: [],
   } as unknown as PaymentDetails;
   await saveInvoicePayments(details, additions, {} as Session);
-  expect(request).toHaveBeenCalledExactlyOnceWith(
+  expect(api).toHaveBeenCalledExactlyOnceWith(
     '/api/v1/payments/save',
     {},
     expect.objectContaining({

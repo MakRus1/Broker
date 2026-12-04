@@ -1,38 +1,29 @@
+import {
+  api,
+  type ContactKind,
+  type HistoryEvent,
+  type IsoDate,
+  type SalesContact,
+  type SalesCard,
+} from '../../shared/api/bff';
 import { RecordFields } from '../../shared/ui/record/RecordLayout';
 import { RecordHistoryEntry } from '../../shared/ui/record/RecordHistory';
-import {
-  HistoryChanges,
-  type HistoryChange,
-  type HistoryValueFormat,
-} from '../../shared/ui/record/HistoryChanges';
+import { HistoryChanges, type HistoryValueFormat } from '../../shared/ui/record/HistoryChanges';
 import { translate as translateMessage } from '../../../../shared/i18n/catalog';
 import { useEffect, useState, type FormEvent } from 'react';
-import { request } from '../../shared/api/http';
 import type { Session } from '../../shared/api/session';
 import { IsoDateInput } from '../../shared/dates/DateInput';
+import { localDate } from '../../shared/dates/calendar';
 import { Select } from '../../shared/ui/Select';
 import { EmployeeName } from '../../shared/profile/EmployeeName';
 import { useLocalization } from '../localization/Localization';
-import type { SalesCard } from './types';
 import './salesInteractions.css';
 import { useDraftRecovery, draftStorageKey } from '../../shared/forms/useDraftRecovery';
 import { DraftRecovery } from '../../shared/ui/record/DraftRecovery';
 import { useDiscardConfirmation } from '../../shared/ui/Dialog';
 
-type InteractionKind = 'call' | 'email' | 'meeting' | 'other';
-interface Interaction {
-  id: string;
-  revision: number;
-  card_id: string;
-  kind: InteractionKind;
-  contact_date: string;
-  result: string;
-  author_subject: string;
-  author_issuer: string;
-  created_at: string;
-  next_action?: string;
-  next_action_date?: string;
-}
+type InteractionKind = ContactKind;
+type Interaction = SalesContact;
 const interactionPageSize = 3;
 const kinds: InteractionKind[] = ['call', 'email', 'meeting', 'other'];
 /** Подписи полей записи контакта в истории. */
@@ -74,29 +65,23 @@ export function SalesInteractions({
     id: string;
     revision?: number;
     kind: InteractionKind;
-    contact_date: string;
+    contact_date?: IsoDate;
     result: string;
     next_action: string;
-    next_action_date: string;
+    next_action_date?: IsoDate;
   }>();
   // События от новых к старым; changes — поля, изменённые относительно предыдущей редакции.
-  const [history, setHistory] = useState<
-    {
-      id: number;
-      revision: number;
-      actor: string;
-      occurred_at: string;
-      changes: HistoryChange[];
-    }[]
-  >([]);
+  const [history, setHistory] = useState<HistoryEvent[]>([]);
   const [historyError, setHistoryError] = useState('');
   const original = form?.revision ? items.find((item) => item.id === form.id) : undefined;
   const dirty =
     !!form &&
     (form.revision
-      ? (['kind', 'contact_date', 'result', 'next_action', 'next_action_date'] as const).some(
-          (field) => form[field] !== (original?.[field] ?? ''),
-        )
+      ? form.kind !== original?.kind ||
+        form.contact_date !== original.contact_date ||
+        form.result !== original.result ||
+        form.next_action !== (original.next_action ?? '') ||
+        form.next_action_date !== original.next_action_date
       : !!form.result || !!form.next_action || !!form.next_action_date);
   const { confirmDiscard, confirmation } = useDiscardConfirmation();
   const recovery = useDraftRecovery({
@@ -120,7 +105,7 @@ export function SalesInteractions({
   useEffect(() => {
     const controller = new AbortController();
     setVisibleCount(interactionPageSize);
-    request<{ items: Interaction[]; next_before?: string }>(
+    api(
       '/api/v1/sales/contacts/list',
       session,
       { card_id: card.id, limit: interactionPageSize },
@@ -141,38 +126,45 @@ export function SalesInteractions({
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!form || busy) return;
+    if (!form.contact_date) {
+      setFailure(translate('sales.interaction.enterTheDate'));
+      return;
+    }
     setBusy(true);
     setFailure('');
     try {
-      const result = await request<{ item: Interaction; card: SalesCard }>(
-        form.revision ? '/api/v1/sales/contacts/update' : '/api/v1/sales/contacts/add',
-        session,
-        {
-          id: form.id,
-          card_id: card.id,
-          expected_revision: form.revision ?? card.revision,
-          kind: form.kind,
-          contact_date: form.contact_date,
-          result: form.result.trim(),
-          ...(form.next_action.trim() || form.next_action_date
-            ? {
-                next_action: form.next_action.trim(),
-                next_action_date: form.next_action_date,
-              }
-            : {}),
-        },
-      );
+      const body = {
+        id: form.id,
+        card_id: card.id,
+        expected_revision: form.revision ?? card.revision,
+        kind: form.kind,
+        contact_date: form.contact_date,
+        result: form.result.trim(),
+        ...(form.next_action.trim() || form.next_action_date
+          ? {
+              next_action: form.next_action.trim(),
+              next_action_date: form.next_action_date,
+            }
+          : {}),
+      };
+      // Добавление возвращает и обновлённую карточку, изменение — только запись.
+      const added = form.revision
+        ? undefined
+        : await api('/api/v1/sales/contacts/add', session, body);
+      const item = added
+        ? added.item
+        : (await api('/api/v1/sales/contacts/update', session, body)).item;
       setItems((current) =>
-        [result.item, ...current.filter((item) => item.id !== result.item.id)].sort(
+        [item, ...current.filter((other) => other.id !== item.id)].sort(
           (a, b) =>
             b.contact_date.localeCompare(a.contact_date) ||
             b.created_at.localeCompare(a.created_at),
         ),
       );
       recovery.markSaved();
-      if (!form.revision) onSaved(result.card);
+      if (added) onSaved(added.card);
       else {
-        const current = await request<{ item: SalesCard }>('/api/v1/sales/cards/get', session, {
+        const current = await api('/api/v1/sales/cards/get', session, {
           id: card.id,
         });
         onSaved(current.item);
@@ -193,17 +185,13 @@ export function SalesInteractions({
       contact_date: item.contact_date,
       result: item.result,
       next_action: item.next_action ?? '',
-      next_action_date: item.next_action_date ?? '',
+      next_action_date: item.next_action_date,
     });
     setFailure('');
     setHistory([]);
     setHistoryError('');
     try {
-      const result = await request<{ items: typeof history }>(
-        '/api/v1/sales/contacts/history',
-        session,
-        { id: item.id },
-      );
+      const result = await api('/api/v1/sales/contacts/history', session, { id: item.id });
       setHistory(result.items);
     } catch (error) {
       setHistoryError((error as Error).message);
@@ -219,11 +207,11 @@ export function SalesInteractions({
     setBusy(true);
     setFailure('');
     try {
-      const result = await request<{ items: Interaction[]; next_before?: string }>(
-        '/api/v1/sales/contacts/list',
-        session,
-        { card_id: card.id, before, limit: interactionPageSize },
-      );
+      const result = await api('/api/v1/sales/contacts/list', session, {
+        card_id: card.id,
+        before,
+        limit: interactionPageSize,
+      });
       setItems((current) => [
         ...current,
         ...result.items.filter((item) => !current.some((saved) => saved.id === item.id)),
@@ -244,14 +232,12 @@ export function SalesInteractions({
           <button
             className="primary"
             onClick={() => {
-              const today = new Date();
               setForm({
                 id: crypto.randomUUID(),
                 kind: 'call',
-                contact_date: `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`,
+                contact_date: localDate(),
                 result: '',
                 next_action: '',
-                next_action_date: '',
               });
               setFailure('');
             }}
@@ -360,7 +346,7 @@ export function SalesInteractions({
                 />
               }
               occurredAt={entry.occurred_at}
-              revision={translate('sales.revision', { revision: entry.revision })}
+              revision={translate('sales.revision', { revision: entry.revision ?? '—' })}
             >
               <HistoryChanges
                 changes={entry.changes}

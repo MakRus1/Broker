@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { api } from '../../shared/api/bff';
 import { type Session } from '../../shared/api/session';
 import type { CounterpartyDetails } from './counterparties';
-import { isInn, registryRequisites, type RegistryParty, type RegistryRequisites } from './registry';
+import { isInn, registryRequisites, type RegistryRequisites } from './registry';
 
 export function RegistryLookup({
   session,

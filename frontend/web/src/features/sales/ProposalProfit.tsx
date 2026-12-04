@@ -1,7 +1,7 @@
+import type { ProposalLine } from '../../shared/api/bff';
 import { useLocalization } from '../localization/Localization';
 import { formatFixed } from '../finance/services/serviceCharges';
 import { proposalAmounts } from './proposalAmounts';
-import type { ProposalLine } from './proposals';
 
 export function ProposalProfit({ line }: { line: ProposalLine }) {
   const { translate, locale } = useLocalization();

@@ -1,3 +1,4 @@
+import type { RegistryCursor } from '../../shared/api/bff';
 import { useCallback, useRef, useState, type HTMLAttributes, type ReactNode } from 'react';
 import { request } from '../../shared/api/http';
 import { type Session } from '../../shared/api/session';
@@ -6,7 +7,6 @@ import { RegistryResultState } from '../../shared/ui/RegistryExperience';
 import { RegistryHeading } from '../../shared/ui/RegistryHeading';
 import { RegistryPage } from '../../shared/ui/RegistryPage';
 import { useColumnFilters } from './RegistryColumnFilters';
-import { type RegistryCursor } from './registryCursor';
 import {
   registryRequest,
   scopedFilters,

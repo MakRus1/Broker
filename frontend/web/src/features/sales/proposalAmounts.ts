@@ -1,4 +1,4 @@
-import type { ProposalPrice } from './proposals';
+import type { ProposalPrice } from '../../shared/api/bff';
 
 export function proposalAmounts(quantity: number, price: ProposalPrice) {
   const amount = (BigInt(quantity) * BigInt(price.price_minor) + 500n) / 1000n;

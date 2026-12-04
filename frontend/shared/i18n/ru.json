@@ -774,6 +774,8 @@
   "forms.unavailable": "Недоступно",
   "forms.youDoNotHavePermissionToViewContracts": "Нет права на просмотр договоров.",
   "forms.selectDifferentPartiesToTheContract": "Выберите разные стороны договора",
+  "forms.enterTheContractDate": "Укажите дату договора",
+  "forms.enterTheInvoiceDate": "Укажите дату счёта",
   "forms.couldNotSaveTheContract": "Не удалось сохранить договор",
   "forms.couldNotLoadContracts": "Не удалось загрузить договоры",
   "forms.backToContracts": "← К договорам",

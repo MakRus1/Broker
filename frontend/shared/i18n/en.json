@@ -774,6 +774,8 @@
   "forms.unavailable": "Unavailable",
   "forms.youDoNotHavePermissionToViewContracts": "You do not have permission to view contracts.",
   "forms.selectDifferentPartiesToTheContract": "Select different parties to the contract",
+  "forms.enterTheContractDate": "Enter the contract date",
+  "forms.enterTheInvoiceDate": "Enter the invoice date",
   "forms.couldNotSaveTheContract": "Could not save the contract",
   "forms.couldNotLoadContracts": "Could not load contracts",
   "forms.backToContracts": "← Back to contracts",

@@ -374,8 +374,11 @@ export function InvoicesPage({
     e.preventDefault();
     if (!draft || busy || recovery.candidate) return;
     if (!e.currentTarget.checkValidity()) return;
-    // Дата счёта обязательна: checkValidity не пропустит пустое поле.
-    if (!draft.invoice_date) return;
+    // Поле помечено required, но черновик допускает пустую дату: сообщаем, а не молчим.
+    if (!draft.invoice_date) {
+      setFailure(translate('forms.enterTheInvoiceDate'));
+      return;
+    }
     setBusy(true);
     setFailure('');
     try {

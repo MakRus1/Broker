@@ -430,8 +430,11 @@ export function ContractsPage({
   async function save(event: FormEvent) {
     event.preventDefault();
     if (!draft || busy || recovery.candidate) return;
-    // Поле даты обязательное: форма не отправится без него.
-    if (!draft.contract_date) return;
+    // Поле помечено required, но черновик допускает пустую дату: сообщаем, а не молчим.
+    if (!draft.contract_date) {
+      setFailure(translate('forms.enterTheContractDate'));
+      return;
+    }
     if (draft.own_company_id === draft.counterparty_id) {
       setFailure(translate('forms.selectDifferentPartiesToTheContract'));
       return;

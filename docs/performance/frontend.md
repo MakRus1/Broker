@@ -18,9 +18,7 @@
 
 Запуск из корня репозитория (Node 24):
 
-```sh
-node --experimental-transform-types frontend/web/benchmarks/preferences.mjs
-```
+Скрипты и стенды замера удалены 04.12.2026 (они не проверялись в CI); последняя версия — в истории git на `a81abac`.
 
 Время зависит от машины; пороги по времени в CI не заданы. Регрессионные тесты
 проверяют изоляцию ключей и стабильность snapshot после сохранения.
@@ -76,10 +74,7 @@ DOM после сценария: 1618 элементов, 8 скрытых па�
 
 Запуск из frontend/web:
 
-```sh
-pnpm exec vite build --config benchmarks/vite.config.ts
-python3 -m http.server 14181 --bind 127.0.0.1 --directory /tmp/broker-registry-benchmark
-```
+Скрипты и стенды замера удалены 04.12.2026 (они не проверялись в CI); последняя версия — в истории git на `a81abac`.
 
 Открыть `http://localhost:14181/registry.html`. Стенд использует production-сборку
 реального RegistryTable, работает без API и не попадает в сборку продукта.

@@ -14,7 +14,7 @@ import { type RegistryColumn } from '../registry/RegistryTable';
 import { RegistryView, useRegistry } from '../registry/useRegistry';
 import { EmployeeName } from '../../shared/profile/EmployeeName';
 import { useCallback, useEffect, useState } from 'react';
-import { request } from '../../shared/api/http';
+import { api } from '../../shared/api/bff';
 import { type Session } from '../../shared/api/session';
 import { CardNavigation } from '../../shared/ui/CardNavigation';
 import { Dialog } from '../../shared/ui/Dialog';
@@ -133,12 +133,7 @@ export function CounterpartiesPage({
   const refresh = useCallback(
     async (signal?: AbortSignal) => {
       if (!id) return;
-      const result = await request<{ counterparty: Counterparty }>(
-        '/api/v1/counterparties/get',
-        session,
-        { id },
-        signal,
-      );
+      const result = await api('/api/v1/counterparties/get', session, { id }, signal);
       if (!signal?.aborted) {
         setItem(result.counterparty);
         setHistoryVersion((old) => old + 1);
@@ -170,11 +165,11 @@ export function CounterpartiesPage({
     setBusy(true);
     setArchiveFailure('');
     try {
-      const result = await request<{ counterparty: Counterparty }>(
-        '/api/v1/counterparties/set-archived',
-        session,
-        { id: item.id, expected_revision: item.revision, archived: !item.archived },
-      );
+      const result = await api('/api/v1/counterparties/set-archived', session, {
+        id: item.id,
+        expected_revision: item.revision,
+        archived: !item.archived,
+      });
       setItem(result.counterparty);
       onChanged(result.counterparty);
       setArchiving(false);

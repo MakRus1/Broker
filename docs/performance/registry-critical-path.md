@@ -142,21 +142,11 @@ INP, слабые устройства и длительный рост памя
 Сценарий создаёт отдельные контейнеры/БД с уникальными именами и удаляет их в `finally`.
 Результаты и конфиги остаются во временной папке, путь выводится при запуске.
 
-```sh
-.venv-gen/bin/python scripts/benchmark-critical-path.py --concurrency 10 --seconds 15
-.venv-gen/bin/python scripts/benchmark-critical-path.py --concurrency 25 --seconds 15
-.venv-gen/bin/python scripts/benchmark-critical-path.py --concurrency 50 --seconds 15
-```
+Скрипты и стенды замера удалены 04.12.2026 (они не проверялись в CI); последняя версия — в истории git на `a81abac`.
 
 Браузерный набор:
 
-```sh
-cd frontend/web
-pnpm exec vite build --config benchmarks/vite.config.ts
-cd ../..
-python3 scripts/benchmark-registry-payload.py --output /tmp/broker-registry-benchmark/wide.json
-python3 -m http.server 14181 --bind 127.0.0.1 --directory /tmp/broker-registry-benchmark
-```
+Скрипты и стенды замера удалены 04.12.2026 (они не проверялись в CI); последняя версия — в истории git на `a81abac`.
 
 Открыть `/registry.html`; кнопка «100000 × 100: полные данные по HTTP» загружает файл.
 Кнопка полного API-пути требует прокси с аутентифицированной сессией BFF и не работает

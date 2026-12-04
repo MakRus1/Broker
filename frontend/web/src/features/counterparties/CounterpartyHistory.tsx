@@ -2,7 +2,7 @@ import { useLocalization } from '../localization/Localization';
 import { EmployeeName } from '../../shared/profile/EmployeeName';
 import { AutoLoadMore } from '../../shared/ui/AutoLoadMore';
 import { useEffect, useRef, useState } from 'react';
-import { request } from '../../shared/api/http';
+import { api } from '../../shared/api/bff';
 import { type Session } from '../../shared/api/session';
 import { formatDate } from '../transportations/transportation';
 import { HistoryChanges, historyBeforeUnknown } from '../../shared/ui/record/HistoryChanges';
@@ -40,12 +40,7 @@ export function CounterpartyHistory({
     setSelected(undefined);
     setFailure('');
     setBusy(true);
-    void request<{ items: CounterpartyEvent[] }>(
-      '/api/v1/counterparties/history',
-      session,
-      { id, limit: 50 },
-      controller.signal,
-    )
+    void api('/api/v1/counterparties/history', session, { id, limit: 50 }, controller.signal)
       .then((result) => {
         if (!controller.signal.aborted) {
           setItems(result.items);
@@ -75,7 +70,7 @@ export function CounterpartyHistory({
     setBusy(true);
     setFailure('');
     try {
-      const result = await request<{ items: CounterpartyEvent[] }>(
+      const result = await api(
         '/api/v1/counterparties/history',
         session,
         { id, before: items.at(-1)!.id, limit: 50 },

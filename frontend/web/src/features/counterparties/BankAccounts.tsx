@@ -10,7 +10,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Select } from '../../shared/ui/Select';
 import { currenciesWithCurrent } from '../finance/currencies';
 import { useFieldValidation } from '../../shared/forms/fieldValidation';
-import { request } from '../../shared/api/http';
+import { api } from '../../shared/api/bff';
 import { type Session } from '../../shared/api/session';
 import { useDiscardConfirmation } from '../../shared/ui/Dialog';
 
@@ -137,7 +137,7 @@ export function BankAccounts({
     const controller = new AbortController();
     setLoading(true);
     setFailure('');
-    request<{ items: BankAccount[] }>(
+    api(
       '/api/v1/counterparties/bank-accounts/list',
       session,
       { counterparty_id: counterpartyId },
@@ -189,15 +189,11 @@ export function BankAccounts({
             : (draft[field] ?? '').trim() || null,
         ]),
       );
-      const result = await request<{ account: BankAccount }>(
-        '/api/v1/counterparties/bank-accounts/save',
-        session,
-        {
-          ...body,
-          ...account,
-          expected_revision: revision,
-        },
-      );
+      const result = await api('/api/v1/counterparties/bank-accounts/save', session, {
+        ...body,
+        ...account,
+        expected_revision: revision,
+      });
       recovery.markSaved();
       if (creation) {
         creation.onSaved(result.account);

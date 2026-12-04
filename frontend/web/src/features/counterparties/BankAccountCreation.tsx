@@ -3,7 +3,7 @@ import { RelatedCreationHint, useRelatedRequests } from '../../shared/forms/Rela
 import { useLocalization } from '../localization/Localization';
 import { RecordHeading } from '../../shared/ui/record/RecordLayout';
 import { useEffect, useState } from 'react';
-import { request as apiRequest } from '../../shared/api/http';
+import { api } from '../../shared/api/bff';
 import type { Session } from '../../shared/api/session';
 import { BankAccounts, type BankAccount } from './BankAccounts';
 
@@ -28,12 +28,7 @@ export function BankAccountCreation({
   useEffect(() => {
     if (!owner) return;
     const controller = new AbortController();
-    void apiRequest<{ counterparty: { name: string } }>(
-      '/api/v1/counterparties/get',
-      session,
-      { id: owner },
-      controller.signal,
-    )
+    void api('/api/v1/counterparties/get', session, { id: owner }, controller.signal)
       .then(({ counterparty }) => {
         if (!controller.signal.aborted) setOwnerName(counterparty.name);
       })

@@ -45,3 +45,6 @@ ci-results/
 /transportations.xml
 /web_bff.log
 /web_bff.xml
+
+# Генерируется pnpm gen из OpenAPI BFF.
+frontend/*/src/shared/api/generated/

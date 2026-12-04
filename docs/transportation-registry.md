@@ -88,11 +88,7 @@ SET LOCAL force_custom_plan пока сохранён из-за чувствит
 
 ## Воспроизводимое измерение
 
-```bash
-python3 scripts/benchmark-transportation-registry.py --rows 500000 \
-  --query-renderer 'docker exec -i broker-query-prototype build-debug/services/transportations/transportations_registry_query_dump' \
-  --output /tmp/transportations-registry.json
-```
+Скрипты и стенды замера удалены 04.12.2026 (они не проверялись в CI); последняя версия — в истории git на `a81abac`.
 
 Нужен Docker и образ PostgreSQL 16.14. Скрипт создаёт отдельный контейнер без проброса
 портов, применяет настоящие миграции, заполняет синтетическими данными и удаляет только

@@ -24,6 +24,9 @@ COPY frontend/web/package.json frontend/web/pnpm-lock.yaml frontend/web/pnpm-wor
 RUN pnpm install --frozen-lockfile
 COPY frontend/web/ ./
 COPY frontend/shared/ ../shared/
+# Типы фронта генерируются из OpenAPI BFF: ../../services и ../../schemas от /frontend/web.
+COPY services/web_bff/docs/ /services/web_bff/docs/
+COPY schemas/openapi/ /schemas/openapi/
 RUN pnpm build && mkdir -p /assets/admin && mv dist /assets/web
 
 FROM ${ASSETS_STAGE} AS assets

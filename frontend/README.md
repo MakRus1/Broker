@@ -15,6 +15,24 @@
   тип сессии, UI-компоненты, даты, проверка полей. Этот слой не импортирует
   `features` или `app`.
 
+## Контракт с BFF
+
+Типы запросов и ответов Web BFF не пишутся руками: `pnpm gen` строит
+`web/src/shared/api/generated/bff.ts` из `services/web_bff/docs/api` генератором
+`shared/api/openapi-types.mjs`. Файл в git не хранится; `pnpm dev`, `pnpm test` и
+`pnpm build` вызывают генерацию сами.
+
+Ручку вызывают через `api()` из `shared/api/bff`: путь, тело и ответ проверяет `tsc`.
+
+```ts
+const { counterparty } = await api('/api/v1/counterparties/get', session, { id });
+```
+
+Типы схем импортируются оттуда же (`import type { Counterparty } from '../../shared/api/bff'`).
+Если поле изменилось в BFF, ошибка появится при `tsc` в местах, где оно используется.
+В PR CI показывает в сводке ломающие изменения контракта (`oasdiff`).
+Разделы переводятся постепенно; первым переведены контрагенты.
+
 ## Пользовательское приложение
 
 `features/finance` разделён на `services`, `invoices`, `payments` и `labels`.

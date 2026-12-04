@@ -147,21 +147,12 @@ SET LOCAL force_custom_plan сохранён: даже без CASE общий п
 
 Внутри dev-контейнера после конфигурации Transportations:
 
-```bash
-.venv-gen/bin/cmake --build build-debug --target transportations_registry_query_dump
-printf '%s' '{"sort":"container_number","query":"MSCU"}' | \
-  build-debug/services/transportations/transportations_registry_query_dump
-```
+Скрипты и стенды замера удалены 04.12.2026 (они не проверялись в CI); последняя версия — в истории git на `a81abac`.
 
 Для сравнения сохранить прежний запрос из main до этого ПР в `/tmp/registry-before.sql`.
 Запустить dev-контейнер с собранным бинарником и смонтированным build-debug, затем на хосте:
 
-```bash
-python3 scripts/benchmark-transportation-registry.py --rows 100000 \
-  --baseline /tmp/registry-before.sql \
-  --query-renderer 'docker exec -i broker-query-prototype build-debug/services/transportations/transportations_registry_query_dump' \
-  --output /tmp/registry-comparison.json
-```
+Скрипты и стенды замера удалены 04.12.2026 (они не проверялись в CI); последняя версия — в истории git на `a81abac`.
 
 Бенчмарк сам создаёт и удаляет отдельный PostgreSQL без опубликованных портов.
 Он сравнивает строки и порядок старого и нового запросов, затем сохраняет реальный SQL,

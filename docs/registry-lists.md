@@ -81,22 +81,8 @@ force_custom_plan`. Все проверки запроса выполняютс�
 фильтров заранее не создаются. Создание индексов в миграции может временно блокировать
 запись; это нужно учитывать при подготовке production.
 
-Воспроизведение: собрать цели shipments_registry_query_dump и
-counterparties_registry_query_dump в dev-контейнере. Для сравнения добавить
-`--baseline /tmp/registry-before.sql` с прежним статическим запросом.
-Утилиты печатают реальный SQL того же конструктора, что используется API.
+Скрипты и стенды замера удалены 04.12.2026 (они не проверялись в CI); последняя версия — в истории git на `a81abac`.
 
-```bash
-python3 scripts/benchmark-registry-lists.py --service shipments --rows 50000 \
-  --query-renderer 'docker exec -i broker-query-prototype build-debug/services/shipments/shipments_registry_query_dump' \
-  --output /tmp/shipments-registry.json
-python3 scripts/benchmark-registry-lists.py --service counterparties --rows 100000 \
-  --query-renderer 'docker exec -i broker-query-prototype build-debug/services/counterparties/counterparties_registry_query_dump' \
-  --output /tmp/counterparties-registry.json
-```
-
-Скрипт создаёт собственный PostgreSQL 16.14 без открытых портов, применяет реальные
-миграции, генерирует данные и удаляет свой контейнер в finally. Рабочие БД не используются.
 Исторические медианы статического SQL до перехода на конструктор, 27.10.2026,
 80% записей в одной организации:
 

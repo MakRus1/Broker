@@ -63,7 +63,7 @@ Transportations атомарно применяет только возраст�
 
 ## Бенчмарк
 
-`scripts/benchmark-column-filters.py --service transportations --route ...` заполняет миллион перевозок, общие структуры поставок и миллион собственных ЖД-участков. Проверяются тип, станция, две группы, отсутствие совпадений и первые значения станции. Отчёт с p50/p95, SQL и EXPLAIN: [route-filters-transportations.json](benchmarks/route-filters-transportations.json).
+Замер заполнял миллион перевозок, общие структуры поставок и миллион собственных ЖД-участков. Проверяются тип, станция, две группы, отсутствие совпадений и первые значения станции. Отчёт с p50/p95, SQL и EXPLAIN: [route-filters-transportations.json](benchmarks/route-filters-transportations.json).
 
 Условия: PostgreSQL 16.14, linux/arm64, контейнер 2 CPU / 2 GiB RAM, shared memory 512 MiB, shared_buffers 256 MiB, work_mem 16 MiB; 30 повторов после прогрева. Замеряется SQL, без HTTP, конкурентных пользователей и записей. Скорость зависит от селективности: каталог поля сам по себе не гарантирует быстрый любой запрос.
 

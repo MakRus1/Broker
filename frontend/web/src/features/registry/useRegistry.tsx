@@ -24,15 +24,15 @@ export type RegistryQuery = {
   sort: string;
   descending: boolean;
 };
-type RegistryResponse = { items: unknown[]; next_cursor?: RegistryCursor | null };
+// Ответ ручки списка BFF: строки, готовые к показу.
+type RegistryResponse<T> = {
+  items: T[];
+  next_cursor?: RegistryCursor | null;
+};
 
 // Связки реестра: сохранённый запрос, загрузка страниц, фильтры столбцов и ошибка.
 // Страница задаёт только то, что отличает реестр: адрес, тело запроса и колонки (в RegistryView).
-export function useRegistry<
-  T extends { id: string },
-  Query extends RegistryQuery,
-  Response extends RegistryResponse = { items: T[]; next_cursor?: RegistryCursor },
->({
+export function useRegistry<T extends { id: string }, Query extends RegistryQuery>({
   registry,
   session,
   active,
@@ -45,7 +45,6 @@ export function useRegistry<
   endpoint,
   params,
   pageSize = 50,
-  select,
   onError,
 }: {
   // Имя реестра в BFF: /api/v1/{registry}/filter-values.
@@ -65,14 +64,12 @@ export function useRegistry<
   endpoint: string;
   params?: Record<string, unknown>;
   pageSize?: number;
-  // Строки из ответа, если ответ несёт больше, чем items (счета, связанные документы).
-  select?: (response: Response, signal: AbortSignal) => T[] | Promise<T[]>;
   onError?: (error: unknown) => void;
 }) {
   const [failure, setFailure] = useState('');
   const [version, setVersion] = useState(0);
-  const callbacks = useRef({ select, onError });
-  callbacks.current = { select, onError };
+  const callbacks = useRef({ onError });
+  callbacks.current = { onError };
   // Колонки общие для встроенных копий реестра, запрос — свой у каждой области.
   const queryKey = preferenceKey(
     session.subject,
@@ -84,7 +81,7 @@ export function useRegistry<
   const loadPage = useCallback(
     async (cursor: RegistryCursor | undefined, signal: AbortSignal) => {
       setFailure('');
-      const response = await request<Response>(
+      return request<RegistryResponse<T>>(
         endpoint,
         session,
         registryRequest(query, {
@@ -95,11 +92,6 @@ export function useRegistry<
         }),
         signal,
       );
-      const select = callbacks.current.select;
-      return {
-        items: select ? await select(response, signal) : (response.items as T[]),
-        next_cursor: response.next_cursor,
-      };
     },
     [query, session, scope, refreshVersion, endpoint, paramsKey, pageSize],
   );

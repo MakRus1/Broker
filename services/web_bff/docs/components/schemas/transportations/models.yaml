@@ -946,27 +946,73 @@ RouteDocumentEvent:
     date:
       type: string
       format: date
-TransportationShipmentReference:
+TransportationRegistryRow:
   type: object
   additionalProperties: false
-  required:
-  - id
-  - number
+  description: 'Строка реестра перевозок: перевозка, номер поставки и название клиента.'
   properties:
     id:
       type: string
       format: uuid
       x-cpp-type: uuid
-    number:
+    revision:
+      type: integer
+      minimum: 1
+      maximum: 2147483647
+    shipment_id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+    item_id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+    operation_id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+    container_iso_code:
+      type: string
+      pattern: ^[A-Z0-9]{4}$
+      description: Фактический код размера и типа контейнера по ISO 6346.
+    container_type_code:
+      type: string
+      minLength: 1
+      maxLength: 16
+    container_ownership:
+      $ref: '#/ContainerOwnership'
+    route_segments:
+      type: array
+      items:
+        $ref: '#/RouteSegment'
+    type:
+      $ref: '#/TransportationType'
+    hazardous:
+      type: boolean
+    incoterms:
+      type: string
+    loading:
+      type: string
+    carriage_terms:
+      type: string
+    container_number:
+      type: string
+      maxLength: 64
+      description: Фактический номер контейнера. Необязателен; нестандартный формат не запрещает сохранение.
+    shipment_number:
       type: string
       minLength: 1
       maxLength: 128
+      description: Номер поставки. Нет, если поставка недоступна пользователю.
     customer_name:
       type: string
       minLength: 1
       maxLength: 256
-RegistryReferenceKind:
-  type: string
-  enum:
-  - shipments
-  - customers
+      description: Название из справочника контрагентов. Нет, если справочник недоступен пользователю.
+  required:
+  - id
+  - revision
+  - shipment_id
+  - route_segments
+  - type
+  - hazardous

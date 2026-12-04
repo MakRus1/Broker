@@ -49,6 +49,8 @@ export interface Contract {
   archived: boolean;
   revision: number;
 }
+// Строка реестра договоров из BFF: договор и названия сторон.
+type ContractRegistryRow = Contract & { counterparty_name?: string; own_company_name?: string };
 type Draft = Omit<Contract, 'contract_date' | 'valid_until'> & {
   contract_date: CalendarDate | null;
   valid_until: CalendarDate | null;
@@ -235,7 +237,7 @@ export function ContractsPage({
   const initialDraft = useRef('');
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
-  const registry = useRegistry<Contract, typeof initialContractQuery>({
+  const registry = useRegistry<ContractRegistryRow, typeof initialContractQuery>({
     registry: 'contracts',
     session,
     active: active && !id && !creating,
@@ -246,36 +248,6 @@ export function ContractsPage({
     endpoint: '/api/v1/contracts/list',
     onError,
   });
-  const items = registry.items;
-  const [partyNames, setPartyNames] = useState<Record<string, string>>({});
-  const names = useRef<Record<string, string>>({});
-  const [namesFailed, setNamesFailed] = useState(false);
-  useEffect(() => {
-    const missing = [
-      ...new Set(items.flatMap((item) => [item.own_company_id, item.counterparty_id])),
-    ].filter((id) => !(id in names.current));
-    if (!missing.length) return;
-    setNamesFailed(false);
-    const controller = new AbortController();
-    void (async () => {
-      for (let start = 0; start < missing.length; start += 100) {
-        const found = await request<{ items: Counterparty[] }>(
-          '/api/v1/counterparties/list',
-          session,
-          { filters: [{ field: 'id', values: missing.slice(start, start + 100) }], limit: 100 },
-          controller.signal,
-        );
-        if (controller.signal.aborted) return;
-        for (const id of missing.slice(start, start + 100))
-          names.current[id] = translate('forms.companyUnavailableLabel');
-        for (const party of found.items) names.current[party.id] = party.name;
-        setPartyNames({ ...names.current });
-      }
-    })().catch(() => {
-      if (!controller.signal.aborted) setNamesFailed(true);
-    });
-    return () => controller.abort();
-  }, [items, session]);
   const [loading, setLoading] = useState(false);
   const validation = useFieldValidation();
   const { confirmDiscard, confirmation } = useDiscardConfirmation();
@@ -333,7 +305,7 @@ export function ContractsPage({
             (id ? translate('registryField.contract_id') : translate('nav.contracts'))),
     );
   }, [creating, id, value?.id, value?.number, locale, catalogVersion]);
-  const columns: RegistryColumn<Contract>[] = [
+  const columns: RegistryColumn<ContractRegistryRow>[] = [
     {
       id: 'number',
       labelKey: 'entity.contract',
@@ -369,18 +341,14 @@ export function ContractsPage({
       labelKey: 'registryField.own_company',
       width: 280,
       filterFields: ['own_company_id'],
-      render: (item) =>
-        partyNames[item.own_company_id] ??
-        (namesFailed ? translate('forms.unavailable') : translate('finance.loading')),
+      render: (item) => item.own_company_name ?? translate('forms.unavailable'),
     },
     {
       id: 'counterparty',
       labelKey: 'registryField.counterparty_id',
       width: 280,
       filterFields: ['counterparty_id'],
-      render: (item) =>
-        partyNames[item.counterparty_id] ??
-        (namesFailed ? translate('forms.unavailable') : translate('finance.loading')),
+      render: (item) => item.counterparty_name ?? translate('forms.unavailable'),
     },
     {
       id: 'currency',

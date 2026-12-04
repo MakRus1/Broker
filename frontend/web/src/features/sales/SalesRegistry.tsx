@@ -1,19 +1,16 @@
 import { SalesWorkFilters } from './SalesWorkFilters';
 import { toggleWorkFilter } from './salesWorkFilterState';
 import { NextActionDate } from './NextActionDate';
-import { useEffect, useState } from 'react';
-import { request } from '../../shared/api/http';
 import type { Session } from '../../shared/api/session';
 import { EmployeeName } from '../../shared/profile/EmployeeName';
 import { type RegistryColumn } from '../registry/RegistryTable';
 import { restoreColumnFilters, type ColumnFilter } from '../registry/registryFilters';
-import { type RegistryCursor } from '../registry/registryCursor';
 import { RegistryView, useRegistry } from '../registry/useRegistry';
 import { useLocalization } from '../localization/Localization';
 import type { Inquiry, SalesCard, SalesEntity, SalesResource, SalesSettings } from './types';
-type SalesRegistryItem = SalesEntity & { shipment_number?: string };
+// Строка реестра продаж из BFF: карточка или запрос, клиент и номер поставки запроса.
+type SalesRegistryItem = SalesEntity & { customer_name?: string; shipment_number?: string };
 type SalesQuery = { sort: string; descending: boolean; filters?: ColumnFilter[] };
-type Page = { items: SalesEntity[]; next_cursor?: RegistryCursor };
 function restoreSalesQuery(raw: unknown): SalesQuery {
   const value = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   return {
@@ -40,7 +37,7 @@ export function SalesRegistry({
   title?: boolean;
 }) {
   const { translate } = useLocalization();
-  const registry = useRegistry<SalesRegistryItem, SalesQuery, Page>({
+  const registry = useRegistry<SalesRegistryItem, SalesQuery>({
     registry: `sales/${resource}`,
     session,
     active,
@@ -52,51 +49,8 @@ export function SalesRegistry({
     restoreQuery: restoreSalesQuery,
     endpoint: `/api/v1/sales/${resource}/list`,
     params: customer ? { customer_id: customer } : undefined,
-    select: async (result, signal) => {
-      const shipmentIds =
-        resource === 'inquiries' && session.permissions.includes('shipments.read')
-          ? [
-              ...new Set(
-                result.items.flatMap((item) => {
-                  const id = (item as Inquiry).shipment_id;
-                  return id ? [id] : [];
-                }),
-              ),
-            ]
-          : [];
-      if (!shipmentIds.length) return result.items;
-      const shipments = await request<{ items: { id: string; number: string }[] }>(
-        '/api/v1/shipments/list',
-        session,
-        { filters: [{ field: 'id', values: shipmentIds }], limit: shipmentIds.length },
-        signal,
-      ).catch(() => ({ items: [] }));
-      const numbers = new Map(shipments.items.map(({ id, number }) => [id, number]));
-      return result.items.map((item) => {
-        const shipmentId = (item as Inquiry).shipment_id;
-        return shipmentId ? { ...item, shipment_number: numbers.get(shipmentId) } : item;
-      });
-    },
   });
-  const { page, query, setQuery } = registry;
-  const [names, setNames] = useState<Record<string, string>>({});
-  useEffect(() => {
-    const ids = [...new Set(page.items.map((item) => item.customer_id))];
-    if (!ids.length) return;
-    const controller = new AbortController();
-    request<{ items: { id: string; name: string }[] }>(
-      '/api/v1/counterparties/list',
-      session,
-      { limit: 100, filters: [{ field: 'id', values: ids }] },
-      controller.signal,
-    )
-      .then(({ items }) => {
-        if (!controller.signal.aborted)
-          setNames(Object.fromEntries(items.map((i) => [i.id, i.name])));
-      })
-      .catch(() => {});
-    return () => controller.abort();
-  }, [page.items, session]);
+  const { query, setQuery } = registry;
   const definitions: RegistryColumn<SalesRegistryItem>[] = [
     ...(resource === 'inquiries'
       ? [
@@ -117,7 +71,7 @@ export function SalesRegistry({
       labelKey: 'sales.customer',
       required: resource === 'cards',
       width: 280,
-      render: (item) => names[item.customer_id] ?? translate('common.loading'),
+      render: (item) => item.customer_name ?? translate('lookup.counterpartyUnavailable'),
     },
     {
       id: 'manager',

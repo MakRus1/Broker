@@ -10,6 +10,8 @@ import { restoreShipmentQuery } from '../registry/registryQueryPreferences';
 import { RegistryView, useRegistry } from '../registry/useRegistry';
 import { initialShipmentQuery } from './shipmentRegistry';
 import type { Shipment } from './types';
+// Строка реестра поставок из BFF: поставка и название клиента.
+type ShipmentRegistryRow = Shipment & { customer_name?: string };
 import { RegistryRoute } from '../routes/RegistryRoute';
 import { sharedRouteDirection } from '../routes/SharedRouteDetails';
 
@@ -29,7 +31,7 @@ export function ShipmentRegistry({
   onError: (error: unknown) => void;
 }) {
   const { translate, locale } = useLocalization();
-  const registry = useRegistry<Shipment, typeof initialShipmentQuery>({
+  const registry = useRegistry<ShipmentRegistryRow, typeof initialShipmentQuery>({
     registry: 'shipments',
     session,
     active,
@@ -42,6 +44,8 @@ export function ShipmentRegistry({
     onError,
   });
   const { query, setQuery } = registry;
+  // Колонка клиента берёт название из строки. Этот запрос только пополняет общий список
+  // клиентов приложения, по которому карточка поставки показывает клиента.
   useEffect(() => {
     if (!session.permissions.includes('counterparties.read')) return;
     const ids = [...new Set(registry.items.map((item) => item.customer_id))]
@@ -69,13 +73,11 @@ export function ShipmentRegistry({
     (route_filters) => setQuery((old) => ({ ...old, route_filters })),
     'shipments',
   );
-  const customerName = (id: string) =>
-    customers.find((item) => item.id === id)?.name || translate('lookup.counterpartyUnavailable');
   const canCreate = session.permissions.includes('shipments.create');
   const createShipment = () => {
     location.hash = '/shipments/new/' + crypto.randomUUID();
   };
-  const columns: RegistryColumn<Shipment>[] = [
+  const columns: RegistryColumn<ShipmentRegistryRow>[] = [
     {
       id: 'number',
       labelKey: 'field.shipment',
@@ -105,7 +107,7 @@ export function ShipmentRegistry({
       filterFields: ['customer_id'],
       labelKey: 'field.customer',
       width: 280,
-      render: (item) => customerName(item.customer_id),
+      render: (item) => item.customer_name ?? translate('lookup.counterpartyUnavailable'),
     },
     {
       id: 'route',

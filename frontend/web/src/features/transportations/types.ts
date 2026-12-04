@@ -13,11 +13,9 @@ export interface Transportation {
   id: string;
   revision: number;
   shipment_id: string;
+  /** Подписи из строки реестра BFF: номер поставки и название клиента. */
   shipment_number?: string;
   customer_name?: string;
-  /** Номер поставки или клиент не загрузились из-за сбоя сервиса. */
-  shipment_unavailable?: boolean;
-  customer_unavailable?: boolean;
   item_id?: string;
   operation_id?: string;
   container_type_code?: string;

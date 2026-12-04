@@ -140,7 +140,7 @@ paths:
                   items:
                     type: array
                     items:
-                      $ref: ../components/schemas/sales/models.yaml#/SalesCard
+                      $ref: ../components/schemas/sales/models.yaml#/SalesCardRegistryRow
                   next_cursor:
                     $ref: ../../../../schemas/openapi/registry.yaml#/RegistryCursor
                 required:
@@ -378,7 +378,7 @@ paths:
                   items:
                     type: array
                     items:
-                      $ref: ../components/schemas/sales/models.yaml#/Inquiry
+                      $ref: ../components/schemas/sales/models.yaml#/InquiryRegistryRow
                   next_cursor:
                     $ref: ../../../../schemas/openapi/registry.yaml#/RegistryCursor
                 required:

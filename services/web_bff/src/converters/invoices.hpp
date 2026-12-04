@@ -2,8 +2,10 @@
 #include <converters/finance.hpp>
 
 namespace web_bff::converters {
-inline models::finance::Invoice Convert(const clients::finance::models::Invoice& value) {
-    models::finance::Invoice result;
+// Строка реестра счетов получает те же поля, что и сам счёт.
+template <typename Out = models::finance::Invoice>
+Out Convert(const clients::finance::models::Invoice& value) {
+    Out result;
     result.id = value.id;
     result.direction = models::finance::ParseEnumScalar(
         clients::finance::models::EnumValue(value.direction), models::finance::InvoiceDirection{});
@@ -23,17 +25,6 @@ inline models::finance::Invoice Convert(const clients::finance::models::Invoice&
     result.vat_minor = value.vat_minor;
     result.total_minor = value.total_minor;
     return result;
-}
-
-inline models::finance::InvoiceRegistryItem Convert(
-    const clients::finance::models::InvoiceRegistryItem& value) {
-    return {.invoice = Convert(value.invoice),
-        .outstanding_minor = value.outstanding_minor,
-        .overdue_days = value.overdue_days,
-        .paid_minor = value.paid_minor,
-        .payment_status = models::finance::ParseEnumScalar(
-            clients::finance::models::EnumValue(value.payment_status),
-            models::finance::InvoicePaymentStatus{})};
 }
 
 inline clients::finance::ApiV1InvoicesSave::RequestBody Convert(

@@ -41,7 +41,7 @@ export function ServiceChargePage({
     const controller = new AbortController();
     setFailure('');
     setValue(undefined);
-    request<{ items: ServiceCharge[]; invoices: ServiceChargeInvoice[] }>(
+    request<{ items: (ServiceCharge & { invoice?: ServiceChargeInvoice })[] }>(
       '/api/v1/service-charges/registry',
       session,
       { filters: [{ field: 'id', values: [id] }], limit: 1 },
@@ -49,13 +49,11 @@ export function ServiceChargePage({
     )
       .then((result) => {
         if (controller.signal.aborted) return;
-        const charge = result.items[0];
-        if (!charge) throw new Error(translate('finance.serviceNotFound'));
-        setValue({
-          charge,
-          invoice: result.invoices.find((item) => item.service_charge_id === id),
-        });
-        title.current(charge.label_name);
+        const row = result.items[0];
+        if (!row) throw new Error(translate('finance.serviceNotFound'));
+        const { invoice, ...charge } = row;
+        setValue({ charge, invoice });
+        title.current(row.label_name);
       })
       .catch((error) => {
         if (!controller.signal.aborted) setFailure(error.message);

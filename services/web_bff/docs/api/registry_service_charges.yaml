@@ -24,16 +24,11 @@ paths:
                   items:
                     type: array
                     items:
-                      $ref: ../components/schemas/finance/models.yaml#/ServiceCharge
+                      $ref: ../components/schemas/finance/models.yaml#/ServiceChargeRegistryRow
                   next_cursor:
                     $ref: ../../../../schemas/openapi/registry.yaml#/RegistryCursor
-                  invoices:
-                    type: array
-                    items:
-                      $ref: ../components/schemas/finance/models.yaml#/ServiceChargeInvoice
                 required:
                 - items
-                - invoices
         '400':
           description: Некорректные поля счёта
           content:

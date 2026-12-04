@@ -902,3 +902,89 @@ ShipmentHistoryRequest:
       default: 50
   required:
   - shipment_id
+ShipmentRegistryRow:
+  type: object
+  additionalProperties: false
+  description: 'Строка реестра поставок: поставка и название клиента.'
+  properties:
+    id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+    revision:
+      type: integer
+      minimum: 1
+      maximum: 2147483647
+    number:
+      type: string
+      minLength: 1
+      maxLength: 128
+    customer_id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+    reference:
+      type: string
+      maxLength: 256
+    shipment_date:
+      type: string
+      format: date
+    recipient_id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+      nullable: true
+    logist:
+      description: Идентификатор сотрудника организации (subject), не ФИО
+      type: string
+      maxLength: 200
+      nullable: true
+    cargo_description:
+      type: string
+      maxLength: 2000
+      nullable: true
+    status:
+      type: string
+      maxLength: 100
+    incoterms:
+      type: string
+      maxLength: 16
+      nullable: true
+    carriage_terms:
+      type: string
+      maxLength: 32
+      nullable: true
+    loading:
+      type: string
+      maxLength: 32
+      nullable: true
+    delivery_city:
+      type: string
+      maxLength: 200
+      nullable: true
+    delivery_country:
+      type: string
+      pattern: ^[A-Z]{2}$
+      nullable: true
+    delivery_address:
+      type: string
+      maxLength: 1000
+      nullable: true
+    route_segments:
+      type: array
+      maxItems: 30
+      items:
+        $ref: '#/ShipmentRouteSegment'
+    customer_name:
+      type: string
+      minLength: 1
+      maxLength: 256
+      description: Название из справочника контрагентов. Нет, если справочник недоступен пользователю.
+  required:
+  - id
+  - revision
+  - number
+  - customer_id
+  - shipment_date
+  - status
+  - route_segments

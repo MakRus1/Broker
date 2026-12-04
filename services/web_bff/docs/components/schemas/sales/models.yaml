@@ -1406,3 +1406,168 @@ ProposalSuggestionPrice:
   - currency
   - net_minor
   - reporting_net_minor
+SalesCardRegistryRow:
+  type: object
+  additionalProperties: false
+  description: 'Строка воронки продаж: карточка и название клиента.'
+  properties:
+    organization_id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+    id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+    customer_id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+    manager_subject:
+      type: string
+      minLength: 1
+      maxLength: 200
+    stage_id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+    source:
+      type: string
+      maxLength: 200
+    note:
+      type: string
+      maxLength: 10000
+    next_action:
+      type: string
+      maxLength: 1000
+    next_action_date:
+      type: string
+      format: date
+    revision:
+      type: integer
+      format: int64
+      minimum: 0
+    customer_name:
+      type: string
+      minLength: 1
+      maxLength: 256
+      description: Название из справочника контрагентов. Нет, если справочник недоступен пользователю.
+  required:
+  - organization_id
+  - id
+  - customer_id
+  - manager_subject
+  - stage_id
+  - revision
+InquiryRegistryRow:
+  type: object
+  additionalProperties: false
+  description: 'Строка реестра запросов: запрос, название клиента и номер поставки.'
+  properties:
+    planned_containers:
+      type: array
+      maxItems: 100
+      items:
+        $ref: '#/PlannedContainer'
+    organization_id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+    id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+    customer_id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+    contact_id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+    manager_subject:
+      type: string
+      minLength: 1
+      maxLength: 200
+    status:
+      $ref: '#/InquiryStatus'
+    cargo_description:
+      type: string
+      maxLength: 2000
+    incoterms:
+      type: string
+      maxLength: 16
+    carriage_terms:
+      type: string
+      maxLength: 32
+    loading:
+      type: string
+      maxLength: 32
+    delivery_city:
+      type: string
+      maxLength: 200
+    delivery_country:
+      type: string
+      pattern: ^[A-Z]{2}$
+    delivery_address:
+      type: string
+      maxLength: 1000
+    ready_date:
+      type: string
+      format: date
+    desired_delivery_date:
+      type: string
+      format: date
+    note:
+      type: string
+      maxLength: 10000
+    route_segments:
+      type: array
+      maxItems: 30
+      items:
+        $ref: '#/ShipmentRouteSegment'
+    revision:
+      type: integer
+      format: int64
+      minimum: 0
+    number:
+      type: string
+      maxLength: 200
+    shipment_id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+    converting:
+      type: boolean
+    conversion_error:
+      type: string
+      maxLength: 2000
+    accepted_proposal_id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+    accepted_proposal_revision:
+      type: integer
+      format: int64
+      minimum: 1
+      maximum: 9000000000000000
+    customer_name:
+      type: string
+      minLength: 1
+      maxLength: 256
+      description: Название из справочника контрагентов. Нет, если справочник недоступен пользователю.
+    shipment_number:
+      type: string
+      minLength: 1
+      maxLength: 128
+      description: Номер поставки. Нет, если поставка недоступна пользователю.
+  required:
+  - organization_id
+  - id
+  - customer_id
+  - manager_subject
+  - status
+  - route_segments
+  - revision
+  - number
+  - converting

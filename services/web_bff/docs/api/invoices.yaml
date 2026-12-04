@@ -132,7 +132,7 @@ paths:
                   items:
                     type: array
                     items:
-                      $ref: ../components/schemas/finance/models.yaml#/InvoiceRegistryItem
+                      $ref: ../components/schemas/finance/models.yaml#/InvoiceRegistryRow
                   next_cursor:
                     $ref: ../../../../schemas/openapi/registry.yaml#/RegistryCursor
                 required:

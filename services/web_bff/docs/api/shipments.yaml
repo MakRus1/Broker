@@ -188,7 +188,7 @@ paths:
                   items:
                     type: array
                     items:
-                      $ref: ../components/schemas/shipments/models.yaml#/Shipment
+                      $ref: ../components/schemas/shipments/models.yaml#/ShipmentRegistryRow
                   next_cursor:
                     $ref: ../../../../schemas/openapi/registry.yaml#/RegistryCursor
                 required:

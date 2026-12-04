@@ -125,7 +125,6 @@ PAYMENT_DETAILS={'payment':PAYMENT,'allocations':PAYMENT_SAVE['allocations'],'al
         ('payments/payment-candidates',{'invoice_id':ID,'limit':40},{'items':[{'payment':PAYMENT,'unallocated_minor':2000}],'next_after':None},200),
         ('payments/save',PAYMENT_SAVE,PAYMENT_DETAILS,200),
         ('payments/get',{'id':ID},PAYMENT_DETAILS,200),
-        ('payments/list',{'kind':'receipt','sort':'payment_date','descending':True,'filters':[],'limit':50},{'items':[PAYMENT]},200),
         ('payments/invoice-balance',{'id':ID},{'invoice':INVOICE,'paid_minor':10000,'outstanding_minor':8000,'payments':[]},200),
         ('payments/invoice-candidates',{'kind':'receipt','own_company_id':ID,'counterparty_id':CUSTOMER,'currency':'RUB','limit':40},{'items':[{'invoice':INVOICE,'paid_minor':10000,'outstanding_minor':8000,'payments':[]}],'next_after':None},200),
         ('payments/filter-values',{'registry':{'kind':'receipt','sort':'id','descending':False,'limit':50}},{'fields':[],'values':[]},200),
@@ -134,14 +133,12 @@ PAYMENT_DETAILS={'payment':PAYMENT,'allocations':PAYMENT_SAVE['allocations'],'al
         ('invoices/add-service-charge',{'invoice_id':ID,'service_charge_id':ID,'expected_revision':1},{'invoice':INVOICE,'charges':[SERVICE_CHARGE]},200),
         ('service-charges/get',{'id':ID},{'charge':SERVICE_CHARGE},200),
         ('service-charges/filter-values',{'registry':{'sort':'service_date','descending':True,'limit':50}},{'fields':[],'values':[]},200),
-        ('service-charges/registry',{'sort':'service_date','descending':True,'limit':50,'filters':[]},{'items':[SERVICE_CHARGE],'invoices':[]},200),
         ('invoices/filter-values',{'registry':{'direction':'incoming','sort':'id','descending':False,'limit':50}},{'fields':[],'values':[]},200),
         ('invoices/get',{'id':ID},{'invoice':INVOICE,'charges':[SERVICE_CHARGE]},200),
         ('service-charges/history',{'id':ID,'limit':30},{'items':[{'actor':'issuer#author','actor_name':'Автор','action':'update','id':7,'entity':'service_charge','entity_id':ID,'revision':2,'occurred_at':'2026-10-31T12:00:00+00:00','changes':[{'field':'note','kind':'text','before':['Было'],'after':['Стало']}]}]},200),
         ('invoices/history',{'id':ID,'limit':30},{'items':[{'actor':'issuer#author','actor_name':'Автор','action':'update','id':7,'entity':'invoice','entity_id':ID,'revision':2,'occurred_at':'2026-10-31T12:00:00+00:00','changes':[{'field':'note','kind':'text','before':['Было'],'after':['Стало']}]}]},200),
         ('payments/history',{'id':ID,'limit':30},{'items':[{'actor':'issuer#author','actor_name':'Автор','action':'update','id':7,'entity':'payment','entity_id':ID,'revision':2,'occurred_at':'2026-10-31T12:00:00+00:00','changes':[{'field':'note','kind':'text','before':['Было'],'after':['Стало']}]}]},200),
         ('invoices/print-data',{'id':ID,'revision':1},{'invoice':INVOICE,'charges':[SERVICE_CHARGE],'contract_number':'Д-1','supplier':{'name':'Компания','tax_id':None,'kpp':None,'registration_id':None,'legal_address':None},'customer':{'name':'Компания','tax_id':None,'kpp':None,'registration_id':None,'legal_address':None}},200),
-        ('invoices/list',{'direction':'outgoing','sort':'invoice_date','limit':50,'filters':[]},{'items':[{'invoice':INVOICE,'paid_minor':0,'outstanding_minor':INVOICE['total_minor'],'payment_status':'unpaid','overdue_days':0}]},200),
         ('invoices/list',{'direction':'outgoing','sort':'invoice_date','limit':50,'filters':[{'field':'total_minor','money':[{'currency':'RUB','number':{'op':'between','value':100,'to':500}},{'currency':'USD'}]}]},{'items':[]},200),
         ('invoices/filter-values',{'registry':{'direction':'outgoing','sort':'id','descending':False,'limit':50}},{'fields':[{'id':'total_minor','kind':'money','sortable':True,'case_insensitive':False,'scale':2,'currency_field':'currency'}],'values':[]},200),
         ('invoices/service-charge-candidates',{'direction':'outgoing','counterparty_id':CUSTOMER,'currency':'RUB','contract_id':None,'invoice_id':None,'after':None,'limit':50},{'items':[SERVICE_CHARGE],'next_after':None},200),
@@ -155,9 +152,7 @@ PAYMENT_DETAILS={'payment':PAYMENT,'allocations':PAYMENT_SAVE['allocations'],'al
         ('sales/settings',{}, {'revision':1,'stages':[],'inquiry_number_template':'REQ-{sequence}/{yyyy}','reset_number_yearly':True},200),
         ('sales/cards/get',{'id':ID},{'item':{'id':ID,'organization_id':ID,'customer_id':CUSTOMER,'manager_subject':'author','stage_id':ID,'revision':1}},200),
         ('sales/cards/filter-values',{'registry':{'sort':'id','limit':50,'descending':False},'limit':40},{'fields':[],'values':[]},200),
-        ('sales/inquiries/list',{}, {'items':[{'id':ID,'organization_id':ID,'customer_id':CUSTOMER,'manager_subject':'author','number':'ENQ-1','revision':1,'status':'draft','route_segments':[],'converting':False}]},200),
         ('contracts/get', {'id':ID}, {'contract':CONTRACT},200),
-        ('contracts/list', {}, {'items':[CONTRACT]},200),
         ('shipments/history', {'shipment_id':ID,'before':9,'limit':20}, {'items':[{'id':8,'entity':'shipment_item','entity_id':ID,'action':'update_item','actor':'https://issuer.example#author','occurred_at':'2026-11-08T12:00:00+00:00','revision':2,'changes':[{'field':'planned_quantity','kind':'number','before':['5'],'after':['3']}]}]},200),
         ('contracts/history', {'id':ID,'before':5,'limit':20}, {'items':[{'id':4,'action':'update_contract','actor':'https://issuer.example#author','occurred_at':'2026-11-08T12:00:00+00:00','revision':2,'changes':[{'field':'payment_delay_days','kind':'number','before':['30'],'after':['0']},{'field':'counterparty_id','kind':'ref','lookup':'counterparties','before':[ID],'after':[CUSTOMER]}]}]},200),
         ('contracts/save', {**{key:value for key,value in CONTRACT.items() if key != 'revision'},'expected_revision':0}, {'contract':CONTRACT},200),
@@ -197,11 +192,10 @@ PAYMENT_DETAILS={'payment':PAYMENT,'allocations':PAYMENT_SAVE['allocations'],'al
             201,
         ),
         ('shipments/get', {'shipment_id': ID}, {'shipment': SHIPMENT}, 200),
-        ('shipments/list', {'limit': 50}, {'items': [SHIPMENT]}, 200),
         (
             'shipments/list',
             {'route_filters': [{'filters': [{'field': 'mode', 'values': ['sea']}]}]},
-            {'items': [SHIPMENT]},
+            {'items': []},
             200,
         ),
         (
@@ -317,6 +311,79 @@ async def test_typed_proxy(browser, mockserver, path, body, result, status):
     response = await browser.post(endpoint, body)
     assert response.status == status, response.text
     assert response.json() == result
+
+
+OWN_COMPANY = ID
+RECIPIENT = SHIPMENT['customer_id']
+NAMES = {OWN_COMPANY: 'Своя компания', CUSTOMER: 'Клиент', RECIPIENT: 'Получатель'}
+CARD = {'id':ID,'organization_id':ID,'customer_id':CUSTOMER,'manager_subject':'author','stage_id':ID,'revision':1}
+INQUIRY = {'id':ID,'organization_id':ID,'customer_id':CUSTOMER,'manager_subject':'author','number':'ENQ-1',
+           'revision':1,'status':'draft','route_segments':[],'converting':False,'shipment_id':ID}
+CHARGE_INVOICE = {'service_charge_id':ID,'invoice_id':ID,'number':'ИС-1','direction':'outgoing',
+                  'invoice_date':'2026-10-30','read_only':False}
+SETTLEMENT = {'paid_minor':0,'outstanding_minor':INVOICE['total_minor'],'payment_status':'unpaid','overdue_days':0}
+PARTY_NAMES = {'counterparty_name':'Клиент','own_company_name':'Своя компания'}
+
+
+# Строки реестров BFF: сущность сервиса и подписи ссылок из соседних справочников.
+@pytest.mark.parametrize(
+    'path,upstream,expected',
+    [
+        ('payments/list', {'items':[PAYMENT]}, [{**PAYMENT, **PARTY_NAMES}]),
+        ('invoices/list', {'items':[{'invoice':INVOICE, **SETTLEMENT}]},
+         [{**INVOICE, **SETTLEMENT, **PARTY_NAMES}]),
+        ('contracts/list', {'items':[CONTRACT]}, [{**CONTRACT, **PARTY_NAMES}]),
+        ('shipments/list', {'items':[SHIPMENT]}, [{**SHIPMENT, 'customer_name':'Получатель'}]),
+        ('sales/cards/list', {'items':[CARD]}, [{**CARD, 'customer_name':'Клиент'}]),
+        ('sales/inquiries/list', {'items':[INQUIRY]},
+         [{**INQUIRY, 'customer_name':'Клиент', 'shipment_number':'S-1'}]),
+        ('service-charges/registry', {'items':[SERVICE_CHARGE], 'invoices':[CHARGE_INVOICE]},
+         [{**SERVICE_CHARGE, 'invoice':CHARGE_INVOICE, 'counterparty_name':'Клиент', 'shipment_number':'S-1'}]),
+        ('transportations/list', {'items':[TRANSPORTATION]},
+         [{**TRANSPORTATION, 'shipment_number':'S-1', 'customer_name':'Получатель'}]),
+    ],
+)
+async def test_registry_rows_include_reference_labels(browser, mockserver, path, upstream, expected):
+    await browser.sign_in()
+
+    @mockserver.json_handler('/api/v1/' + path)
+    def listing(request):
+        return upstream
+
+    @mockserver.json_handler('/api/v1/counterparties/list')
+    def counterparties(request):
+        ids = request.json['filters'][0]['values']
+        assert request.json['limit'] == len(ids)
+        return {'items': [{**COUNTERPARTY, 'id': id, 'name': NAMES[id]} for id in ids]}
+
+    if path != 'shipments/list':
+        @mockserver.json_handler('/api/v1/shipments/list')
+        def shipments(request):
+            assert request.json['filters'] == [{'field': 'id', 'values': [ID]}]
+            return {'items': [SHIPMENT]}
+
+    response = await browser.post('/api/v1/' + path, {})
+    assert response.status == 200, response.text
+    assert response.json() == {'items': expected}
+    assert listing.times_called == 1
+
+
+@pytest.mark.parametrize('status', [403, 500])
+async def test_registry_rows_without_counterparty_directory(browser, mockserver, status):
+    await browser.sign_in()
+
+    @mockserver.json_handler('/api/v1/contracts/list')
+    def listing(request):
+        return {'items': [CONTRACT]}
+
+    @mockserver.json_handler('/api/v1/counterparties/list')
+    def counterparties(request):
+        return mockserver.make_response(status=status, json={'error': 'failure', 'message': 'Ошибка'})
+
+    response = await browser.post('/api/v1/contracts/list', {})
+    assert response.status == 200, response.text
+    # Без права чтения и при сбое справочника строки приходят без подписей.
+    assert response.json() == {'items': [CONTRACT]}
 
 
 async def test_csrf_and_upstream_errors(browser, mockserver):
@@ -580,7 +647,7 @@ async def test_session_uses_profile_name(browser, oidc, claims, expected):
     assert session['display_name'] == expected
 
 
-async def test_transportation_registry_adds_shipment_references(browser, mockserver):
+async def test_transportation_registry_reads_each_directory_once(browser, mockserver):
     await browser.sign_in()
     second = {**TRANSPORTATION, 'id': str(uuid4())}
     body = {'filters': [{'field': 'shipment_id', 'values': [ID]}]}
@@ -599,16 +666,14 @@ async def test_transportation_registry_adds_shipment_references(browser, mockser
 
     @mockserver.json_handler('/api/v1/counterparties/list')
     def counterparties(request):
-        assert request.json['filters'] == [{'field': 'id', 'values': [SHIPMENT['customer_id']]}]
+        assert request.json['filters'] == [{'field': 'id', 'values': [RECIPIENT]}]
         assert request.json['limit'] == 1
-        return {'items': [{**COUNTERPARTY, 'id': SHIPMENT['customer_id']}]}
+        return {'items': [{**COUNTERPARTY, 'id': RECIPIENT}]}
 
     response = await browser.post('/api/v1/transportations/list', body)
     assert response.status == 200, response.text
-    assert response.json() == {
-        'items': [TRANSPORTATION, second],
-        'shipments': [{'id': ID, 'number': 'S-1', 'customer_name': 'Клиент'}],
-    }
+    labels = {'shipment_number': 'S-1', 'customer_name': 'Клиент'}
+    assert response.json() == {'items': [{**TRANSPORTATION, **labels}, {**second, **labels}]}
     assert transportations.times_called == 1
     assert shipments.times_called == 1
     assert counterparties.times_called == 1
@@ -634,10 +699,7 @@ async def test_transportation_registry_keeps_rows_without_references(browser, mo
 
     response = await browser.post('/api/v1/transportations/list', {})
     assert response.status == 200, response.text
-    expected = {'items': [TRANSPORTATION]}
-    if status != 403:
-        expected['unavailable'] = ['shipments']
-    assert response.json() == expected
+    assert response.json() == {'items': [TRANSPORTATION]}
     assert counterparties.times_called == 0
 
 
@@ -679,8 +741,7 @@ async def test_transportation_registry_keeps_numbers_without_customers(browser, 
 
     response = await browser.post('/api/v1/transportations/list', {})
     assert response.status == 200, response.text
-    assert response.json()['shipments'] == [{'id': ID, 'number': 'S-1'}]
-    assert response.json().get('unavailable') == (None if status == 403 else ['customers'])
+    assert response.json() == {'items': [{**TRANSPORTATION, 'shipment_number': 'S-1'}]}
 
 
 async def test_registry_query_and_cursor_are_forwarded(browser, mockserver):

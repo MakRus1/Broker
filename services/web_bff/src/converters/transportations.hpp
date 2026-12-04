@@ -266,9 +266,10 @@ inline models::transportations::RouteSegment Convert(
     return result;
 }
 
-inline models::transportations::Transportation Convert(
-    const clients::transportations::models::Transportation& value) {
-    models::transportations::Transportation result;
+// Строка реестра перевозок получает те же поля, что и сама перевозка.
+template <typename Out = models::transportations::Transportation>
+Out Convert(const clients::transportations::models::Transportation& value) {
+    Out result;
     if (value.container_ownership.has_value())
         result.container_ownership = Convert(value.container_ownership.value());
     result.container_type_code = value.container_type_code;

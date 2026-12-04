@@ -4,19 +4,18 @@
 #include <userver/logging/log.hpp>
 #include <userver/utils/boost_uuid4.hpp>
 
-#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
 #include <vector>
 
 namespace web_bff::clients::shipments {
-// Поставки по ID для строк реестра. Без права чтения список пуст,
-// при сбое сервиса поставок — std::nullopt, чтобы реестр сообщил об этом пользователю.
-inline std::optional<std::vector<models::Shipment>> ListByIds(const Client& client,
+// Поставки по ID для строк реестра. Без права чтения или при сбое
+// сервиса поставок список пуст: строки останутся без подписей, сбой пишется в лог.
+inline std::vector<models::Shipment> ListByIds(const Client& client,
     const std::set<boost::uuids::uuid>& ids, std::string_view access_token) try {
     if (ids.empty())
-        return std::vector<models::Shipment>{};
+        return {};
     std::vector<std::string> values;
     for (const auto& id : ids)
         values.push_back(::userver::utils::ToString(id));
@@ -30,15 +29,15 @@ inline std::optional<std::vector<models::Shipment>> ListByIds(const Client& clie
 
     throw;
 } catch (const ::platform::http::ErrorByStatus<403>&) {
-    return std::vector<models::Shipment>{};
+    return {};
 } catch (const ::platform::http::ServerError& error) {
     LOG_WARNING() << "shipments unavailable for registry, HTTP " << error.GetStatus();
-    return std::nullopt;
+    return {};
 } catch (const ::platform::http::TransportError& error) {
     LOG_WARNING() << "shipments unavailable for registry: " << error.what();
-    return std::nullopt;
+    return {};
 } catch (const ::platform::http::ContractError& error) {
     LOG_WARNING() << "shipments invalid response for registry: " << error.what();
-    return std::nullopt;
+    return {};
 }
 }  // namespace web_bff::clients::shipments

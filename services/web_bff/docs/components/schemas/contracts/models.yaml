@@ -200,3 +200,82 @@ ContractNumbering:
   - number_template
   - reset_number_yearly
   - revision
+ContractRegistryRow:
+  type: object
+  additionalProperties: false
+  description: 'Строка реестра договоров: договор и названия сторон.'
+  properties:
+    id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+    own_company_id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+    counterparty_id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+    number:
+      type: string
+      maxLength: 128
+      minLength: 1
+    contract_date:
+      type: string
+      format: date
+    valid_until:
+      type: string
+      format: date
+      nullable: true
+    currency:
+      type: string
+      pattern: ^[A-Z]{3}$
+    own_bank_account_id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+      nullable: true
+    counterparty_bank_account_id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+      nullable: true
+    payment_delay_days:
+      type: integer
+      minimum: 0
+      maximum: 36500
+      nullable: true
+    note:
+      type: string
+      maxLength: 4000
+      nullable: true
+    archived:
+      type: boolean
+    revision:
+      type: integer
+      minimum: 1
+    counterparty_name:
+      type: string
+      minLength: 1
+      maxLength: 256
+      description: Название из справочника контрагентов. Нет, если справочник недоступен пользователю.
+    own_company_name:
+      type: string
+      minLength: 1
+      maxLength: 256
+      description: Название из справочника контрагентов. Нет, если справочник недоступен пользователю.
+  required:
+  - id
+  - own_company_id
+  - counterparty_id
+  - number
+  - contract_date
+  - valid_until
+  - currency
+  - own_bank_account_id
+  - counterparty_bank_account_id
+  - payment_delay_days
+  - note
+  - archived
+  - revision

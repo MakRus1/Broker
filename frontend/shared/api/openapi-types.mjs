@@ -13,10 +13,13 @@ const YAML = require("yaml");
 const args = process.argv.slice(2);
 const jsonIndex = args.indexOf("--json");
 const jsonOutput = jsonIndex >= 0 ? args.splice(jsonIndex, 2)[1] : undefined;
+const schemasIndex = args.indexOf("--schemas");
+const schemasOutput =
+  schemasIndex >= 0 ? args.splice(schemasIndex, 2)[1] : undefined;
 const [service, output] = args;
 if (!service || !output) {
   console.error(
-    "usage: openapi-types.mjs <bff> <output.ts> [--json <openapi.json>]",
+    "usage: openapi-types.mjs <bff> <output.ts> [--json <openapi.json>] [--schemas <schemas.ts>]",
   );
   process.exit(2);
 }
@@ -281,6 +284,102 @@ if (jsonOutput) {
   );
   mkdirSync(dirname(resolve(jsonOutput)), { recursive: true });
   writeFileSync(jsonOutput, JSON.stringify(document, null, 2) + "\n");
+}
+
+// --schemas: схемы проверки zod для тел запросов. Формы проверяют по ним черновик
+// перед отправкой: правила (обязательность, длина, формат) берутся из контракта.
+function zod(schema, from) {
+  if (schema.$ref)
+    return `z.lazy(() => ${names.get(keyOf(target(schema.$ref, from)))})`;
+  let result;
+  if (schema.oneOf || schema.anyOf)
+    result = `z.union([${(schema.oneOf ?? schema.anyOf).map((s) => zod(s, from)).join(", ")}])`;
+  else if (schema.allOf)
+    result = schema.allOf
+      .map((s) => zod(s, from))
+      .reduce((a, b) => `z.intersection(${a}, ${b})`);
+  else if (schema.enum)
+    result = schema.enum.every((v) => typeof v === "string")
+      ? `z.enum(${literal(schema.enum)})`
+      : `z.union([${schema.enum.map((v) => `z.literal(${literal(v)})`).join(", ")}])`;
+  else if (schema.type === "string") {
+    if (schema.format === "date") result = "isoDate";
+    else {
+      result = "z.string()";
+      if (schema.format === "uuid") result += ".regex(uuidPattern)";
+      if (schema.minLength !== undefined) result += `.min(${schema.minLength})`;
+      if (schema.maxLength !== undefined) result += `.max(${schema.maxLength})`;
+      if (schema.pattern) result += `.regex(new RegExp(${literal(schema.pattern)}))`;
+    }
+  } else if (schema.type === "integer" || schema.type === "number") {
+    result = schema.type === "integer" ? "z.number().int()" : "z.number()";
+    if (schema.minimum !== undefined)
+      result += schema.exclusiveMinimum === true ? `.gt(${schema.minimum})` : `.min(${schema.minimum})`;
+    if (schema.maximum !== undefined)
+      result += schema.exclusiveMaximum === true ? `.lt(${schema.maximum})` : `.max(${schema.maximum})`;
+  } else if (schema.type === "boolean") result = "z.boolean()";
+  else if (schema.type === "array") {
+    result = `z.array(${zod(schema.items ?? {}, from)})`;
+    if (schema.minItems !== undefined) result += `.min(${schema.minItems})`;
+    if (schema.maxItems !== undefined) result += `.max(${schema.maxItems})`;
+  } else if (schema.type === "object" || schema.properties) {
+    const required = new Set(schema.required ?? []);
+    const fields = Object.entries(schema.properties ?? {}).map(
+      ([name, value]) =>
+        `${property(name)}: ${zod(value, from)}${required.has(name) ? "" : ".optional()"}`,
+    );
+    if (typeof schema.additionalProperties === "object" && !fields.length)
+      result = `z.record(z.string(), ${zod(schema.additionalProperties, from)})`;
+    else if (!fields.length) result = "z.record(z.string(), z.unknown())";
+    // Лишние поля черновика (например, revision) отбрасываются, а не считаются ошибкой.
+    else result = `z.object({ ${fields.join(", ")} })`;
+  } else result = "z.unknown()";
+  return schema.nullable ? `${result}.nullable()` : result;
+}
+if (schemasOutput) {
+  const typesModule =
+    "./" + basename(output, extname(output)).replace(/\.d$/, "");
+  const lines = [
+    `// Сгенерировано frontend/shared/api/openapi-types.mjs из services/${service}/docs/api. Не редактировать.`,
+    "/* eslint-disable */",
+    'import { z } from "zod";',
+    `import type { IsoDate } from "${typesModule}";`,
+    "",
+    "const uuidPattern = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;",
+    "/** Календарная дата YYYY-MM-DD, которая действительно существует. */",
+    "const isoDate = z",
+    "  .string()",
+    "  .regex(/^\\d{4}-\\d{2}-\\d{2}$/)",
+    "  .refine((value) => {",
+    "    const date = new Date(`${value}T00:00:00Z`);",
+    "    return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);",
+    "  })",
+    "  .transform((value) => value as IsoDate);",
+    "",
+  ];
+  const emittedSchemas = new Set();
+  for (const [key, entry] of [...named].sort(([, a], [, b]) =>
+    names.get(keyOf(a)).localeCompare(names.get(keyOf(b))),
+  )) {
+    const name = names.get(key);
+    if (emittedSchemas.has(name)) continue;
+    emittedSchemas.add(name);
+    lines.push(
+      `const ${name}: z.ZodType = ${zod(pointer(load(entry.file), entry.path), entry.file)};`,
+    );
+  }
+  lines.push(
+    "",
+    "/** Схемы тел запросов: путь ручки → схема. */",
+    "export const requestSchemas = {",
+  );
+  for (const { path, operation, file } of operations) {
+    const body = json(operation.requestBody);
+    if (body) lines.push(`  ${literal(path)}: ${zod(body, file)},`);
+  }
+  lines.push("} satisfies Record<string, z.ZodType>;", "");
+  mkdirSync(dirname(resolve(schemasOutput)), { recursive: true });
+  writeFileSync(schemasOutput, lines.join("\n"));
 }
 
 mkdirSync(dirname(resolve(output)), { recursive: true });

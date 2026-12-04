@@ -19,7 +19,7 @@ export type CardDraft = {
   route_segments: ShipmentsShipmentRouteSegment[];
 };
 
-export function draftOf(initial?: Shipment): SavableDraft {
+export function draftOf(initial?: Shipment): CardDraft {
   return {
     number: initial?.number ?? '',
     shipment_date: initial?.shipment_date ?? localDate(),
@@ -39,13 +39,7 @@ export function draftOf(initial?: Shipment): SavableDraft {
   };
 }
 
-// Черновик, который можно отправить: дата поставки обязательна.
-export type SavableDraft = CardDraft & { shipment_date: IsoDate };
-export function isSavable(draft: CardDraft): draft is SavableDraft {
-  return draft.shipment_date !== undefined;
-}
-
-export function createPayload(draft: SavableDraft, manualNumber: boolean) {
+export function createPayload(draft: CardDraft, manualNumber: boolean) {
   return {
     ...draft,
     number: manualNumber ? draft.number.trim() : undefined,
@@ -62,7 +56,7 @@ export function createPayload(draft: SavableDraft, manualNumber: boolean) {
 }
 
 export function updatePayload(
-  draft: SavableDraft,
+  draft: CardDraft,
   baseline: CardDraft,
   originalLogist: Shipment['logist'],
   manualNumber: boolean,

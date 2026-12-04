@@ -1,3 +1,4 @@
+import { useFieldValidation } from '../../shared/forms/fieldValidation';
 import {
   api,
   type ContactKind,
@@ -60,6 +61,7 @@ export function SalesInteractions({
   const [before, setBefore] = useState<string>();
   const [loaded, setLoaded] = useState(false);
   const [failure, setFailure] = useState('');
+  const validation = useFieldValidation();
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState<{
     id: string;
@@ -126,34 +128,39 @@ export function SalesInteractions({
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!form || busy) return;
-    if (!form.contact_date) {
-      setFailure(translate('sales.interaction.enterTheDate'));
-      return;
-    }
+    const candidate = {
+      id: form.id,
+      card_id: card.id,
+      expected_revision: form.revision ?? card.revision,
+      kind: form.kind,
+      contact_date: form.contact_date,
+      result: form.result.trim(),
+      ...(form.next_action.trim() || form.next_action_date
+        ? {
+            next_action: form.next_action.trim(),
+            next_action_date: form.next_action_date,
+          }
+        : {}),
+    };
+    // Добавление возвращает и обновлённую карточку, изменение — только запись.
+    const element = event.currentTarget;
+    const add = form.revision
+      ? undefined
+      : validation.check(element, '/api/v1/sales/contacts/add', candidate);
+    const update = form.revision
+      ? validation.check(element, '/api/v1/sales/contacts/update', candidate)
+      : undefined;
+    if (!add && !update) return;
     setBusy(true);
     setFailure('');
     try {
-      const body = {
-        id: form.id,
-        card_id: card.id,
-        expected_revision: form.revision ?? card.revision,
-        kind: form.kind,
-        contact_date: form.contact_date,
-        result: form.result.trim(),
-        ...(form.next_action.trim() || form.next_action_date
-          ? {
-              next_action: form.next_action.trim(),
-              next_action_date: form.next_action_date,
-            }
-          : {}),
-      };
-      // Добавление возвращает и обновлённую карточку, изменение — только запись.
-      const added = form.revision
-        ? undefined
-        : await api('/api/v1/sales/contacts/add', session, body);
+      const added = add ? await api('/api/v1/sales/contacts/add', session, add) : undefined;
       const item = added
         ? added.item
-        : (await api('/api/v1/sales/contacts/update', session, body)).item;
+        : update
+          ? (await api('/api/v1/sales/contacts/update', session, update)).item
+          : undefined;
+      if (!item) return;
       setItems((current) =>
         [item, ...current.filter((other) => other.id !== item.id)].sort(
           (a, b) =>
@@ -249,7 +256,12 @@ export function SalesInteractions({
       {confirmation}
       <DraftRecovery recovery={recovery} />
       {form && (
-        <form className="sales-interaction-editor" onSubmit={save}>
+        <form
+          className="sales-interaction-editor"
+          onSubmit={save}
+          onInvalid={validation.onInvalid}
+          onInput={validation.onInput}
+        >
           <h3>{translate(form.revision ? 'sales.interaction.edit' : 'sales.interaction.add')}</h3>
           <RecordFields>
             <div>
@@ -267,6 +279,7 @@ export function SalesInteractions({
               {translate('sales.interaction.date')}
               <IsoDateInput
                 required
+                name="contact_date"
                 value={form.contact_date}
                 onChange={(contact_date) => setForm({ ...form, contact_date })}
               />
@@ -275,6 +288,7 @@ export function SalesInteractions({
               {translate('sales.interaction.result')}
               <textarea
                 required
+                name="result"
                 maxLength={10000}
                 rows={3}
                 value={form.result}
@@ -284,6 +298,7 @@ export function SalesInteractions({
             <label>
               {translate('sales.interaction.nextAction')}
               <input
+                name="next_action"
                 maxLength={1000}
                 value={form.next_action}
                 onChange={(event) => setForm({ ...form, next_action: event.target.value })}
@@ -292,6 +307,7 @@ export function SalesInteractions({
             <label>
               {translate('sales.interaction.nextDate')}
               <IsoDateInput
+                name="next_action_date"
                 value={form.next_action_date}
                 onChange={(next_action_date) => setForm({ ...form, next_action_date })}
               />
@@ -300,6 +316,11 @@ export function SalesInteractions({
           <p className="muted">
             {translate(form.revision ? 'sales.interaction.editHint' : 'sales.interaction.nextHint')}
           </p>
+          {validation.issues.map((issue, index) => (
+            <p key={index} className="error" role="alert">
+              {issue.label}: {issue.message}
+            </p>
+          ))}
           {failure && (
             <p className="error" role="alert">
               {failure}

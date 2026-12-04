@@ -411,14 +411,18 @@ export function ContractsPage({
     });
   }
 
-  async function save(event: FormEvent) {
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!draft || busy || recovery.candidate) return;
-    // Поле помечено required, но черновик допускает пустую дату: сообщаем, а не молчим.
-    if (!draft.contract_date) {
-      setFailure(translate('forms.enterTheContractDate'));
-      return;
-    }
+    const { revision, ...fields } = draft;
+    const body = validation.check(event.currentTarget, '/api/v1/contracts/save', {
+      ...fields,
+      contract_date: draft.contract_date?.toIso(),
+      valid_until: draft.valid_until?.toIso() ?? null,
+      number: creating && !draft.number.trim() ? null : draft.number,
+      expected_revision: revision,
+    });
+    if (!body) return;
     if (draft.own_company_id === draft.counterparty_id) {
       setFailure(translate('forms.selectDifferentPartiesToTheContract'));
       return;
@@ -426,14 +430,7 @@ export function ContractsPage({
     setBusy(true);
     setFailure('');
     try {
-      const { revision, ...body } = draft;
-      const result = await api('/api/v1/contracts/save', session, {
-        ...body,
-        contract_date: draft.contract_date.toIso(),
-        valid_until: draft.valid_until?.toIso() ?? null,
-        number: creating && !draft.number.trim() ? null : draft.number,
-        expected_revision: revision,
-      });
+      const result = await api('/api/v1/contracts/save', session, body);
       setValue(result.contract);
       setDraft({
         ...result.contract,

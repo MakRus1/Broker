@@ -1,3 +1,4 @@
+import type { ValidationIssue } from '../../forms/fieldValidation';
 import { createPortal } from 'react-dom';
 import { RecordActionHost } from './recordActionHost';
 import { useLocalization } from '../../../features/localization/Localization';
@@ -124,12 +125,8 @@ export function RecordActions({
 }: {
   status: ReactNode;
   error?: string;
-  issues?: {
-    field: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
-    label: string;
-    message: string;
-  }[];
-  onIssueClick?: (field: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement) => void;
+  issues?: ValidationIssue[];
+  onIssueClick?: (field: ValidationIssue['field']) => void;
   children: ReactNode;
 }) {
   const { translate } = useLocalization();

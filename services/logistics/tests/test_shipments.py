@@ -27,7 +27,8 @@ async def test_create_transportations_replay_and_revision(api, shipments, pgsql)
     first = await api.post(CREATE_TRANSPORTATIONS, body, expected=201)
     assert len(set(first['transportation_ids'])) == 3
     assert first['item']['revision'] == item['revision'] + 1
-    assert first['item']['created_quantity'] == 3
+    plan = await api.post('/api/v1/shipment-items/list', {'shipment_id': item['shipment_id']})
+    assert plan['items'][0]['created_quantity'] == 3
     with pgsql['db_1'].cursor() as cursor:
         cursor.execute(
             "UPDATE idempotent_results SET request = jsonb_set("
@@ -51,7 +52,7 @@ async def test_create_transportations_replay_and_revision(api, shipments, pgsql)
 async def test_transportations_belong_to_item_and_inherit_route(api, shipments):
     stage = {'id': str(uuid4()), 'mode': 'sea'}
     shipment = await shipments.create([stage])
-    item = await shipments.add_item(shipment, 2, container='20DV', ownership='SOC')
+    item = await shipments.add_item(shipment, 2, container='20DC', ownership='SOC')
     result = await shipments.create_transportations(item, 2)
     listed = await api.post(
         '/api/v1/transportations/list',
@@ -60,7 +61,7 @@ async def test_transportations_belong_to_item_and_inherit_route(api, shipments):
     assert {value['id'] for value in listed['items']} == set(result['transportation_ids'])
     for value in listed['items']:
         assert value['shipment_id'] == shipment['id']
-        assert value['container_type_code'] == '20DV'
+        assert value['container_type_code'] == '20DC'
         assert value['container_ownership'] == 'SOC'
         assert value['revision'] == 1
         assert [segment['id'] for segment in value['route_segments']] == [stage['id']]

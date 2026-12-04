@@ -3,14 +3,14 @@ SELECT
         transportations.id,
         transportations.revision,
         transportations.shipment_id,
-        item_id,
-        container_type_code,
-        container_ownership,
-        container_number,
-        type,
-        hazardous,
-        route_segments,
-        container_iso_code
+        transportations.item_id,
+        transportations.container_type_code,
+        transportations.container_ownership,
+        transportations.container_number,
+        transportations.type,
+        transportations.hazardous,
+        transportations.route_segments,
+        transportations.container_iso_code
     )::public.transportation_v1 AS transportation,
     {sort_key} AS sort_key
 FROM transportations

@@ -1,0 +1,25 @@
+#pragma once
+#include <openapi/models.hpp>
+#include <userver/components/component_base.hpp>
+#include <userver/storages/postgres/cluster.hpp>
+
+namespace logistics {
+class ShipmentRegistryComponent final : public userver::components::ComponentBase {
+  public:
+    static constexpr std::string_view kName = "shipment-registry";
+    ShipmentRegistryComponent(const userver::components::ComponentConfig& config,
+        const userver::components::ComponentContext& context);
+    models::ShipmentsListResult FindShipments(
+        const models::ListShipmentsRequest& request, const boost::uuids::uuid& organization) const;
+    models::RegistryFilterValues GetShipmentFilterValues(
+        const models::ShipmentsFilterValuesRequest& request,
+        const boost::uuids::uuid& organization) const;
+
+  private:
+    userver::storages::postgres::ClusterPtr cluster_;
+};
+}  // namespace logistics
+
+template <>
+inline constexpr bool userver::components::kHasValidate<logistics::ShipmentRegistryComponent> =
+    true;

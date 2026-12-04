@@ -25,9 +25,7 @@
 Ручку вызывают через `api()` из `shared/api/bff`: путь, тело и ответ проверяет `tsc`.
 
 ```ts
-const { counterparty } = await api("/api/v1/counterparties/get", session, {
-  id,
-});
+const { counterparty } = await api('/api/v1/counterparties/get', session, { id });
 ```
 
 Типы схем импортируются оттуда же (`import type { Counterparty } from '../../shared/api/bff'`).
@@ -42,12 +40,12 @@ const { counterparty } = await api("/api/v1/counterparties/get", session, {
 Тела запросов проверяются по схемам, сгенерированным из того же OpenAPI (`pnpm gen` пишет `generated/bffSchemas.ts`, zod). Обязательность, длины, форматы и даты берутся из контракта, вручную их в формах не дублируют.
 
 ```ts
-const body = validation.check(event.currentTarget, "/api/v1/contracts/save", {
+const body = validation.check(event.currentTarget, '/api/v1/contracts/save', {
   ...fields,
   contract_date: draft.contract_date?.toIso(),
 });
 if (!body) return; // ошибки уже на полях и в сводке
-await api("/api/v1/contracts/save", session, body);
+await api('/api/v1/contracts/save', session, body);
 ```
 
 Черновик формы может быть неполным (пустая дата — `undefined`), а `check` возвращает тело с типом запроса. Ошибка ставится на поле формы с `name`, равным пути поля в запросе; если такого поля нет, она показывается в сводке под именем поля из контракта. Лишние поля черновика отбрасываются.

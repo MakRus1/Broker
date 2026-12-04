@@ -143,13 +143,6 @@ paths:
                       $ref: ../components/schemas/sales/models.yaml#/SalesCardRegistryRow
                   next_cursor:
                     $ref: ../../../../schemas/openapi/registry.yaml#/RegistryCursor
-                  unavailable:
-                    type: array
-                    maxItems: 3
-                    description: Справочники, которые не ответили из-за сбоя соседнего сервиса. Подписи
-                      из них в строках отсутствуют, реестр открывается без них.
-                    items:
-                      $ref: ../../../../schemas/openapi/registry.yaml#/RegistryReference
                 required:
                 - items
         '400':
@@ -388,13 +381,6 @@ paths:
                       $ref: ../components/schemas/sales/models.yaml#/InquiryRegistryRow
                   next_cursor:
                     $ref: ../../../../schemas/openapi/registry.yaml#/RegistryCursor
-                  unavailable:
-                    type: array
-                    maxItems: 3
-                    description: Справочники, которые не ответили из-за сбоя соседнего сервиса. Подписи
-                      из них в строках отсутствуют, реестр открывается без них.
-                    items:
-                      $ref: ../../../../schemas/openapi/registry.yaml#/RegistryReference
                 required:
                 - items
         '400':

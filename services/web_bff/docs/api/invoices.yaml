@@ -135,13 +135,6 @@ paths:
                       $ref: ../components/schemas/finance/models.yaml#/InvoiceRegistryRow
                   next_cursor:
                     $ref: ../../../../schemas/openapi/registry.yaml#/RegistryCursor
-                  unavailable:
-                    type: array
-                    maxItems: 3
-                    description: Справочники, которые не ответили из-за сбоя соседнего сервиса. Подписи
-                      из них в строках отсутствуют, реестр открывается без них.
-                    items:
-                      $ref: ../../../../schemas/openapi/registry.yaml#/RegistryReference
                 required:
                 - items
         '400':

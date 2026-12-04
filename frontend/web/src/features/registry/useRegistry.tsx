@@ -5,7 +5,6 @@ import { AutoLoadMore } from '../../shared/ui/AutoLoadMore';
 import { RegistryResultState } from '../../shared/ui/RegistryExperience';
 import { RegistryHeading } from '../../shared/ui/RegistryHeading';
 import { RegistryPage } from '../../shared/ui/RegistryPage';
-import { useLocalization } from '../localization/Localization';
 import { useColumnFilters } from './RegistryColumnFilters';
 import { type RegistryCursor } from './registryCursor';
 import {
@@ -25,11 +24,10 @@ export type RegistryQuery = {
   sort: string;
   descending: boolean;
 };
-// Ответ ручки списка BFF: строки, готовые к показу, и справочники, не ответившие из-за сбоя.
+// Ответ ручки списка BFF: строки, готовые к показу.
 type RegistryResponse<T> = {
   items: T[];
   next_cursor?: RegistryCursor | null;
-  unavailable?: string[];
 };
 
 // Связки реестра: сохранённый запрос, загрузка страниц, фильтры столбцов и ошибка.
@@ -70,7 +68,6 @@ export function useRegistry<T extends { id: string }, Query extends RegistryQuer
 }) {
   const [failure, setFailure] = useState('');
   const [version, setVersion] = useState(0);
-  const [unavailable, setUnavailable] = useState(false);
   const callbacks = useRef({ onError });
   callbacks.current = { onError };
   // Колонки общие для встроенных копий реестра, запрос — свой у каждой области.
@@ -84,7 +81,7 @@ export function useRegistry<T extends { id: string }, Query extends RegistryQuer
   const loadPage = useCallback(
     async (cursor: RegistryCursor | undefined, signal: AbortSignal) => {
       setFailure('');
-      const response = await request<RegistryResponse<T>>(
+      return request<RegistryResponse<T>>(
         endpoint,
         session,
         registryRequest(query, {
@@ -95,8 +92,6 @@ export function useRegistry<T extends { id: string }, Query extends RegistryQuer
         }),
         signal,
       );
-      setUnavailable(Boolean(response.unavailable?.length));
-      return response;
     },
     [query, session, scope, refreshVersion, endpoint, paramsKey, pageSize],
   );
@@ -133,8 +128,6 @@ export function useRegistry<T extends { id: string }, Query extends RegistryQuer
     page,
     items: page.items,
     failure,
-    // Подписи из части справочников не пришли: реестр показывает строки без них.
-    unavailable,
     filters,
     // Меняется при обновлении реестра пользователем: страницы сбрасывают по нему выделение.
     version,
@@ -182,7 +175,6 @@ export function RegistryView<T extends { id: string }, Query extends RegistryQue
   customFilters?: Parameters<typeof RegistryTable<T>>[0]['customFilters'];
   filterSummary?: ReactNode;
 }) {
-  const { translate } = useLocalization();
   const { session, query, setQuery, page, items, failure, filters, refresh } = registry;
   const columnState = useRegistryColumns(session.subject, registry.preference, columns, {
     preferenceKey: registry.queryKey,
@@ -207,11 +199,6 @@ export function RegistryView<T extends { id: string }, Query extends RegistryQue
       {failure && items.length > 0 && (
         <p className="error" role="alert">
           {failure}
-        </p>
-      )}
-      {registry.unavailable && (
-        <p className="route-notice" role="status">
-          {translate('registry.referencesUnavailable')}
         </p>
       )}
       <RegistryTable

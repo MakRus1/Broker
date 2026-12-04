@@ -1585,7 +1585,6 @@
   "route.documents.addBill": "Добавить коносамент",
   "route.documents.addAir": "Добавить авианакладную",
   "registry.notLoaded": "Нет данных",
-  "registry.referencesUnavailable": "Часть названий и номеров временно не загрузилась. Обновите реестр позже.",
   "shipmentHistory.segment": "Участок",
   "shipmentHistory.segmentRemoved": "удалён",
   "shipmentHistory.position": "Номер участка",

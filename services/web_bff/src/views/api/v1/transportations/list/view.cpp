@@ -21,21 +21,18 @@ Response View::Handle(
             .text_value = result.next_cursor.value().text_value};
 
     // У перевозки есть только shipment_id: номер и клиент берутся из поставки.
-    const auto shipments = clients::shipments::ListByIds(deps.shipments,
-        Ids(result.items, [](const auto& item) { return std::optional{item.shipment_id}; }),
-        session.Access);
+    std::set<boost::uuids::uuid> shipment_ids;
+    for (const auto& item : result.items)
+        shipment_ids.insert(item.shipment_id);
     Labels numbers;
     std::map<boost::uuids::uuid, boost::uuids::uuid> customers;
-    if (shipments.has_value()) {
-        numbers.emplace();
-        for (const auto& shipment : *shipments) {
-            numbers->emplace(shipment.id, shipment.number);
-            customers.emplace(shipment.id, shipment.customer_id);
-        }
-    }
     std::set<boost::uuids::uuid> customer_ids;
-    for (const auto& [shipment, customer] : customers)
-        customer_ids.insert(customer);
+    for (const auto& shipment :
+        clients::shipments::ListByIds(deps.shipments, shipment_ids, session.Access)) {
+        numbers.emplace(shipment.id, shipment.number);
+        customers.emplace(shipment.id, shipment.customer_id);
+        customer_ids.insert(shipment.customer_id);
+    }
     const auto names = CounterpartyNames(deps.counterparties, customer_ids, session.Access);
 
     std::vector<models::transportations::TransportationRegistryRow> rows;
@@ -47,9 +44,6 @@ Response View::Handle(
             row.customer_name = Label(names, customer->second);
         rows.push_back(std::move(row));
     }
-    return Response200{.items = std::move(rows),
-        .next_cursor = cursor,
-        .unavailable = Unavailable({{models::RegistryReference::Shipments, &numbers},
-            {models::RegistryReference::Counterparties, &names}})};
+    return Response200{.items = std::move(rows), .next_cursor = cursor};
 }
 }  // namespace web_bff::views::api::v1::transportations::list

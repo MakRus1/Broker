@@ -11,13 +11,20 @@ Response View::Handle(
     const auto result =
         deps.finance.ApiV1ServiceChargesRegistry({.body = Convert(request.body)}, session.Access);
     const auto& items = result.items;
-    const auto names = CounterpartyNames(deps.counterparties,
-        Ids(items, [](const auto& item) { return std::optional{item.counterparty_id}; }),
-        session.Access);
-    const auto shipments = ShipmentNumbers(deps.shipments,
-        Ids(items, [](const auto& item) { return item.shipment_id; }), session.Access);
-    const auto containers = ContainerNumbers(deps.transportations,
-        Ids(items, [](const auto& item) { return item.transportation_id; }), session.Access);
+    std::set<boost::uuids::uuid> counterparty_ids;
+    std::set<boost::uuids::uuid> shipment_ids;
+    std::set<boost::uuids::uuid> transportation_ids;
+    for (const auto& item : items) {
+        counterparty_ids.insert(item.counterparty_id);
+        if (item.shipment_id.has_value())
+            shipment_ids.insert(*item.shipment_id);
+        if (item.transportation_id.has_value())
+            transportation_ids.insert(*item.transportation_id);
+    }
+    const auto names = CounterpartyNames(deps.counterparties, counterparty_ids, session.Access);
+    const auto shipments = ShipmentNumbers(deps.shipments, shipment_ids, session.Access);
+    const auto containers =
+        ContainerNumbers(deps.transportations, transportation_ids, session.Access);
 
     std::vector<models::finance::ServiceChargeRegistryRow> rows;
     rows.reserve(items.size());
@@ -31,10 +38,6 @@ Response View::Handle(
         row.container_number = Label(containers, row.transportation_id);
         rows.push_back(std::move(row));
     }
-    return Response200{.items = std::move(rows),
-        .next_cursor = Convert(result.next_cursor),
-        .unavailable = Unavailable({{models::RegistryReference::Counterparties, &names},
-            {models::RegistryReference::Shipments, &shipments},
-            {models::RegistryReference::Transportations, &containers}})};
+    return Response200{.items = std::move(rows), .next_cursor = Convert(result.next_cursor)};
 }
 }  // namespace web_bff::views::api::v1::service_charges::registry

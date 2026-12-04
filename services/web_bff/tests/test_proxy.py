@@ -382,11 +382,8 @@ async def test_registry_rows_without_counterparty_directory(browser, mockserver,
 
     response = await browser.post('/api/v1/contracts/list', {})
     assert response.status == 200, response.text
-    # Без права чтения подписей просто нет; сбой справочника реестр называет в unavailable.
-    expected = {'items': [CONTRACT]}
-    if status != 403:
-        expected['unavailable'] = ['counterparties']
-    assert response.json() == expected
+    # Без права чтения и при сбое справочника строки приходят без подписей.
+    assert response.json() == {'items': [CONTRACT]}
 
 
 async def test_csrf_and_upstream_errors(browser, mockserver):
@@ -702,10 +699,7 @@ async def test_transportation_registry_keeps_rows_without_references(browser, mo
 
     response = await browser.post('/api/v1/transportations/list', {})
     assert response.status == 200, response.text
-    expected = {'items': [TRANSPORTATION]}
-    if status != 403:
-        expected['unavailable'] = ['shipments']
-    assert response.json() == expected
+    assert response.json() == {'items': [TRANSPORTATION]}
     assert counterparties.times_called == 0
 
 
@@ -747,8 +741,7 @@ async def test_transportation_registry_keeps_numbers_without_customers(browser, 
 
     response = await browser.post('/api/v1/transportations/list', {})
     assert response.status == 200, response.text
-    assert response.json()['items'] == [{**TRANSPORTATION, 'shipment_number': 'S-1'}]
-    assert response.json().get('unavailable') == (None if status == 403 else ['counterparties'])
+    assert response.json() == {'items': [{**TRANSPORTATION, 'shipment_number': 'S-1'}]}
 
 
 async def test_registry_query_and_cursor_are_forwarded(browser, mockserver):

@@ -11,9 +11,10 @@ Response View::Handle(
     namespace api = clients::shipments::ApiV1ShipmentsList;
     const auto result = deps.shipments.ApiV1ShipmentsList(
         api::Request{.body = Convert(request.body)}, session.Access);
-    const auto names = CounterpartyNames(deps.counterparties,
-        Ids(result.items, [](const auto& item) { return std::optional{item.customer_id}; }),
-        session.Access);
+    std::set<boost::uuids::uuid> customer_ids;
+    for (const auto& item : result.items)
+        customer_ids.insert(item.customer_id);
+    const auto names = CounterpartyNames(deps.counterparties, customer_ids, session.Access);
 
     std::vector<models::shipments::ShipmentRegistryRow> rows;
     rows.reserve(result.items.size());
@@ -22,8 +23,6 @@ Response View::Handle(
         row.customer_name = Label(names, row.customer_id);
         rows.push_back(std::move(row));
     }
-    return Response200{.items = std::move(rows),
-        .next_cursor = Convert(result.next_cursor),
-        .unavailable = Unavailable({{models::RegistryReference::Counterparties, &names}})};
+    return Response200{.items = std::move(rows), .next_cursor = Convert(result.next_cursor)};
 }
 }  // namespace web_bff::views::api::v1::shipments::list

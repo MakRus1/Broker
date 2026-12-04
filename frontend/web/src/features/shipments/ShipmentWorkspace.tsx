@@ -52,6 +52,7 @@ import { ShipmentConditionsFields, type ShipmentDictionaries } from './ShipmentC
 import './shipmentCard.css';
 import { ChangeHistory } from '../../shared/ui/record/ChangeHistory';
 import { SalesCustomerName } from '../sales/SalesCustomerName';
+import { useReferenceNames } from '../../shared/references/referenceNames';
 import { routeSegmentName, shipmentHistoryFields, shipmentHistoryFormat } from './shipmentHistory';
 
 export interface ShipmentSettings {
@@ -143,6 +144,7 @@ function ShipmentCard({
   const storageKey = draftStorageKey(props.session, 'shipment', initial?.id ?? 'new');
   const [baseline, setBaseline] = useState(() => draftOf(initial));
   const [draft, setDraft] = useState(baseline);
+  const customerName = useReferenceNames(props.session, 'counterparties', [draft.customer_id]);
   const dirty = draft !== baseline && JSON.stringify(draft) !== JSON.stringify(baseline);
   const [tab, setTab] = useState(props.route.endsWith('/route') ? 'route' : 'details');
   useLayoutEffect(() => {
@@ -847,10 +849,7 @@ function ShipmentCard({
             section={tab === 'transportations' ? 'transportations' : 'items'}
             initial={initial}
             session={props.session}
-            customerName={
-              props.customers.find((c) => c.id === draft.customer_id)?.name ??
-              translate('field.customer')
-            }
+            customerName={customerName(draft.customer_id) || translate('field.customer')}
             onClose={() => {}}
             onError={props.onError}
             onUpdate={updateFromItems}
@@ -1067,11 +1066,7 @@ function ShipmentCard({
                     onOpen={openPanel}
                   />
                 )}
-                <ShipmentSummary
-                  shipment={initial}
-                  customers={props.customers}
-                  session={props.session}
-                />
+                <ShipmentSummary shipment={initial} session={props.session} />
                 <div>
                   <ShipmentRoute
                     segments={initial.route_segments ?? []}
@@ -1139,16 +1134,12 @@ function ShipmentCard({
   );
 }
 
-function ShipmentSummary({
-  shipment,
-  customers,
-  session,
-}: {
-  shipment: Shipment;
-  customers: Counterparty[];
-  session: Session;
-}) {
+function ShipmentSummary({ shipment, session }: { shipment: Shipment; session: Session }) {
   const { translate, locale } = useLocalization();
+  const companyName = useReferenceNames(session, 'counterparties', [
+    shipment.customer_id,
+    shipment.recipient_id,
+  ]);
   const [logist, setLogist] = useState('');
   useEffect(() => {
     if (!shipment.logist) {
@@ -1172,7 +1163,7 @@ function ShipmentSummary({
       });
     return () => controller.abort();
   }, [shipment.logist, session, locale]);
-  const company = (id?: string | null) => customers.find((item) => item.id === id)?.name ?? '—';
+  const company = (id?: string | null) => (id ? companyName(id) : '—');
   const group = (title: string, fields: [string, string | null | undefined, boolean?][]) => (
     <RecordSection title={title}>
       <dl className="record-layout-details">

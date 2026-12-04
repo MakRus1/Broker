@@ -79,12 +79,6 @@ function WorkspaceApp() {
     () => setTransportationRegistryVersion((old) => old + 1),
     [],
   );
-  const rememberCustomers = useCallback((items: Counterparty[]) => {
-    setCustomers((old) => [
-      ...old,
-      ...items.filter((item) => !old.some((known) => known.id === item.id)),
-    ]);
-  }, []);
   const [route, setRoute] = useState(() => location.hash.slice(1) || '/');
   const [workspaces, setWorkspaces] = useState<WorkspaceTab[]>(() => openWorkspace([], route));
   const activeWorkspace = workspaceId(route);
@@ -414,8 +408,6 @@ function WorkspaceApp() {
               session={session}
               active={route === '/shipments'}
               refreshVersion={shipmentRegistryVersion}
-              customers={customers}
-              onCustomersLoaded={rememberCustomers}
               onError={error}
             />
           )}

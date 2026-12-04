@@ -1,9 +1,6 @@
 import { useRouteRegistryFilters } from '../routes/RouteRegistryFilters';
-import { useEffect } from 'react';
 import { CalendarDate } from '../../shared/dates/CalendarDate';
-import { request } from '../../shared/api/http';
 import type { Session } from '../../shared/api/session';
-import type { Counterparty } from '../counterparties/CustomerSelect';
 import { useLocalization } from '../localization/Localization';
 import { type RegistryColumn } from '../registry/RegistryTable';
 import { restoreShipmentQuery } from '../registry/registryQueryPreferences';
@@ -19,15 +16,11 @@ export function ShipmentRegistry({
   session,
   active,
   refreshVersion,
-  customers,
-  onCustomersLoaded,
   onError,
 }: {
   session: Session;
   active: boolean;
   refreshVersion: number;
-  customers: Counterparty[];
-  onCustomersLoaded: (items: Counterparty[]) => void;
   onError: (error: unknown) => void;
 }) {
   const { translate, locale } = useLocalization();
@@ -44,29 +37,6 @@ export function ShipmentRegistry({
     onError,
   });
   const { query, setQuery } = registry;
-  // Колонка клиента берёт название из строки. Этот запрос только пополняет общий список
-  // клиентов приложения, по которому карточка поставки показывает клиента.
-  useEffect(() => {
-    if (!session.permissions.includes('counterparties.read')) return;
-    const ids = [...new Set(registry.items.map((item) => item.customer_id))]
-      .filter((id) => !customers.some((item) => item.id === id))
-      .slice(0, 100);
-    if (!ids.length) return;
-    const controller = new AbortController();
-    void request<{ items: Counterparty[] }>(
-      '/api/v1/counterparties/list',
-      session,
-      { filters: [{ field: 'id', values: ids }], limit: 100 },
-      controller.signal,
-    )
-      .then((result) => {
-        if (!controller.signal.aborted && result.items.length) onCustomersLoaded(result.items);
-      })
-      .catch((reason: unknown) => {
-        if (!controller.signal.aborted) onError(reason);
-      });
-    return () => controller.abort();
-  }, [session, registry.items, customers, onCustomersLoaded, onError]);
   const routeFilters = useRouteRegistryFilters(
     session,
     query,

@@ -8,6 +8,7 @@ libs:
     - counterparties
     - finance
     - localization
+    - logistics
     - notifications
     - organizations
     - sales

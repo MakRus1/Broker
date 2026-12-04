@@ -8,6 +8,9 @@ namespace logistics::transportation_registry_query::route_registry {
 namespace registry = platform::registry;
 namespace pg = userver::storages::postgres;
 
+// Список перевозок соединён с поставками: идентификатор строки указывается с таблицей.
+inline constexpr registry::Field<boost::uuids::uuid> kIdentity{"id", "transportations.id", true};
+
 // Фильтры участка используют те же операторы, что поля основного реестра.
 inline constexpr std::array<registry::RegistryField, 7> kFields{
     {{.Name = "mode",
@@ -106,7 +109,9 @@ inline registry::BuiltQuery BuildValues(const models::ListTransportationsRequest
     ApplyMain apply_main) {
     const auto& definition = registry::FindField(kFields, field);
     registry::QueryBuilder query{sql::kListTransportations,
-        registry::Order{.Expression = "id", .ById = true, .Type = registry::SqlType::Uuid}, false};
+        registry::Order{
+            .Expression = "transportations.id", .ById = true, .Type = registry::SqlType::Uuid},
+        false, kIdentity};
     query.WhereEqual(
         registry::Field<boost::uuids::uuid>{"organization_id", "transportations.organization_id"},
         organization);

@@ -69,7 +69,8 @@ inline registry::QueryBuilder BuildRegistryFilters(
     const std::optional<std::string>& exclude = std::nullopt) {
     using namespace registry_fields;
     registry::QueryBuilder query{sql::kListTransportations,
-        registry::RegistryOrderBy(kFields, request.sort), request.descending};
+        registry::RegistryOrderBy(kFields, request.sort), request.descending,
+        route_registry::kIdentity};
     query.WhereEqual(kOrganization, organization);
     registry::ApplyFilters(query, kFields, request.filters, exclude);
     if (exclude.has_value() && exclude.value() == "customer_id")

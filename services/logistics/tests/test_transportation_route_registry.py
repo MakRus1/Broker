@@ -56,6 +56,7 @@ async def routes(pgsql, shipments, route_locations):
         "port": port["id"],
         "airport": airport["id"],
         "sea_id": sea_id,
+        "rail_id": rail_id,
     }
 
 
@@ -133,8 +134,12 @@ async def test_airport_and_port_come_from_shipment_route(api, shipments, routes)
         },
     )
     assert [value["id"] for value in result["items"]] == [routes["ids"][1]]
-    # Удалённый порт исчезает из поиска вместе с новой редакцией маршрута поставки.
-    await shipments.set_route(routes["shipments"][0]["id"], [{"id": routes["sea_id"], "type": "sea"}])
+    # Удалённый порт исчезает из поиска вместе с новой редакцией маршрута поставки;
+    # ЖД-участок с данными перевозки остаётся: правка затрагивает только порт.
+    await shipments.set_route(
+        routes["shipments"][0]["id"],
+        [{"id": routes["sea_id"], "type": "sea"}, {"id": routes["rail_id"], "type": "rail"}],
+    )
     assert (
         await api.post(
             LIST,

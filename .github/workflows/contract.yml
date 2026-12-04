@@ -1,0 +1,62 @@
+name: Контракт BFF
+# Ломающие изменения контракта Web BFF останавливают PR. Осознанную поломку
+# подтверждают меткой breaking-api: проверка перезапускается при смене меток
+# отдельно от основного CI.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+    paths:
+      - services/*/docs/**
+      - schemas/openapi/**
+      - frontend/shared/api/**
+      - .github/workflows/contract.yml
+permissions:
+  contents: read
+concurrency:
+  group: contract-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  web-bff:
+    name: Ломающие изменения контракта Web BFF
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '24'
+      - run: npm install --global pnpm@11.25.0
+      # Генератору нужен пакет yaml из зависимостей приложения.
+      - run: pnpm install --frozen-lockfile
+        working-directory: frontend/web
+      - name: Сравнение с базовой веткой
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          OASDIFF_VERSION: 1.41.0
+          ALLOWED: ${{ contains(github.event.pull_request.labels.*.name, 'breaking-api') }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          git worktree add --detach "$RUNNER_TEMP/base" "$BASE_SHA"
+          node ../shared/api/openapi-types.mjs web_bff "$RUNNER_TEMP/head.ts" --json "$RUNNER_TEMP/head.json"
+          BROKER_ROOT="$RUNNER_TEMP/base" node ../shared/api/openapi-types.mjs web_bff "$RUNNER_TEMP/base.ts" --json "$RUNNER_TEMP/base.json"
+          curl -sSfL "https://github.com/oasdiff/oasdiff/releases/download/v${OASDIFF_VERSION}/oasdiff_${OASDIFF_VERSION}_linux_amd64.tar.gz" | tar -xz -C "$RUNNER_TEMP" oasdiff
+          oasdiff="$RUNNER_TEMP/oasdiff"
+          {
+            echo '### Ломающие изменения контракта Web BFF'
+            echo '```'
+            "$oasdiff" breaking "$RUNNER_TEMP/base.json" "$RUNNER_TEMP/head.json" --format text
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          if "$oasdiff" breaking "$RUNNER_TEMP/base.json" "$RUNNER_TEMP/head.json" --fail-on ERR --format githubactions; then
+            exit 0
+          fi
+          if [ "$ALLOWED" = true ]; then
+            echo 'Поломка подтверждена меткой breaking-api.' | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo '::error::Контракт Web BFF ломает клиентов. Если это осознанно, поставьте на PR метку breaking-api.'
+          exit 1
+        working-directory: frontend/web

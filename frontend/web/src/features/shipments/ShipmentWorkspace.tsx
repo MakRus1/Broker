@@ -80,10 +80,12 @@ export function ShipmentWorkspace(props: Props) {
   const creating = /^\/shipments\/new(?:\/|$)/.test(props.route);
   const id = creating ? undefined : props.route.split('/')[2];
   const [shipment, setShipment] = useState<Shipment>();
+  // Названия клиента и получателя BFF отдаёт вместе с поставкой.
+  const [names, setNames] = useState<ShipmentPartyNames>({});
   const [failure, setFailure] = useState('');
   const loadShipment = useCallback(
     async (signal: AbortSignal) => {
-      const { shipment } = await request<{ shipment: Shipment }>(
+      const { shipment, ...names } = await request<{ shipment: Shipment } & ShipmentPartyNames>(
         '/api/v1/shipments/get',
         props.session,
         { shipment_id: id },
@@ -91,6 +93,7 @@ export function ShipmentWorkspace(props: Props) {
       );
       if (!signal.aborted) {
         setShipment(shipment);
+        setNames(names);
         setFailure('');
       }
     },
@@ -106,10 +109,18 @@ export function ShipmentWorkspace(props: Props) {
   }, [shipment?.number]);
   const onSaved = useCallback(
     (value: Shipment) => {
+      // Сменились клиент или получатель: названия берутся из ручки карточки заново.
+      const partiesChanged =
+        value.customer_id !== shipment?.customer_id ||
+        value.recipient_id !== shipment?.recipient_id;
       setShipment(value);
       props.onUpdate(value);
+      if (id && partiesChanged)
+        loadShipment(new AbortController().signal).catch((error: unknown) =>
+          setFailure(error instanceof Error ? error.message : String(error)),
+        );
     },
-    [props.onUpdate],
+    [props.onUpdate, shipment, id, loadShipment],
   );
   if (failure && !shipment)
     return (
@@ -125,15 +136,28 @@ export function ShipmentWorkspace(props: Props) {
           {failure}
         </p>
       )}
-      <ShipmentCard key={id ?? props.route} {...props} initial={shipment} onSaved={onSaved} />
+      <ShipmentCard
+        key={id ?? props.route}
+        {...props}
+        initial={shipment}
+        names={names}
+        onSaved={onSaved}
+      />
     </>
   );
 }
+type ShipmentPartyNames = { customer_name?: string; recipient_name?: string };
+
 function ShipmentCard({
   initial,
+  names,
   onSaved,
   ...props
-}: Props & { initial?: Shipment; onSaved: (value: Shipment) => void }) {
+}: Props & {
+  initial?: Shipment;
+  names: ShipmentPartyNames;
+  onSaved: (value: Shipment) => void;
+}) {
   const { translate, locale } = useLocalization();
   const formId = useId();
   const card = useRef<HTMLElement>(null);
@@ -848,7 +872,7 @@ function ShipmentCard({
             initial={initial}
             session={props.session}
             customerName={
-              props.customers.find((c) => c.id === draft.customer_id)?.name ??
+              (draft.customer_id === initial?.customer_id && names.customer_name) ||
               translate('field.customer')
             }
             onClose={() => {}}
@@ -1067,11 +1091,7 @@ function ShipmentCard({
                     onOpen={openPanel}
                   />
                 )}
-                <ShipmentSummary
-                  shipment={initial}
-                  customers={props.customers}
-                  session={props.session}
-                />
+                <ShipmentSummary shipment={initial} names={names} session={props.session} />
                 <div>
                   <ShipmentRoute
                     segments={initial.route_segments ?? []}
@@ -1141,11 +1161,11 @@ function ShipmentCard({
 
 function ShipmentSummary({
   shipment,
-  customers,
+  names,
   session,
 }: {
   shipment: Shipment;
-  customers: Counterparty[];
+  names: ShipmentPartyNames;
   session: Session;
 }) {
   const { translate, locale } = useLocalization();
@@ -1172,7 +1192,6 @@ function ShipmentSummary({
       });
     return () => controller.abort();
   }, [shipment.logist, session, locale]);
-  const company = (id?: string | null) => customers.find((item) => item.id === id)?.name ?? '—';
   const group = (title: string, fields: [string, string | null | undefined, boolean?][]) => (
     <RecordSection title={title}>
       <dl className="record-layout-details">
@@ -1199,8 +1218,16 @@ function ShipmentSummary({
           [translate('registryField.status'), shipment.status],
         ])}
         {group(translate('shipment.participants'), [
-          [translate('field.customer'), company(shipment.customer_id)],
-          [translate('shipment.recipient'), company(shipment.recipient_id)],
+          [
+            translate('field.customer'),
+            names.customer_name ?? translate('lookup.counterpartyUnavailable'),
+          ],
+          [
+            translate('shipment.recipient'),
+            shipment.recipient_id
+              ? (names.recipient_name ?? translate('lookup.counterpartyUnavailable'))
+              : '—',
+          ],
           [translate('shipment.logist'), logist],
         ])}
         {group(translate('shipment.cargoTerms'), [

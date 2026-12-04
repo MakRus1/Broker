@@ -191,7 +191,6 @@ PAYMENT_DETAILS={'payment':PAYMENT,'allocations':PAYMENT_SAVE['allocations'],'al
             {'shipment': SHIPMENT},
             201,
         ),
-        ('shipments/get', {'shipment_id': ID}, {'shipment': SHIPMENT}, 200),
         (
             'shipments/list',
             {'route_filters': [{'filters': [{'field': 'mode', 'values': ['sea']}]}]},
@@ -384,6 +383,35 @@ async def test_registry_rows_without_counterparty_directory(browser, mockserver,
     assert response.status == 200, response.text
     # Без права чтения и при сбое справочника строки приходят без подписей.
     assert response.json() == {'items': [CONTRACT]}
+
+
+# Карточка поставки получает названия клиента и получателя рядом с поставкой.
+@pytest.mark.parametrize('status', [200, 403, 500])
+async def test_shipment_card_includes_party_names(browser, mockserver, status):
+    await browser.sign_in()
+    shipment = {**SHIPMENT, 'recipient_id': CUSTOMER}
+    names = {shipment['customer_id']: 'Клиент', CUSTOMER: 'Получатель'}
+
+    @mockserver.json_handler('/api/v1/shipments/get')
+    def get(request):
+        assert request.json == {'shipment_id': ID}
+        return {'shipment': shipment}
+
+    @mockserver.json_handler('/api/v1/counterparties/list')
+    def counterparties(request):
+        if status != 200:
+            return mockserver.make_response(status=status, json={'error': 'failure', 'message': 'Ошибка'})
+        ids = request.json['filters'][0]['values']
+        assert sorted(ids) == sorted(names)
+        return {'items': [{**COUNTERPARTY, 'id': id, 'name': names[id]} for id in ids]}
+
+    response = await browser.post('/api/v1/shipments/get', {'shipment_id': ID})
+    assert response.status == 200, response.text
+    expected = {'shipment': shipment}
+    if status == 200:
+        expected.update(customer_name='Клиент', recipient_name='Получатель')
+    assert response.json() == expected
+    assert counterparties.times_called == 1
 
 
 async def test_csrf_and_upstream_errors(browser, mockserver):

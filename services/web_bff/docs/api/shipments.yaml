@@ -131,6 +131,18 @@ paths:
                 properties:
                   shipment:
                     $ref: ../components/schemas/shipments/models.yaml#/Shipment
+                  customer_name:
+                    type: string
+                    minLength: 1
+                    maxLength: 256
+                    description: Название клиента из сервиса контрагентов. Нет, если у пользователя
+                      нет права читать контрагентов, запись не найдена или сервис не ответил.
+                  recipient_name:
+                    type: string
+                    minLength: 1
+                    maxLength: 256
+                    description: Название получателя, если он указан. Нет по тем же причинам, что
+                      и customer_name.
         '400':
           description: Некорректное тело запроса, значения полей или последовательность дат
           content:

@@ -1,5 +1,4 @@
-import { api } from '../../shared/api/bff';
-import { request } from '../api/http';
+import { api } from '../api/bff';
 import type { Session } from '../api/session';
 
 export interface Employee {

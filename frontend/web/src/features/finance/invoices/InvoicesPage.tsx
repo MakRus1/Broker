@@ -386,8 +386,8 @@ export function InvoicesPage({
       const r = await api('/api/v1/invoices/save', session, {
         ...body,
         number: creating && !draft.number.trim() ? null : draft.number,
-        invoice_date: draft.invoice_date.toString(),
-        due_date: draft.due_date?.toString() ?? null,
+        invoice_date: draft.invoice_date.toIso(),
+        due_date: draft.due_date?.toIso() ?? null,
         expected_revision: revision,
         service_charge_ids: selected.map((x) => x.id),
       });

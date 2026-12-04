@@ -55,7 +55,7 @@ export function ServiceExchangeFields({
     api(
       '/api/v1/exchange-rates/get',
       session,
-      { from_currency: currency, to_currency: invoiceCurrency, date },
+      { from_currency: currency, to_currency: invoiceCurrency, date: date.toIso() },
       abort.signal,
     )
       .then((value) => {

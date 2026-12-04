@@ -1,6 +1,7 @@
+import { isoDate } from '../../../shared/dates/calendar';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { request } from '../../../shared/api/http';
+import { api } from '../../../shared/api/bff';
 import { type Session } from '../../../shared/api/session';
 import {
   attachServiceInvoice,
@@ -8,16 +9,16 @@ import {
   type ServiceInvoiceSelection,
 } from './ServiceInvoiceActions';
 import type { Invoice, InvoiceDetails } from './invoices';
-vi.mock('../../../shared/api/http', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../shared/api/http')>()),
-  request: vi.fn(),
+vi.mock('../../../shared/api/bff', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../shared/api/bff')>()),
+  api: vi.fn(),
 }));
 const session = { permissions: ['finance.write_invoices'] } as Session;
 const invoice: Invoice = {
   id: 'invoice',
   direction: 'outgoing',
   number: 'ИС-7',
-  invoice_date: '2026-10-30',
+  invoice_date: isoDate('2026-10-30'),
   due_date: null,
   own_company_id: 'own',
   counterparty_id: 'party',
@@ -34,11 +35,11 @@ const invoice: Invoice = {
 };
 const selected: ServiceInvoiceSelection = { kind: 'existing', invoice };
 const saved = { invoice, charges: [{ id: 'service' }] } as InvoiceDetails;
-beforeEach(() => vi.mocked(request).mockReset());
+beforeEach(() => vi.mocked(api).mockReset());
 it('включает существующую услугу по текущей редакции счёта', async () => {
-  vi.mocked(request).mockResolvedValue(saved);
+  vi.mocked(api).mockResolvedValue(saved);
   expect(await attachServiceInvoice('service', selected, session)).toBe(saved);
-  expect(request).toHaveBeenCalledExactlyOnceWith('/api/v1/invoices/add-service-charge', session, {
+  expect(api).toHaveBeenCalledExactlyOnceWith('/api/v1/invoices/add-service-charge', session, {
     invoice_id: 'invoice',
     service_charge_id: 'service',
     expected_revision: 3,
@@ -46,24 +47,24 @@ it('включает существующую услугу по текущей �
 });
 it('создаёт счёт сразу с услугой', async () => {
   const { revision, net_minor, vat_minor, total_minor, ...body } = invoice;
-  vi.mocked(request).mockResolvedValue(saved);
+  vi.mocked(api).mockResolvedValue(saved);
   await attachServiceInvoice('service', { kind: 'new', body }, session);
-  expect(request).toHaveBeenCalledExactlyOnceWith('/api/v1/invoices/save', session, {
+  expect(api).toHaveBeenCalledExactlyOnceWith('/api/v1/invoices/save', session, {
     ...body,
     service_charge_ids: ['service'],
     expected_revision: 0,
   });
 });
 it('распознаёт успешное включение при потерянном ответе', async () => {
-  vi.mocked(request)
+  vi.mocked(api)
     .mockRejectedValueOnce(new Error('Соединение потеряно'))
     .mockResolvedValueOnce(saved);
   expect(await attachServiceInvoice('service', selected, session)).toBe(saved);
-  expect(request).toHaveBeenNthCalledWith(2, '/api/v1/invoices/get', session, { id: 'invoice' });
+  expect(api).toHaveBeenNthCalledWith(2, '/api/v1/invoices/get', session, { id: 'invoice' });
 });
 it('сохраняет ошибку, если услуга не оказалась в счёте', async () => {
   const error = new Error('Счёт изменён');
-  vi.mocked(request)
+  vi.mocked(api)
     .mockRejectedValueOnce(error)
     .mockResolvedValueOnce({ ...saved, charges: [] });
   await expect(attachServiceInvoice('service', selected, session)).rejects.toBe(error);
@@ -104,9 +105,9 @@ it('не предлагает уходить из услуги в другой �
   expect(html).not.toContain('href=');
 });
 it('переносит услугу с проверкой исходного счёта', async () => {
-  vi.mocked(request).mockResolvedValue(saved);
+  vi.mocked(api).mockResolvedValue(saved);
   await attachServiceInvoice('service', selected, session, 'old-invoice');
-  expect(request).toHaveBeenCalledExactlyOnceWith('/api/v1/invoices/add-service-charge', session, {
+  expect(api).toHaveBeenCalledExactlyOnceWith('/api/v1/invoices/add-service-charge', session, {
     invoice_id: 'invoice',
     service_charge_id: 'service',
     expected_revision: 3,
@@ -123,7 +124,7 @@ it('показывает отвязку и единое поле для уже �
         invoice_currency: 'RUB',
       }}
       session={session}
-      current={{ invoice_id: 'invoice', number: 'ИС-7', invoice_date: '2026-10-30' }}
+      current={{ invoice_id: 'invoice', number: 'ИС-7', invoice_date: isoDate('2026-10-30') }}
       onSelect={() => {}}
     />,
   );

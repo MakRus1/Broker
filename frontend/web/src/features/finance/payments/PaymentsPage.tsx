@@ -332,7 +332,7 @@ export function PaymentsPage({
         id: draft.id,
         kind: draft.kind,
         number: draft.number,
-        payment_date: draft.payment_date,
+        payment_date: draft.payment_date.toIso(),
         own_company_id: draft.own_company_id,
         counterparty_id: draft.counterparty_id,
         own_bank_account_id: draft.own_bank_account_id,

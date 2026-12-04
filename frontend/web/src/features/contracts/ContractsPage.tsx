@@ -31,24 +31,11 @@ import { CardNavigation } from '../../shared/ui/CardNavigation';
 import { ChangeHistory } from '../../shared/ui/record/ChangeHistory';
 import { SalesCustomerName } from '../sales/SalesCustomerName';
 import type { MessageKey } from '../../../../shared/i18n/catalog';
+import type { Contract } from '../../shared/api/bff';
+export type { Contract };
 
 const emptyParties: Counterparty[] = [];
 
-export interface Contract {
-  id: string;
-  own_company_id: string;
-  counterparty_id: string;
-  number: string;
-  contract_date: string;
-  valid_until: string | null;
-  currency: string;
-  own_bank_account_id: string | null;
-  counterparty_bank_account_id: string | null;
-  payment_delay_days: number | null;
-  note: string | null;
-  archived: boolean;
-  revision: number;
-}
 // Строка реестра договоров из BFF: договор и названия сторон.
 type ContractRegistryRow = Contract & { counterparty_name?: string; own_company_name?: string };
 type Draft = Omit<Contract, 'contract_date' | 'valid_until'> & {
@@ -445,7 +432,8 @@ export function ContractsPage({
       const { revision, ...body } = draft;
       const result = await api('/api/v1/contracts/save', session, {
         ...body,
-        contract_date: draft.contract_date,
+        contract_date: draft.contract_date.toIso(),
+        valid_until: draft.valid_until?.toIso() ?? null,
         number: creating && !draft.number.trim() ? null : draft.number,
         expected_revision: revision,
       });
@@ -589,7 +577,6 @@ export function ContractsPage({
                     <DateInput
                       required
                       name="contract_date"
-                      min={CalendarDate.fromISO('1900-01-01')}
                       value={draft.contract_date}
                       onChange={(contract_date) => setDraft({ ...draft, contract_date })}
                     />
@@ -598,7 +585,7 @@ export function ContractsPage({
                     {translate('registryField.valid_until')}
                     <DateInput
                       value={draft.valid_until}
-                      min={draft.contract_date ?? CalendarDate.fromISO('1900-01-01')}
+                      min={draft.contract_date ?? undefined}
                       onChange={(valid_until) => setDraft({ ...draft, valid_until })}
                     />
                   </label>

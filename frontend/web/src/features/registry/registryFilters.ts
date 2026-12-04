@@ -1,4 +1,6 @@
 import { CalendarDate } from '../../shared/dates/CalendarDate';
+import type { RegistryField as RegistryFieldMetadata, RegistryValue } from '../../shared/api/bff';
+export type { RegistryFieldMetadata, RegistryValue };
 export interface ColumnFilter {
   field: string;
   values?: string[];
@@ -24,23 +26,8 @@ export interface MoneyCondition {
   number?: NumberCondition;
 }
 export const moneyConditionsLimit = 10;
-export interface RegistryFieldMetadata {
-  id: string;
-  kind: 'values' | 'set' | 'date' | 'boolean' | 'number' | 'money';
-  /** Поле с валютой суммы (для kind money): из него берутся варианты валюты. */
-  currency_field?: string;
-  sortable: boolean;
-  /** Знаков после запятой: значение в API хранится как целое, умноженное на 10^scale. */
-  scale?: number;
-  lookup?: string;
-  case_insensitive?: boolean;
-}
-// Display labels are owned by the frontend, never read from API metadata.
+// Подписи полей задаёт фронтенд, метаданные реестра их не содержат.
 export interface RegistryField extends RegistryFieldMetadata {
-  label: string;
-}
-export interface RegistryValue {
-  value: string;
   label: string;
 }
 export function filterRequest(filters?: ColumnFilter[]) {

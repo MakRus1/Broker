@@ -1,4 +1,4 @@
-import { api } from '../../../shared/api/bff';
+import { api, type SaveInvoiceRequest } from '../../../shared/api/bff';
 import { useLocalization } from '../../localization/Localization';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useRelatedCreate } from '../../../shared/forms/RelatedCreation';
@@ -13,21 +13,11 @@ type ServiceContext = Pick<
   ServiceCharge,
   'direction' | 'counterparty_id' | 'contract_id' | 'invoice_currency'
 >;
-type Creation = {
-  id: string;
-  direction: InvoiceDirection;
-  number: string | null;
-  invoice_date: string;
-  due_date: string | null;
-  own_company_id: string;
-  counterparty_id: string;
-  own_bank_account_id: string | null;
-  counterparty_bank_account_id: string | null;
-  contract_id: string | null;
-  currency: string;
-  note: string | null;
-  archived: boolean;
-};
+// Новый счёт из связанного создания: сохраняется вместе с услугой.
+type Creation = Omit<
+  SaveInvoiceRequest,
+  'service_charge_ids' | 'expected_revision' | 'previous_invoice_id'
+>;
 export type ServiceInvoiceSelection =
   { kind: 'existing'; invoice: Invoice } | { kind: 'new'; body: Creation };
 export async function attachServiceInvoice(

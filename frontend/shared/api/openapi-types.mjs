@@ -87,16 +87,37 @@ const pascal = (text) =>
     .filter(Boolean)
     .map((part) => part[0].toUpperCase() + part.slice(1))
     .join("");
+// Содержимое схемы с раскрытыми $ref: одинаковый текст с относительными ссылками
+// может означать разные схемы, если ссылки ведут в разные файлы.
+function canonical(schema, from, stack = []) {
+  if (Array.isArray(schema))
+    return schema.map((item) => canonical(item, from, stack));
+  if (!schema || typeof schema !== "object") return schema;
+  if (typeof schema.$ref === "string") {
+    const t = target(schema.$ref, from);
+    const key = keyOf(t);
+    if (stack.includes(key))
+      return { $cycle: stack.length - stack.indexOf(key) };
+    return canonical(pointer(load(t.file), t.path), t.file, [...stack, key]);
+  }
+  return Object.fromEntries(
+    Object.entries(schema).map(([k, v]) => [k, canonical(v, from, stack)]),
+  );
+}
+const content = (key) =>
+  JSON.stringify(
+    canonical(
+      pointer(load(named.get(key).file), named.get(key).path),
+      named.get(key).file,
+      [key],
+    ),
+  );
 const byBase = new Map();
 for (const [key, entry] of named)
   byBase.set(entry.base, [...(byBase.get(entry.base) ?? []), key]);
 const names = new Map();
 for (const [base, keys] of byBase) {
-  const bodies = new Set(
-    keys.map((key) =>
-      JSON.stringify(pointer(load(named.get(key).file), named.get(key).path)),
-    ),
-  );
+  const bodies = new Set(keys.map(content));
   for (const key of keys) {
     const { file } = named.get(key);
     const owner =
@@ -117,9 +138,7 @@ if (
   new Set(
     [...names.entries()]
       .filter(([, n]) => n === duplicate)
-      .map(([k]) =>
-        JSON.stringify(pointer(load(named.get(k).file), named.get(k).path)),
-      ),
+      .map(([k]) => content(k)),
   ).size > 1
 )
   throw new Error(`Не удалось однозначно назвать схему ${duplicate}`);
@@ -137,7 +156,8 @@ function type(schema, from, indent = "") {
   else if (schema.allOf)
     result = schema.allOf.map((s) => type(s, from, indent)).join(" & ");
   else if (schema.enum) result = schema.enum.map(literal).join(" | ");
-  else if (schema.type === "string") result = "string";
+  else if (schema.type === "string")
+    result = schema.format === "date" ? "IsoDate" : "string";
   else if (schema.type === "integer" || schema.type === "number")
     result = "number";
   else if (schema.type === "boolean") result = "boolean";
@@ -166,6 +186,9 @@ function type(schema, from, indent = "") {
 const out = [
   `// Сгенерировано frontend/shared/api/openapi-types.mjs из services/${service}/docs/api. Не редактировать.`,
   "/* eslint-disable */",
+  "",
+  "/** Календарная дата YYYY-MM-DD (format: date). Получается из CalendarDate.toIso(). */",
+  "export type IsoDate = string & { readonly __isoDate: true };",
   "",
 ];
 const emitted = new Set();

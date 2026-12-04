@@ -1,3 +1,4 @@
+import { isoDate } from '../../shared/dates/calendar';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
 import { ProposalComparison } from './ProposalComparison';
@@ -22,7 +23,7 @@ function proposal(id: string, lines = [line]): Proposal {
       id,
       inquiry_id: 'inquiry',
       title: id,
-      calculation_date: '2026-11-21',
+      calculation_date: isoDate('2026-11-21'),
       lines: lines.map((value) => value.input),
     },
     lines,

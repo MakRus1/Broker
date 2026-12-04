@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ShipmentPanel } from './ShipmentPanel';
 import type { Shipment } from './types';
 import type { Session } from '../../shared/api/session';
+import { isoDate } from '../../shared/dates/calendar';
 
 const session = {
   actor: 'author',
@@ -10,7 +11,15 @@ const session = {
   organization_id: 'org',
   permissions: ['shipments.write'],
 } as Session;
-const shipment: Shipment = { id: 'shipment', revision: 1, number: 'S-1', customer_id: 'client' };
+const shipment: Shipment = {
+  id: 'shipment',
+  revision: 1,
+  number: 'S-1',
+  customer_id: 'client',
+  shipment_date: isoDate('2026-12-01'),
+  status: 'new',
+  route_segments: [],
+};
 const noop = () => {};
 
 describe('container plan in the shipment card', () => {

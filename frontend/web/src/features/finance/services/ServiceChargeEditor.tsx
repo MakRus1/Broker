@@ -1,3 +1,4 @@
+import { localDate } from '../../../shared/dates/calendar';
 import { api } from '../../../shared/api/bff';
 import { RecordFields, RecordSection, RecordActions } from '../../../shared/ui/record/RecordLayout';
 
@@ -69,8 +70,7 @@ function draftOf(value: ServiceCharge): Draft {
   };
 }
 export function newCharge(scope: ServiceChargeScope, direction: ServiceCharge['direction']): Draft {
-  const now = new Date();
-  const serviceDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const serviceDate = localDate();
   return draftOf({
     ...scope,
     id: crypto.randomUUID(),
@@ -236,7 +236,7 @@ export function ServiceChargeEditor({
         price_minor: price,
         price_mode: draft.price_mode,
         currency: draft.currency,
-        service_date: draft.service_date?.toString(),
+        service_date: draft.service_date.toIso(),
         invoice_currency: draft.invoice_currency,
         manual_invoice_rate_millionths: draft.manualExchange
           ? (parseFixed(draft.exchangeValue, 6, 1000000000000) ?? null)

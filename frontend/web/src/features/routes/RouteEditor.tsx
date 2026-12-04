@@ -84,11 +84,10 @@ export function RouteEditorFields({
                   <label>
                     {translate('transport.seaUnloadingDate')}
                     <IsoDateInput
-                      value={route_segment.sea_unloading_date ?? ''}
-                      min="1900-01-01"
+                      value={route_segment.sea_unloading_date ?? undefined}
                       max={businessDate()}
                       onChange={(date) =>
-                        update(index, { ...route_segment, sea_unloading_date: date || null })
+                        update(index, { ...route_segment, sea_unloading_date: date })
                       }
                     />
                   </label>

@@ -1,3 +1,4 @@
+import { isoDate } from '../../../shared/dates/calendar';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
 import { quotationRouteState } from './quotationRoute';
@@ -43,7 +44,10 @@ it('distinguishes removed segments and changes to route details, including dates
   expect(quotationRouteState(rfq, [rfq.route_segment])).toBe('current');
   expect(
     quotationRouteState(rfq, [
-      { ...rfq.route_segment, plan: { ...rfq.route_segment.plan, arrival_date: '2026-12-01' } },
+      {
+        ...rfq.route_segment,
+        plan: { ...rfq.route_segment.plan, arrival_date: isoDate('2026-12-01') },
+      },
     ]),
   ).toBe('changed');
 });
@@ -66,7 +70,7 @@ it('disables both individual choices and selecting the whole outdated quotation'
         routeUnavailable: true,
         selected: new Set(),
         added: new Set(),
-        calculationDate: '2026-11-22',
+        calculationDate: isoDate('2026-11-22'),
         onToggle: () => {},
       }}
     />,
@@ -87,9 +91,9 @@ it('does not offer a newer source revision if the route changed', () => {
 it('detects changes to sea ETA without changing ports', () => {
   const sea: Rfq = {
     ...rfq,
-    route_segment: { id: 'road', type: 'sea', sea: { eta: '2026-12-20' } },
+    route_segment: { id: 'road', type: 'sea', sea: { eta: isoDate('2026-12-20') } },
   };
-  expect(quotationRouteState(sea, [{ ...sea.route_segment, sea: { eta: '2026-12-25' } }])).toBe(
-    'changed',
-  );
+  expect(
+    quotationRouteState(sea, [{ ...sea.route_segment, sea: { eta: isoDate('2026-12-25') } }]),
+  ).toBe('changed');
 });

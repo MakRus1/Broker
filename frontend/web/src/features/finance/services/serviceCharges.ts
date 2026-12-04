@@ -1,40 +1,19 @@
 import type { FinancialLabel, VatMode } from '../labels/financialLabels';
-export interface ServiceChargeScope {
-  shipment_id: string | null;
-  transportation_id: string | null;
-}
-export interface ServiceCharge extends ServiceChargeScope {
-  id: string;
-  label_id: string;
-  label_name: string;
-  direction: 'income' | 'expense';
-  unit: FinancialLabel['unit'];
-  counterparty_id: string;
-  contract_id: string | null;
-  quantity_milli: number;
-  price_minor: number;
-  price_mode: 'net' | 'gross';
-  currency: string;
-  service_date: string;
-  invoice_currency: string;
-  invoice_rate: ExchangeRate;
-  invoice_net_minor: number;
-  invoice_vat_minor: number;
-  invoice_total_minor: number;
-  vat_mode: VatMode;
-  vat_rate_basis_points: number | null;
-  net_minor: number;
-  vat_minor: number;
-  total_minor: number;
-  note: string | null;
-  archived: boolean;
-  revision: number;
-}
-export type CurrencyTotal = { currency: string; income_minor: string; expense_minor: string };
-export type ServiceChargeSummary = {
-  own: CurrencyTotal[];
-  transportations: CurrencyTotal[];
-  combined: CurrencyTotal[];
+import type {
+  ServiceChargeScope,
+  ServiceCharge,
+  CurrencyTotal,
+  ServiceChargeSummary,
+  ExchangeRate,
+  ReportingSummary,
+} from '../../../shared/api/bff';
+export type {
+  ServiceChargeScope,
+  ServiceCharge,
+  CurrencyTotal,
+  ServiceChargeSummary,
+  ExchangeRate,
+  ReportingSummary,
 };
 export function parseFixed(text: string, digits: number, maximum: number): number | undefined {
   const match = new RegExp(`^(\\d+)(?:[.,](\\d{1,${digits}}))?$`).exec(text.trim());
@@ -57,14 +36,3 @@ export function inputFixed(value: number, digits: number): string {
     String(value % 10 ** digits).padStart(digits, '0')
   );
 }
-
-export type ExchangeRate = {
-  rate_millionths: number;
-  date: string;
-  source: 'identity' | 'cbr' | 'manual';
-};
-export type ReportingSummary = {
-  currency: string;
-  summary: ServiceChargeSummary;
-  missing_rates: { currency: string; date: string }[];
-};

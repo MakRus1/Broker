@@ -1,9 +1,9 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { request } from '../../../shared/api/http';
+import { api } from '../../../shared/api/bff';
 import type { Session } from '../../../shared/api/session';
 import { attachBulkInvoice, bulkInvoiceProblem, type SelectableCharge } from './bulkInvoices';
 import type { Invoice } from './invoices';
-vi.mock('../../../shared/api/http', () => ({ request: vi.fn() }));
+vi.mock('../../../shared/api/bff', () => ({ api: vi.fn() }));
 const session = {} as Session;
 const first = {
   id: 'a',
@@ -14,7 +14,7 @@ const first = {
   archived: false,
 } as SelectableCharge;
 const invoice = { id: 'invoice', revision: 3, archived: false } as Invoice;
-beforeEach(() => vi.mocked(request).mockReset());
+beforeEach(() => vi.mocked(api).mockReset());
 it('совместимость учитывает направление, контрагента, договор и валюту счёта', () => {
   expect(bulkInvoiceProblem([first, { ...first, id: 'b' }])).toBeUndefined();
   for (const change of [
@@ -28,31 +28,31 @@ it('совместимость учитывает направление, кон
     expect(bulkInvoiceProblem([first, { ...first, ...change } as SelectableCharge])).toBeTruthy();
 });
 it('добавляет все услуги одним save и сохраняет существующие строки', async () => {
-  vi.mocked(request)
-    .mockResolvedValueOnce({ invoice, charges: [{ id: 'old' }] })
+  vi.mocked(api)
+    .mockResolvedValueOnce({ invoice, charges: [{ id: 'old' }] } as never)
     .mockResolvedValueOnce({ invoice, charges: [] });
   await attachBulkInvoice(['a', 'b'], { kind: 'existing', invoice }, session);
-  expect(request).toHaveBeenNthCalledWith(
+  expect(api).toHaveBeenNthCalledWith(
     2,
     '/api/v1/invoices/save',
     session,
     expect.objectContaining({ service_charge_ids: ['old', 'a', 'b'], expected_revision: 3 }),
   );
-  expect(request).toHaveBeenCalledTimes(2);
+  expect(api).toHaveBeenCalledTimes(2);
 });
 it('не перезаписывает счёт, изменившийся после выбора', async () => {
-  vi.mocked(request).mockResolvedValueOnce({ invoice: { ...invoice, revision: 4 }, charges: [] });
+  vi.mocked(api).mockResolvedValueOnce({ invoice: { ...invoice, revision: 4 }, charges: [] });
   await expect(attachBulkInvoice(['a'], { kind: 'existing', invoice }, session)).rejects.toThrow(
     'Счёт изменён',
   );
-  expect(request).toHaveBeenCalledTimes(1);
+  expect(api).toHaveBeenCalledTimes(1);
 });
 it('потерянный ответ признаётся успешным только когда включены все выбранные услуги', async () => {
   const failure = new Error('network');
-  vi.mocked(request)
+  vi.mocked(api)
     .mockResolvedValueOnce({ invoice, charges: [] })
     .mockRejectedValueOnce(failure)
-    .mockResolvedValueOnce({ invoice, charges: [{ id: 'a' }] });
+    .mockResolvedValueOnce({ invoice, charges: [{ id: 'a' }] } as never);
   await expect(attachBulkInvoice(['a', 'b'], { kind: 'existing', invoice }, session)).rejects.toBe(
     failure,
   );

@@ -13,22 +13,9 @@ import { useFieldValidation } from '../../shared/forms/fieldValidation';
 import { api } from '../../shared/api/bff';
 import { type Session } from '../../shared/api/session';
 import { useDiscardConfirmation } from '../../shared/ui/Dialog';
+import type { BankAccount } from '../../shared/api/bff';
+export type { BankAccount };
 
-export interface BankAccount {
-  id: string;
-  counterparty_id: string;
-  name: string;
-  number: string;
-  currency: string;
-  bank_name: string;
-  bic?: string | null;
-  swift?: string | null;
-  correspondent_account?: string | null;
-  iban?: string | null;
-  is_primary: boolean;
-  archived: boolean;
-  revision: number;
-}
 const accountFields = [
   ['name', 'counterparty.accountName', 256, 'account'],
   ['number', 'counterparty.accountNumber', 64, 'account'],

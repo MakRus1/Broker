@@ -1,10 +1,10 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { strFromU8, unzipSync } from 'fflate';
-import { request } from '../../../../shared/api/http';
+import { api } from '../../../../shared/api/bff';
 import type { Session } from '../../../../shared/api/session';
 import type { Invoice } from '../invoices';
 import { buildInvoiceArchive, invoiceArchiveFilename, maxArchiveBytes } from './invoicePdfArchive';
-vi.mock('../../../../shared/api/http', () => ({ request: vi.fn() }));
+vi.mock('../../../../shared/api/bff', () => ({ api: vi.fn() }));
 const first = {
   id: '11111111-1111-4111-8111-111111111111',
   number: 'ИС/1',
@@ -16,9 +16,9 @@ const second = { ...first, id: '22222222-2222-4222-8222-222222222222' };
 const session = {} as Session;
 const pdf = vi.fn(async () => new Uint8Array([37, 80, 68, 70]));
 beforeEach(() => {
-  vi.mocked(request).mockReset();
+  vi.mocked(api).mockReset();
   pdf.mockClear();
-  vi.mocked(request).mockImplementation(
+  vi.mocked(api).mockImplementation(
     async (_path, _session, body) =>
       ({
         invoice: [first, second].find((invoice) => invoice.id === (body as { id: string }).id),
@@ -43,7 +43,7 @@ it('сохраняет PDF с одинаковыми номерами отдел
   expect(result.ready).toBe(2);
   expect(result.failures).toEqual([]);
   expect(progress.mock.calls).toEqual([[1], [2]]);
-  expect(request).toHaveBeenNthCalledWith(
+  expect(api).toHaveBeenNthCalledWith(
     1,
     '/api/v1/invoices/print-data',
     session,
@@ -52,7 +52,7 @@ it('сохраняет PDF с одинаковыми номерами отдел
   );
 });
 it('частичная ошибка не скрывается: ZIP содержит готовые PDF и русский отчёт', async () => {
-  vi.mocked(request).mockRejectedValueOnce(new Error('Нет доступа'));
+  vi.mocked(api).mockRejectedValueOnce(new Error('Нет доступа'));
   const result = await buildInvoiceArchive(
     [first, second],
     session,
@@ -66,7 +66,7 @@ it('частичная ошибка не скрывается: ZIP содерж�
   expect(strFromU8(files['Ошибки.txt'])).toContain(`Счёт № ИС/1 (${first.id}): Нет доступа`);
 });
 it('не создаёт пустой архив при отказе всех счетов', async () => {
-  vi.mocked(request).mockRejectedValue(new Error('Нет доступа'));
+  vi.mocked(api).mockRejectedValue(new Error('Нет доступа'));
   const result = await buildInvoiceArchive(
     [first],
     session,
@@ -82,10 +82,10 @@ it('отмена останавливает оставшиеся запросы 
   await expect(
     buildInvoiceArchive([first, second], session, controller.signal, () => controller.abort(), pdf),
   ).rejects.toThrow();
-  expect(request).toHaveBeenCalledTimes(1);
+  expect(api).toHaveBeenCalledTimes(1);
 });
 it('не печатает устаревшую редакцию или входящий счёт', async () => {
-  vi.mocked(request).mockResolvedValueOnce({ invoice: { ...first, revision: 4 } });
+  vi.mocked(api).mockResolvedValueOnce({ invoice: { ...first, revision: 4 } } as never);
   const result = await buildInvoiceArchive(
     [first, { ...second, direction: 'incoming' }],
     session,
@@ -102,7 +102,7 @@ it('отсекает пустой, повторный и слишком боль
     await expect(
       buildInvoiceArchive(invoices, session, new AbortController().signal, () => {}, pdf),
     ).rejects.toThrow();
-  expect(request).not.toHaveBeenCalled();
+  expect(api).not.toHaveBeenCalled();
 });
 it('ограничивает общий объём PDF в архиве', async () => {
   const result = await buildInvoiceArchive(

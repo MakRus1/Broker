@@ -40,10 +40,9 @@ export function RailFields({
         <label key={key}>
           {translate(label)}
           <IsoDateInput
-            min="1900-01-01"
             max={key === 'etd' || key === 'eta' ? undefined : businessDate()}
-            value={value[key] ?? ''}
-            onChange={(dateValue) => onChange({ ...value, [key]: dateValue || undefined })}
+            value={value[key]}
+            onChange={(dateValue) => onChange({ ...value, [key]: dateValue })}
           />
         </label>
       ))}

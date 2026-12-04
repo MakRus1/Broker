@@ -1,4 +1,4 @@
-import { api } from '../../../shared/api/bff';
+import { api, type SaveInvoiceRequest } from '../../../shared/api/bff';
 import { interfaceText } from '../../../shared/localization/interfaceText';
 import { translate, type Locale } from '../../../../../shared/i18n/catalog';
 import type { Session } from '../../../shared/api/session';
@@ -38,7 +38,7 @@ export async function attachBulkInvoice(
   selection: ServiceInvoiceSelection,
   session: Session,
 ): Promise<InvoiceDetails> {
-  let body;
+  let body: SaveInvoiceRequest;
   if (selection.kind === 'new') {
     body = { ...selection.body, expected_revision: 0, service_charge_ids: ids };
   } else {

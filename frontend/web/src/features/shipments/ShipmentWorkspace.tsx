@@ -25,7 +25,7 @@ import { useLocalization } from '../localization/Localization';
 import { ServiceCharges } from '../finance/FinancePanel';
 import { IsoDateInput } from '../../shared/dates/DateInput';
 import { ShipmentRoute, type ShipmentRouteProgress } from './ShipmentRoute';
-import { createPayload, draftOf, updatePayload, type CardDraft } from './shipmentDraft';
+import { createPayload, draftOf, isSavable, updatePayload, type CardDraft } from './shipmentDraft';
 import { useFieldValidation } from '../../shared/forms/fieldValidation';
 import { changeShipmentCustomer } from './shipmentParticipants';
 import {
@@ -54,15 +54,9 @@ import './shipmentCard.css';
 import { ChangeHistory } from '../../shared/ui/record/ChangeHistory';
 import { SalesCustomerName } from '../sales/SalesCustomerName';
 import { routeSegmentName, shipmentHistoryFields, shipmentHistoryFormat } from './shipmentHistory';
+import type { ShipmentSettings } from '../../shared/api/bff';
+export type { ShipmentSettings };
 
-export interface ShipmentSettings {
-  number_template: string;
-  reset_number_yearly: boolean;
-  statuses: string[];
-  route_types: string[];
-  planned_containers: boolean;
-  customer_logist?: string | null;
-}
 type DictionaryValue = { code: string; name: string };
 
 type Props = {
@@ -169,7 +163,7 @@ function ShipmentCard({
   });
   const storageKey = draftStorageKey(props.session, 'shipment', initial?.id ?? 'new');
   const [baseline, setBaseline] = useState(() => draftOf(initial));
-  const [draft, setDraft] = useState(baseline);
+  const [draft, setDraft] = useState<CardDraft>(baseline);
   const dirty = draft !== baseline && JSON.stringify(draft) !== JSON.stringify(baseline);
   const [tab, setTab] = useState(props.route.endsWith('/route') ? 'route' : 'details');
   useLayoutEffect(() => {
@@ -232,19 +226,23 @@ function ShipmentCard({
   const write = props.session.permissions.includes(
     initial ? 'shipments.write' : 'shipments.create',
   );
-  const [revision, setRevision] = useState(initial?.revision);
-  useEffect(() => {
-    if (!initial || dirty) return;
-    const next = draftOf(initial);
+  // Редакция, от которой начат черновик: с ней сохраняем, чтобы не затереть чужие изменения.
+  // У новой поставки редакция 0, как и во всех ручках сохранения.
+  const [baseRevision, setBaseRevision] = useState(initial?.revision ?? 0);
+  const startFrom = useCallback((value: Shipment) => {
+    const next = draftOf(value);
     setDraft(next);
     setBaseline(next);
-    setRevision(initial.revision);
-  }, [initial, dirty]);
+    setBaseRevision(value.revision);
+  }, []);
+  useEffect(() => {
+    if (initial && !dirty) startFrom(initial);
+  }, [initial, dirty, startFrom]);
   const set = <K extends keyof CardDraft>(key: K, value: CardDraft[K]) =>
     setDraft((old) => ({ ...old, [key]: value }));
   const recovery = useDraftRecovery({
     storageKey,
-    revision: revision ?? 0,
+    revision: baseRevision,
     value: draft,
     dirty,
     enabled: editing && write,
@@ -376,6 +374,11 @@ function ShipmentCard({
       setTab('details');
       return;
     }
+    if (!isSavable(draft)) {
+      setFailure(translate('shipment.enterTheDate'));
+      setTab('details');
+      return;
+    }
     setBusy(true);
     setFailure('');
     try {
@@ -383,7 +386,7 @@ function ShipmentCard({
         ? await api('/api/v1/shipments/update', props.session, {
             ...updatePayload(draft, baseline, initial.logist, manualNumber),
             shipment_id: initial.id,
-            expected_revision: revision ?? initial.revision,
+            expected_revision: baseRevision,
           })
         : await commands.current.send<{ shipment: Shipment }>(
             '/api/v1/shipments/create',
@@ -391,10 +394,7 @@ function ShipmentCard({
             createPayload(draft, manualNumber),
           );
       validation.reset();
-      const next = draftOf(result.shipment);
-      setDraft(next);
-      setBaseline(next);
-      setRevision(result.shipment.revision);
+      startFrom(result.shipment);
       recovery.markSaved();
       if (initial) {
         onSaved(result.shipment);
@@ -409,15 +409,10 @@ function ShipmentCard({
   }
   const updateFromItems = useCallback(
     (value: Shipment) => {
-      if (!dirty) {
-        const next = draftOf(value);
-        setDraft(next);
-        setBaseline(next);
-        setRevision(value.revision);
-      }
+      if (!dirty) startFrom(value);
       onSaved(value);
     },
-    [onSaved, dirty],
+    [onSaved, dirty, startFrom],
   );
   const list = (values: DictionaryValue[]) => [
     { value: '', label: translate('ui.notSelected') },
@@ -604,7 +599,6 @@ function ShipmentCard({
                     aria-describedby={
                       validation.errors.shipment_date ? `${formId}-date-error` : undefined
                     }
-                    min="1900-01-01"
                     required
                     value={draft.shipment_date}
                     onChange={(dateValue) => set('shipment_date', dateValue)}
@@ -899,7 +893,7 @@ function ShipmentCard({
         metadata={
           initial ? (
             <>
-              {`${translate('registryField.shipment_date')}: ${initial.shipment_date ? CalendarDate.fromISO(initial.shipment_date).toDisplayString() : '—'} · ${translate('shipment.revision', { revision: revision ?? 0 })}`}
+              {`${translate('registryField.shipment_date')}: ${initial.shipment_date ? CalendarDate.fromISO(initial.shipment_date).toDisplayString() : '—'} · ${translate('shipment.revision', { revision: initial.revision })}`}
               <ShipmentInquiryLink shipment={initial.id} session={props.session} />
             </>
           ) : (

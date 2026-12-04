@@ -119,10 +119,8 @@ export function RfqEditor({
               <label>
                 {translate('rfq.answerBy')}
                 <IsoDateInput
-                  value={draft.answer_by ?? ''}
-                  onChange={(answer_by) =>
-                    setDraft({ ...draft, answer_by: answer_by || undefined })
-                  }
+                  value={draft.answer_by}
+                  onChange={(answer_by) => setDraft({ ...draft, answer_by: answer_by })}
                 />
               </label>
               <Select
@@ -175,9 +173,9 @@ export function RfqEditor({
                   <label>
                     {translate('proposal.validUntil')}
                     <IsoDateInput
-                      value={quote.valid_until ?? ''}
+                      value={quote.valid_until}
                       onChange={(valid_until) =>
-                        updateQuote(index, { ...quote, valid_until: valid_until || undefined })
+                        updateQuote(index, { ...quote, valid_until: valid_until })
                       }
                     />
                   </label>

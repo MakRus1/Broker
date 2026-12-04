@@ -19,7 +19,9 @@ describe('Контракты компонентов даты', () => {
     expect(html).not.toContain('1970-01-01');
   });
   it('адаптер DTO отображает тот же календарный день', () => {
-    const html = renderToStaticMarkup(<IsoDateInput value="2026-10-25" onChange={ignore} />);
+    const html = renderToStaticMarkup(
+      <IsoDateInput value={CalendarDate.fromISO('2026-10-25').toIso()} onChange={ignore} />,
+    );
     expect(html).toContain('value="25.10.2026"');
   });
   it('дата со временем имеет отдельный компонент', () => {

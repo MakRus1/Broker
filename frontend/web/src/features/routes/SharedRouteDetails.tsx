@@ -1,3 +1,4 @@
+import type { IsoDate } from '../../shared/api/bff';
 import { api } from '../../shared/api/bff';
 import { translate as translateMessage, type Locale } from '../../../../shared/i18n/catalog';
 import { useLocalization } from '../localization/Localization';
@@ -32,19 +33,14 @@ export function SharedRouteFields({
   const { translate } = useLocalization();
   function date(
     label: string,
-    value: string | undefined,
+    value: IsoDate | undefined,
     actual: boolean,
-    change: (value?: string) => void,
+    change: (value?: IsoDate) => void,
   ) {
     return (
       <label>
         {label}
-        <IsoDateInput
-          min="1900-01-01"
-          max={actual ? businessDate() : '9999-12-31'}
-          value={value ?? ''}
-          onChange={(dateValue) => change(dateValue || undefined)}
-        />
+        <IsoDateInput max={actual ? businessDate() : undefined} value={value} onChange={change} />
       </label>
     );
   }

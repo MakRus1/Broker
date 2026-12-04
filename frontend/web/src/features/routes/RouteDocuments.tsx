@@ -64,15 +64,15 @@ export function RouteDocumentsEditor({
           <label>
             <span className="field-label">{translate('route.documents.placedDate')}</span>
             <IsoDateInput
-              value={booking.placed_date ?? ''}
-              onChange={(value) => updateBooking({ placed_date: value || undefined })}
+              value={booking.placed_date}
+              onChange={(value) => updateBooking({ placed_date: value })}
             />
           </label>
           <label>
             <span className="field-label">{translate('route.documents.confirmedDate')}</span>
             <IsoDateInput
-              value={booking.confirmed_date ?? ''}
-              onChange={(value) => updateBooking({ confirmed_date: value || undefined })}
+              value={booking.confirmed_date}
+              onChange={(value) => updateBooking({ confirmed_date: value })}
             />
           </label>
           {events.map(([key, label]) => (
@@ -90,8 +90,8 @@ export function RouteDocumentsEditor({
               {sea[key] && (
                 <IsoDateInput
                   aria-label={translate(label)}
-                  value={sea[key]?.date ?? ''}
-                  onChange={(value) => onSea({ ...sea, [key]: { date: value || undefined } })}
+                  value={sea[key]?.date}
+                  onChange={(value) => onSea({ ...sea, [key]: { date: value } })}
                 />
               )}
             </div>
@@ -267,8 +267,8 @@ function RouteDocumentTable({
                   {onChange ? (
                     <IsoDateInput
                       aria-label={dateLabel}
-                      value={document.date ?? ''}
-                      onChange={(value) => onChange(index, { date: value || undefined })}
+                      value={document.date}
+                      onChange={(value) => onChange(index, { date: value })}
                     />
                   ) : document.date ? (
                     calendarDate(document.date)

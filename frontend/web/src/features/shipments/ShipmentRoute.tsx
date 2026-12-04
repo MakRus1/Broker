@@ -14,11 +14,8 @@ import {
 import type { Session } from '../../shared/api/session';
 import type { ShipmentRouteSegment } from '../routes/types';
 import type { Counterparty } from '../counterparties/CustomerSelect';
-
-export type ShipmentRouteProgress = {
-  total: number;
-  current: { route_segment_id: string; quantity: number }[];
-};
+import type { ShipmentRouteProgress } from '../../shared/api/bff';
+export type { ShipmentRouteProgress };
 
 type RouteType = { code: string; name: string };
 export function ShipmentRoute({

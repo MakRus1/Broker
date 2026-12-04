@@ -6,6 +6,8 @@ import type { Invoice } from '../invoices';
 import { formatFixed, type ServiceCharge } from '../../services/serviceCharges';
 import { vatLabel } from '../../labels/financialLabels';
 import { CalendarDate } from '../../../../shared/dates/CalendarDate';
+import type { InvoicePrintData } from '../../../../shared/api/bff';
+export type { InvoicePrintData };
 
 export interface PrintParty {
   name: string;
@@ -22,15 +24,6 @@ export interface PrintBank {
   swift: string | null;
   correspondent_account: string | null;
   iban: string | null;
-}
-export interface InvoicePrintData {
-  invoice: Invoice;
-  charges: ServiceCharge[];
-  supplier: PrintParty;
-  customer: PrintParty;
-  supplier_bank?: PrintBank;
-  // Номер договора на момент печати: снимок не меняется вместе со справочником.
-  contract_number: string | null;
 }
 export type PdfFonts = { regular: string; bold: string };
 const text = (value: string) => value.replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ');

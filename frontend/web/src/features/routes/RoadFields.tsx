@@ -1,3 +1,4 @@
+import type { IsoDate } from '../../shared/api/bff';
 import { useLocalization } from '../localization/Localization';
 import { IsoDateInput } from '../../shared/dates/DateInput';
 import { businessDate, calendarDate } from '../../shared/dates/calendar';
@@ -26,18 +27,13 @@ export function RoadFields({
   const { translate } = useLocalization();
   const date = (
     label: string,
-    value: string | undefined,
+    value: IsoDate | undefined,
     actual: boolean,
-    change: (value?: string) => void,
+    change: (value?: IsoDate) => void,
   ) => (
     <label>
       {label}
-      <IsoDateInput
-        min="1900-01-01"
-        max={actual ? businessDate() : '9999-12-31'}
-        value={value ?? ''}
-        onChange={(dateValue) => change(dateValue || undefined)}
-      />
+      <IsoDateInput max={actual ? businessDate() : undefined} value={value} onChange={change} />
     </label>
   );
   const text = (

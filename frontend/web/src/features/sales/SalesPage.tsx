@@ -472,7 +472,7 @@ export function SalesPage({
                     <label>
                       {translate('sales.nextActionDate')}
                       <IsoDateInput
-                        value={draft.next_action_date ?? ''}
+                        value={draft.next_action_date}
                         onChange={(date) => set('next_action_date', date)}
                       />
                     </label>
@@ -511,14 +511,14 @@ export function SalesPage({
                         <label>
                           {translate('sales.readyDate')}
                           <IsoDateInput
-                            value={draft.ready_date ?? ''}
+                            value={draft.ready_date}
                             onChange={(v) => set('ready_date', v)}
                           />
                         </label>
                         <label>
                           {translate('sales.deliveryDate')}
                           <IsoDateInput
-                            value={draft.desired_delivery_date ?? ''}
+                            value={draft.desired_delivery_date}
                             min={draft.ready_date}
                             onChange={(v) => set('desired_delivery_date', v)}
                           />

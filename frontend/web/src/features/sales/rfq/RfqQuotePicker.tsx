@@ -1,3 +1,4 @@
+import type { IsoDate } from '../../../shared/api/bff';
 import { api } from '../../../shared/api/bff';
 import { quotationRouteState } from './quotationRoute';
 import { QuotationRouteNotice } from './QuotationRouteNotice';
@@ -34,7 +35,7 @@ export function RfqQuotePicker({
   inquiry: Inquiry;
   session: Session;
   lines: ProposalLine[];
-  calculationDate: string;
+  calculationDate: IsoDate;
   onAdd: (lines: ProposalLine[], names: Record<string, string>) => void;
   onUpdates?: (count: number) => void;
 }) {

@@ -1,3 +1,4 @@
+import { isoDate } from '../../../shared/dates/calendar';
 import { describe, expect, it } from 'vitest';
 import { reconciliationCsv, reconciliationLink, type Reconciliation } from './reconciliation';
 
@@ -32,7 +33,7 @@ describe('Акт сверки', () => {
       reconciliationLink({
         kind: 'receipt',
         id: '123',
-        date: '2026-10-31',
+        date: isoDate('2026-10-31'),
         number: 'П-1',
         own_company_id: 'own',
         currency: 'RUB',
@@ -45,7 +46,7 @@ describe('Акт сверки', () => {
       reconciliationLink({
         kind: 'incoming_invoice',
         id: '456',
-        date: '2026-10-31',
+        date: isoDate('2026-10-31'),
         number: 'С-1',
         own_company_id: 'own',
         currency: 'RUB',
@@ -65,7 +66,7 @@ it('exports English reconciliation labels while retaining document numbers and c
         {
           id: 'receipt',
           kind: 'receipt',
-          date: '2026-10-31',
+          date: isoDate('2026-10-31'),
           number: 'П-123',
           own_company_id: 'own',
           currency: 'RUB',

@@ -1050,27 +1050,23 @@ function MoneyEditor({
   );
   const [currencies, setCurrencies] = useState<string[]>([]);
   const currencyField = field.currency_field;
+  // Поле валюты может не входить в колонки реестра: тогда описываем его сами.
+  const currencySource = (id: string): RegistryField =>
+    controller.fields.find((item) => item.id === id) ?? {
+      id,
+      kind: 'values',
+      sortable: false,
+      case_insensitive: false,
+      label: '',
+    };
   const currencyScope = currencyField
-    ? controller.scope?.(
-        controller.fields.find((item) => item.id === currencyField) ?? {
-          id: currencyField,
-          kind: 'values',
-          sortable: false,
-          label: '',
-        },
-      )
+    ? controller.scope?.(currencySource(currencyField))
     : undefined;
   useEffect(() => {
     if (!currencyField) return;
     const abort = new AbortController();
-    const source = controller.fields.find((item) => item.id === currencyField) ?? {
-      id: currencyField,
-      kind: 'values' as const,
-      sortable: false,
-      label: '',
-    };
     controller
-      .values(source, '', undefined, abort.signal)
+      .values(currencySource(currencyField), '', undefined, abort.signal)
       .then((result) => {
         if (!abort.signal.aborted)
           setCurrencies(result.values.map((item) => item.value).filter(Boolean));

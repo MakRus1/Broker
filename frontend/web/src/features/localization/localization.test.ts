@@ -37,11 +37,16 @@ describe('локализация', () => {
     expect(invoicePaymentProblem([])).toBe('Выберите счета');
   });
   it('строит подписи без label в API и не меняет метаданные', () => {
-    const fields = [{ id: 'number', kind: 'values', sortable: true } as const];
+    const fields = [
+      { id: 'number', kind: 'values', sortable: true, case_insensitive: false } as const,
+    ];
     expect(localizeRegistryFields(fields, 'ru', 'shipments')[0].label).toBe('Номер поставки');
     expect(localizeRegistryFields(fields, 'en', 'contracts')[0].label).toBe('Contract number');
     expect(
-      localizeRegistryFields([{ id: 'new_field', kind: 'date', sortable: false }], 'en')[0].label,
+      localizeRegistryFields(
+        [{ id: 'new_field', kind: 'date', sortable: false, case_insensitive: false }],
+        'en',
+      )[0].label,
     ).toBe('new_field');
     expect(fields[0]).not.toHaveProperty('label');
   });
@@ -59,7 +64,13 @@ describe('локализация', () => {
     expect(filterLabel(undefined, { field: 'name', empty: true }, 'en')).toBe('Not filled in');
     expect(
       filterLabel(
-        { id: 'archived', label: 'Состояние', kind: 'boolean', sortable: true },
+        {
+          id: 'archived',
+          label: 'Состояние',
+          kind: 'boolean',
+          sortable: true,
+          case_insensitive: false,
+        },
         { field: 'archived', values: ['false'] },
         'en',
       ),

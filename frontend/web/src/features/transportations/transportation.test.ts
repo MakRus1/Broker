@@ -1,3 +1,4 @@
+import { isoDate } from '../../shared/dates/calendar';
 import { historyValueText, type HistoryChange } from '../../shared/ui/record/HistoryChanges';
 import { describe, expect, it } from 'vitest';
 import {
@@ -91,10 +92,10 @@ it('сохраняет календарные даты и выбранные с�
       name: 'Станция',
       country_code: 'RU',
     },
-    etd: '2030-01-01',
-    eta: '2030-01-03',
-    departure_date: '2020-01-01',
-    unloading_date: '2020-01-04',
+    etd: isoDate('2030-01-01'),
+    eta: isoDate('2030-01-03'),
+    departure_date: isoDate('2020-01-01'),
+    unloading_date: isoDate('2020-01-04'),
   };
   const result = routeRequest('id', 3, [{ ...route_segment, mode: 'rail', rail }]);
   expect(result.route_segments[0].rail).toEqual(rail);
@@ -114,7 +115,7 @@ it('не использует старые свободные пункты в Ж
 
 it('читает морские и авиационные пункты из поставки и не отправляет их в редактирование перевозки', () => {
   const location = { id: 'port', kind: 'sea_port' as const, name: 'Порт', country_code: 'RU' };
-  const stage = { ...route_segment, sea: { pol: location, eta: '2030-01-01' } };
+  const stage = { ...route_segment, sea: { pol: location, eta: isoDate('2030-01-01') } };
   expect(routePoint(stage, 'origin').name).toBe('Порт');
   expect(routeRequest('id', 1, [stage]).route_segments[0]).not.toHaveProperty('sea');
   const air = {
@@ -208,7 +209,10 @@ describe('Текущий участок перевозки', () => {
 
   it('использует общие факты для международного авто', () => {
     const road = { ...first, mode: 'international_road' as const };
-    const international_road = { departure_date: '2026-11-25', unloading_date: '2026-11-26' };
+    const international_road = {
+      departure_date: isoDate('2026-11-25'),
+      unloading_date: isoDate('2026-11-26'),
+    };
     expect(currentRouteSegmentId([{ ...road, international_road }, second])).toBeUndefined();
     expect(
       currentRouteSegmentId([

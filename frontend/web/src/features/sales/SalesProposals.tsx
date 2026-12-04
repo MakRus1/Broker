@@ -17,6 +17,7 @@ import { RecordActions, RecordSection } from '../../shared/ui/record/RecordLayou
 import { useDiscardConfirmation } from '../../shared/ui/Dialog';
 import { Select } from '../../shared/ui/Select';
 import { IsoDateInput } from '../../shared/dates/DateInput';
+import { localDate } from '../../shared/dates/calendar';
 import { CustomerSelect } from '../counterparties/CustomerSelect';
 import { ServiceChargeLookup } from '../finance/invoices/ServiceChargeLookup';
 import { formatFixed } from '../finance/services/serviceCharges';
@@ -25,7 +26,7 @@ import { useLocalization } from '../localization/Localization';
 import { draftStorageKey, useDraftRecovery } from '../../shared/forms/useDraftRecovery';
 import { DraftRecovery } from '../../shared/ui/record/DraftRecovery';
 import type { Inquiry } from './types';
-import { copyProposal, proposalMargin, type Proposal, type ProposalInput } from './proposals';
+import { copyProposal, proposalMargin, type Proposal, type ProposalDraft } from './proposals';
 import './salesProposals.css';
 const noParties: never[] = [];
 export function SalesProposals({
@@ -41,7 +42,7 @@ export function SalesProposals({
   const [items, setItems] = useState<Proposal[]>([]);
   const [comparing, setComparing] = useState(false);
   const [selected, setSelected] = useState<Proposal>();
-  const [draft, setDraft] = useState<ProposalInput>();
+  const [draft, setDraft] = useState<ProposalDraft>();
   const [revision, setRevision] = useState(0);
   const [failure, setFailure] = useState('');
   const [busy, setBusy] = useState(false);
@@ -77,12 +78,12 @@ export function SalesProposals({
     dirty,
     enabled: !!draft && write,
     onRestore(raw) {
-      const v = raw as ProposalInput;
+      const v = raw as ProposalDraft;
       if (v.inquiry_id !== inquiry.id || !Array.isArray(v.lines)) throw Error('Invalid draft');
       setDraft(v);
     },
   });
-  function edit(value: ProposalInput, rev: number) {
+  function edit(value: ProposalDraft, rev: number) {
     setSelected(undefined);
     setHistoryOpen(false);
     setDraft(value);
@@ -102,8 +103,7 @@ export function SalesProposals({
       setFailure(translate('proposal.cargoRequired'));
       return;
     }
-    const now = new Date();
-    const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const date = localDate();
     edit(
       {
         id: crypto.randomUUID(),
@@ -118,11 +118,17 @@ export function SalesProposals({
   async function save(event: FormEvent) {
     event.preventDefault();
     if (!draft || busy) return;
+    const calculationDate = draft.calculation_date;
+    if (!calculationDate) {
+      setFailure(translate('proposal.enterTheCalculationDate'));
+      return;
+    }
     setBusy(true);
     setFailure('');
     try {
       const { item } = await api('/api/v1/sales/proposals/save', session, {
         ...draft,
+        calculation_date: calculationDate,
         expected_revision: revision,
       });
       recovery.discard();
@@ -232,11 +238,9 @@ export function SalesProposals({
                   <label>
                     {translate('proposal.validUntil')}
                     <IsoDateInput
-                      value={draft.valid_until ?? ''}
+                      value={draft.valid_until}
                       min={draft.calculation_date}
-                      onChange={(valid_until) =>
-                        setDraft({ ...draft, valid_until: valid_until || undefined })
-                      }
+                      onChange={(valid_until) => setDraft({ ...draft, valid_until: valid_until })}
                     />
                   </label>
                   <label>
@@ -273,17 +277,22 @@ export function SalesProposals({
                 collapsible
                 initiallyOpen={!draft.lines.length}
               >
-                <RfqQuotePicker
-                  onUpdates={setQuoteUpdateCount}
-                  inquiry={inquiry}
-                  session={session}
-                  lines={draft.lines}
-                  calculationDate={draft.calculation_date}
-                  onAdd={(lines, labels) => {
-                    setDraft({ ...draft, lines: replaceQuotedServices(draft.lines, lines) });
-                    setNames((previous) => ({ ...previous, ...labels }));
-                  }}
-                />
+                {/* Ставки подбираются на дату расчёта: без неё подбирать не из чего. */}
+                {draft.calculation_date ? (
+                  <RfqQuotePicker
+                    onUpdates={setQuoteUpdateCount}
+                    inquiry={inquiry}
+                    session={session}
+                    lines={draft.lines}
+                    calculationDate={draft.calculation_date}
+                    onAdd={(lines, labels) => {
+                      setDraft({ ...draft, lines: replaceQuotedServices(draft.lines, lines) });
+                      setNames((previous) => ({ ...previous, ...labels }));
+                    }}
+                  />
+                ) : (
+                  <p className="muted">{translate('proposal.enterTheCalculationDate')}</p>
+                )}
               </RecordSection>
               {!!draft.lines.length && (
                 <RecordSection title={translate('proposal.salesCalculation')}>

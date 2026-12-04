@@ -1,3 +1,4 @@
+import { isoDate } from '../../../shared/dates/calendar';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
 import { translate } from '../../../../../shared/i18n/catalog';
@@ -33,9 +34,9 @@ const charge: ServiceCharge = {
   price_minor: 10000,
   price_mode: 'net',
   currency: 'USD',
-  service_date: '2026-11-03',
+  service_date: isoDate('2026-11-03'),
   invoice_currency: 'RUB',
-  invoice_rate: { date: '2026-11-03', rate_millionths: 90000000, source: 'manual' },
+  invoice_rate: { date: isoDate('2026-11-03'), rate_millionths: 90000000, source: 'manual' },
   invoice_net_minor: 900000,
   invoice_vat_minor: 180000,
   invoice_total_minor: 1080000,
@@ -66,7 +67,7 @@ it('links the exact invoice and distinguishes exempt VAT from a zero rate', () =
       invoice={{
         invoice_id: 'invoice',
         number: 'INV-1',
-        invoice_date: '2026-11-03',
+        invoice_date: isoDate('2026-11-03'),
         direction: 'outgoing',
         service_charge_id: 'charge',
         read_only: true,

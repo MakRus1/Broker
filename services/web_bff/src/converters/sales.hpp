@@ -196,44 +196,13 @@ Result Convert(const models::sales::ListSalesContactsRequest& value) {
     return result;
 }
 
-inline clients::sales::models::SalesRegistryCursor Convert(
-    const models::sales::SalesRegistryCursor& value) {
-    clients::sales::models::SalesRegistryCursor result;
-    result.date_value = value.date_value;
-    result.id = value.id;
-    result.scope = value.scope;
-    result.text_value = value.text_value;
-    return result;
-}
-
-inline clients::sales::models::RegistryFilter Convert(const models::sales::RegistryFilter& value) {
-    clients::sales::models::RegistryFilter result;
-    result.date_from = value.date_from;
-    result.date_to = value.date_to;
-    result.empty = value.empty;
-    result.field = value.field;
-    result.number =
-        ConvertNumberCondition<clients::sales::models::RegistryNumberCondition>(value.number);
-    result.query = value.query;
-    result.values = value.values;
-    return result;
-}
-
 template <typename Result = clients::sales::models::ListSalesRequest>
 Result Convert(const models::sales::ListSalesRequest& value) {
     Result result;
-    if (value.cursor.has_value()) {
-        result.cursor.emplace();
-        result.cursor.value() = Convert(value.cursor.value());
-    }
+    result.cursor = ConvertRegistryCursor<clients::sales::models::RegistryCursor>(value.cursor);
     result.customer_id = value.customer_id;
     result.descending = value.descending;
-    if (value.filters.has_value()) {
-        result.filters.emplace();
-        result.filters.value().reserve(value.filters.value().size());
-        for (const auto& item : value.filters.value())
-            result.filters.value().push_back(Convert(item));
-    }
+    result.filters = ConvertRegistryFilters<clients::sales::models::RegistryFilter>(value.filters);
     result.limit = value.limit;
     result.shipment_id = value.shipment_id;
     result.sort = value.sort;
@@ -617,9 +586,8 @@ inline models::sales::Inquiry Convert(const clients::sales::models::Inquiry& val
     return result;
 }
 
-inline models::sales::SalesRegistryCursor Convert(
-    const clients::sales::models::SalesRegistryCursor& value) {
-    models::sales::SalesRegistryCursor result;
+inline models::RegistryCursor Convert(const clients::sales::models::RegistryCursor& value) {
+    models::RegistryCursor result;
     result.date_value = value.date_value;
     result.id = value.id;
     result.scope = value.scope;
@@ -680,30 +648,6 @@ inline models::sales::Proposal Convert(const clients::sales::models::Proposal& v
     result.totals.reserve(value.totals.size());
     for (const auto& item : value.totals)
         result.totals.push_back(Convert(item));
-    return result;
-}
-
-inline models::sales::RegistryField_kind Convert(
-    const clients::sales::models::RegistryField_kind& value) {
-    return models::sales::ParseEnumScalar(
-        clients::sales::models::EnumValue(value), models::sales::RegistryField_kind{});
-}
-
-inline models::sales::RegistryField Convert(const clients::sales::models::RegistryField& value) {
-    models::sales::RegistryField result;
-    result.case_insensitive = value.case_insensitive;
-    result.id = value.id;
-    result.kind = Convert(value.kind);
-    result.lookup = value.lookup;
-    result.scale = value.scale;
-    result.sortable = value.sortable;
-    return result;
-}
-
-inline models::sales::RegistryValue Convert(const clients::sales::models::RegistryValue& value) {
-    models::sales::RegistryValue result;
-    result.label = value.label;
-    result.value = value.value;
     return result;
 }
 

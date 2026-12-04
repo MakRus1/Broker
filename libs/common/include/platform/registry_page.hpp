@@ -33,13 +33,11 @@ void ValidateListCursor(
     const std::optional<Cursor>& cursor, const std::string& scope, bool date_sort = false) {
     if (!cursor)
         return;
-    bool valid = cursor->scope == scope;
-    if constexpr (requires {
-                      cursor->date_value;
-                      cursor->text_value;
-                  })
-        valid = valid && (date_sort == cursor->date_value.has_value()) &&
-            (date_sort != cursor->text_value.has_value());
+    bool has_date = false;
+    if constexpr (requires { cursor->date_value; })
+        has_date = cursor->date_value.has_value();
+    const bool valid = cursor->scope == scope && date_sort == has_date &&
+        date_sort != cursor->text_value.has_value();
     if (!valid)
         throw platform::http::HandlerError<400>{
             "invalid_cursor", "Курсор не соответствует фильтрам или сортировке"};
@@ -57,7 +55,8 @@ Cursor MakeListCursor(
             .scope = scope,
             .text_value = date_sort ? std::nullopt : std::optional{row.TextKey}};
     else
-        return {.id = id, .scope = scope, .value = row.SortKey};
+        // Ключ сортировки строки — текст, даже при сортировке по дате.
+        return {.id = id, .scope = scope, .text_value = row.SortKey};
 }
 
 // Запрос читает на одну строку больше. Курсор указывает на последнюю возвращаемую строку.
@@ -81,26 +80,17 @@ BuiltQuery BuildPage(
         after = request.cursor.value().id;
     else if constexpr (requires { request.after; })
         after = request.after;
-    if constexpr (requires(Cursor cursor) {
-                      cursor.date_value;
-                      cursor.text_value;
-                  }) {
-        const auto order = RegistryOrderBy(fields, SortName(request.sort));
-        if (after.has_value() && order.CursorType == CursorKeyType::Date)
-            builder.After(after, request.cursor.value().date_value.value());
-        else {
-            const auto key =
-                request.cursor.has_value() ? request.cursor.value().text_value.value_or("") : "";
-            if (after.has_value())
-                ValidateCursorKey(order.CursorType, key);
-            builder.After(after, key);
+    const auto& cursor = request.cursor;
+    // Ключ даты есть у курсора, только если строки реестра отдают DateKey.
+    if constexpr (requires(const Cursor& value) { value.date_value; })
+        if (after.has_value() && cursor.has_value() && cursor->date_value.has_value()) {
+            builder.After(after, cursor->date_value.value());
+            return std::move(builder).Build(request.limit + 1);
         }
-    } else {
-        const auto key = request.cursor.has_value() ? request.cursor.value().value : "";
-        if (after.has_value())
-            ValidateCursorKey(RegistryOrderBy(fields, SortName(request.sort)).CursorType, key);
-        builder.After(after, key);
-    }
+    const auto key = cursor.has_value() ? cursor->text_value.value_or("") : "";
+    if (after.has_value())
+        ValidateCursorKey(RegistryOrderBy(fields, SortName(request.sort)).CursorType, key);
+    builder.After(after, key);
     return std::move(builder).Build(request.limit + 1);
 }
 

@@ -142,7 +142,7 @@ paths:
                     items:
                       $ref: ../components/schemas/sales/models.yaml#/SalesCard
                   next_cursor:
-                    $ref: ../components/schemas/sales/models.yaml#/SalesRegistryCursor
+                    $ref: ../../../../schemas/openapi/registry.yaml#/RegistryCursor
                 required:
                 - items
         '400':
@@ -380,7 +380,7 @@ paths:
                     items:
                       $ref: ../components/schemas/sales/models.yaml#/Inquiry
                   next_cursor:
-                    $ref: ../components/schemas/sales/models.yaml#/SalesRegistryCursor
+                    $ref: ../../../../schemas/openapi/registry.yaml#/RegistryCursor
                 required:
                 - items
         '400':
@@ -604,22 +604,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                additionalProperties: false
-                required:
-                - fields
-                - values
-                properties:
-                  fields:
-                    type: array
-                    items:
-                      $ref: ../components/schemas/sales/models.yaml#/RegistryField
-                  values:
-                    type: array
-                    items:
-                      $ref: ../components/schemas/sales/models.yaml#/RegistryValue
-                  next_after:
-                    type: string
+                $ref: ../../../../schemas/openapi/registry.yaml#/RegistryFilterValues
         '400':
           description: Некорректные фильтры или неизвестное поле
           content:
@@ -641,22 +626,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                additionalProperties: false
-                required:
-                - fields
-                - values
-                properties:
-                  fields:
-                    type: array
-                    items:
-                      $ref: ../components/schemas/sales/models.yaml#/RegistryField
-                  values:
-                    type: array
-                    items:
-                      $ref: ../components/schemas/sales/models.yaml#/RegistryValue
-                  next_after:
-                    type: string
+                $ref: ../../../../schemas/openapi/registry.yaml#/RegistryFilterValues
         '400':
           description: Некорректные фильтры или неизвестное поле
           content:

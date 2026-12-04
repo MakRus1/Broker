@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { RegistryLoader, type RegistryPage } from './registryLoader';
-const cursor = { id: 'id', value: 'value', scope: 'scope' };
+const cursor = { id: 'id', text_value: 'value', scope: 'scope' };
 function pending<T>() {
   let resolve!: (value: T) => void;
   let reject!: (reason: Error) => void;

@@ -1,3 +1,4 @@
+import type { RegistryCursor } from '../../registry/registryCursor';
 import {
   RecordFields,
   RecordHeading,
@@ -47,7 +48,7 @@ import {
   type RegistryColumn,
 } from '../../registry/RegistryTable';
 
-type Cursor = { id: string; scope: string; value: string };
+type Cursor = RegistryCursor;
 type Draft = Omit<FinancialLabel, 'vat_rate_basis_points'> & { vatRate: string };
 function draftOf(value: FinancialLabel): Draft {
   const { vat_rate_basis_points, ...rest } = value;

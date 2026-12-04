@@ -17,12 +17,6 @@ Response View::Handle(
                          .query = request.body.query,
                          .registry = ConvertRegistry(request.body.registry)}},
         session.Access);
-    Response200 result;
-    result.next_after = response.next_after;
-    for (const auto& field : response.fields)
-        result.fields.push_back(ConvertRegistryField<models::contracts::RegistryField>(field));
-    for (const auto& value : response.values)
-        result.values.push_back({.label = value.label, .value = value.value});
-    return result;
+    return ConvertFilterValues<Response200>(response);
 }
 }  // namespace web_bff::views::api::v1::contracts::filter_values

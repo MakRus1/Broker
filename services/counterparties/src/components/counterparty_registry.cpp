@@ -1,7 +1,6 @@
 #include <components/counterparty_registry.hpp>
 #include <converters/counterparties.hpp>
 #include <models/counterparty_registry_row.hpp>
-#include <platform/handler_error.hpp>
 #include <platform/registry_read.hpp>
 #include <registry/query.hpp>
 #include <userver/components/component_context.hpp>
@@ -31,23 +30,11 @@ models::CounterpartyListResult CounterpartyRegistry::ListCounterparties(
         .items = std::move(items), .next_cursor = page.NextCursor};
 }
 
-models::CounterpartyFilterValuesResult CounterpartyRegistry::GetCounterpartyFilterValues(
+models::RegistryFilterValues CounterpartyRegistry::GetCounterpartyFilterValues(
     const boost::uuids::uuid& organization,
     const models::CounterpartyFilterValuesRequest& request) const {
-    try {
-        models::CounterpartyFilterValuesResult result;
-        result.fields = registry::DescribeFields<models::RegistryField>(registry_fields::kFields);
-        if (!request.field.has_value())
-            return result;
-        const auto query = platform::registry::BuildFilterValues(kRegistry, request, organization);
-        const auto rows =
-            cluster_->Execute(pg::ClusterHostType::kMaster, query.Statement, query.Parameters)
-                .AsContainer<std::vector<registry::ValueRow>>(pg::kRowTag);
-        platform::registry::FillFilterValues(result, rows, request.limit);
-        return result;
-    } catch (const registry::FilterError& error) {
-        throw platform::ApiError<400>{"invalid_filter", error.what()};
-    }
+    return platform::registry::ReadFilterValues<models::RegistryFilterValues>(
+        cluster_, kRegistry, request, organization);
 }
 
 }  // namespace counterparties

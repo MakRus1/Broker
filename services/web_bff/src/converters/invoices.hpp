@@ -77,11 +77,11 @@ inline clients::finance::models::ListInvoicesRequest ConvertRegistry(
     result.filters =
         ConvertRegistryFilters<clients::finance::models::RegistryFilter>(value.filters);
     if (value.cursor.has_value())
-        result.cursor = clients::finance::models::InvoiceRegistryCursor{
-            .date_value = value.cursor.value().date_value,
-            .id = value.cursor.value().id,
-            .scope = value.cursor.value().scope,
-            .text_value = value.cursor.value().text_value};
+        result.cursor =
+            clients::finance::models::RegistryCursor{.date_value = value.cursor.value().date_value,
+                .id = value.cursor.value().id,
+                .scope = value.cursor.value().scope,
+                .text_value = value.cursor.value().text_value};
     return result;
 }
 
@@ -94,19 +94,6 @@ inline clients::finance::ApiV1InvoicesList::RequestBody Convert(
         .filters = query.filters,
         .limit = query.limit,
         .sort = query.sort};
-}
-
-inline models::finance::InvoiceRegistryCursor Convert(
-    const clients::finance::models::InvoiceRegistryCursor& value) {
-    return {.date_value = value.date_value,
-        .id = value.id,
-        .scope = value.scope,
-        .text_value = value.text_value};
-}
-
-inline std::optional<models::finance::InvoiceRegistryCursor> Convert(
-    const std::optional<clients::finance::models::InvoiceRegistryCursor>& value) {
-    return value.has_value() ? std::optional{Convert(value.value())} : std::nullopt;
 }
 
 inline clients::finance::ApiV1InvoicesServiceChargeCandidates::RequestBody Convert(

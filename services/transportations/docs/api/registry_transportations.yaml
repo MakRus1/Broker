@@ -19,7 +19,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/operations.yaml#/RegistryValuesResult
+                $ref: ../../../../schemas/openapi/registry.yaml#/RegistryFilterValues
         '400':
           description: Некорректные фильтры или неизвестное поле
           content:

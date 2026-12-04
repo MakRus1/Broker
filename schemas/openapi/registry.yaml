@@ -1,0 +1,159 @@
+# Общие схемы реестров (platform/registry_*.hpp). Сервисы и BFF ссылаются на них, а не копируют:
+# $ref: ../../../../schemas/openapi/registry.yaml#/RegistryFilterValues (из docs/api сервиса)
+RegistryNumberCondition:
+  type: object
+  additionalProperties: false
+  description: Условие по числу. Значение в единицах хранения (копейки, тысячные доли).
+  properties:
+    op:
+      type: string
+      enum:
+      - eq
+      - lt
+      - le
+      - gt
+      - ge
+      - between
+    value:
+      type: integer
+      format: int64
+    to:
+      type: integer
+      format: int64
+      description: Верхняя граница для between, включительно.
+  required:
+  - op
+  - value
+RegistryMoneyCondition:
+  type: object
+  additionalProperties: false
+  description: 'Условие по сумме: валюта, условие по сумме в минимальных единицах или оба сразу. Условия
+    одного фильтра объединяются через «или».'
+  properties:
+    currency:
+      type: string
+      pattern: ^[A-Z]{3}$
+    number:
+      $ref: '#/RegistryNumberCondition'
+RegistryFilter:
+  additionalProperties: false
+  properties:
+    number:
+      $ref: '#/RegistryNumberCondition'
+    money:
+      type: array
+      minItems: 1
+      maxItems: 10
+      items:
+        $ref: '#/RegistryMoneyCondition'
+    date_from:
+      format: date
+      type: string
+    date_to:
+      format: date
+      type: string
+    empty:
+      type: boolean
+    field:
+      maxLength: 64
+      minLength: 1
+      type: string
+    query:
+      maxLength: 256
+      type: string
+    values:
+      items:
+        maxLength: 2000
+        type: string
+      maxItems: 200
+      type: array
+      uniqueItems: true
+  required:
+  - field
+  type: object
+RegistryField:
+  additionalProperties: false
+  properties:
+    scale:
+      type: integer
+      minimum: 0
+      maximum: 6
+      description: Число знаков после запятой при показе числа (2 для копеек).
+    case_insensitive:
+      type: boolean
+    id:
+      type: string
+    kind:
+      enum:
+      - values
+      - set
+      - date
+      - boolean
+      - number
+      - money
+      type: string
+    lookup:
+      type: string
+    currency_field:
+      type: string
+      description: Поле валюты для суммы (kind money); его значения — варианты валюты в фильтре.
+    sortable:
+      type: boolean
+  required:
+  - id
+  - kind
+  - sortable
+  - case_insensitive
+  type: object
+RegistryValue:
+  additionalProperties: false
+  properties:
+    label:
+      type: string
+    value:
+      type: string
+  required:
+  - value
+  - label
+  type: object
+RegistryFilterValues:
+  type: object
+  additionalProperties: false
+  description: Каталог полей реестра и очередная страница значений выбранного поля.
+  required:
+  - fields
+  - values
+  properties:
+    fields:
+      type: array
+      items:
+        $ref: '#/RegistryField'
+    values:
+      type: array
+      items:
+        $ref: '#/RegistryValue'
+    next_after:
+      type: string
+      description: after следующей страницы значений; нет — значения кончились.
+RegistryCursor:
+  type: object
+  additionalProperties: false
+  description: Курсор следующей страницы реестра. Клиент возвращает его без изменений; scope
+    связывает курсор с фильтрами и сортировкой, при которых он выдан.
+  required:
+  - id
+  - scope
+  properties:
+    id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+    scope:
+      type: string
+      pattern: ^[a-f0-9]{64}$
+    text_value:
+      type: string
+      maxLength: 2048
+    date_value:
+      type: string
+      format: date

@@ -1,5 +1,4 @@
 #pragma once
-#include <models/financial_label_filter_values_result.hpp>
 #include <models/financial_label_list_result.hpp>
 #include <openapi/models.hpp>
 #include <platform/auth/identity.hpp>
@@ -13,7 +12,7 @@ class FinancialLabelsComponent final : public userver::components::ComponentBase
     FinancialLabelsComponent(
         const userver::components::ComponentConfig&, const userver::components::ComponentContext&);
 
-    models::FinancialLabelFilterValuesResult GetFinancialLabelFilterValues(
+    models::RegistryFilterValues GetFinancialLabelFilterValues(
         const boost::uuids::uuid& organization,
         const models::FinancialLabelFilterValuesRequest& request) const;
     models::FinancialLabel SaveFinancialLabel(const boost::uuids::uuid& organization,

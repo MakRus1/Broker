@@ -261,10 +261,10 @@ models::InvoiceDetails InvoicesComponent::DetachServiceCharge(
     return result;
 }
 
-models::InvoiceFilterValuesResult InvoicesComponent::GetInvoiceFilterValues(
+models::RegistryFilterValues InvoicesComponent::GetInvoiceFilterValues(
     const boost::uuids::uuid& organization,
     const models::InvoiceFilterValuesRequest& request) const {
-    return platform::registry::ReadFilterValues<models::InvoiceFilterValuesResult>(
+    return platform::registry::ReadFilterValues<models::RegistryFilterValues>(
         cluster_, registry_query::invoices::kRegistry, request, organization);
 }
 

@@ -84,7 +84,7 @@ paths:
                     items:
                       $ref: ../components/schemas/transportations/models.yaml#/Transportation
                   next_cursor:
-                    $ref: ../components/schemas/transportations/models.yaml#/RegistryCursor
+                    $ref: ../../../../schemas/openapi/registry.yaml#/RegistryCursor
                   shipments:
                     type: array
                     maxItems: 100

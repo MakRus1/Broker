@@ -228,10 +228,10 @@ models::ServiceChargeRegistryResult ServiceChargesComponent::ListServiceChargeRe
     return response;
 }
 
-models::ServiceChargeFilterValuesResult ServiceChargesComponent::GetServiceChargeFilterValues(
+models::RegistryFilterValues ServiceChargesComponent::GetServiceChargeFilterValues(
     const boost::uuids::uuid& organization,
     const models::ServiceChargeFilterValuesRequest& request) const {
-    return platform::registry::ReadFilterValues<models::ServiceChargeFilterValuesResult>(
+    return platform::registry::ReadFilterValues<models::RegistryFilterValues>(
         cluster_, registry_query::service_charges::kRegistry, request, organization);
 }
 

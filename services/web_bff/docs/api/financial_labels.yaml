@@ -136,7 +136,7 @@ paths:
                     items:
                       $ref: ../components/schemas/finance/models.yaml#/FinancialLabel
                   next_cursor:
-                    $ref: ../components/schemas/finance/models.yaml#/FinancialLabelRegistryCursor
+                    $ref: ../../../../schemas/openapi/registry.yaml#/RegistryCursor
         '400':
           description: Некорректные поля финансовой метки или фильтры
           content:

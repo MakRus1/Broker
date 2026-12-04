@@ -25,7 +25,7 @@ TransportationListResult:
       items:
         $ref: models.yaml#/Transportation
     next_cursor:
-      $ref: models.yaml#/RegistryCursor
+      $ref: ../../../../../schemas/openapi/registry.yaml#/RegistryCursor
   required:
   - items
 RouteUsageResult:
@@ -115,23 +115,6 @@ FilterValuesRequest:
       items:
         type: string
         maxLength: 2000
-RegistryValuesResult:
-  type: object
-  additionalProperties: false
-  required:
-  - fields
-  - values
-  properties:
-    fields:
-      type: array
-      items:
-        $ref: models.yaml#/RegistryField
-    values:
-      type: array
-      items:
-        $ref: models.yaml#/RegistryValue
-    next_after:
-      type: string
 EnsureTransportationsResult:
   type: object
   additionalProperties: false

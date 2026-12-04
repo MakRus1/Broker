@@ -56,4 +56,31 @@ template <typename Out, typename In> Out ConvertRegistryField(const In& field) {
     result.kind = ParseEnumScalar(EnumValue(field.kind), decltype(result.kind){});
     return result;
 }
+
+// Курсор реестра между моделями BFF и клиента (общая RegistryCursor).
+template <typename Out, typename In> Out ConvertRegistryCursor(const In& value) {
+    return Out{.date_value = value.date_value,
+        .id = value.id,
+        .scope = value.scope,
+        .text_value = value.text_value};
+}
+
+template <typename Out, typename In>
+std::optional<Out> ConvertRegistryCursor(const std::optional<In>& value) {
+    if (!value.has_value())
+        return std::nullopt;
+    return ConvertRegistryCursor<Out>(value.value());
+}
+
+// Ответ filter-values сервиса в модель BFF (общая RegistryFilterValues).
+template <typename Out, typename In> Out ConvertFilterValues(const In& response) {
+    Out result;
+    result.next_after = response.next_after;
+    for (const auto& field : response.fields)
+        result.fields.push_back(
+            ConvertRegistryField<typename decltype(result.fields)::value_type>(field));
+    for (const auto& value : response.values)
+        result.values.push_back({.label = value.label, .value = value.value});
+    return result;
+}
 }  // namespace web_bff::converters

@@ -358,14 +358,13 @@ OrganizationListCursor:
   additionalProperties: false
   required:
   - id
-  - value
   - scope
   properties:
     id:
       type: string
       format: uuid
       x-cpp-type: uuid
-    value:
+    text_value:
       type: string
       maxLength: 1024
     scope:
@@ -376,13 +375,12 @@ MemberListCursor:
   additionalProperties: false
   required:
   - id
-  - value
   - scope
   properties:
     id:
       type: string
       maxLength: 256
-    value:
+    text_value:
       type: string
       maxLength: 1024
     scope:

@@ -1,6 +1,5 @@
 #pragma once
 #include <models/available_payments.hpp>
-#include <models/payment_filter_values_result.hpp>
 #include <models/payment_invoice_candidates_result.hpp>
 #include <models/payment_list_result.hpp>
 #include <models/pg/payment_raw.hpp>
@@ -23,7 +22,7 @@ class PaymentsComponent final : public userver::components::ComponentBase {
         const boost::uuids::uuid& organization, const models::InvoiceBalanceRequest& request) const;
     models::PaymentListResult ListPayments(
         const boost::uuids::uuid& organization, const models::ListPaymentsRequest& request) const;
-    models::PaymentFilterValuesResult GetPaymentFilterValues(const boost::uuids::uuid& organization,
+    models::RegistryFilterValues GetPaymentFilterValues(const boost::uuids::uuid& organization,
         const models::PaymentFilterValuesRequest& request) const;
     models::PaymentInvoiceCandidatesResult ListInvoiceCandidates(
         const boost::uuids::uuid& organization,

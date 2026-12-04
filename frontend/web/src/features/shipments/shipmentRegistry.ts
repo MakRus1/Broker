@@ -1,11 +1,7 @@
 import { filterRequest, type ColumnFilter } from '../registry/registryFilters';
 export type ShipmentSort = string;
-export interface ShipmentRegistryCursor {
-  id: string;
-  scope: string;
-  text_value?: string;
-  date_value?: string;
-}
+import type { RegistryCursor } from '../registry/registryCursor';
+export type ShipmentRegistryCursor = RegistryCursor;
 export interface ShipmentRegistryQuery {
   route_filters?: { filters: ColumnFilter[] }[];
   filters?: ColumnFilter[];

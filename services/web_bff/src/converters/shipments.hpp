@@ -7,22 +7,11 @@
 #include <stdexcept>
 
 namespace web_bff::converters {
-inline std::optional<clients::shipments::models::ShipmentRegistryCursor> Convert(
-    const std::optional<models::shipments::ShipmentRegistryCursor>& value) {
+inline std::optional<models::RegistryCursor> Convert(
+    const std::optional<clients::shipments::models::RegistryCursor>& value) {
     if (!value.has_value())
         return std::nullopt;
-    return clients::shipments::models::ShipmentRegistryCursor{
-        .date_value = value.value().date_value,
-        .id = value.value().id,
-        .scope = value.value().scope,
-        .text_value = value.value().text_value};
-}
-
-inline std::optional<models::shipments::ShipmentRegistryCursor> Convert(
-    const std::optional<clients::shipments::models::ShipmentRegistryCursor>& value) {
-    if (!value.has_value())
-        return std::nullopt;
-    return models::shipments::ShipmentRegistryCursor{.date_value = value.value().date_value,
+    return models::RegistryCursor{.date_value = value.value().date_value,
         .id = value.value().id,
         .scope = value.value().scope,
         .text_value = value.value().text_value};
@@ -201,7 +190,7 @@ inline clients::shipments::ApiV1ShipmentsGet::RequestBody Convert(
 inline clients::shipments::ApiV1ShipmentsList::RequestBody Convert(
     const models::shipments::ListShipmentsRequest& value) {
     clients::shipments::ApiV1ShipmentsList::RequestBody result{.after = value.after,
-        .cursor = Convert(value.cursor),
+        .cursor = ConvertRegistryCursor<clients::shipments::models::RegistryCursor>(value.cursor),
         .descending = value.descending,
         .filters =
             ConvertRegistryFilters<clients::shipments::models::RegistryFilter>(value.filters),

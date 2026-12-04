@@ -23,10 +23,10 @@ FinancialLabelsComponent::FinancialLabelsComponent(
       cluster_(
           context.FindComponent<userver::components::Postgres>("postgres-finance").GetCluster()) {}
 
-models::FinancialLabelFilterValuesResult FinancialLabelsComponent::GetFinancialLabelFilterValues(
+models::RegistryFilterValues FinancialLabelsComponent::GetFinancialLabelFilterValues(
     const boost::uuids::uuid& organization,
     const models::FinancialLabelFilterValuesRequest& request) const {
-    return platform::registry::ReadFilterValues<models::FinancialLabelFilterValuesResult>(
+    return platform::registry::ReadFilterValues<models::RegistryFilterValues>(
         cluster_, registry_query::labels::kRegistry, request, organization);
 }
 

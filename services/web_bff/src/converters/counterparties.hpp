@@ -6,20 +6,13 @@
 #include <stdexcept>
 
 namespace web_bff::converters {
-inline std::optional<clients::counterparties::models::CounterpartyRegistryCursor> Convert(
-    const std::optional<models::counterparties::CounterpartyRegistryCursor>& value) {
+inline std::optional<models::RegistryCursor> Convert(
+    const std::optional<clients::counterparties::models::RegistryCursor>& value) {
     if (!value.has_value())
         return std::nullopt;
-    return clients::counterparties::models::CounterpartyRegistryCursor{
-        .id = value.value().id, .scope = value.value().scope, .value = value.value().value};
-}
-
-inline std::optional<models::counterparties::CounterpartyRegistryCursor> Convert(
-    const std::optional<clients::counterparties::models::CounterpartyRegistryCursor>& value) {
-    if (!value.has_value())
-        return std::nullopt;
-    return models::counterparties::CounterpartyRegistryCursor{
-        .id = value.value().id, .scope = value.value().scope, .value = value.value().value};
+    return models::RegistryCursor{.id = value.value().id,
+        .scope = value.value().scope,
+        .text_value = value.value().text_value};
 }
 
 inline models::counterparties::RegistryParty Convert(
@@ -171,7 +164,8 @@ inline clients::counterparties::ApiV1CounterpartiesSetArchived::RequestBody Conv
 inline clients::counterparties::ApiV1CounterpartiesList::RequestBody Convert(
     const models::counterparties::ListCounterpartiesRequest& value) {
     return {.after = value.after,
-        .cursor = Convert(value.cursor),
+        .cursor =
+            ConvertRegistryCursor<clients::counterparties::models::RegistryCursor>(value.cursor),
         .descending = value.descending,
         .filters =
             ConvertRegistryFilters<clients::counterparties::models::RegistryFilter>(value.filters),

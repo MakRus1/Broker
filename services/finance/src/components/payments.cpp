@@ -90,10 +90,10 @@ models::PaymentListResult PaymentsComponent::ListPayments(
         .items = converters::Convert(page.Rows), .next_cursor = page.NextCursor};
 }
 
-models::PaymentFilterValuesResult PaymentsComponent::GetPaymentFilterValues(
+models::RegistryFilterValues PaymentsComponent::GetPaymentFilterValues(
     const boost::uuids::uuid& organization,
     const models::PaymentFilterValuesRequest& request) const {
-    return platform::registry::ReadFilterValues<models::PaymentFilterValuesResult>(
+    return platform::registry::ReadFilterValues<models::RegistryFilterValues>(
         cluster_, registry_query::payments::kRegistry, request, organization);
 }
 

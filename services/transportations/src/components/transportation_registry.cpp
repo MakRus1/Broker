@@ -31,11 +31,11 @@ models::TransportationListResult TransportationRegistry::ListTransportations(
         .next_cursor = page.NextCursor};
 }
 
-models::RegistryValuesResult TransportationRegistry::GetFilterValues(
+models::RegistryFilterValues TransportationRegistry::GetFilterValues(
     const boost::uuids::uuid& organization, const models::FilterValuesRequest& request) const {
     try {
         const bool route = request.scope == models::FilterValuesScope::Route;
-        models::RegistryValuesResult result;
+        models::RegistryFilterValues result;
         result.fields = registry::DescribeFields<models::RegistryField>(route
                 ? std::span<const registry::RegistryField>{registry_query::route_registry::kFields}
                 : std::span<const registry::RegistryField>{

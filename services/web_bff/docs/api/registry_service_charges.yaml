@@ -26,7 +26,7 @@ paths:
                     items:
                       $ref: ../components/schemas/finance/models.yaml#/ServiceCharge
                   next_cursor:
-                    $ref: ../components/schemas/finance/models.yaml#/ServiceChargeRegistryCursor
+                    $ref: ../../../../schemas/openapi/registry.yaml#/RegistryCursor
                   invoices:
                     type: array
                     items:
@@ -113,22 +113,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                additionalProperties: false
-                required:
-                - fields
-                - values
-                properties:
-                  fields:
-                    type: array
-                    items:
-                      $ref: ../components/schemas/finance/models.yaml#/RegistryField
-                  values:
-                    type: array
-                    items:
-                      $ref: ../components/schemas/finance/models.yaml#/RegistryValue
-                  next_after:
-                    type: string
+                $ref: ../../../../schemas/openapi/registry.yaml#/RegistryFilterValues
         '400':
           description: Некорректные фильтры или неизвестное поле
           content:

@@ -14,11 +14,11 @@ Response View::Handle(
     namespace api = clients::transportations::ApiV1TransportationsList;
     const auto result = deps.transportations.ApiV1TransportationsList(
         api::Request{.body = Convert(request.body)}, session.Access);
-    std::optional<models::transportations::RegistryCursor> cursor;
+    std::optional<models::RegistryCursor> cursor;
     if (result.next_cursor.has_value())
-        cursor = models::transportations::RegistryCursor{.id = result.next_cursor.value().id,
+        cursor = models::RegistryCursor{.id = result.next_cursor.value().id,
             .scope = result.next_cursor.value().scope,
-            .value = result.next_cursor.value().value};
+            .text_value = result.next_cursor.value().text_value};
 
     // Номер поставки и клиент нужны строкам реестра. Без права чтения их просто нет,
     // а сбой соседа отмечается в unavailable, и реестр открывается без них.

@@ -1,35 +1,13 @@
 import { translate, type Locale } from '../../../../shared/i18n/catalog';
-export const counterpartyRoles = {
+import type { Counterparty, CounterpartyRole } from '../../shared/api/bff';
+export type { Counterparty, CounterpartyContact, CounterpartyRole } from '../../shared/api/bff';
+export const counterpartyRoles: Record<CounterpartyRole, string> = {
   customer: 'Клиент',
   carrier: 'Перевозчик',
   agent: 'Агент',
   supplier: 'Поставщик',
   partner: 'Партнёр',
-} as const;
-export type CounterpartyRole = keyof typeof counterpartyRoles;
-export interface CounterpartyContact {
-  id?: string;
-  name: string;
-  position: string | null;
-  email: string | null;
-  phone: string | null;
-}
-export interface Counterparty {
-  id: string;
-  name: string;
-  revision: number;
-  archived: boolean;
-  own_company?: boolean;
-  legal_name: string | null;
-  country_code: string | null;
-  tax_id: string | null;
-  kpp?: string | null;
-  logist?: string | null;
-  registration_id: string | null;
-  legal_address: string | null;
-  roles: CounterpartyRole[];
-  contacts: CounterpartyContact[];
-}
+};
 export interface CounterpartyContactDraft {
   id?: string;
   name: string;

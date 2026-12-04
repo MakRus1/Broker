@@ -1,7 +1,7 @@
 import { useRelatedCreate } from '../../shared/forms/RelatedCreation';
 import { useLocalization } from '../localization/Localization';
 import { useCallback, useEffect, useState } from 'react';
-import { request } from '../../shared/api/http';
+import { api } from '../../shared/api/bff';
 import { type Session } from '../../shared/api/session';
 import type { BankAccount } from './BankAccounts';
 import { LookupField } from '../../shared/ui/LookupField';
@@ -26,7 +26,7 @@ export function BankAccountSelect({
   const fetchAccounts = useCallback(
     async (signal: AbortSignal) => {
       if (!owner) return [];
-      const result = await request<{ items: BankAccount[] }>(
+      const result = await api(
         '/api/v1/counterparties/bank-accounts/list',
         session,
         { counterparty_id: owner },

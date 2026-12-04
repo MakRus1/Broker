@@ -15,7 +15,8 @@ import { useLocalization } from '../localization/Localization';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { DirectoryLookup } from '../directories/DirectoryLookup';
 import { RegistryLookup } from './RegistryLookup';
-import { ApiError, request } from '../../shared/api/http';
+import { api } from '../../shared/api/bff';
+import { ApiError } from '../../shared/api/http';
 import { type Session } from '../../shared/api/session';
 import { useDiscardConfirmation } from '../../shared/ui/Dialog';
 import {
@@ -114,15 +115,13 @@ export function CounterpartyForm({
     setFailure('');
     try {
       validateContacts(draft.contacts, locale);
-      const result = await request<{ counterparty: Counterparty }>(
-        `/api/v1/counterparties/${initial ? 'update' : 'create'}`,
-        session,
-        {
-          id,
-          ...counterpartyPayload(draft),
-          ...(initial ? { expected_revision: initial.revision } : {}),
-        },
-      );
+      const payload = { id, ...counterpartyPayload(draft) };
+      const result = initial
+        ? await api('/api/v1/counterparties/update', session, {
+            ...payload,
+            expected_revision: initial.revision,
+          })
+        : await api('/api/v1/counterparties/create', session, payload);
       recovery.markSaved();
       setSaved(true);
       onSaved(result.counterparty);

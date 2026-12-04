@@ -8,9 +8,10 @@
     "node": ">=24 <25"
   },
   "scripts": {
-    "dev": "vite --host 127.0.0.1 --port 14080",
-    "build": "tsc --noEmit && vite build",
-    "test": "vitest run",
+    "gen": "node ../shared/api/openapi-types.mjs web_bff src/shared/api/generated/bff.ts",
+    "dev": "pnpm gen && vite --host 127.0.0.1 --port 14080",
+    "build": "pnpm gen && tsc --noEmit && vite build",
+    "test": "pnpm gen && vitest run",
     "format": "prettier --write .",
     "check-format": "prettier --check ."
   },
@@ -28,6 +29,7 @@
     "prettier": "3.9.10",
     "typescript": "7.0.2",
     "vite": "8.3.4",
-    "vitest": "5.0.5"
+    "vitest": "5.0.5",
+    "yaml": "2.9.1"
   }
 }

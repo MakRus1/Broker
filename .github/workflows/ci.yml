@@ -102,6 +102,25 @@ jobs:
       - name: Сборка фронтенда
         run: pnpm build
         working-directory: frontend/${{ matrix.app }}
+      # Пока только отчёт: ломающие изменения контракта BFF для фронта видны в сводке job.
+      - name: Ломающие изменения контракта BFF
+        if: github.event_name == 'pull_request' && matrix.app == 'web'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          OASDIFF_VERSION: 1.41.0
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          git worktree add --detach "$RUNNER_TEMP/base" "$BASE_SHA"
+          node ../shared/api/openapi-types.mjs web_bff "$RUNNER_TEMP/head.ts" --json "$RUNNER_TEMP/head.json"
+          BROKER_ROOT="$RUNNER_TEMP/base" node ../shared/api/openapi-types.mjs web_bff "$RUNNER_TEMP/base.ts" --json "$RUNNER_TEMP/base.json"
+          curl -sSfL "https://github.com/oasdiff/oasdiff/releases/download/v${OASDIFF_VERSION}/oasdiff_${OASDIFF_VERSION}_linux_amd64.tar.gz" | tar -xz -C "$RUNNER_TEMP" oasdiff
+          {
+            echo '### Ломающие изменения контракта Web BFF'
+            echo '```'
+            "$RUNNER_TEMP/oasdiff" breaking "$RUNNER_TEMP/base.json" "$RUNNER_TEMP/head.json" --format text
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+        working-directory: frontend/${{ matrix.app }}
 
   build:
     name: Сборка и тесты · ${{ matrix.preset }} · ${{ matrix.runner }}

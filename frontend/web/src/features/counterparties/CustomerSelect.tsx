@@ -2,7 +2,7 @@ import { useRelatedCreate } from '../../shared/forms/RelatedCreation';
 import { useLocalization } from '../localization/Localization';
 import { LookupField } from '../../shared/ui/LookupField';
 import { useCallback, useEffect, useState } from 'react';
-import { request } from '../../shared/api/http';
+import { api } from '../../shared/api/bff';
 import { type Session } from '../../shared/api/session';
 export type { Counterparty } from './counterparties';
 import type { Counterparty } from './counterparties';
@@ -39,12 +39,7 @@ export function CustomerSelect({
     setSelected((old) => (old?.id === value ? old : undefined));
     if (!value || items.some((item) => item.id === value)) return;
     const controller = new AbortController();
-    void request<{ counterparty: Counterparty }>(
-      '/api/v1/counterparties/get',
-      session,
-      { id: value },
-      controller.signal,
-    )
+    void api('/api/v1/counterparties/get', session, { id: value }, controller.signal)
       .then((result) => {
         if (!controller.signal.aborted) setSelected(result.counterparty);
       })
@@ -71,7 +66,7 @@ export function CustomerSelect({
   const load = useCallback(
     async (query: string, signal: AbortSignal) => {
       if (!session.permissions.includes('counterparties.read')) return { items: [] };
-      const result = await request<{ items: Counterparty[] }>(
+      const result = await api(
         '/api/v1/counterparties/list',
         session,
         {

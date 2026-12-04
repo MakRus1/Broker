@@ -1,6 +1,6 @@
 import { useLocalization } from '../localization/Localization';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { request } from '../../shared/api/http';
+import { api } from '../../shared/api/bff';
 import { type Session } from '../../shared/api/session';
 import type { CounterpartyDetails } from './counterparties';
 import { isInn, registryRequisites, type RegistryParty, type RegistryRequisites } from './registry';
@@ -49,7 +49,7 @@ export function RegistryLookup({
     setFailure('');
     setMessage('');
     try {
-      const result = await request<{ items: RegistryParty[] }>(
+      const result = await api(
         '/api/v1/counterparties/lookup',
         session,
         { tax_id: taxId },

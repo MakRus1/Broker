@@ -16,5 +16,6 @@ mkdir -p "$cache/shared"
 cp -R frontend/shared/. "$cache/shared/"
 manager="$cache/tooling/node_modules/.bin/pnpm"
 "$manager" --dir "$cache/work" install --frozen-lockfile --store-dir "$cache/store"
-"$manager" --dir "$cache/work" build
+# Типы фронта генерируются из OpenAPI BFF в исходниках репозитория.
+BROKER_ROOT="$PWD" "$manager" --dir "$cache/work" build
 cp -R "$cache/work/dist/." "$output"/

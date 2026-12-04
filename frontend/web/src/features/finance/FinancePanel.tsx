@@ -1,4 +1,14 @@
-import { api } from '../../shared/api/bff';
+import {
+  api,
+  type ServiceChargeInvoice,
+  type ReferenceLabel,
+  type ServiceChargeScope,
+  type ServiceCharge,
+  type ServiceChargeSummary,
+  type CurrencyTotal,
+  type ReportingSummary,
+  type Counterparty,
+} from '../../shared/api/bff';
 import { RecordPage } from '../../shared/ui/record/RecordPage';
 import { RecordHeading } from '../../shared/ui/record/RecordLayout';
 import { useActivationLoad } from '../../shared/api/useActivationLoad';
@@ -10,12 +20,10 @@ import { serviceChargeRow } from './services/serviceChargeRow';
 import { ServiceChargeEditor, newCharge } from './services/ServiceChargeEditor';
 import { preferenceKey, useRegistryPreference } from '../registry/registryPreferences';
 import { Chevron } from '../../shared/ui/Select';
-import type { ServiceChargeInvoice } from './invoices/invoices';
 import { CalendarDate } from '../../shared/dates/CalendarDate';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { type Session } from '../../shared/api/session';
-import { referenceLabel, type ReferenceLabel } from '../../shared/references/referenceLabels';
-import type { Counterparty } from '../counterparties/CustomerSelect';
+import { referenceLabel } from '../../shared/references/referenceLabels';
 import { AutoLoadMore } from '../../shared/ui/AutoLoadMore';
 import { vatLabel, financialLabelUnits } from './labels/financialLabels';
 import {
@@ -24,14 +32,7 @@ import {
 } from './invoices/BulkServiceInvoiceDialog';
 import { bulkInvoiceProblem } from './invoices/bulkInvoices';
 import { RegistrySelectionActions } from '../registry/RegistrySelectionActions';
-import {
-  formatFixed,
-  type ServiceChargeScope,
-  type ServiceCharge,
-  type ServiceChargeSummary,
-  type CurrencyTotal,
-  type ReportingSummary,
-} from './services/serviceCharges';
+import { formatFixed } from './services/serviceCharges';
 
 const emptySummary: ServiceChargeSummary = { own: [], transportations: [], combined: [] };
 function Totals({ title, items }: { title: string; items: CurrencyTotal[] }) {

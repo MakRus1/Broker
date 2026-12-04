@@ -1,4 +1,4 @@
-import { api } from '../../../shared/api/bff';
+import { api, type FinancialLabel } from '../../../shared/api/bff';
 import {
   RecordFields,
   RecordHeading,
@@ -23,7 +23,6 @@ import {
   formatVatRate,
   parseVatRate,
   vatLabel,
-  type FinancialLabel,
 } from './financialLabels';
 import { Select } from '../../../shared/ui/Select';
 import { currenciesWithCurrent } from '../currencies';

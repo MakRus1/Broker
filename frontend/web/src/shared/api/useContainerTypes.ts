@@ -1,6 +1,5 @@
 import { api } from '../../shared/api/bff';
 import { useEffect, useState } from 'react';
-import { request } from './http';
 import type { Session } from './session';
 
 type ContainerGroup = { code: string; name: string; iso_codes: string[] };

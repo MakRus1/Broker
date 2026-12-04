@@ -1,4 +1,10 @@
-import { api } from '../../../shared/api/bff';
+import {
+  api,
+  type PaymentKind,
+  type Payment,
+  type PaymentDetails,
+  type Counterparty,
+} from '../../../shared/api/bff';
 import {
   RecordFields,
   RecordHeading,
@@ -24,7 +30,7 @@ import { type Session } from '../../../shared/api/session';
 import { referenceLabel } from '../../../shared/references/referenceLabels';
 import { CalendarDate } from '../../../shared/dates/CalendarDate';
 import { DateInput } from '../../../shared/dates/DateInput';
-import { CustomerSelect, type Counterparty } from '../../counterparties/CustomerSelect';
+import { CustomerSelect } from '../../counterparties/CustomerSelect';
 import { BankAccountSelect } from '../../counterparties/BankAccountSelect';
 import { Select } from '../../../shared/ui/Select';
 import { currenciesWithCurrent } from '../currencies';
@@ -32,13 +38,7 @@ import { useDiscardConfirmation } from '../../../shared/ui/Dialog';
 import { AutoLoadMore } from '../../../shared/ui/AutoLoadMore';
 import { PaymentRegistry } from './PaymentRegistry';
 import { formatFixed, parseFixed } from '../services/serviceCharges';
-import {
-  paymentBase,
-  type PaymentKind,
-  type Payment,
-  type PaymentDetails,
-  type InvoiceBalance,
-} from './payments';
+import { paymentBase, type InvoiceBalance } from './payments';
 const parties: Counterparty[] = [];
 const today = () => {
   const d = new Date();

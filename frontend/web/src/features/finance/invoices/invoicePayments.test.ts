@@ -6,8 +6,7 @@ import {
   saveInvoicePayments,
   type PaymentTarget,
 } from './invoicePayments';
-import { api } from '../../../shared/api/bff';
-import type { PaymentDetails } from '../payments/payments';
+import { api, type PaymentDetails } from '../../../shared/api/bff';
 import type { Session } from '../../../shared/api/session';
 vi.mock('../../../shared/api/bff', () => ({ api: vi.fn() }));
 const first = {

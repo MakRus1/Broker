@@ -1,4 +1,4 @@
-import { api } from '../shared/api/bff';
+import { api, type Counterparty } from '../shared/api/bff';
 import { SidebarHints } from './SidebarHints';
 import { NavigationAppearance } from './NavigationAppearance';
 import { NavigationIcon } from './NavigationIcon';
@@ -42,7 +42,6 @@ import { FinancialLabelsPage } from '../features/finance/labels/FinancialLabelsP
 import { SalesPage } from '../features/sales/SalesPage';
 import { ContractsPage } from '../features/contracts/ContractsPage';
 import { CounterpartiesPage } from '../features/counterparties/CounterpartiesPage';
-import { type Counterparty } from '../features/counterparties/CustomerSelect';
 import { TransportationPage } from '../features/transportations/TransportationPage';
 import { NewTransportation } from '../features/transportations/TransportationDetailsForm';
 

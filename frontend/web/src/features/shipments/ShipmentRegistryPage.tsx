@@ -1,3 +1,4 @@
+import type { Shipment } from '../../shared/api/bff';
 import { useRouteRegistryFilters } from '../routes/RouteRegistryFilters';
 import { CalendarDate } from '../../shared/dates/CalendarDate';
 import type { Session } from '../../shared/api/session';
@@ -6,7 +7,6 @@ import { type RegistryColumn } from '../registry/RegistryTable';
 import { restoreShipmentQuery } from '../registry/registryQueryPreferences';
 import { RegistryView, useRegistry } from '../registry/useRegistry';
 import { initialShipmentQuery } from './shipmentRegistry';
-import type { Shipment } from './types';
 // Строка реестра поставок из BFF: поставка и название клиента.
 type ShipmentRegistryRow = Shipment & { customer_name?: string };
 import { RegistryRoute } from '../routes/RegistryRoute';

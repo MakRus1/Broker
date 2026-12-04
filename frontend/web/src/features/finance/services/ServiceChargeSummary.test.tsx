@@ -1,9 +1,9 @@
+import type { ServiceCharge } from '../../../shared/api/bff';
 import { isoDate } from '../../../shared/dates/calendar';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
 import { translate } from '../../../../../shared/i18n/catalog';
 import { ServiceChargeSummary } from './ServiceChargeSummary';
-import type { ServiceCharge } from './serviceCharges';
 
 vi.mock('../../localization/Localization', () => ({
   useLocalization: () => ({

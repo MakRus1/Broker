@@ -1,14 +1,13 @@
 import { isoDate } from '../../../shared/dates/calendar';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { api } from '../../../shared/api/bff';
+import { api, type Invoice, type InvoiceDetails } from '../../../shared/api/bff';
 import { type Session } from '../../../shared/api/session';
 import {
   attachServiceInvoice,
   ServiceInvoiceActions,
   type ServiceInvoiceSelection,
 } from './ServiceInvoiceActions';
-import type { Invoice, InvoiceDetails } from './invoices';
 vi.mock('../../../shared/api/bff', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../shared/api/bff')>()),
   api: vi.fn(),

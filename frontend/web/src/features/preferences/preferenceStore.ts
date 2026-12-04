@@ -1,6 +1,5 @@
 import type { MessageKey } from '../../../../shared/i18n/catalog';
 import type { Preference } from '../../shared/api/bff';
-export type { Preference };
 
 export interface PreferenceTransport {
   list(): Promise<Preference[]>;

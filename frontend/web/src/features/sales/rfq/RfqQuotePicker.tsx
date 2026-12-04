@@ -1,5 +1,11 @@
-import type { IsoDate } from '../../../shared/api/bff';
-import { api } from '../../../shared/api/bff';
+import {
+  api,
+  type IsoDate,
+  type Inquiry,
+  type ProposalLine,
+  type Rfq,
+  type ProposalSuggestionResult,
+} from '../../../shared/api/bff';
 import { quotationRouteState } from './quotationRoute';
 import { QuotationRouteNotice } from './QuotationRouteNotice';
 import { quotationUpdates } from './quotationUpdates';
@@ -19,9 +25,6 @@ import { useEffect, useRef, useState } from 'react';
 import type { Session } from '../../../shared/api/session';
 import { request } from '../../../shared/api/http';
 import { useLocalization } from '../../localization/Localization';
-import type { Inquiry } from '../types';
-import type { ProposalLine } from '../proposals';
-import type { Rfq, ProposalSuggestionResult } from './types';
 import './rfq.css';
 
 export function RfqQuotePicker({

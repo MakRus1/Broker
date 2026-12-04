@@ -1,3 +1,4 @@
+import type { Rfq } from '../../../shared/api/bff';
 import { isoDate } from '../../../shared/dates/calendar';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
@@ -5,7 +6,6 @@ import { quotationRouteState } from './quotationRoute';
 import { RfqServiceComparison } from './RfqServiceComparison';
 import { quotationUpdates } from './quotationUpdates';
 import { quotationLines } from './quotationImport';
-import type { Rfq } from './types';
 const rfq: Rfq = {
   revision: 1,
   inquiry_number: 'ENQ',

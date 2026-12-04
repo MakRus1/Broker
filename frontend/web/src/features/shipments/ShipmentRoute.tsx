@@ -1,3 +1,8 @@
+import type {
+  ShipmentsShipmentRouteSegment,
+  ShipmentRouteProgress,
+  Counterparty,
+} from '../../shared/api/bff';
 import '../routes/shipmentRoute.css';
 import { RouteStageTitle } from '../routes/RouteStageTitle';
 import { calendarDate } from '../../shared/dates/calendar';
@@ -12,10 +17,6 @@ import {
   sharedRouteDirection,
 } from '../routes/SharedRouteDetails';
 import type { Session } from '../../shared/api/session';
-import type { ShipmentRouteSegment } from '../routes/types';
-import type { Counterparty } from '../counterparties/CustomerSelect';
-import type { ShipmentRouteProgress } from '../../shared/api/bff';
-export type { ShipmentRouteProgress };
 
 type RouteType = { code: string; name: string };
 export function ShipmentRoute({
@@ -33,9 +34,9 @@ export function ShipmentRoute({
   planningOnly?: boolean;
   progress?: ShipmentRouteProgress | null;
   showHeading?: boolean;
-  segments: ShipmentRouteSegment[];
+  segments: ShipmentsShipmentRouteSegment[];
   onEdit?: () => void;
-  onChange?: (segments: ShipmentRouteSegment[]) => void;
+  onChange?: (segments: ShipmentsShipmentRouteSegment[]) => void;
   allowedTypes: string[];
   types: RouteType[];
   session: Session;
@@ -53,7 +54,7 @@ export function ShipmentRoute({
     registryValueLabel('mode', type, locale) ??
     types.find((item) => item.code === type)?.name ??
     type;
-  const update = (index: number, value: ShipmentRouteSegment) =>
+  const update = (index: number, value: ShipmentsShipmentRouteSegment) =>
     onChange?.(segments.map((old, i) => (i === index ? value : old)));
   function move(index: number, delta: number) {
     const next = [...segments];

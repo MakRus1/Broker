@@ -1,14 +1,12 @@
-import type { ShipmentRouteSegment } from '../../routes/types';
+import type { ShipmentsShipmentRouteSegment, ProposalLine, Rfq } from '../../../shared/api/bff';
 import { quotationRouteState } from './quotationRoute';
-import type { ProposalLine } from '../proposals';
 import { quotationLines } from './quotationImport';
-import type { Rfq } from './types';
 
 export function quotationUpdates(
   lines: ProposalLine[],
   items: Rfq[],
   date: string,
-  segments?: ShipmentRouteSegment[],
+  segments?: ShipmentsShipmentRouteSegment[],
 ) {
   return lines.flatMap((line) => {
     const source = line.quote_source;

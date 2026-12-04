@@ -1,9 +1,9 @@
+import type { Counterparty } from '../api/bff';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
 import { translate, type Locale } from '../../../../shared/i18n/catalog';
 import { LookupField } from './LookupField';
 import { CustomerSelect } from '../../features/counterparties/CustomerSelect';
-import type { Counterparty } from '../../features/counterparties/counterparties';
 import type { Session } from '../api/session';
 
 let locale: Locale = 'ru';

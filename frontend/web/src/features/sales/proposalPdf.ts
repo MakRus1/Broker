@@ -1,9 +1,9 @@
+import type { Proposal } from '../../shared/api/bff';
 import { jsPDF } from 'jspdf';
 import { autoTable } from 'jspdf-autotable';
 import { loadPdfFonts } from '../../shared/printing/pdfFonts';
 import { translate, type Locale } from '../../../../shared/i18n/catalog';
 import { formatFixed } from '../finance/services/serviceCharges';
-import type { Proposal } from './proposals';
 // Only the sale side is included: purchasing rates, suppliers and margin never enter the PDF.
 export function createProposalPdf(
   value: Proposal,

@@ -1,11 +1,9 @@
 import { translate, type Locale, type MessageKey } from '../../../../shared/i18n/catalog';
 import { registryValueLabel } from '../registry/registryLabels';
 import { transportationTypes } from '../routes/logisticsLabels';
-import { type Transportation } from './types';
 import type { HistoryValueFormat } from '../../shared/ui/record/HistoryChanges';
-import type { RouteSegment } from '../../shared/api/bff';
+import type { RouteSegment, Transportation } from '../../shared/api/bff';
 import { isoDatePart } from '../../shared/dates/calendar';
-export type { RouteSegment };
 
 export type PlannedRouteSegment = Omit<RouteSegment, 'actual_departure_at' | 'actual_arrival_at'>;
 

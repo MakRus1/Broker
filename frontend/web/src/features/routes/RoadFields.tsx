@@ -1,10 +1,14 @@
-import type { IsoDate } from '../../shared/api/bff';
+import type {
+  IsoDate,
+  InternationalRoadDetails,
+  PickupDetails,
+  Counterparty,
+} from '../../shared/api/bff';
 import { useLocalization } from '../localization/Localization';
 import { IsoDateInput } from '../../shared/dates/DateInput';
 import { businessDate, calendarDate } from '../../shared/dates/calendar';
-import { CustomerSelect, type Counterparty } from '../counterparties/CustomerSelect';
+import { CustomerSelect } from '../counterparties/CustomerSelect';
 import { DirectoryLookup } from '../directories/DirectoryLookup';
-import type { InternationalRoadDetails, PickupDetails } from './types';
 import type { Session } from '../../shared/api/session';
 
 export function RoadFields({

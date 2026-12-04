@@ -1,4 +1,4 @@
-import type { RoutePlan as Plan } from './types';
+import type { RoutePlan as Plan } from '../../shared/api/bff';
 import type { Session } from '../../shared/api/session';
 import { useLocalization } from '../localization/Localization';
 import { DirectoryLookup } from '../directories/DirectoryLookup';

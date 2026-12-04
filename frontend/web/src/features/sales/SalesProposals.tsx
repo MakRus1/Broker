@@ -1,4 +1,4 @@
-import { api } from '../../shared/api/bff';
+import { api, type FinancialLabel, type Inquiry, type Proposal } from '../../shared/api/bff';
 import { ProposalComparison } from './ProposalComparison';
 import { ProposalSalesTable } from './ProposalSalesTable';
 import { scrollIntent } from '../../shared/ui/scrollIntent';
@@ -21,12 +21,11 @@ import { localDate } from '../../shared/dates/calendar';
 import { CustomerSelect } from '../counterparties/CustomerSelect';
 import { ServiceChargeLookup } from '../finance/invoices/ServiceChargeLookup';
 import { formatFixed } from '../finance/services/serviceCharges';
-import { type FinancialLabel, financialLabelUnits } from '../finance/labels/financialLabels';
+import { financialLabelUnits } from '../finance/labels/financialLabels';
 import { useLocalization } from '../localization/Localization';
 import { draftStorageKey, useDraftRecovery } from '../../shared/forms/useDraftRecovery';
 import { DraftRecovery } from '../../shared/ui/record/DraftRecovery';
-import type { Inquiry } from './types';
-import { copyProposal, proposalMargin, type Proposal, type ProposalDraft } from './proposals';
+import { copyProposal, proposalMargin, type ProposalDraft } from './proposals';
 import './salesProposals.css';
 const noParties: never[] = [];
 export function SalesProposals({

@@ -1,13 +1,4 @@
-import type { ShipmentRouteSegment } from '../routes/types';
-import type {
-  SalesStage,
-  SalesSettings,
-  SalesCard,
-  InquiryStatus,
-  PlannedContainer,
-  Inquiry,
-} from '../../shared/api/bff';
-export type { SalesStage, SalesSettings, SalesCard, InquiryStatus, PlannedContainer, Inquiry };
+import type { SalesCard, InquiryStatus, Inquiry } from '../../shared/api/bff';
 export type SalesEntity = SalesCard | Inquiry;
 export type SalesResource = 'cards' | 'inquiries';
 export const statuses: InquiryStatus[] = ['draft', 'in_progress', 'agreed', 'rejected'];

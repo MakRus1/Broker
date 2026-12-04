@@ -1,6 +1,5 @@
 import type { CounterpartyDetails } from './counterparties';
 import type { RegistryParty } from '../../shared/api/bff';
-export type { RegistryParty };
 
 export const registryFields = {
   name: 'Краткое наименование',

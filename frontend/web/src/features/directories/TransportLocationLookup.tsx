@@ -1,9 +1,8 @@
-import { api } from '../../shared/api/bff';
+import { api, type TransportLocation, type TransportLocationKind } from '../../shared/api/bff';
 import { useLocalization } from '../localization/Localization';
 import { useCallback } from 'react';
 import { type Session } from '../../shared/api/session';
 import { LookupField } from '../../shared/ui/LookupField';
-import { type TransportLocation, type TransportLocationKind } from '../routes/types';
 
 export function TransportLocationLookup({
   label,

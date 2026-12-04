@@ -1,3 +1,4 @@
+import type { ProposalLine } from '../../shared/api/bff';
 import { useEffect, useRef, useState } from 'react';
 import { useLocalization } from '../localization/Localization';
 import { formatFixed, inputFixed, parseFixed } from '../finance/services/serviceCharges';
@@ -7,7 +8,6 @@ import {
   proposalLineFinancials,
   salePriceForMarkup,
 } from './proposalSalesCalculation';
-import type { ProposalLine } from './proposals';
 import './proposalSalesTable.css';
 
 function MarkupField({

@@ -1,12 +1,10 @@
-import { api } from '../../shared/api/bff';
+import { api, type ShipmentSettings, type PlannedContainer } from '../../shared/api/bff';
 import { useContainerTypes } from '../../shared/api/useContainerTypes';
 import { useEffect, useState } from 'react';
 import type { Session } from '../../shared/api/session';
 import { RecordSection } from '../../shared/ui/record/RecordLayout';
 import { Select } from '../../shared/ui/Select';
 import { useLocalization } from '../localization/Localization';
-import type { ShipmentSettings } from '../shipments/ShipmentWorkspace';
-import type { PlannedContainer } from './types';
 
 const ownerships = ['COC', 'SOC'] as const;
 

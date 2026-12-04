@@ -1,4 +1,4 @@
-import { api } from '../../../shared/api/bff';
+import { api, type Contract } from '../../../shared/api/bff';
 import { useLocalization } from '../../localization/Localization';
 import './settlements.css';
 
@@ -10,7 +10,6 @@ import { CounterpartyReconciliation } from '../reconciliation/CounterpartyReconc
 import { Select } from '../../../shared/ui/Select';
 import { CustomerSelect } from '../../counterparties/CustomerSelect';
 import { ServiceChargeLookup } from '../invoices/ServiceChargeLookup';
-import type { Contract } from '../../contracts/ContractsPage';
 import { currenciesWithCurrent } from '../currencies';
 import { formatFixed } from '../services/serviceCharges';
 import { InvoiceRegistry } from '../invoices/InvoiceRegistry';

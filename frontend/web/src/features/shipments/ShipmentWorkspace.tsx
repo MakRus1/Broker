@@ -1,4 +1,12 @@
-import { api } from '../../shared/api/bff';
+import {
+  api,
+  type ApiResponse,
+  type ShipmentRouteProgress,
+  type Shipment,
+  type ShipmentDictionaries,
+  type Counterparty,
+  type ShipmentSettings,
+} from '../../shared/api/bff';
 import { useContainerTypes } from '../../shared/api/useContainerTypes';
 import { CardNavigation } from '../../shared/ui/CardNavigation';
 import { rememberEmployees } from '../../shared/profile/employeeDirectory';
@@ -24,7 +32,7 @@ import { CalendarDate } from '../../shared/dates/CalendarDate';
 import { useLocalization } from '../localization/Localization';
 import { ServiceCharges } from '../finance/FinancePanel';
 import { IsoDateInput } from '../../shared/dates/DateInput';
-import { ShipmentRoute, type ShipmentRouteProgress } from './ShipmentRoute';
+import { ShipmentRoute } from './ShipmentRoute';
 import { createPayload, draftOf, isSavable, updatePayload, type CardDraft } from './shipmentDraft';
 import { useFieldValidation } from '../../shared/forms/fieldValidation';
 import { changeShipmentCustomer } from './shipmentParticipants';
@@ -38,24 +46,20 @@ import {
   type FormEvent,
 } from 'react';
 import { Commands } from '../../shared/api/commands';
-import { request } from '../../shared/api/http';
 import { useActivationLoad } from '../../shared/api/useActivationLoad';
 import { type Session } from '../../shared/api/session';
-import { type ContainerPlanPage, type Shipment } from './types';
-import { CustomerSelect, type Counterparty } from '../counterparties/CustomerSelect';
+import { CustomerSelect } from '../counterparties/CustomerSelect';
 import { Select } from '../../shared/ui/Select';
 import { useDiscardConfirmation } from '../../shared/ui/Dialog';
 import { scrollIntent } from '../../shared/ui/scrollIntent';
 import { ShipmentPanel } from './ShipmentPanel';
 import { ShipmentOverview } from './ShipmentOverview';
 import { DirectoryLookup } from '../directories/DirectoryLookup';
-import { ShipmentConditionsFields, type ShipmentDictionaries } from './ShipmentConditionsFields';
+import { ShipmentConditionsFields } from './ShipmentConditionsFields';
 import './shipmentCard.css';
 import { ChangeHistory } from '../../shared/ui/record/ChangeHistory';
 import { SalesCustomerName } from '../sales/SalesCustomerName';
 import { routeSegmentName, shipmentHistoryFields, shipmentHistoryFormat } from './shipmentHistory';
-import type { ShipmentSettings } from '../../shared/api/bff';
-export type { ShipmentSettings };
 
 type DictionaryValue = { code: string; name: string };
 
@@ -814,11 +818,13 @@ function ShipmentCard({
     </form>
   );
   const itemPageRequest = useRef<AbortController | undefined>(undefined);
-  const pendingItemPage = useRef<Promise<ContainerPlanPage> | undefined>(undefined);
+  const pendingItemPage = useRef<Promise<ApiResponse<'/api/v1/shipment-items/list'>> | undefined>(
+    undefined,
+  );
   const loadFirstItemPage = useCallback(() => {
     if (pendingItemPage.current) return pendingItemPage.current;
     if (shipmentId === undefined)
-      return Promise.resolve<ContainerPlanPage>({
+      return Promise.resolve<ApiResponse<'/api/v1/shipment-items/list'>>({
         items: [],
         unplanned_items: [],
         plan_revision: 0,

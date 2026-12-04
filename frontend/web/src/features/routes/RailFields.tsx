@@ -1,8 +1,8 @@
+import type { RailDetails } from '../../shared/api/bff';
 import { useLocalization } from '../localization/Localization';
 import { IsoDateInput } from '../../shared/dates/DateInput';
 import { StationLookup } from '../directories/StationLookup';
 import { type Session } from '../../shared/api/session';
-import { type RailDetails } from './types';
 import { businessDate, calendarDate } from '../../shared/dates/calendar';
 
 export const railDates = [

@@ -1,8 +1,8 @@
+import type { Rfq } from '../../../shared/api/bff';
 import { isoDate } from '../../../shared/dates/calendar';
 import { expect, it } from 'vitest';
 import { quotationUpdates } from './quotationUpdates';
 import { quotationLines } from './quotationImport';
-import type { Rfq } from './types';
 const rfq: Rfq = {
   revision: 1,
   inquiry_number: 'ENQ',

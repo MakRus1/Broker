@@ -1,6 +1,7 @@
+import type { HistoryChange } from '../../../shared/api/bff';
 import { describe, expect, it } from 'vitest';
 import type { ChangeEvent } from '../../../shared/ui/record/ChangeHistory';
-import { historyValueText, type HistoryChange } from '../../../shared/ui/record/HistoryChanges';
+import { historyValueText } from '../../../shared/ui/record/HistoryChanges';
 import { financialHistoryFormat, financialHistoryTitle } from './historyTypes';
 
 const text = (change: HistoryChange, values?: string[], locale: 'ru' | 'en' = 'ru') =>

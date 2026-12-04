@@ -1,3 +1,4 @@
+import type { Rfq, RfqQuoteLine } from '../../../shared/api/bff';
 import { expect, it } from 'vitest';
 import {
   comparableQuotationServices,
@@ -6,7 +7,6 @@ import {
   quotationTotals,
 } from './quotationComparison';
 import { quotationLines } from './quotationImport';
-import type { Rfq, RfqQuoteLine } from './types';
 const line: RfqQuoteLine = {
   id: 'freight',
   label_id: 'freight',

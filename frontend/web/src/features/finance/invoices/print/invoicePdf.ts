@@ -2,12 +2,10 @@ import { translate, type Locale } from '../../../../../../shared/i18n/catalog';
 import { registryValueLabel } from '../../../registry/registryLabels';
 import { jsPDF } from 'jspdf';
 import { autoTable } from 'jspdf-autotable';
-import type { Invoice } from '../invoices';
-import { formatFixed, type ServiceCharge } from '../../services/serviceCharges';
+import { formatFixed } from '../../services/serviceCharges';
 import { vatLabel } from '../../labels/financialLabels';
 import { CalendarDate } from '../../../../shared/dates/CalendarDate';
 import type { InvoicePrintData } from '../../../../shared/api/bff';
-export type { InvoicePrintData };
 
 export interface PrintParty {
   name: string;

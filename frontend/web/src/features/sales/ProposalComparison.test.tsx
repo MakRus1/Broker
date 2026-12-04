@@ -1,8 +1,8 @@
+import type { Proposal } from '../../shared/api/bff';
 import { isoDate } from '../../shared/dates/calendar';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
 import { ProposalComparison } from './ProposalComparison';
-import type { Proposal } from './proposals';
 
 const amount = { net_minor: 10000, vat_minor: 0, total_minor: 10000 };
 const line: Proposal['lines'][number] = {

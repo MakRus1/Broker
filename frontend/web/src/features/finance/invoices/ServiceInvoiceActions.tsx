@@ -1,4 +1,11 @@
-import { api, type SaveInvoiceRequest } from '../../../shared/api/bff';
+import {
+  api,
+  type SaveInvoiceRequest,
+  type ServiceCharge,
+  type Invoice,
+  type InvoiceDetails,
+  type InvoiceRegistryRow,
+} from '../../../shared/api/bff';
 import { useLocalization } from '../../localization/Localization';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useRelatedCreate } from '../../../shared/forms/RelatedCreation';
@@ -6,8 +13,7 @@ import { LookupField } from '../../../shared/ui/LookupField';
 import type { Session } from '../../../shared/api/session';
 import { Dialog } from '../../../shared/ui/Dialog';
 import { CalendarDate } from '../../../shared/dates/CalendarDate';
-import { formatFixed, type ServiceCharge } from '../services/serviceCharges';
-import type { Invoice, InvoiceDetails, InvoiceRegistryRow, InvoiceDirection } from './invoices';
+import { formatFixed } from '../services/serviceCharges';
 
 type ServiceContext = Pick<
   ServiceCharge,

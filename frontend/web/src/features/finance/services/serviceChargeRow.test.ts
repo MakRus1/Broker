@@ -1,6 +1,6 @@
+import type { ServiceCharge } from '../../../shared/api/bff';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { serviceChargeRow } from './serviceChargeRow';
-import type { ServiceCharge } from './serviceCharges';
 import type { MouseEvent, KeyboardEvent } from 'react';
 const charge = { id: 'service', label_name: 'Фрахт' } as ServiceCharge;
 afterEach(() => vi.unstubAllGlobals());

@@ -1,8 +1,7 @@
-import { api } from '../../../shared/api/bff';
+import { api, type InvoiceDirection, type PaymentDetails } from '../../../shared/api/bff';
 import { translate, type Locale } from '../../../../../shared/i18n/catalog';
-import type { InvoiceDirection } from './invoices';
 import type { Session } from '../../../shared/api/session';
-import type { Allocation, InvoiceBalance, PaymentDetails } from '../payments/payments';
+import type { Allocation, InvoiceBalance } from '../payments/payments';
 import { parseFixed, inputFixed } from '../services/serviceCharges';
 export function invoicePaymentLabels(
   locale: Locale = 'ru',

@@ -1,6 +1,5 @@
+import type { ProposalLine, Rfq, RfqQuote, RfqQuoteLine } from '../../../shared/api/bff';
 import { proposalAmounts } from '../proposalAmounts';
-import type { ProposalLine } from '../proposals';
-import type { Rfq, RfqQuote, RfqQuoteLine } from './types';
 
 export function quotationTotals(lines: RfqQuoteLine[]) {
   const totals = new Map<string, { currency: string; net: bigint; vat: bigint; total: bigint }>();

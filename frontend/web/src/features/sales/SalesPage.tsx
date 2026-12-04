@@ -1,4 +1,9 @@
-import { api } from '../../shared/api/bff';
+import {
+  api,
+  type ShipmentDictionaries,
+  type SalesCard,
+  type SalesSettings,
+} from '../../shared/api/bff';
 import { CardNavigation } from '../../shared/ui/CardNavigation';
 import { RegistryPage } from '../../shared/ui/RegistryPage';
 import { RecordPage } from '../../shared/ui/record/RecordPage';
@@ -22,24 +27,13 @@ import { DirectoryLookup } from '../directories/DirectoryLookup';
 import { useLocalization } from '../localization/Localization';
 import { InquiryContainerPlan } from './InquiryContainerPlan';
 import { ShipmentRoute } from '../shipments/ShipmentRoute';
-import {
-  ShipmentConditionsFields,
-  type ShipmentDictionaries,
-} from '../shipments/ShipmentConditionsFields';
+import { ShipmentConditionsFields } from '../shipments/ShipmentConditionsFields';
 import { SalesRegistry } from './SalesRegistry';
 import { SalesHistory } from './SalesHistory';
 import { SalesInteractions } from './SalesInteractions';
 import { CustomerContacts, CustomerContactPerson } from './CustomerContacts';
 import { InquiryShipmentLink } from './InquiryShipmentLink';
-import {
-  saveSalesBody,
-  statuses,
-  type Inquiry,
-  type SalesCard,
-  type SalesEntity,
-  type SalesResource,
-  type SalesSettings,
-} from './types';
+import { saveSalesBody, statuses, type SalesEntity, type SalesResource } from './types';
 const emptyParties: never[] = [];
 export function SalesPage({
   route,

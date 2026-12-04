@@ -1,10 +1,10 @@
+import type { ProposalLine } from '../../shared/api/bff';
 import { expect, it } from 'vitest';
 import {
   proposalDraftTotals,
   proposalLineFinancials,
   salePriceForMarkup,
 } from './proposalSalesCalculation';
-import type { ProposalLine } from './proposals';
 const line: ProposalLine = {
   id: 'freight',
   label_id: 'freight',

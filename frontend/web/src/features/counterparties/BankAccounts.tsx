@@ -2,7 +2,6 @@ import { RecordFields, RecordSection, RecordActions } from '../../shared/ui/reco
 
 import { draftStorageKey, useDraftRecovery } from '../../shared/forms/useDraftRecovery';
 import { DraftRecovery } from '../../shared/ui/record/DraftRecovery';
-import { saveErrorMessage } from '../../shared/forms/saveError';
 
 import './bankAccounts.css';
 import { useLocalization } from '../localization/Localization';
@@ -10,11 +9,9 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Select } from '../../shared/ui/Select';
 import { currenciesWithCurrent } from '../finance/currencies';
 import { useFieldValidation } from '../../shared/forms/fieldValidation';
-import { api } from '../../shared/api/bff';
+import { api, type BankAccount } from '../../shared/api/bff';
 import { type Session } from '../../shared/api/session';
 import { useDiscardConfirmation } from '../../shared/ui/Dialog';
-import type { BankAccount } from '../../shared/api/bff';
-export type { BankAccount };
 
 const accountFields = [
   ['name', 'counterparty.accountName', 256, 'account'],

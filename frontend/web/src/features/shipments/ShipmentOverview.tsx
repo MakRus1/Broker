@@ -1,15 +1,14 @@
-import { api } from '../../shared/api/bff';
+import {
+  api,
+  type ContainerPlanItem,
+  type CurrencyTotal,
+  type Shipment,
+} from '../../shared/api/bff';
 import { useCallback, useState } from 'react';
 import type { Session } from '../../shared/api/session';
 import { useActivationLoad } from '../../shared/api/useActivationLoad';
-import {
-  formatFixed,
-  type CurrencyTotal,
-  type ReportingSummary,
-  type ServiceChargeSummary,
-} from '../finance/services/serviceCharges';
+import { formatFixed } from '../finance/services/serviceCharges';
 import { useLocalization } from '../localization/Localization';
-import type { Item, Shipment } from './types';
 
 const countLimit = 51;
 
@@ -19,7 +18,7 @@ async function loadContainerPlan(
   shipmentId: string,
   session: Session,
   signal: AbortSignal,
-  loadFirstItemPage: () => Promise<{ items: Item[] }>,
+  loadFirstItemPage: () => Promise<{ items: ContainerPlanItem[] }>,
 ): Promise<ContainerPlanFacts | null> {
   const totals = { planned: 0, created: 0, pending: 0, remaining: 0 };
   let after: string | undefined;
@@ -59,7 +58,7 @@ export function ShipmentOverview({
 }: {
   active: boolean;
   shipment: Shipment;
-  loadFirstItemPage: () => Promise<{ items: Item[] }>;
+  loadFirstItemPage: () => Promise<{ items: ContainerPlanItem[] }>;
   plannedContainers?: boolean;
   transportationCount?: number | null;
   session: Session;

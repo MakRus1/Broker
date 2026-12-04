@@ -1,10 +1,9 @@
-import { api } from '../../shared/api/bff';
+import { api, type Counterparty } from '../../shared/api/bff';
 import { useEffect, useState } from 'react';
 import './customerContacts.css';
 import type { Session } from '../../shared/api/session';
 import { Select } from '../../shared/ui/Select';
 import { CounterpartyContacts } from '../counterparties/CounterpartyContacts';
-import type { Counterparty } from '../counterparties/counterparties';
 import { useLocalization } from '../localization/Localization';
 import { useRegistryFreshness } from '../registry/useRegistryFreshness';
 

@@ -3,7 +3,6 @@ import type { Session } from '../../shared/api/session';
 import { DirectoryLookup } from '../directories/DirectoryLookup';
 import { useLocalization } from '../localization/Localization';
 import type { ShipmentDictionaries } from '../../shared/api/bff';
-export type { ShipmentDictionaries };
 
 type DictionaryValue = { code: string; name: string };
 export type ShipmentConditions = {

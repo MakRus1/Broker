@@ -1,7 +1,7 @@
+import type { Rfq } from '../../../shared/api/bff';
 import { expect, it } from 'vitest';
 import { quotationLines, replaceQuotedServices } from './quotationImport';
 import { quotationLineKey, selectQuotationAlternatives } from './quotationComparison';
-import type { Rfq } from './types';
 
 function request(id: string, segment: string): Rfq {
   const price = {

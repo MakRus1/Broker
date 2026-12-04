@@ -1,6 +1,6 @@
+import type { Rfq } from '../../../shared/api/bff';
 import { expect, it } from 'vitest';
 import { quotationLines } from './quotationImport';
-import type { Rfq } from './types';
 it('keeps the quotation immutable while allowing independent sale pricing and combining legs', () => {
   const rfq: Rfq = {
     revision: 3,

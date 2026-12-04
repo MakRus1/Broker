@@ -1,7 +1,7 @@
+import type { Shipment } from '../../shared/api/bff';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { ShipmentPanel } from './ShipmentPanel';
-import type { Shipment } from './types';
 import type { Session } from '../../shared/api/session';
 import { isoDate } from '../../shared/dates/calendar';
 

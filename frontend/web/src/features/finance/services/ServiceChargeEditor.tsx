@@ -1,5 +1,14 @@
 import { localDate } from '../../../shared/dates/calendar';
-import { api } from '../../../shared/api/bff';
+import {
+  api,
+  type Invoice,
+  type ServiceChargeInvoice,
+  type FinancialLabel,
+  type Contract,
+  type ServiceChargeScope,
+  type ServiceCharge,
+  type Counterparty,
+} from '../../../shared/api/bff';
 import { RecordFields, RecordSection, RecordActions } from '../../../shared/ui/record/RecordLayout';
 
 import { restoreDraft } from '../../../shared/forms/restoreDraft';
@@ -15,7 +24,6 @@ import { useLocalization } from '../../localization/Localization';
 import { FinancialHistory } from '../history/FinancialHistory';
 import { CardNavigation } from '../../../shared/ui/CardNavigation';
 import { DecimalInput } from '../../../shared/ui/DecimalInput';
-import type { Invoice, ServiceChargeInvoice } from '../invoices/invoices';
 import {
   ServiceInvoiceActions,
   attachServiceInvoice,
@@ -26,25 +34,13 @@ import { ServiceExchangeFields } from './ServiceExchangeFields';
 import { CalendarDate } from '../../../shared/dates/CalendarDate';
 import { VatRateSelect } from './VatRateSelect';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { request } from '../../../shared/api/http';
 import { type Session } from '../../../shared/api/session';
-import { CustomerSelect, type Counterparty } from '../../counterparties/CustomerSelect';
+import { CustomerSelect } from '../../counterparties/CustomerSelect';
 import { ServiceChargeLookup } from '../invoices/ServiceChargeLookup';
 import { Select } from '../../../shared/ui/Select';
 import { useDiscardConfirmation } from '../../../shared/ui/Dialog';
-import {
-  financialLabelUnits,
-  parseVatRate,
-  formatVatRate,
-  type FinancialLabel,
-} from '../labels/financialLabels';
-import type { Contract } from '../../contracts/ContractsPage';
-import {
-  inputFixed,
-  parseFixed,
-  type ServiceChargeScope,
-  type ServiceCharge,
-} from './serviceCharges';
+import { financialLabelUnits, parseVatRate, formatVatRate } from '../labels/financialLabels';
+import { inputFixed, parseFixed } from './serviceCharges';
 
 type Draft = Omit<
   ServiceCharge,

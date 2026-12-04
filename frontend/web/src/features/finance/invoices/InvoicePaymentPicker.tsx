@@ -1,4 +1,4 @@
-import { api } from '../../../shared/api/bff';
+import { api, type Payment, type PaymentDetails } from '../../../shared/api/bff';
 import { useLocalization } from '../../localization/Localization';
 import { DecimalInput } from '../../../shared/ui/DecimalInput';
 import { useEffect, useState } from 'react';
@@ -14,7 +14,6 @@ import {
   saveInvoicePayments,
   type PaymentTarget,
 } from './invoicePayments';
-import type { Payment, PaymentDetails } from '../payments/payments';
 type Available = { payment: Payment; unallocated_minor: number };
 export function InvoicePaymentPicker({
   balance,

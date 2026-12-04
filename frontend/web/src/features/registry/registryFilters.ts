@@ -1,6 +1,5 @@
 import { CalendarDate } from '../../shared/dates/CalendarDate';
-import type { RegistryField as RegistryFieldMetadata, RegistryValue } from '../../shared/api/bff';
-export type { RegistryFieldMetadata, RegistryValue };
+import type { RegistryField } from '../../shared/api/bff';
 export interface ColumnFilter {
   field: string;
   values?: string[];
@@ -27,7 +26,7 @@ export interface MoneyCondition {
 }
 export const moneyConditionsLimit = 10;
 // Подписи полей задаёт фронтенд, метаданные реестра их не содержат.
-export interface RegistryField extends RegistryFieldMetadata {
+export interface LabeledRegistryField extends RegistryField {
   label: string;
 }
 export function filterRequest(filters?: ColumnFilter[]) {

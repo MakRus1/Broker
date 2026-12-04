@@ -1,4 +1,3 @@
-import type { ReferenceLabel } from '../../../shared/references/referenceLabels';
 import { translate, type Locale } from '../../../../../shared/i18n/catalog';
 import { CalendarDate } from '../../../shared/dates/CalendarDate';
 import { formatFixed } from '../services/serviceCharges';
@@ -6,8 +5,8 @@ import type {
   ReconciliationKind,
   ReconciliationTotal,
   ReconciliationOperation,
+  ReferenceLabel,
 } from '../../../shared/api/bff';
-export type { ReconciliationKind, ReconciliationTotal, ReconciliationOperation };
 export const reconciliationLabelKeys = {
   outgoing_invoice: 'forms.outgoingInvoice',
   incoming_invoice: 'forms.incomingInvoice',

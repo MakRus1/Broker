@@ -1,4 +1,9 @@
-import { api, type RegistryCursor } from '../../shared/api/bff';
+import {
+  api,
+  type RegistryCursor,
+  type RegistryField,
+  type RegistryValue,
+} from '../../shared/api/bff';
 import './registryControls.css';
 import {
   hasRegistryValueLabels,
@@ -32,22 +37,20 @@ import {
   type MoneyCondition,
   type NumberCondition,
   type NumberOperator,
-  type RegistryField,
-  type RegistryFieldMetadata,
-  type RegistryValue,
+  type LabeledRegistryField,
 } from './registryFilters';
 
 export interface ColumnFilterController {
-  fields: RegistryField[];
+  fields: LabeledRegistryField[];
   filters: ColumnFilter[];
   sort: string;
   descending: boolean;
   failure: string;
-  scope?: (field: RegistryField) => string;
+  scope?: (field: LabeledRegistryField) => string;
   change: (filters: ColumnFilter[]) => void;
   order: (field: string, descending: boolean) => void;
   values: (
-    field: RegistryField,
+    field: LabeledRegistryField,
     search: string,
     after?: string,
     signal?: AbortSignal,
@@ -67,13 +70,13 @@ export function useColumnFilters({
   onSort: (field: string, descending: boolean) => void;
 }): ColumnFilterController {
   const { translate, locale } = useLocalization();
-  const [fields, setFields] = useState<RegistryFieldMetadata[]>([]);
+  const [fields, setFields] = useState<RegistryField[]>([]);
   const [failure, setFailure] = useState('');
   useEffect(() => {
     if (!session) return;
     const controller = new AbortController();
     setFailure('');
-    request<{ fields: RegistryFieldMetadata[] }>(
+    request<{ fields: RegistryField[] }>(
       `/api/v1/${registry}/filter-values`,
       session ?? undefined,
       { registry: {} },
@@ -86,7 +89,7 @@ export function useColumnFilters({
     return () => controller.abort();
   }, [registry, session]);
   const load = useCallback(
-    async (field: RegistryField, search: string, after?: string, signal?: AbortSignal) => {
+    async (field: LabeledRegistryField, search: string, after?: string, signal?: AbortSignal) => {
       const body = { ...query, filters: filterRequest(query.filters) };
       const endpoint = `/api/v1/${registry}/filter-values`;
       const source = field.lookup;
@@ -221,7 +224,12 @@ export function useColumnFilters({
     values: load,
   };
 }
-function valueLabel(field: RegistryField, value: string, label?: string, locale: Locale = 'ru') {
+function valueLabel(
+  field: LabeledRegistryField,
+  value: string,
+  label?: string,
+  locale: Locale = 'ru',
+) {
   const translate = (key: Parameters<typeof translateMessage>[1]) => translateMessage(locale, key);
   if (!value) return translate('filter.empty');
   if (field.id === 'archived')
@@ -233,7 +241,7 @@ function valueLabel(field: RegistryField, value: string, label?: string, locale:
   return label || value;
 }
 export function filterLabel(
-  field: RegistryField | undefined,
+  field: LabeledRegistryField | undefined,
   filter: ColumnFilter,
   locale: Locale = 'ru',
 ) {
@@ -573,7 +581,7 @@ function FilterSection({
   primary: boolean;
   grouped: boolean;
   controller: ColumnFilterController;
-  field: RegistryField;
+  field: LabeledRegistryField;
   value?: ColumnFilter;
   onChange: (value?: ColumnFilter) => void;
 }) {
@@ -619,7 +627,7 @@ function FieldEditor({
   onChange,
 }: {
   controller: ColumnFilterController;
-  field: RegistryField;
+  field: LabeledRegistryField;
   value?: ColumnFilter;
   onChange: (value?: ColumnFilter) => void;
 }) {
@@ -934,7 +942,7 @@ function NumberEditor({
   value,
   onChange,
 }: {
-  field: RegistryField;
+  field: LabeledRegistryField;
   value?: NumberCondition;
   onChange: (value?: ColumnFilter) => void;
 }) {
@@ -1026,7 +1034,7 @@ function MoneyEditor({
   onChange,
 }: {
   controller: ColumnFilterController;
-  field: RegistryField;
+  field: LabeledRegistryField;
   value?: ColumnFilter;
   onChange: (value?: ColumnFilter) => void;
 }) {
@@ -1051,7 +1059,7 @@ function MoneyEditor({
   const [currencies, setCurrencies] = useState<string[]>([]);
   const currencyField = field.currency_field;
   // Поле валюты может не входить в колонки реестра: тогда описываем его сами.
-  const currencySource = (id: string): RegistryField =>
+  const currencySource = (id: string): LabeledRegistryField =>
     controller.fields.find((item) => item.id === id) ?? {
       id,
       kind: 'values',

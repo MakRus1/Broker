@@ -1,6 +1,5 @@
+import type { ProposalLine, Rfq, RfqQuote, RfqQuoteLine } from '../../../shared/api/bff';
 import { quotationServiceKey } from './quotationComparison';
-import type { ProposalLine } from '../proposals';
-import type { Rfq, RfqQuote, RfqQuoteLine } from './types';
 export function quotationLines(
   rfq: Rfq,
   quote: RfqQuote,

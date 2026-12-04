@@ -1,5 +1,6 @@
+import type { HistoryChange } from '../../shared/api/bff';
 import { isoDate } from '../../shared/dates/calendar';
-import { historyValueText, type HistoryChange } from '../../shared/ui/record/HistoryChanges';
+import { historyValueText } from '../../shared/ui/record/HistoryChanges';
 import { describe, expect, it } from 'vitest';
 import {
   transportationHistoryFormat,

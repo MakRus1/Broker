@@ -1,6 +1,7 @@
+import type { HistoryChange } from '../../shared/api/bff';
 import { translate, type Locale, type MessageKey } from '../../../../shared/i18n/catalog';
 import { registryValueLabel } from '../registry/registryLabels';
-import type { HistoryChange, HistoryValueFormat } from '../../shared/ui/record/HistoryChanges';
+import type { HistoryValueFormat } from '../../shared/ui/record/HistoryChanges';
 import { counterpartyRoles } from './counterparties';
 
 export interface CounterpartyEvent {

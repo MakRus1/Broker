@@ -1,8 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { strFromU8, unzipSync } from 'fflate';
-import { api } from '../../../../shared/api/bff';
+import { api, type Invoice } from '../../../../shared/api/bff';
 import type { Session } from '../../../../shared/api/session';
-import type { Invoice } from '../invoices';
 import { buildInvoiceArchive, invoiceArchiveFilename, maxArchiveBytes } from './invoicePdfArchive';
 vi.mock('../../../../shared/api/bff', () => ({ api: vi.fn() }));
 const first = {

@@ -1,4 +1,11 @@
-import { api } from '../../shared/api/bff';
+import {
+  api,
+  type Shipment,
+  type Transportation,
+  type TransportationEvent,
+  type RouteSegment,
+  type Counterparty,
+} from '../../shared/api/bff';
 import { RouteStageTitle } from '../routes/RouteStageTitle';
 import { TransportationRouteHeading } from '../routes/TransportationRouteHeading';
 import { RecordPage } from '../../shared/ui/record/RecordPage';
@@ -25,11 +32,8 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { request } from '../../shared/api/http';
 import { modes, transportationTypes } from '../routes/logisticsLabels';
 import { type Session } from '../../shared/api/session';
-import { type Shipment } from '../shipments/types';
-import { type Transportation, type TransportationEvent } from './types';
 import { CardNavigation } from '../../shared/ui/CardNavigation';
 import { Dialog, useDiscardConfirmation } from '../../shared/ui/Dialog';
-import type { Counterparty } from '../counterparties/CustomerSelect';
 import {
   routeSegment,
   formatDate,
@@ -39,7 +43,6 @@ import {
   transportationHistoryFormat,
   localDateTime,
   utcDateTime,
-  type RouteSegment,
 } from './transportation';
 import { TransportationDetailsForm } from './TransportationDetailsForm';
 

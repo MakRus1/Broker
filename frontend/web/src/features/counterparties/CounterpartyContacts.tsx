@@ -1,5 +1,5 @@
+import type { CounterpartyContact } from '../../shared/api/bff';
 import { useLocalization } from '../localization/Localization';
-import type { CounterpartyContact } from './counterparties';
 import './counterpartyContacts.css';
 
 export function CounterpartyContacts({

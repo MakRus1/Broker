@@ -3,9 +3,9 @@ import { RelatedCreationHint, useRelatedRequests } from '../../shared/forms/Rela
 import { useLocalization } from '../localization/Localization';
 import { RecordHeading } from '../../shared/ui/record/RecordLayout';
 import { useEffect, useState } from 'react';
-import { api } from '../../shared/api/bff';
+import { api, type BankAccount } from '../../shared/api/bff';
 import type { Session } from '../../shared/api/session';
-import { BankAccounts, type BankAccount } from './BankAccounts';
+import { BankAccounts } from './BankAccounts';
 
 const ignore = () => {};
 export function BankAccountCreation({

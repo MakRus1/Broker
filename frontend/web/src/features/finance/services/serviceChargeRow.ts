@@ -1,6 +1,6 @@
+import type { ServiceCharge } from '../../../shared/api/bff';
 import { translate, type Locale } from '../../../../../shared/i18n/catalog';
 import type { HTMLAttributes } from 'react';
-import type { ServiceCharge } from './serviceCharges';
 
 // Одинаковые навигация и клавиатура во всех списках услуг.
 export function serviceChargeRow(

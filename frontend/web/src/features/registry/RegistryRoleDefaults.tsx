@@ -1,9 +1,8 @@
-import { api } from '../../shared/api/bff';
+import { api, type RegistryDefault } from '../../shared/api/bff';
 import { useNotifications } from '../notifications/Notifications';
 import { useState, type ReactNode } from 'react';
 import { useLocalization } from '../localization/Localization';
-import { usePreferencesSession, type RoleRegistryDefault } from '../preferences/UserPreferences';
-import { request } from '../../shared/api/http';
+import { usePreferencesSession } from '../preferences/UserPreferences';
 import { Dialog, DialogActions } from '../../shared/ui/Dialog';
 import { Select } from '../../shared/ui/Select';
 import type { RegistryColumns } from './RegistryTable';
@@ -19,7 +18,7 @@ export function RegistryRoleDefaults({
   const [session] = usePreferencesSession();
   const [open, setOpen] = useState(false);
   const [roles, setRoles] = useState<{ id: string; name: string }[]>([]);
-  const [items, setItems] = useState<RoleRegistryDefault[]>([]);
+  const [items, setItems] = useState<RegistryDefault[]>([]);
   const [role, setRole] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');

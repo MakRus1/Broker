@@ -1,4 +1,5 @@
-import type { RegistryField, RegistryFieldMetadata } from './registryFilters';
+import type { RegistryField } from '../../shared/api/bff';
+import type { LabeledRegistryField } from './registryFilters';
 import { translate, type Locale, type MessageKey } from '../../../../shared/i18n/catalog';
 
 const fieldKeys: Readonly<Partial<Record<string, MessageKey>>> = {
@@ -95,10 +96,10 @@ export function registryFieldLabel(
 }
 
 export function localizeRegistryFields(
-  fields: readonly RegistryFieldMetadata[],
+  fields: readonly RegistryField[],
   locale: Locale,
   registry?: string,
-): RegistryField[] {
+): LabeledRegistryField[] {
   return fields.map((field) => ({
     ...field,
     label: registryFieldLabel(field.id, locale, registry) ?? field.id,

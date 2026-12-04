@@ -1,3 +1,4 @@
+import type { ServiceCharge, ServiceChargeInvoice } from '../../../shared/api/bff';
 import { registryValueLabel } from '../../registry/registryLabels';
 import { useLocalization } from '../../localization/Localization';
 import { RegistrySelectionActions } from '../../registry/RegistrySelectionActions';
@@ -14,8 +15,7 @@ import { CalendarDate } from '../../../shared/dates/CalendarDate';
 import { restoreColumnFilters, type ColumnFilter } from '../../registry/registryFilters';
 import { type RegistryColumn } from '../../registry/RegistryTable';
 import { RegistryView, useRegistry } from '../../registry/useRegistry';
-import { formatFixed, type ServiceCharge } from './serviceCharges';
-import type { ServiceChargeInvoice } from '../invoices/invoices';
+import { formatFixed } from './serviceCharges';
 import { serviceChargeRow } from './serviceChargeRow';
 import { vatLabel } from '../labels/financialLabels';
 

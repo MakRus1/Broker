@@ -1,12 +1,10 @@
-import { api } from '../../../shared/api/bff';
+import { api, type FinancialLabel, type Contract } from '../../../shared/api/bff';
 import { useRelatedCreate } from '../../../shared/forms/RelatedCreation';
 import { useLocalization } from '../../localization/Localization';
 import { useCallback, useEffect, useState } from 'react';
 import { request } from '../../../shared/api/http';
 import { type Session } from '../../../shared/api/session';
 import { LookupField } from '../../../shared/ui/LookupField';
-import type { FinancialLabel } from '../labels/financialLabels';
-import type { Contract } from '../../contracts/ContractsPage';
 
 // Эти два справочника используют одинаковый поиск, но сохраняют тип выбранной модели.
 export function ServiceChargeLookup<T extends FinancialLabel | Contract>({

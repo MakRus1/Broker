@@ -1,11 +1,13 @@
+import type {
+  Counterparty,
+  Contract,
+  Invoice,
+  InvoiceDirection,
+  BankAccount,
+  FinancialLabel,
+} from '../api/bff';
 import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
 import { useLocalization } from '../../features/localization/Localization';
-import type { Counterparty } from '../../features/counterparties/counterparties';
-import type { Contract } from '../../features/contracts/ContractsPage';
-import type { Invoice, InvoiceDirection } from '../../features/finance/invoices/invoices';
-import type { BankAccount } from '../../features/counterparties/BankAccounts';
-
-import type { FinancialLabel } from '../../features/finance/labels/financialLabels';
 
 export type RelatedDefaults = {
   financialLabel: Record<string, never>;

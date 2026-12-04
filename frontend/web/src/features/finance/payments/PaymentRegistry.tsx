@@ -1,3 +1,4 @@
+import type { Payment, PaymentKind } from '../../../shared/api/bff';
 import { useLocalization } from '../../localization/Localization';
 import { type Session } from '../../../shared/api/session';
 import { CalendarDate } from '../../../shared/dates/CalendarDate';
@@ -6,7 +7,7 @@ import { initialInvoiceQuery, restoreInvoiceQuery } from '../../registry/registr
 import { type RegistryColumn } from '../../registry/RegistryTable';
 import { RegistryView, useRegistry } from '../../registry/useRegistry';
 import { formatFixed } from '../services/serviceCharges';
-import { paymentBase, type Payment, type PaymentKind } from './payments';
+import { paymentBase } from './payments';
 // Строка реестра платежей из BFF: платёж и названия сторон.
 type PaymentRegistryRow = Payment & { counterparty_name?: string; own_company_name?: string };
 const initialPaymentQuery = { ...initialInvoiceQuery, sort: 'payment_date' };

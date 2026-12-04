@@ -1,4 +1,11 @@
-import { api } from '../../../shared/api/bff';
+import {
+  api,
+  type FinancialLabel,
+  type Inquiry,
+  type Rfq,
+  type RfqInput,
+  type RfqQuote,
+} from '../../../shared/api/bff';
 import { sharedRouteDirection } from '../../routes/SharedRouteDetails';
 import { useRef, useState, type FormEvent } from 'react';
 import type { Session } from '../../../shared/api/session';
@@ -12,12 +19,10 @@ import { IsoDateInput } from '../../../shared/dates/DateInput';
 import { DirectoryLookup } from '../../directories/DirectoryLookup';
 import { CustomerSelect } from '../../counterparties/CustomerSelect';
 import { ServiceChargeLookup } from '../../finance/invoices/ServiceChargeLookup';
-import { financialLabelUnits, type FinancialLabel } from '../../finance/labels/financialLabels';
+import { financialLabelUnits } from '../../finance/labels/financialLabels';
 import { registryValueLabel } from '../../registry/registryLabels';
 import { useLocalization } from '../../localization/Localization';
 import { NumberField, PriceFields } from '../ProposalFields';
-import type { Inquiry } from '../types';
-import type { Rfq, RfqInput, RfqQuote } from './types';
 const empty: never[] = [];
 export function RfqEditor({
   value,

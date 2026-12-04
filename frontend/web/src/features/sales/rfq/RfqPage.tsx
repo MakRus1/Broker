@@ -1,4 +1,4 @@
-import { api } from '../../../shared/api/bff';
+import { api, type Inquiry, type Rfq } from '../../../shared/api/bff';
 import { CardNavigation } from '../../../shared/ui/CardNavigation';
 import { RecordPage } from '../../../shared/ui/record/RecordPage';
 import { sharedRouteDirection } from '../../routes/SharedRouteDetails';
@@ -9,8 +9,6 @@ import { RecordHeading, RecordSection } from '../../../shared/ui/record/RecordLa
 import { ChangeHistory } from '../../../shared/ui/record/ChangeHistory';
 import { EmployeeName } from '../../../shared/profile/EmployeeName';
 import { useLocalization } from '../../localization/Localization';
-import type { Inquiry } from '../types';
-import type { Rfq } from './types';
 import { RfqEditor } from './RfqEditor';
 import { RfqDetails } from './RfqDetails';
 import { historySubjectName, rfqHistoryFields, rfqHistoryFormat } from '../SalesHistory';

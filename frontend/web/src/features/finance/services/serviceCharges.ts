@@ -1,20 +1,3 @@
-import type { FinancialLabel, VatMode } from '../labels/financialLabels';
-import type {
-  ServiceChargeScope,
-  ServiceCharge,
-  CurrencyTotal,
-  ServiceChargeSummary,
-  ExchangeRate,
-  ReportingSummary,
-} from '../../../shared/api/bff';
-export type {
-  ServiceChargeScope,
-  ServiceCharge,
-  CurrencyTotal,
-  ServiceChargeSummary,
-  ExchangeRate,
-  ReportingSummary,
-};
 export function parseFixed(text: string, digits: number, maximum: number): number | undefined {
   const match = new RegExp(`^(\\d+)(?:[.,](\\d{1,${digits}}))?$`).exec(text.trim());
   if (!match) return undefined;

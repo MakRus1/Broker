@@ -1,8 +1,13 @@
+import type {
+  ShipmentsSeaDetails,
+  AirWaybill,
+  BillOfLading,
+  RouteBooking,
+} from '../../shared/api/bff';
 import { IsoDateInput } from '../../shared/dates/DateInput';
 import { calendarDate } from '../../shared/dates/calendar';
 import { Select } from '../../shared/ui/Select';
 import { useLocalization } from '../localization/Localization';
-import type { AirWaybill, BillOfLading, RouteBooking, SeaDetails } from './types';
 
 const events = [
   ['original_received', 'route.documents.original'],
@@ -15,10 +20,10 @@ export function RouteDocumentsEditor({
   onDocuments,
   onSea,
 }: {
-  sea?: SeaDetails;
+  sea?: ShipmentsSeaDetails;
   documents?: (BillOfLading | AirWaybill)[];
   onDocuments: (documents?: (BillOfLading | AirWaybill)[]) => void;
-  onSea?: (sea: SeaDetails) => void;
+  onSea?: (sea: ShipmentsSeaDetails) => void;
 }) {
   const { translate } = useLocalization();
   const booking = sea?.booking ?? {};
@@ -129,7 +134,7 @@ export function RouteDocumentsView({
   sea,
   documents = [],
 }: {
-  sea?: SeaDetails;
+  sea?: ShipmentsSeaDetails;
   documents?: (BillOfLading | AirWaybill)[];
 }) {
   const { translate } = useLocalization();

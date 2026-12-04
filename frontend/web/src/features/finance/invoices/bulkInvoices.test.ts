@@ -1,8 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { api } from '../../../shared/api/bff';
+import { api, type Invoice } from '../../../shared/api/bff';
 import type { Session } from '../../../shared/api/session';
 import { attachBulkInvoice, bulkInvoiceProblem, type SelectableCharge } from './bulkInvoices';
-import type { Invoice } from './invoices';
 vi.mock('../../../shared/api/bff', () => ({ api: vi.fn() }));
 const session = {} as Session;
 const first = {

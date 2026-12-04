@@ -1,8 +1,7 @@
-import { api } from '../../shared/api/bff';
+import { api, type Inquiry } from '../../shared/api/bff';
 import { useEffect, useState } from 'react';
 import type { Session } from '../../shared/api/session';
 import { useLocalization } from '../localization/Localization';
-import type { Inquiry } from './types';
 
 export function ShipmentInquiryLink({ shipment, session }: { shipment: string; session: Session }) {
   const { translate } = useLocalization();

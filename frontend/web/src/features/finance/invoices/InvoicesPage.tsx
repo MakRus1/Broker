@@ -1,4 +1,13 @@
-import { api } from '../../../shared/api/bff';
+import {
+  api,
+  type ReferenceLabel,
+  type Contract,
+  type ServiceCharge,
+  type Invoice,
+  type InvoiceDetails,
+  type InvoiceDirection,
+  type Counterparty,
+} from '../../../shared/api/bff';
 import {
   RecordFields,
   RecordHeading,
@@ -26,9 +35,8 @@ import { InvoiceRegistry } from './InvoiceRegistry';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { request } from '../../../shared/api/http';
 import { type Session } from '../../../shared/api/session';
-import { referenceLabel, type ReferenceLabel } from '../../../shared/references/referenceLabels';
-import { CustomerSelect, type Counterparty } from '../../counterparties/CustomerSelect';
-import type { Contract } from '../../contracts/ContractsPage';
+import { referenceLabel } from '../../../shared/references/referenceLabels';
+import { CustomerSelect } from '../../counterparties/CustomerSelect';
 import { BankAccountSelect } from '../../counterparties/BankAccountSelect';
 import { CalendarDate } from '../../../shared/dates/CalendarDate';
 import { DateInput } from '../../../shared/dates/DateInput';
@@ -38,13 +46,8 @@ import { ServiceChargeLookup } from './ServiceChargeLookup';
 import { Dialog, useDiscardConfirmation } from '../../../shared/ui/Dialog';
 import { useFieldValidation } from '../../../shared/forms/fieldValidation';
 import { currenciesWithCurrent } from '../currencies';
-import { formatFixed, type ServiceCharge } from '../services/serviceCharges';
-import {
-  invoiceRegistry,
-  type Invoice,
-  type InvoiceDetails,
-  type InvoiceDirection,
-} from './invoices';
+import { formatFixed } from '../services/serviceCharges';
+import { invoiceRegistry } from './invoices';
 
 type Draft = Omit<Invoice, 'invoice_date' | 'due_date'> & {
   invoice_date: CalendarDate | null;

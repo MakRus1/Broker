@@ -4,6 +4,7 @@ import {
   type HistoryEvent,
   type IsoDate,
   type SalesContact,
+  type SalesCard,
 } from '../../shared/api/bff';
 import { RecordFields } from '../../shared/ui/record/RecordLayout';
 import { RecordHistoryEntry } from '../../shared/ui/record/RecordHistory';
@@ -16,7 +17,6 @@ import { localDate } from '../../shared/dates/calendar';
 import { Select } from '../../shared/ui/Select';
 import { EmployeeName } from '../../shared/profile/EmployeeName';
 import { useLocalization } from '../localization/Localization';
-import type { SalesCard } from './types';
 import './salesInteractions.css';
 import { useDraftRecovery, draftStorageKey } from '../../shared/forms/useDraftRecovery';
 import { DraftRecovery } from '../../shared/ui/record/DraftRecovery';

@@ -1,8 +1,8 @@
+import type { Proposal, Inquiry } from '../../shared/api/bff';
 import { useLocalization } from '../localization/Localization';
 import { formatFixed } from '../finance/services/serviceCharges';
 import { registryValueLabel } from '../registry/registryLabels';
-import { proposalMargin, type Proposal } from './proposals';
-import type { Inquiry } from './types';
+import { proposalMargin } from './proposals';
 import './proposalComparison.css';
 
 export function ProposalComparison({

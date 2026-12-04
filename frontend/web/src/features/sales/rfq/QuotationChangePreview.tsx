@@ -1,8 +1,8 @@
+import type { ProposalLine } from '../../../shared/api/bff';
 import { useLocalization } from '../../localization/Localization';
 import { formatFixed } from '../../finance/services/serviceCharges';
 import { proposalLineFinancials } from '../proposalSalesCalculation';
 import { replaceQuotedServices } from './quotationImport';
-import type { ProposalLine } from '../proposals';
 
 export function QuotationChangePreview({
   before,

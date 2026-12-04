@@ -1,20 +1,4 @@
-import type { FinancialLabel } from '../finance/labels/financialLabels';
-import type {
-  ProposalPrice,
-  ProposalLine,
-  ProposalInput,
-  ProposalAmounts,
-  ProposalTotal,
-  Proposal,
-} from '../../shared/api/bff';
-export type {
-  ProposalPrice,
-  ProposalLine,
-  ProposalInput,
-  ProposalAmounts,
-  ProposalTotal,
-  Proposal,
-};
+import type { ProposalInput, ProposalTotal, Proposal } from '../../shared/api/bff';
 // Черновик предложения в форме: дату расчёта можно стереть, при сохранении она обязательна.
 export type ProposalDraft = Omit<ProposalInput, 'calculation_date'> & {
   calculation_date?: ProposalInput['calculation_date'];

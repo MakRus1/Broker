@@ -1,3 +1,4 @@
+import type { ProposalPrice } from '../../shared/api/bff';
 import { useEffect, useRef, useState } from 'react';
 import { DecimalInput } from '../../shared/ui/DecimalInput';
 import { Select } from '../../shared/ui/Select';
@@ -6,7 +7,6 @@ import { currenciesWithCurrent } from '../finance/currencies';
 import { VatRateSelect } from '../finance/services/VatRateSelect';
 import { inputFixed, parseFixed } from '../finance/services/serviceCharges';
 import { formatVatRate, parseVatRate } from '../finance/labels/financialLabels';
-import type { ProposalPrice } from './proposals';
 export function NumberField({
   label,
   value,

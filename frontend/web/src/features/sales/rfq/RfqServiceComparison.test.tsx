@@ -1,8 +1,8 @@
+import type { Rfq } from '../../../shared/api/bff';
 import { isoDate } from '../../../shared/dates/calendar';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
 import { RfqServiceComparison } from './RfqServiceComparison';
-import type { Rfq } from './types';
 
 it('disables expired and imported services and distinguishes missing services', () => {
   const line = {

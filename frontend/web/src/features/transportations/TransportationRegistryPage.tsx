@@ -1,3 +1,4 @@
+import type { Transportation } from '../../shared/api/bff';
 import type { Session } from '../../shared/api/session';
 import { useLocalization } from '../localization/Localization';
 import { restoreTransportationQuery } from '../registry/registryQueryPreferences';
@@ -5,7 +6,6 @@ import { RegistryView, useRegistry } from '../registry/useRegistry';
 import { useRouteRegistryFilters } from '../routes/RouteRegistryFilters';
 import { transportationColumns } from './TransportationTable';
 import { initialRegistryQuery } from './transportationRegistry';
-import type { Transportation } from './types';
 
 export function TransportationRegistry({
   session,

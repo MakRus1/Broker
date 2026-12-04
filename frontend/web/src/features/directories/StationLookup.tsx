@@ -1,8 +1,7 @@
-import { api } from '../../shared/api/bff';
+import { api, type RailwayStation } from '../../shared/api/bff';
 import { useCallback } from 'react';
 import { useLocalization } from '../localization/Localization';
 import type { Session } from '../../shared/api/session';
-import type { RailwayStation } from '../routes/types';
 import { LookupField } from '../../shared/ui/LookupField';
 
 export function StationLookup({

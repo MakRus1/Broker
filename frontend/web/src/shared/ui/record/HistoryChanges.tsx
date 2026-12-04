@@ -7,8 +7,7 @@ import { CalendarDate } from '../../dates/CalendarDate';
 import { EmployeeName } from '../../profile/EmployeeName';
 import type { Session } from '../../api/session';
 import { RecordHistoryDiff } from './RecordHistory';
-import type { HistoryValueKind, HistoryChange } from '../../api/bff';
-export type { HistoryValueKind, HistoryChange };
+import type { HistoryChange } from '../../api/bff';
 
 /** Вид значения в записи истории; совпадает с видами полей реестров. */
 

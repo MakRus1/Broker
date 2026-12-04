@@ -1,4 +1,4 @@
-import { api } from '../../shared/api/bff';
+import { api, type BankAccount, type Counterparty, type Contract } from '../../shared/api/bff';
 import {
   RecordFields,
   RecordHeading,
@@ -16,9 +16,8 @@ import { useLocalization } from '../localization/Localization';
 import { BankAccountSelect } from '../counterparties/BankAccountSelect';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { type Session } from '../../shared/api/session';
-import { CustomerSelect, type Counterparty } from '../counterparties/CustomerSelect';
+import { CustomerSelect } from '../counterparties/CustomerSelect';
 import { initialContractQuery, restoreContractQuery } from '../registry/registryQueryPreferences';
-import { type BankAccount } from '../counterparties/BankAccounts';
 import { Select } from '../../shared/ui/Select';
 import { currenciesWithCurrent } from '../finance/currencies';
 import { CalendarDate } from '../../shared/dates/CalendarDate';
@@ -31,8 +30,6 @@ import { CardNavigation } from '../../shared/ui/CardNavigation';
 import { ChangeHistory } from '../../shared/ui/record/ChangeHistory';
 import { SalesCustomerName } from '../sales/SalesCustomerName';
 import type { MessageKey } from '../../../../shared/i18n/catalog';
-import type { Contract } from '../../shared/api/bff';
-export type { Contract };
 
 const emptyParties: Counterparty[] = [];
 

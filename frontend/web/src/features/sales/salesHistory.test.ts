@@ -1,6 +1,7 @@
+import type { HistoryChange } from '../../shared/api/bff';
 import { describe, expect, it } from 'vitest';
 import { translate } from '../../../../shared/i18n/catalog';
-import { historyValueText, type HistoryChange } from '../../shared/ui/record/HistoryChanges';
+import { historyValueText } from '../../shared/ui/record/HistoryChanges';
 import { interactionHistoryFields, interactionHistoryFormat } from './SalesInteractions';
 import {
   historySubjectName,

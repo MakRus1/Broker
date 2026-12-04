@@ -1,3 +1,4 @@
+import type { Transportation, Counterparty } from '../../shared/api/bff';
 import { RouteStageTitle } from './RouteStageTitle';
 import { TransportationRouteHeading } from './TransportationRouteHeading';
 import { RoutePlanView } from './RoutePlan';
@@ -18,8 +19,7 @@ import { RailFields } from './RailFields';
 import { useRouteCollapse } from './routeCollapse';
 import { modes } from './logisticsLabels';
 import type { Session } from '../../shared/api/session';
-import type { Transportation } from '../transportations/types';
-import { CustomerSelect, type Counterparty } from '../counterparties/CustomerSelect';
+import { CustomerSelect } from '../counterparties/CustomerSelect';
 
 export function RouteEditorFields({
   initial,

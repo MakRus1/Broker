@@ -1,10 +1,8 @@
-import { api } from '../../../../shared/api/bff';
+import { api, type Invoice } from '../../../../shared/api/bff';
 import { useLocalization } from '../../../localization/Localization';
 import './invoicePrint.css';
 import { useState } from 'react';
 import type { Session } from '../../../../shared/api/session';
-import type { Invoice } from '../invoices';
-import type { InvoicePrintData } from './invoicePdf';
 export function InvoicePdfButton({ invoice, session }: { invoice: Invoice; session: Session }) {
   const { translate } = useLocalization();
   const [busy, setBusy] = useState(false);

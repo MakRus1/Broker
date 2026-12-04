@@ -1,4 +1,9 @@
-import { api } from '../../../shared/api/bff';
+import {
+  api,
+  type ServiceChargeInvoice,
+  type ServiceCharge,
+  type Counterparty,
+} from '../../../shared/api/bff';
 import { RecordPage } from '../../../shared/ui/record/RecordPage';
 import { RecordHeading } from '../../../shared/ui/record/RecordLayout';
 import { CardNavigation } from '../../../shared/ui/CardNavigation';
@@ -7,10 +12,7 @@ import { ServiceChargeSummary } from './ServiceChargeSummary';
 import { useLocalization } from '../../localization/Localization';
 import { useEffect, useRef, useState } from 'react';
 import type { Session } from '../../../shared/api/session';
-import type { Counterparty } from '../../counterparties/CustomerSelect';
-import type { ServiceChargeInvoice } from '../invoices/invoices';
 import { ServiceChargeEditor } from './ServiceChargeEditor';
-import type { ServiceCharge } from './serviceCharges';
 
 export function openServiceCharge(charge: Pick<ServiceCharge, 'id'>) {
   location.hash = `/service-charges/${charge.id}`;

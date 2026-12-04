@@ -1,4 +1,4 @@
-import { api } from '../../../shared/api/bff';
+import { api, type Inquiry, type Rfq } from '../../../shared/api/bff';
 import { QuotationRouteNotice } from './QuotationRouteNotice';
 import { useEffect, useState } from 'react';
 import type { Session } from '../../../shared/api/session';
@@ -7,10 +7,8 @@ import { EmployeeName } from '../../../shared/profile/EmployeeName';
 import { useLocalization } from '../../localization/Localization';
 import { registryValueLabel } from '../../registry/registryLabels';
 import { useRegistryFreshness } from '../../registry/useRegistryFreshness';
-import type { Inquiry } from '../types';
 import { RfqEditor } from './RfqEditor';
 import { RfqDetails } from './RfqDetails';
-import type { Rfq } from './types';
 import './rfq.css';
 export function SalesRfqs({
   inquiry,

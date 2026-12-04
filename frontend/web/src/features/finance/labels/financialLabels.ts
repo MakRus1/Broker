@@ -1,6 +1,5 @@
 import { translate, type Locale } from '../../../../../shared/i18n/catalog';
-import type { VatMode, FinancialLabel } from '../../../shared/api/bff';
-export type { VatMode, FinancialLabel };
+import type { FinancialLabel } from '../../../shared/api/bff';
 export const financialLabelDirections = {
   income: 'Доход',
   expense: 'Расход',

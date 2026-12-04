@@ -1,9 +1,13 @@
-import { api, type SaveInvoiceRequest } from '../../../shared/api/bff';
+import {
+  api,
+  type SaveInvoiceRequest,
+  type ServiceCharge,
+  type InvoiceDetails,
+  type ServiceChargeInvoice,
+} from '../../../shared/api/bff';
 import { interfaceText } from '../../../shared/localization/interfaceText';
 import { translate, type Locale } from '../../../../../shared/i18n/catalog';
 import type { Session } from '../../../shared/api/session';
-import type { ServiceCharge } from '../services/serviceCharges';
-import type { InvoiceDetails, ServiceChargeInvoice } from './invoices';
 import type { ServiceInvoiceSelection } from './ServiceInvoiceActions';
 
 // Выбранная услуга с её счётом и названием контрагента из BFF.

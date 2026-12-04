@@ -1,12 +1,14 @@
+import type {
+  Shipment,
+  Transportation,
+  Counterparty,
+  Contract,
+  InvoiceRegistryRow,
+} from '../../shared/api/bff';
 import { CalendarDate } from '../../shared/dates/CalendarDate';
 import type { MessageKey } from '../../../../shared/i18n/catalog';
 import type { Session } from '../../shared/api/session';
 import { request } from '../../shared/api/http';
-import type { Shipment } from '../shipments/types';
-import type { Transportation } from '../transportations/types';
-import type { Counterparty } from '../counterparties/counterparties';
-import type { Contract } from '../contracts/ContractsPage';
-import type { InvoiceRegistryRow } from '../finance/invoices/invoices';
 
 const dateLabel = (value?: string) => (value ? CalendarDate.fromISO(value).toDisplayString() : '');
 

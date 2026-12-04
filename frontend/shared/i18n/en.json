@@ -1585,7 +1585,7 @@
   "route.documents.addBill": "Add bill of lading",
   "route.documents.addAir": "Add air waybill",
   "registry.notLoaded": "Not loaded",
-  "transportations.referencesUnavailable": "Shipment numbers or customers are temporarily unavailable. Refresh the registry later.",
+  "registry.referencesUnavailable": "Some names and numbers are temporarily unavailable. Refresh the registry later.",
   "shipmentHistory.segment": "Segment",
   "shipmentHistory.segmentRemoved": "removed",
   "shipmentHistory.position": "Segment number",

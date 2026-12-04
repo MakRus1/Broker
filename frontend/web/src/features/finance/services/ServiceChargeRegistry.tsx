@@ -8,13 +8,10 @@ import {
 } from '../invoices/BulkServiceInvoiceDialog';
 import { bulkInvoiceProblem } from '../invoices/bulkInvoices';
 import './bulkServices.css';
-import { useEffect, useMemo, useState } from 'react';
-import { request } from '../../../shared/api/http';
+import { useEffect, useState } from 'react';
 import { type Session } from '../../../shared/api/session';
-import { useReferenceNames } from '../../../shared/references/referenceNames';
 import { CalendarDate } from '../../../shared/dates/CalendarDate';
 import { restoreColumnFilters, type ColumnFilter } from '../../registry/registryFilters';
-import { type RegistryCursor } from '../../registry/registryCursor';
 import { type RegistryColumn } from '../../registry/RegistryTable';
 import { RegistryView, useRegistry } from '../../registry/useRegistry';
 import { formatFixed, type ServiceCharge } from './serviceCharges';
@@ -22,17 +19,13 @@ import type { ServiceChargeInvoice } from '../invoices/invoices';
 import { serviceChargeRow } from './serviceChargeRow';
 import { vatLabel } from '../labels/financialLabels';
 
-type Page = {
-  items: ServiceCharge[];
-  invoices: ServiceChargeInvoice[];
-  next_cursor?: RegistryCursor;
+// Строка реестра услуг из BFF: услуга, её счёт и подписи связанных записей.
+type Row = ServiceCharge & {
+  invoice?: ServiceChargeInvoice;
+  counterparty_name?: string;
+  shipment_number?: string;
+  container_number?: string;
 };
-type Row = ServiceCharge & { invoice?: ServiceChargeInvoice };
-const rows = (page: Page): Row[] =>
-  page.items.map((item) => ({
-    ...item,
-    invoice: page.invoices.find((i) => i.service_charge_id === item.id),
-  }));
 const initial = {
   filters: [{ field: 'archived', values: ['false'] }] as ColumnFilter[],
   sort: 'service_date',
@@ -60,7 +53,7 @@ export function ServiceChargeRegistry({
   onCreate: (direction: 'income' | 'expense') => void;
 }) {
   const { translate, locale } = useLocalization();
-  const registry = useRegistry<Row, typeof initial, Page>({
+  const registry = useRegistry<Row, typeof initial>({
     registry: 'service-charges',
     session,
     active,
@@ -69,14 +62,8 @@ export function ServiceChargeRegistry({
     initialQuery: initial,
     restoreQuery: restore,
     endpoint: '/api/v1/service-charges/registry',
-    select: rows,
   });
   const { page, query, items } = registry;
-  const counterpartyName = useReferenceNames(
-    session,
-    'counterparties',
-    items.map((item) => item.counterparty_id),
-  );
   const selection = usePagedRowSelection(page, 500, active);
   const [menu, setMenu] = useState<{ x: number; y: number; ids: string[] }>();
   const [bulk, setBulk] = useState<BulkServiceInvoice>();
@@ -93,56 +80,6 @@ export function ServiceChargeRegistry({
     setMenu(undefined);
     setBulk({ mode, items: chosen });
   }
-  const [references, setReferences] = useState<Record<string, string>>({});
-  const referenceIds = useMemo(
-    () => ({
-      shipments: [
-        ...new Set(items.flatMap((item) => (item.shipment_id ? [item.shipment_id] : []))),
-      ],
-      transportations: [
-        ...new Set(
-          items.flatMap((item) => (item.transportation_id ? [item.transportation_id] : [])),
-        ),
-      ],
-    }),
-    [items],
-  );
-  useEffect(() => {
-    const controller = new AbortController();
-    setReferences({});
-    async function load(source: 'shipments' | 'transportations', ids: string[]) {
-      if (!session.permissions.includes(`${source}.read`)) return;
-      // Загружаем ссылки пакетами, а не отдельным запросом на каждую услугу.
-      for (let offset = 0; offset < ids.length; offset += 100) {
-        const page = await request<{
-          items: { id: string; number?: string; container_number?: string | null }[];
-        }>(
-          `/api/v1/${source}/list`,
-          session,
-          { filters: [{ field: 'id', values: ids.slice(offset, offset + 100) }], limit: 100 },
-          controller.signal,
-        );
-        if (controller.signal.aborted) return;
-        setReferences((old) => ({
-          ...old,
-          ...Object.fromEntries(
-            page.items.map((item) => [
-              item.id,
-              source === 'shipments'
-                ? (item.number ?? translate('transport.noNumber'))
-                : item.container_number || translate('transport.noNumber'),
-            ]),
-          ),
-        }));
-      }
-    }
-    for (const source of ['shipments', 'transportations'] as const) {
-      void load(source, referenceIds[source]).catch(() => {
-        // Недоступность связанной карточки не должна скрывать саму услугу.
-      });
-    }
-    return () => controller.abort();
-  }, [referenceIds, session]);
   useEffect(() => {
     selection.clear();
     setMenu(undefined);
@@ -161,7 +98,7 @@ export function ServiceChargeRegistry({
       id: 'counterparty_id',
       labelKey: 'registryField.counterparty_id',
       width: 200,
-      render: (item) => counterpartyName(item.counterparty_id),
+      render: (item) => item.counterparty_name ?? translate('lookup.counterpartyUnavailable'),
     },
     {
       id: 'direction',
@@ -258,7 +195,7 @@ export function ServiceChargeRegistry({
             href={`#/shipments/${item.shipment_id}`}
             onClick={(e) => e.stopPropagation()}
           >
-            {references[item.shipment_id] ?? translate('registryField.shipment_id')}
+            {item.shipment_number ?? translate('registryField.shipment_id')}
           </a>
         ) : (
           '—'
@@ -276,7 +213,7 @@ export function ServiceChargeRegistry({
             href={`#/transportations/${item.transportation_id}`}
             onClick={(e) => e.stopPropagation()}
           >
-            {references[item.transportation_id] ?? translate('registryField.transportation_id')}
+            {item.container_number ?? translate('registryField.transportation_id')}
           </a>
         ) : (
           '—'

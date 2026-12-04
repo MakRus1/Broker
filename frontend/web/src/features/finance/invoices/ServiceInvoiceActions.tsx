@@ -8,7 +8,7 @@ import { cachedReferenceName, loadReferenceNames } from '../../../shared/referen
 import { Dialog } from '../../../shared/ui/Dialog';
 import { CalendarDate } from '../../../shared/dates/CalendarDate';
 import { formatFixed, type ServiceCharge } from '../services/serviceCharges';
-import type { Invoice, InvoiceDetails, InvoiceRegistryItem, InvoiceDirection } from './invoices';
+import type { Invoice, InvoiceDetails, InvoiceRegistryRow, InvoiceDirection } from './invoices';
 
 type ServiceContext = Pick<
   ServiceCharge,
@@ -140,7 +140,7 @@ export function ServiceInvoiceActions({
   }, [initialMode, create]);
   const load = useCallback(
     async (query: string, signal: AbortSignal) => {
-      const result = await request<{ items: InvoiceRegistryItem[]; next_cursor?: unknown }>(
+      const result = await request<{ items: InvoiceRegistryRow[]; next_cursor?: unknown }>(
         '/api/v1/invoices/list',
         session,
         {
@@ -160,7 +160,7 @@ export function ServiceInvoiceActions({
         },
         signal,
       );
-      const items = result.items.map((item) => item.invoice);
+      const items = result.items;
       await loadReferenceNames(
         session,
         'counterparties',

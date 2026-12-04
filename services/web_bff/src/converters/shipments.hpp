@@ -17,8 +17,10 @@ inline std::optional<models::RegistryCursor> Convert(
         .text_value = value.value().text_value};
 }
 
-inline models::shipments::Shipment Convert(const clients::shipments::models::Shipment& value) {
-    models::shipments::Shipment result;
+// Строка реестра поставок получает те же поля, что и сама поставка.
+template <typename Out = models::shipments::Shipment>
+Out Convert(const clients::shipments::models::Shipment& value) {
+    Out result;
     result.customer_id = value.customer_id;
     result.id = value.id;
     result.number = value.number;

@@ -9,10 +9,8 @@ import { invoicePaymentProblem, type PaymentTarget } from './invoicePayments';
 import '../services/bulkServices.css';
 import { useEffect, useState } from 'react';
 import { type Session } from '../../../shared/api/session';
-import { useReferenceNames } from '../../../shared/references/referenceNames';
 import { CalendarDate } from '../../../shared/dates/CalendarDate';
 import { type RegistryScope } from '../../registry/registryFilters';
-import { type RegistryCursor } from '../../registry/registryCursor';
 import { initialInvoiceQuery, restoreInvoiceQuery } from '../../registry/registryQueryPreferences';
 import { type RegistryColumn } from '../../registry/RegistryTable';
 import { RegistryView, useRegistry } from '../../registry/useRegistry';
@@ -21,13 +19,8 @@ import {
   invoiceRegistry,
   type Invoice,
   type InvoiceDirection,
-  type InvoiceRegistryItem,
+  type InvoiceRegistryRow,
 } from './invoices';
-type InvoiceRow = Invoice & Omit<InvoiceRegistryItem, 'invoice'>;
-const flatten = ({ invoice, ...settlement }: InvoiceRegistryItem): InvoiceRow => ({
-  ...invoice,
-  ...settlement,
-});
 const date = (value: string | null) =>
   value ? CalendarDate.fromISO(value).toDisplayString() : '—';
 export function InvoiceRegistry({
@@ -44,11 +37,7 @@ export function InvoiceRegistry({
   refreshVersion?: number;
 }) {
   const { translate, locale } = useLocalization();
-  const registry = useRegistry<
-    InvoiceRow,
-    typeof initialInvoiceQuery,
-    { items: InvoiceRegistryItem[]; next_cursor?: RegistryCursor }
-  >({
+  const registry = useRegistry<InvoiceRegistryRow, typeof initialInvoiceQuery>({
     registry: 'invoices',
     session,
     active,
@@ -59,14 +48,9 @@ export function InvoiceRegistry({
     scope,
     endpoint: '/api/v1/invoices/list',
     params: { direction },
-    select: (response) => response.items.map(flatten),
   });
   const { page, query } = registry;
-  const counterpartyName = useReferenceNames(
-    session,
-    'counterparties',
-    registry.items.flatMap((item) => [item.counterparty_id, item.own_company_id]),
-  );
+  const unavailable = translate('lookup.counterpartyUnavailable');
   const selection = usePagedRowSelection(page, 100, active);
   const chosen = selection.items;
   const targets = chosen.map((item) => ({
@@ -100,7 +84,7 @@ export function InvoiceRegistry({
     selection.clear();
     setMenu(undefined);
   }, [query, session, direction, registry.version, refreshVersion]);
-  const columns: RegistryColumn<InvoiceRow>[] = [
+  const columns: RegistryColumn<InvoiceRegistryRow>[] = [
     {
       id: 'number',
       labelKey: 'entity.invoice',
@@ -118,14 +102,14 @@ export function InvoiceRegistry({
       labelKey: 'registryField.counterparty_id',
       width: 260,
       filterFields: ['counterparty_id'],
-      render: (item) => counterpartyName(item.counterparty_id),
+      render: (item) => item.counterparty_name ?? unavailable,
     },
     {
       id: 'own_company',
       labelKey: 'registryField.own_company',
       width: 260,
       filterFields: ['own_company_id'],
-      render: (item) => counterpartyName(item.own_company_id),
+      render: (item) => item.own_company_name ?? unavailable,
     },
     {
       id: 'invoice_date',

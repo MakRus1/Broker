@@ -543,8 +543,10 @@ inline models::sales::InquiryStatus Convert(const clients::sales::models::Inquir
         clients::sales::models::EnumValue(value), models::sales::InquiryStatus{});
 }
 
-inline models::sales::Inquiry Convert(const clients::sales::models::Inquiry& value) {
-    models::sales::Inquiry result;
+// Строка реестра запросов получает те же поля, что и сам запрос.
+template <typename Out = models::sales::Inquiry>
+Out Convert(const clients::sales::models::Inquiry& value) {
+    Out result;
     result.contact_id = value.contact_id;
     result.accepted_proposal_id = value.accepted_proposal_id;
     result.accepted_proposal_revision = value.accepted_proposal_revision;
@@ -707,8 +709,10 @@ inline models::sales::Rfq Convert(const clients::sales::models::Rfq& value) {
     return result;
 }
 
-inline models::sales::SalesCard Convert(const clients::sales::models::SalesCard& value) {
-    models::sales::SalesCard result;
+// Строка воронки получает те же поля, что и сама карточка.
+template <typename Out = models::sales::SalesCard>
+Out Convert(const clients::sales::models::SalesCard& value) {
+    Out result;
     result.customer_id = value.customer_id;
     result.id = value.id;
     result.manager_subject = value.manager_subject;

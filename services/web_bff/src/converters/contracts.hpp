@@ -5,7 +5,9 @@
 #include <openapi/models.hpp>
 
 namespace web_bff::converters {
-inline models::contracts::Contract Convert(const clients::contracts::models::Contract& value) {
+// Строка реестра договоров получает те же поля, что и сам договор.
+template <typename Out = models::contracts::Contract>
+Out Convert(const clients::contracts::models::Contract& value) {
     return {.archived = value.archived,
         .contract_date = value.contract_date,
         .counterparty_bank_account_id = value.counterparty_bank_account_id,

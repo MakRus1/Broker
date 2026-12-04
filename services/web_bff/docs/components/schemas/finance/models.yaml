@@ -1166,29 +1166,6 @@ InvoicePaymentStatus:
   - unpaid
   - partial
   - paid
-InvoiceRegistryItem:
-  type: object
-  additionalProperties: false
-  properties:
-    invoice:
-      $ref: '#/Invoice'
-    paid_minor:
-      type: integer
-      format: int64
-    outstanding_minor:
-      type: integer
-      format: int64
-    payment_status:
-      $ref: '#/InvoicePaymentStatus'
-    overdue_days:
-      type: integer
-      minimum: 0
-  required:
-  - invoice
-  - paid_minor
-  - outstanding_minor
-  - payment_status
-  - overdue_days
 ExchangeRate:
   type: object
   additionalProperties: false
@@ -1566,3 +1543,333 @@ ReconciliationResponse:
   required:
   - totals
   - operations
+InvoiceRegistryRow:
+  type: object
+  additionalProperties: false
+  description: 'Строка реестра счетов: счёт, расчёты по нему и названия сторон.'
+  properties:
+    id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+    direction:
+      $ref: '#/InvoiceDirection'
+    number:
+      type: string
+      minLength: 1
+      maxLength: 100
+    invoice_date:
+      type: string
+      format: date
+    due_date:
+      type: string
+      format: date
+      nullable: true
+    own_company_id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+    counterparty_id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+    own_bank_account_id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+      nullable: true
+    counterparty_bank_account_id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+      nullable: true
+    contract_id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+      nullable: true
+    currency:
+      type: string
+      pattern: ^[A-Z]{3}$
+    note:
+      type: string
+      nullable: true
+      maxLength: 4000
+    archived:
+      type: boolean
+    revision:
+      type: integer
+      minimum: 1
+    net_minor:
+      type: integer
+    vat_minor:
+      type: integer
+    total_minor:
+      type: integer
+    paid_minor:
+      type: integer
+      format: int64
+    outstanding_minor:
+      type: integer
+      format: int64
+    payment_status:
+      $ref: '#/InvoicePaymentStatus'
+    overdue_days:
+      type: integer
+      minimum: 0
+    counterparty_name:
+      type: string
+      minLength: 1
+      maxLength: 256
+      description: Название из справочника контрагентов. Нет, если справочник недоступен пользователю.
+    own_company_name:
+      type: string
+      minLength: 1
+      maxLength: 256
+      description: Название из справочника контрагентов. Нет, если справочник недоступен пользователю.
+  required:
+  - id
+  - direction
+  - number
+  - invoice_date
+  - due_date
+  - own_company_id
+  - counterparty_id
+  - own_bank_account_id
+  - counterparty_bank_account_id
+  - contract_id
+  - currency
+  - note
+  - archived
+  - revision
+  - net_minor
+  - vat_minor
+  - total_minor
+  - paid_minor
+  - outstanding_minor
+  - payment_status
+  - overdue_days
+PaymentRegistryRow:
+  type: object
+  additionalProperties: false
+  description: 'Строка реестра платежей: платёж и названия сторон.'
+  properties:
+    id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+    number:
+      type: string
+      minLength: 1
+      maxLength: 100
+    own_company_id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+    counterparty_id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+    own_bank_account_id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+      nullable: true
+    counterparty_bank_account_id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+      nullable: true
+    currency:
+      type: string
+      pattern: ^[A-Z]{3}$
+    note:
+      type: string
+      nullable: true
+      maxLength: 4000
+    archived:
+      type: boolean
+    revision:
+      type: integer
+      minimum: 1
+    kind:
+      $ref: '#/PaymentKind'
+    payment_date:
+      type: string
+      format: date
+    amount_minor:
+      type: integer
+      format: int64
+      minimum: 1
+      maximum: 9000000000000000
+    purpose:
+      type: string
+      maxLength: 2000
+      nullable: true
+    counterparty_name:
+      type: string
+      minLength: 1
+      maxLength: 256
+      description: Название из справочника контрагентов. Нет, если справочник недоступен пользователю.
+    own_company_name:
+      type: string
+      minLength: 1
+      maxLength: 256
+      description: Название из справочника контрагентов. Нет, если справочник недоступен пользователю.
+  required:
+  - id
+  - number
+  - own_company_id
+  - counterparty_id
+  - own_bank_account_id
+  - counterparty_bank_account_id
+  - currency
+  - note
+  - archived
+  - revision
+  - kind
+  - payment_date
+  - amount_minor
+  - purpose
+ServiceChargeRegistryRow:
+  type: object
+  additionalProperties: false
+  description: 'Строка реестра услуг: услуга, её счёт и подписи связанных записей.'
+  properties:
+    id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+    shipment_id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+      nullable: true
+    transportation_id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+      nullable: true
+    label_id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+    label_name:
+      type: string
+      minLength: 1
+      maxLength: 256
+    direction:
+      $ref: '#/ServiceChargeDirection'
+    unit:
+      $ref: '#/FinancialLabelUnit'
+    counterparty_id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+    contract_id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+      nullable: true
+    quantity_milli:
+      type: integer
+      minimum: 1
+      maximum: 10000000
+      description: Тысячные доли единицы расчёта
+    price_minor:
+      type: integer
+      minimum: 0
+      maximum: 100000000
+      description: Цена без НДС в сотых долях валюты
+    currency:
+      type: string
+      pattern: ^[A-Z]{3}$
+    vat_mode:
+      $ref: '#/VatMode'
+    vat_rate_basis_points:
+      type: integer
+      nullable: true
+      minimum: 0
+      maximum: 10000
+    net_minor:
+      type: integer
+      minimum: 0
+    vat_minor:
+      type: integer
+      minimum: 0
+    total_minor:
+      type: integer
+      minimum: 0
+    note:
+      type: string
+      nullable: true
+      maxLength: 4000
+    archived:
+      type: boolean
+    revision:
+      type: integer
+      minimum: 1
+    price_mode:
+      $ref: '#/PriceMode'
+    service_date:
+      type: string
+      format: date
+    invoice_currency:
+      type: string
+      pattern: ^[A-Z]{3}$
+    invoice_rate:
+      $ref: '#/ExchangeRate'
+    invoice_net_minor:
+      type: integer
+      format: int64
+    invoice_vat_minor:
+      type: integer
+      format: int64
+    invoice_total_minor:
+      type: integer
+      format: int64
+    invoice:
+      $ref: '#/ServiceChargeInvoice'
+    counterparty_name:
+      type: string
+      minLength: 1
+      maxLength: 256
+      description: Название из справочника контрагентов. Нет, если справочник недоступен пользователю.
+    shipment_number:
+      type: string
+      minLength: 1
+      maxLength: 128
+      description: Номер поставки. Нет, если поставка недоступна пользователю.
+    container_number:
+      type: string
+      minLength: 1
+      maxLength: 128
+      description: Номер контейнера перевозки. Нет, если перевозка недоступна или номер не задан.
+  required:
+  - id
+  - shipment_id
+  - transportation_id
+  - label_id
+  - label_name
+  - direction
+  - unit
+  - counterparty_id
+  - contract_id
+  - quantity_milli
+  - price_minor
+  - currency
+  - vat_mode
+  - vat_rate_basis_points
+  - net_minor
+  - vat_minor
+  - total_minor
+  - note
+  - archived
+  - revision
+  - price_mode
+  - service_date
+  - invoice_currency
+  - invoice_rate
+  - invoice_net_minor
+  - invoice_vat_minor
+  - invoice_total_minor

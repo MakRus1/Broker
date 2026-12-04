@@ -36,8 +36,10 @@ inline std::vector<clients::finance::models::PaymentAllocation> Convert(
     return result;
 }
 
-inline models::finance::Payment Convert(const clients::finance::models::Payment& value) {
-    models::finance::Payment result;
+// Строка реестра платежей получает те же поля, что и сам платёж.
+template <typename Out = models::finance::Payment>
+Out Convert(const clients::finance::models::Payment& value) {
+    Out result;
     result.id = value.id;
     result.number = value.number;
     result.own_company_id = value.own_company_id;

@@ -24,16 +24,18 @@ paths:
                   items:
                     type: array
                     items:
-                      $ref: ../components/schemas/finance/models.yaml#/ServiceCharge
+                      $ref: ../components/schemas/finance/models.yaml#/ServiceChargeRegistryRow
                   next_cursor:
                     $ref: ../../../../schemas/openapi/registry.yaml#/RegistryCursor
-                  invoices:
+                  unavailable:
                     type: array
+                    maxItems: 3
+                    description: Справочники, которые не ответили из-за сбоя соседнего сервиса. Подписи
+                      из них в строках отсутствуют, реестр открывается без них.
                     items:
-                      $ref: ../components/schemas/finance/models.yaml#/ServiceChargeInvoice
+                      $ref: ../../../../schemas/openapi/registry.yaml#/RegistryReference
                 required:
                 - items
-                - invoices
         '400':
           description: Некорректные поля счёта
           content:

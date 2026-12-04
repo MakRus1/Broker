@@ -73,8 +73,9 @@ inline models::finance::ExchangeRate Convert(const clients::finance::models::Exc
                 models::finance::ExchangeRate_source{})};
 }
 
-inline models::finance::ServiceCharge Convert(
-    const clients::finance::models::ServiceCharge& value) {
+// Строка реестра услуг получает те же поля, что и сама услуга.
+template <typename Out = models::finance::ServiceCharge>
+Out Convert(const clients::finance::models::ServiceCharge& value) {
     return {
         .archived = value.archived,
         .contract_id = value.contract_id,

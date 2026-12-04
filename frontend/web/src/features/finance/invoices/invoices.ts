@@ -25,12 +25,14 @@ export const invoicePaymentStatusLabel: Record<InvoicePaymentStatus, string> = {
   partial: 'Частично оплачен',
   paid: 'Оплачен',
 };
-export interface InvoiceRegistryItem {
-  invoice: Invoice;
+// Строка реестра счетов из BFF: счёт, расчёты по нему и названия сторон.
+export interface InvoiceRegistryRow extends Invoice {
   paid_minor: number;
   outstanding_minor: number;
   payment_status: InvoicePaymentStatus;
   overdue_days: number;
+  counterparty_name?: string;
+  own_company_name?: string;
 }
 export interface InvoiceDetails {
   invoice: Invoice;

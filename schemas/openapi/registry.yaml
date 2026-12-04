@@ -157,3 +157,10 @@ RegistryCursor:
     date_value:
       type: string
       format: date
+RegistryReference:
+  type: string
+  description: Справочник, из которого BFF берёт подписи строк реестра (названия, номера).
+  enum:
+  - counterparties
+  - shipments
+  - transportations

@@ -1,6 +1,5 @@
 import { useLocalization } from '../../localization/Localization';
 import { type Session } from '../../../shared/api/session';
-import { useReferenceNames } from '../../../shared/references/referenceNames';
 import { CalendarDate } from '../../../shared/dates/CalendarDate';
 import { type RegistryScope } from '../../registry/registryFilters';
 import { initialInvoiceQuery, restoreInvoiceQuery } from '../../registry/registryQueryPreferences';
@@ -8,6 +7,8 @@ import { type RegistryColumn } from '../../registry/RegistryTable';
 import { RegistryView, useRegistry } from '../../registry/useRegistry';
 import { formatFixed } from '../services/serviceCharges';
 import { paymentBase, type Payment, type PaymentKind } from './payments';
+// Строка реестра платежей из BFF: платёж и названия сторон.
+type PaymentRegistryRow = Payment & { counterparty_name?: string; own_company_name?: string };
 const initialPaymentQuery = { ...initialInvoiceQuery, sort: 'payment_date' };
 const restorePaymentQuery = (raw: unknown) => {
   const query = restoreInvoiceQuery(raw);
@@ -29,7 +30,7 @@ export function PaymentRegistry({
   refreshVersion?: number;
 }) {
   const { translate } = useLocalization();
-  const registry = useRegistry<Payment, typeof initialPaymentQuery>({
+  const registry = useRegistry<PaymentRegistryRow, typeof initialPaymentQuery>({
     registry: 'payments',
     session,
     active,
@@ -41,17 +42,13 @@ export function PaymentRegistry({
     endpoint: '/api/v1/payments/list',
     params: { kind },
   });
-  const counterpartyName = useReferenceNames(
-    session,
-    'counterparties',
-    registry.items.flatMap((item) => [item.counterparty_id, item.own_company_id]),
-  );
+  const unavailable = translate('lookup.counterpartyUnavailable');
   const base = paymentBase(kind);
   const canCreate = !scope && session.permissions.includes('finance.write_payments');
   const createLabel = translate(
     kind === 'receipt' ? 'registryPage.addReceipt' : 'registryPage.addDisbursement',
   );
-  const columns: RegistryColumn<Payment>[] = [
+  const columns: RegistryColumn<PaymentRegistryRow>[] = [
     {
       id: 'number',
       labelKey: 'registryField.payment',
@@ -69,14 +66,14 @@ export function PaymentRegistry({
       labelKey: 'registryField.counterparty_id',
       width: 260,
       filterFields: ['counterparty_id'],
-      render: (item) => counterpartyName(item.counterparty_id),
+      render: (item) => item.counterparty_name ?? unavailable,
     },
     {
       id: 'own_company',
       labelKey: 'registryField.own_company',
       width: 260,
       filterFields: ['own_company_id'],
-      render: (item) => counterpartyName(item.own_company_id),
+      render: (item) => item.own_company_name ?? unavailable,
     },
     {
       id: 'payment_date',

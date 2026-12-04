@@ -6,12 +6,6 @@ import { routePoint } from './transportation';
 import { RegistryRoute } from '../routes/RegistryRoute';
 import { ownership } from '../routes/logisticsLabels';
 import { type Transportation } from './types';
-function MissingReference({ unavailable }: { unavailable?: boolean }) {
-  const { translate } = useLocalization();
-  return (
-    <span className="registry-muted">{unavailable ? translate('registry.notLoaded') : '—'}</span>
-  );
-}
 
 export const transportationColumns: RegistryColumn<Transportation>[] = [
   {
@@ -59,7 +53,7 @@ export const transportationColumns: RegistryColumn<Transportation>[] = [
           {item.shipment_number}
         </a>
       ) : (
-        <MissingReference unavailable={item.shipment_unavailable} />
+        <span className="registry-muted">—</span>
       ),
   },
   {
@@ -67,8 +61,7 @@ export const transportationColumns: RegistryColumn<Transportation>[] = [
     labelKey: 'field.customer',
     filterFields: ['customer_id'],
     width: 220,
-    render: (item) =>
-      item.customer_name || <MissingReference unavailable={item.customer_unavailable} />,
+    render: (item) => item.customer_name || <span className="registry-muted">—</span>,
   },
   {
     id: 'route',

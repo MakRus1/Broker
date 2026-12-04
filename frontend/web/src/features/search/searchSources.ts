@@ -2,12 +2,11 @@ import { CalendarDate } from '../../shared/dates/CalendarDate';
 import type { MessageKey } from '../../../../shared/i18n/catalog';
 import type { Session } from '../../shared/api/session';
 import { request } from '../../shared/api/http';
-import { cachedReferenceName, loadReferenceNames } from '../../shared/references/referenceNames';
 import type { Shipment } from '../shipments/types';
 import type { Transportation } from '../transportations/types';
 import type { Counterparty } from '../counterparties/counterparties';
 import type { Contract } from '../contracts/ContractsPage';
-import type { InvoiceRegistryItem } from '../finance/invoices/invoices';
+import type { InvoiceRegistryRow } from '../finance/invoices/invoices';
 
 const dateLabel = (value?: string) => (value ? CalendarDate.fromISO(value).toDisplayString() : '');
 
@@ -34,8 +33,6 @@ function source<T>(
   endpoint: string,
   map: (value: T, session: Session) => SearchHit,
   extra = {},
-  // Дочитывает подписи по id до построения результатов.
-  prepare?: (session: Session, items: T[], signal: AbortSignal) => Promise<void>,
 ): SearchSource {
   return {
     id,
@@ -50,7 +47,6 @@ function source<T>(
         { ...searchRequest({ id, field, sort }, query), ...extra, limit: 5 },
         signal,
       );
-      await prepare?.(session, result.items, signal);
       return result.items.map((item) => map(item, session));
     },
   };
@@ -133,34 +129,22 @@ export const searchSources: SearchSource[] = [
     }),
   ),
   ...(['outgoing', 'incoming'] as const).map((direction) =>
-    source<InvoiceRegistryItem>(
+    source<InvoiceRegistryRow>(
       `${direction}-invoices`,
       direction === 'outgoing' ? 'nav.outgoingInvoices' : 'nav.incomingInvoices',
       'finance.read_invoices',
       'number',
       'invoice_date',
       '/api/v1/invoices/list',
-      ({ invoice: v }, session) => ({
+      (v) => ({
         id: v.id,
         title: v.number,
-        detail: [
-          dateLabel(v.invoice_date),
-          cachedReferenceName(session, 'counterparties', v.counterparty_id),
-          cachedReferenceName(session, 'counterparties', v.own_company_id),
-          v.currency,
-        ]
+        detail: [dateLabel(v.invoice_date), v.counterparty_name, v.own_company_name, v.currency]
           .filter(Boolean)
           .join(' · '),
         route: `/${direction}-invoices/${v.id}`,
       }),
       { direction },
-      (session, items, signal) =>
-        loadReferenceNames(
-          session,
-          'counterparties',
-          items.flatMap(({ invoice }) => [invoice.counterparty_id, invoice.own_company_id]),
-          signal,
-        ).catch(() => undefined),
     ),
   ),
 ];

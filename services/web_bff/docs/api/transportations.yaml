@@ -82,23 +82,16 @@ paths:
                   items:
                     type: array
                     items:
-                      $ref: ../components/schemas/transportations/models.yaml#/Transportation
+                      $ref: ../components/schemas/transportations/models.yaml#/TransportationRegistryRow
                   next_cursor:
                     $ref: ../../../../schemas/openapi/registry.yaml#/RegistryCursor
-                  shipments:
-                    type: array
-                    maxItems: 100
-                    description: Номера поставок и клиенты строк страницы. Поставки без права
-                      чтения или временно недоступные в массив не попадают.
-                    items:
-                      $ref: ../components/schemas/transportations/models.yaml#/TransportationShipmentReference
                   unavailable:
                     type: array
-                    maxItems: 2
-                    description: Что не загрузилось из-за сбоя соседнего сервиса. При отсутствии
-                      права чтения поле не заполняется.
+                    maxItems: 3
+                    description: Справочники, которые не ответили из-за сбоя соседнего сервиса. Подписи
+                      из них в строках отсутствуют, реестр открывается без них.
                     items:
-                      $ref: ../components/schemas/transportations/models.yaml#/RegistryReferenceKind
+                      $ref: ../../../../schemas/openapi/registry.yaml#/RegistryReference
                 required:
                 - items
         '400':

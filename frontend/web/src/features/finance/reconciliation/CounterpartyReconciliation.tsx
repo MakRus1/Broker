@@ -2,7 +2,7 @@ import { useLocalization } from '../../localization/Localization';
 import { useEffect, useState } from 'react';
 import { request } from '../../../shared/api/http';
 import type { Session } from '../../../shared/api/session';
-import { cachedReferenceName, loadReferenceNames } from '../../../shared/references/referenceNames';
+import { referenceLabel } from '../../../shared/references/referenceLabels';
 import { CalendarDate } from '../../../shared/dates/CalendarDate';
 import { AutoLoadMore } from '../../../shared/ui/AutoLoadMore';
 import { formatFixed } from '../services/serviceCharges';
@@ -73,10 +73,6 @@ export function CounterpartyReconciliation({
           : Promise.resolve(undefined),
       ]);
       const ownCompanies = data.operations.map((item) => item.own_company_id);
-      // Недоступный справочник не мешает акту: вместо имени будет «Контрагент недоступен».
-      await loadReferenceNames(session, 'counterparties', ownCompanies, controller.signal).catch(
-        () => undefined,
-      );
       if (!controller.signal.aborted)
         setResult({
           data,
@@ -86,8 +82,8 @@ export function CounterpartyReconciliation({
             ownCompanies: Object.fromEntries(
               ownCompanies.map((id) => [
                 id,
-                cachedReferenceName(session, 'counterparties', id) ??
-                  translate('lookup.counterpartyUnavailable'),
+                // Названия своих компаний BFF отдаёт вместе с актом; без названия — «недоступно».
+                referenceLabel(data.labels, id) ?? translate('lookup.counterpartyUnavailable'),
               ]),
             ),
             contract: contractName || translate('forms.allContracts'),

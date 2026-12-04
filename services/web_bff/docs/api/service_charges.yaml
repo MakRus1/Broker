@@ -85,6 +85,11 @@ paths:
                     type: array
                     items:
                       $ref: ../components/schemas/finance/models.yaml#/ServiceCharge
+                  labels:
+                    type: array
+                    description: Подписи ссылок строк (названия контрагентов, номера договоров).
+                    items:
+                      $ref: ../components/schemas/finance/models.yaml#/ReferenceLabel
                   next_after:
                     type: string
                     format: uuid

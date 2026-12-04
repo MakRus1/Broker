@@ -4,7 +4,6 @@ import { useRelatedCreate } from '../../../shared/forms/RelatedCreation';
 import { LookupField } from '../../../shared/ui/LookupField';
 import { request } from '../../../shared/api/http';
 import type { Session } from '../../../shared/api/session';
-import { cachedReferenceName, loadReferenceNames } from '../../../shared/references/referenceNames';
 import { Dialog } from '../../../shared/ui/Dialog';
 import { CalendarDate } from '../../../shared/dates/CalendarDate';
 import { formatFixed, type ServiceCharge } from '../services/serviceCharges';
@@ -160,14 +159,7 @@ export function ServiceInvoiceActions({
         },
         signal,
       );
-      const items = result.items;
-      await loadReferenceNames(
-        session,
-        'counterparties',
-        items.map((item) => item.own_company_id),
-        signal,
-      ).catch(() => undefined);
-      return { items, hasMore: !!result.next_cursor };
+      return { items: result.items, hasMore: !!result.next_cursor };
     },
     [session, direction, service.counterparty_id, service.invoice_currency, service.contract_id],
   );
@@ -183,7 +175,7 @@ export function ServiceInvoiceActions({
       date: CalendarDate.fromISO(invoice.invoice_date).toDisplayString(),
     });
   const field = (
-    <LookupField<Invoice>
+    <LookupField<InvoiceRegistryRow>
       label={translate('registryField.invoice_number')}
       value={chosen ? ('id' in chosen ? chosen.id : chosen.invoice_id) : ''}
       selectedLabel={chosen ? label(chosen) : ''}
@@ -191,7 +183,7 @@ export function ServiceInvoiceActions({
       load={load}
       itemLabel={label}
       itemDescription={(invoice) =>
-        `${cachedReferenceName(session, 'counterparties', invoice.own_company_id) ?? translate('lookup.counterpartyUnavailable')} · ${formatFixed(invoice.total_minor, 2)} ${invoice.currency}`
+        `${invoice.own_company_name ?? translate('lookup.counterpartyUnavailable')} · ${formatFixed(invoice.total_minor, 2)} ${invoice.currency}`
       }
       disabled={busy || !service.counterparty_id || !service.invoice_currency}
       error={failure}

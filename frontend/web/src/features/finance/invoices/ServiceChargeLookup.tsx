@@ -1,13 +1,9 @@
 import { useRelatedCreate } from '../../../shared/forms/RelatedCreation';
 import { useLocalization } from '../../localization/Localization';
-import { useCallback } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { request } from '../../../shared/api/http';
 import { type Session } from '../../../shared/api/session';
 import { LookupField } from '../../../shared/ui/LookupField';
-import {
-  rememberReferenceName,
-  useReferenceNames,
-} from '../../../shared/references/referenceNames';
 import type { FinancialLabel } from '../labels/financialLabels';
 import type { Contract } from '../../contracts/ContractsPage';
 
@@ -41,13 +37,33 @@ export function ServiceChargeLookup<T extends FinancialLabel | Contract>({
   onChange: (value: T | null) => void;
 }) {
   const { translate } = useLocalization();
-  const contractNumber = useReferenceNames(
-    session,
-    'contracts',
-    kind === 'contracts' ? [value] : [],
-  );
+  // Номер выбранного договора: поле запоминает выбранный или само загружает его по id,
+  // как поле выбора контрагента.
+  const [contract, setContract] = useState<{ id: string; number: string }>();
+  useEffect(() => {
+    if (kind !== 'contracts' || !value || contract?.id === value) return;
+    const controller = new AbortController();
+    void request<{ contract: Contract }>(
+      '/api/v1/contracts/get',
+      session,
+      { id: value },
+      controller.signal,
+    )
+      .then((result) => {
+        if (!controller.signal.aborted) setContract(result.contract);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setContract({ id: value, number: '' });
+      });
+    return () => controller.abort();
+  }, [kind, value, contract?.id, session]);
+  const contractNumber = () => {
+    if (!value) return '';
+    if (contract?.id !== value) return translate('common.loading');
+    return contract.number || translate('lookup.contractUnavailable');
+  };
   const choose = (item: T | null) => {
-    if (item && 'number' in item) rememberReferenceName(session, 'contracts', item.id, item.number);
+    if (item && 'number' in item) setContract({ id: item.id, number: item.number });
     onChange(item);
   };
   const create = useRelatedCreate({
@@ -111,7 +127,7 @@ export function ServiceChargeLookup<T extends FinancialLabel | Contract>({
     <LookupField
       label={label}
       value={value}
-      selectedLabel={kind === 'contracts' ? contractNumber(value) : (name ?? '')}
+      selectedLabel={kind === 'contracts' ? contractNumber() : (name ?? '')}
       placeholder={translate('finance.lookupPlaceholder')}
       load={load}
       onCreate={kind === 'labels' ? createLabel : create}

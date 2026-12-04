@@ -11,12 +11,14 @@ export function InvoiceSettlement({
   revision,
   active,
   session,
+  parties,
   onReadOnly,
 }: {
   id: string;
   revision: number;
   active: boolean;
   session: Session;
+  parties: { ownCompany?: string; counterparty?: string };
   onReadOnly: (value: boolean | undefined) => void;
 }) {
   const { translate } = useLocalization();
@@ -103,6 +105,7 @@ export function InvoiceSettlement({
       {picker && value && (
         <InvoicePaymentPicker
           balance={value}
+          parties={parties}
           session={session}
           onClose={() => setPicker(false)}
           onSaved={() => {

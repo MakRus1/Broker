@@ -3,7 +3,6 @@ import { DecimalInput } from '../../../shared/ui/DecimalInput';
 import { useEffect, useState } from 'react';
 import { request } from '../../../shared/api/http';
 import { type Session } from '../../../shared/api/session';
-import { ReferenceName } from '../../../shared/references/referenceNames';
 import { Dialog, DialogActions } from '../../../shared/ui/Dialog';
 import { AutoLoadMore } from '../../../shared/ui/AutoLoadMore';
 import { CalendarDate } from '../../../shared/dates/CalendarDate';
@@ -20,12 +19,15 @@ type Available = { payment: Payment; unallocated_minor: number };
 export function InvoicePaymentPicker({
   balance,
   balances,
+  parties,
   session,
   onClose,
   onSaved,
 }: {
   balance: PaymentTarget;
   balances?: PaymentTarget[];
+  // Названия своей компании и контрагента счетов: их приносит строка реестра или карточка счёта.
+  parties: { ownCompany?: string; counterparty?: string };
   session: Session;
   onClose: () => void;
   onSaved: () => void;
@@ -164,18 +166,8 @@ export function InvoicePaymentPicker({
             count: targets.length,
             currency: balance.invoice.currency,
           })}{' '}
-          ·{' '}
-          <ReferenceName
-            session={session}
-            kind="counterparties"
-            id={balance.invoice.own_company_id}
-          />{' '}
-          ·{' '}
-          <ReferenceName
-            session={session}
-            kind="counterparties"
-            id={balance.invoice.counterparty_id}
-          />
+          · {parties.ownCompany ?? translate('lookup.counterpartyUnavailable')} ·{' '}
+          {parties.counterparty ?? translate('lookup.counterpartyUnavailable')}
         </p>
         <label>
           {translate('forms.searchByPaymentNumber')}

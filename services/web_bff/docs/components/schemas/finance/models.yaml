@@ -572,6 +572,12 @@ InvoiceDetails:
       type: array
       items:
         $ref: '#/ServiceCharge'
+    labels:
+      type: array
+      description: Подписи ссылок ответа (названия контрагентов, номера договоров). ID без
+        подписи — нет права, записи нет или справочник не ответил.
+      items:
+        $ref: '#/ReferenceLabel'
   required:
   - invoice
   - charges
@@ -948,6 +954,12 @@ PaymentDetails:
     unallocated_minor:
       type: integer
       format: int64
+    labels:
+      type: array
+      description: Подписи ссылок ответа (названия контрагентов, номера договоров). ID без
+        подписи — нет права, записи нет или справочник не ответил.
+      items:
+        $ref: '#/ReferenceLabel'
   required:
   - payment
   - allocations
@@ -1540,6 +1552,12 @@ ReconciliationResponse:
       maxItems: 10000
       items:
         $ref: '#/ReconciliationOperation'
+    labels:
+      type: array
+      description: Подписи ссылок ответа (названия контрагентов, номера договоров). ID без
+        подписи — нет права, записи нет или справочник не ответил.
+      items:
+        $ref: '#/ReferenceLabel'
   required:
   - totals
   - operations
@@ -1845,6 +1863,11 @@ ServiceChargeRegistryRow:
       minLength: 1
       maxLength: 128
       description: Номер контейнера перевозки. Нет, если перевозка недоступна или номер не задан.
+    contract_number:
+      type: string
+      minLength: 1
+      maxLength: 128
+      description: Номер договора из сервиса договоров. Нет, если договора нет или он недоступен.
   required:
   - id
   - shipment_id
@@ -1873,3 +1896,19 @@ ServiceChargeRegistryRow:
   - invoice_net_minor
   - invoice_vat_minor
   - invoice_total_minor
+ReferenceLabel:
+  type: object
+  additionalProperties: false
+  description: Подпись ссылки, которую BFF взял у соседнего сервиса.
+  properties:
+    id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+    label:
+      type: string
+      minLength: 1
+      maxLength: 256
+  required:
+  - id
+  - label

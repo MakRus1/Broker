@@ -20,7 +20,7 @@ import { useFieldValidation } from '../../../shared/forms/fieldValidation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { request } from '../../../shared/api/http';
 import { type Session } from '../../../shared/api/session';
-import { ReferenceName } from '../../../shared/references/referenceNames';
+import { referenceLabel } from '../../../shared/references/referenceLabels';
 import { CalendarDate } from '../../../shared/dates/CalendarDate';
 import { DateInput } from '../../../shared/dates/DateInput';
 import { CustomerSelect, type Counterparty } from '../../counterparties/CustomerSelect';
@@ -756,21 +756,15 @@ export function PaymentsPage({
             <div>
               <dt>{translate('forms.ownLegalEntityLabel')}</dt>
               <dd>
-                <ReferenceName
-                  session={session}
-                  kind="counterparties"
-                  id={value.payment.own_company_id}
-                />
+                {referenceLabel(value.labels, value.payment.own_company_id) ??
+                  translate('lookup.counterpartyUnavailable')}
               </dd>
             </div>
             <div>
               <dt>{receipt ? translate('forms.payer') : translate('shipment.recipient')}</dt>
               <dd>
-                <ReferenceName
-                  session={session}
-                  kind="counterparties"
-                  id={value.payment.counterparty_id}
-                />
+                {referenceLabel(value.labels, value.payment.counterparty_id) ??
+                  translate('lookup.counterpartyUnavailable')}
               </dd>
             </div>
             {value.payment.purpose && (

@@ -1,7 +1,6 @@
 import { useLocalization } from '../../localization/Localization';
 import { useNotifications } from '../../notifications/Notifications';
 import type { Session } from '../../../shared/api/session';
-import { ReferenceName } from '../../../shared/references/referenceNames';
 import { formatFixed } from '../services/serviceCharges';
 import { attachBulkInvoice, type SelectableCharge } from './bulkInvoices';
 import { ServiceInvoiceActions } from './ServiceInvoiceActions';
@@ -32,7 +31,7 @@ export function BulkServiceInvoiceDialog({
       summary={
         <p className="hint">
           {translate('bulk.chargeCount', { count: items.length })} ·{' '}
-          <ReferenceName session={session} kind="counterparties" id={service.counterparty_id} /> ·{' '}
+          {service.counterparty_name ?? translate('lookup.counterpartyUnavailable')} ·{' '}
           {translate('registryField.total_minor')}:{' '}
           {formatFixed(
             items.reduce((sum, item) => sum + BigInt(item.invoice_total_minor), 0n),

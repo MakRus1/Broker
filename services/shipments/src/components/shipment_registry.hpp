@@ -11,7 +11,7 @@ class ShipmentRegistryComponent final : public userver::components::ComponentBas
         const userver::components::ComponentContext& context);
     models::ShipmentsListResult FindShipments(
         const models::ListShipmentsRequest& request, const boost::uuids::uuid& organization) const;
-    models::ShipmentsFilterValuesResult GetShipmentFilterValues(
+    models::RegistryFilterValues GetShipmentFilterValues(
         const models::ShipmentsFilterValuesRequest& request,
         const boost::uuids::uuid& organization) const;
 

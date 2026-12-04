@@ -27,10 +27,10 @@ models::ContractListResult ContractRegistry::ListContracts(
     return models::ContractListResult{.items = std::move(items), .next_cursor = page.NextCursor};
 }
 
-models::ContractFilterValuesResult ContractRegistry::GetContractFilterValues(
+models::RegistryFilterValues ContractRegistry::GetContractFilterValues(
     const boost::uuids::uuid& organization,
     const models::ContractFilterValuesRequest& request) const {
-    return platform::registry::ReadFilterValues<models::ContractFilterValuesResult>(
+    return platform::registry::ReadFilterValues<models::RegistryFilterValues>(
         cluster_, registry_query::kRegistry, request, organization);
 }
 }  // namespace contracts

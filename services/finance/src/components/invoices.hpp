@@ -1,6 +1,5 @@
 #pragma once
 #include <models/invoice_candidates_result.hpp>
-#include <models/invoice_filter_values_result.hpp>
 #include <models/invoice_list_result.hpp>
 #include <models/invoice_print_snapshot.hpp>
 #include <models/pg/invoice_raw.hpp>
@@ -36,7 +35,7 @@ class InvoicesComponent final : public userver::components::ComponentBase {
     models::InvoiceDetails DetachServiceCharge(const boost::uuids::uuid& organization,
         const platform::auth::Identity& identity,
         const models::DetachInvoiceServiceChargeRequest& request) const;
-    models::InvoiceFilterValuesResult GetInvoiceFilterValues(const boost::uuids::uuid& organization,
+    models::RegistryFilterValues GetInvoiceFilterValues(const boost::uuids::uuid& organization,
         const models::InvoiceFilterValuesRequest& request) const;
 
   private:

@@ -11,7 +11,7 @@ class TransportationRegistry final : public userver::components::ComponentBase {
         const userver::components::ComponentConfig&, const userver::components::ComponentContext&);
     models::TransportationListResult ListTransportations(
         const boost::uuids::uuid& organization, const models::ListTransportationsRequest&) const;
-    models::RegistryValuesResult GetFilterValues(
+    models::RegistryFilterValues GetFilterValues(
         const boost::uuids::uuid& organization, const models::FilterValuesRequest&) const;
 
   private:

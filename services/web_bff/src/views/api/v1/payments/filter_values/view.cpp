@@ -1,4 +1,5 @@
 #include <converters.hpp>
+#include <converters/registry.hpp>
 #include <platform/browser/session.hpp>
 #include <views/api/v1/payments/filter_values/view.hpp>
 
@@ -9,12 +10,6 @@ Response View::Handle(
     Request&& request, const platform::browser::BrowserSession& session, Deps deps) {
     const auto result =
         deps.finance.ApiV1PaymentsFilterValues({.body = Convert(request.body)}, session.Access);
-    Response200 response;
-    response.next_after = result.next_after;
-    for (const auto& field : result.fields)
-        response.fields.push_back(ConvertRegistryField<models::finance::RegistryField>(field));
-    for (const auto& value : result.values)
-        response.values.push_back({.label = value.label, .value = value.value});
-    return response;
+    return ConvertFilterValues<Response200>(result);
 }
 }  // namespace web_bff::views::api::v1::payments::filter_values

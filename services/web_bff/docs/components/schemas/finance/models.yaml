@@ -134,123 +134,6 @@ FinancialLabelError:
   required:
   - error
   - message
-RegistryField:
-  additionalProperties: false
-  properties:
-    scale:
-      type: integer
-      minimum: 0
-      maximum: 6
-      description: Число знаков после запятой при показе числа (2 для копеек).
-    case_insensitive:
-      type: boolean
-    id:
-      type: string
-    kind:
-      enum:
-      - values
-      - set
-      - date
-      - boolean
-      - number
-      - money
-      type: string
-    lookup:
-      type: string
-    currency_field:
-      type: string
-      description: Поле валюты для суммы (kind money); его значения — варианты валюты в фильтре.
-    sortable:
-      type: boolean
-  required:
-  - id
-  - kind
-  - sortable
-  - case_insensitive
-  type: object
-RegistryValue:
-  additionalProperties: false
-  properties:
-    label:
-      type: string
-    value:
-      type: string
-  required:
-  - value
-  - label
-  type: object
-RegistryNumberCondition:
-  type: object
-  additionalProperties: false
-  description: Условие по числу. Значение в единицах хранения (копейки, тысячные доли).
-  properties:
-    op:
-      type: string
-      enum:
-      - eq
-      - lt
-      - le
-      - gt
-      - ge
-      - between
-    value:
-      type: integer
-      format: int64
-    to:
-      type: integer
-      format: int64
-      description: Верхняя граница для between, включительно.
-  required:
-  - op
-  - value
-RegistryMoneyCondition:
-  type: object
-  additionalProperties: false
-  description: >-
-    Условие по сумме: валюта, условие по сумме в минимальных единицах или оба сразу.
-    Условия одного фильтра объединяются через «или».
-  properties:
-    currency:
-      type: string
-      pattern: ^[A-Z]{3}$
-    number:
-      $ref: '#/RegistryNumberCondition'
-RegistryFilter:
-  additionalProperties: false
-  properties:
-    number:
-      $ref: '#/RegistryNumberCondition'
-    money:
-      type: array
-      minItems: 1
-      maxItems: 10
-      items:
-        $ref: '#/RegistryMoneyCondition'
-    date_from:
-      format: date
-      type: string
-    date_to:
-      format: date
-      type: string
-    empty:
-      type: boolean
-    field:
-      maxLength: 64
-      minLength: 1
-      type: string
-    query:
-      maxLength: 256
-      type: string
-    values:
-      items:
-        maxLength: 2000
-        type: string
-      maxItems: 200
-      type: array
-      uniqueItems: true
-  required:
-  - field
-  type: object
 FinancialLabelRegistryCursor:
   additionalProperties: false
   properties:
@@ -279,7 +162,7 @@ ListFinancialLabelsRequest:
       type: boolean
     filters:
       items:
-        $ref: '#/RegistryFilter'
+        $ref: '../../../../../../schemas/openapi/registry.yaml#/RegistryFilter'
       maxItems: 32
       type: array
     limit:
@@ -816,7 +699,7 @@ ListInvoicesRequest:
       type: boolean
     filters:
       items:
-        $ref: '#/RegistryFilter'
+        $ref: '../../../../../../schemas/openapi/registry.yaml#/RegistryFilter'
       maxItems: 32
       type: array
     limit:
@@ -1196,7 +1079,7 @@ ListPaymentsRequest:
       type: boolean
     filters:
       items:
-        $ref: '#/RegistryFilter'
+        $ref: '../../../../../../schemas/openapi/registry.yaml#/RegistryFilter'
       maxItems: 32
       type: array
     limit:
@@ -1448,7 +1331,7 @@ ServiceChargeRegistryRequest:
       type: boolean
     filters:
       items:
-        $ref: '#/RegistryFilter'
+        $ref: '../../../../../../schemas/openapi/registry.yaml#/RegistryFilter'
       maxItems: 32
       type: array
     limit:

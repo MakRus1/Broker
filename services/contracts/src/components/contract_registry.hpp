@@ -1,6 +1,6 @@
 #pragma once
-#include <models/contract_filter_values_result.hpp>
 #include <models/contract_list_result.hpp>
+#include <openapi/models.hpp>
 #include <userver/components/component_base.hpp>
 #include <userver/storages/postgres/cluster.hpp>
 
@@ -12,7 +12,7 @@ class ContractRegistry final : public userver::components::ComponentBase {
         const userver::components::ComponentConfig&, const userver::components::ComponentContext&);
     models::ContractListResult ListContracts(
         const boost::uuids::uuid& organization, const models::ListContractsRequest&) const;
-    models::ContractFilterValuesResult GetContractFilterValues(
+    models::RegistryFilterValues GetContractFilterValues(
         const boost::uuids::uuid& organization, const models::ContractFilterValuesRequest&) const;
 
   private:

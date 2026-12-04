@@ -1,6 +1,6 @@
 #pragma once
-#include <models/counterparty_filter_values_result.hpp>
 #include <models/counterparty_list_result.hpp>
+#include <openapi/models.hpp>
 #include <userver/components/component_base.hpp>
 #include <userver/storages/postgres/cluster.hpp>
 
@@ -12,8 +12,7 @@ class CounterpartyRegistry final : public userver::components::ComponentBase {
         const userver::components::ComponentConfig&, const userver::components::ComponentContext&);
     models::CounterpartyListResult ListCounterparties(
         const boost::uuids::uuid& organization, const models::ListCounterpartiesRequest&) const;
-    models::CounterpartyFilterValuesResult GetCounterpartyFilterValues(
-        const boost::uuids::uuid& organization,
+    models::RegistryFilterValues GetCounterpartyFilterValues(const boost::uuids::uuid& organization,
         const models::CounterpartyFilterValuesRequest&) const;
 
   private:

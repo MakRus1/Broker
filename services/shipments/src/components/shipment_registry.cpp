@@ -23,11 +23,11 @@ ShipmentRegistryComponent::ShipmentRegistryComponent(
           context.FindComponent<userver::components::Postgres>("postgres-shipments").GetCluster()) {
 }
 
-models::ShipmentsFilterValuesResult ShipmentRegistryComponent::GetShipmentFilterValues(
+models::RegistryFilterValues ShipmentRegistryComponent::GetShipmentFilterValues(
     const models::ShipmentsFilterValuesRequest& request,
     const boost::uuids::uuid& organization) const {
     try {
-        models::ShipmentsFilterValuesResult result;
+        models::RegistryFilterValues result;
         const bool route = request.scope == models::FilterValuesScope::Route;
         result.fields = registry::DescribeFields<models::RegistryField>(route
                 ? std::span<const registry::RegistryField>{registry_query::route_registry::kFields}

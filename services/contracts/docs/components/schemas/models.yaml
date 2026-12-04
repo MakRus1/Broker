@@ -155,7 +155,7 @@ ListContractsRequest:
       type: boolean
     filters:
       items:
-        $ref: '#/RegistryFilter'
+        $ref: '../../../../../schemas/openapi/registry.yaml#/RegistryFilter'
       maxItems: 32
       type: array
     limit:
@@ -183,101 +183,6 @@ ContractError:
   required:
   - error
   - message
-RegistryField:
-  additionalProperties: false
-  properties:
-    scale:
-      type: integer
-      minimum: 0
-      maximum: 6
-      description: Число знаков после запятой при показе числа (2 для копеек).
-    case_insensitive:
-      type: boolean
-    id:
-      type: string
-    kind:
-      enum:
-      - values
-      - set
-      - date
-      - boolean
-      - number
-      type: string
-    lookup:
-      type: string
-    sortable:
-      type: boolean
-  required:
-  - id
-  - kind
-  - sortable
-  - case_insensitive
-  type: object
-RegistryValue:
-  additionalProperties: false
-  properties:
-    label:
-      type: string
-    value:
-      type: string
-  required:
-  - value
-  - label
-  type: object
-RegistryNumberCondition:
-  type: object
-  additionalProperties: false
-  description: Условие по числу. Значение в единицах хранения (копейки, тысячные доли).
-  properties:
-    op:
-      type: string
-      enum:
-      - eq
-      - lt
-      - le
-      - gt
-      - ge
-      - between
-    value:
-      type: integer
-      format: int64
-    to:
-      type: integer
-      format: int64
-      description: Верхняя граница для between, включительно.
-  required:
-  - op
-  - value
-RegistryFilter:
-  additionalProperties: false
-  properties:
-    number:
-      $ref: '#/RegistryNumberCondition'
-    date_from:
-      format: date
-      type: string
-    date_to:
-      format: date
-      type: string
-    empty:
-      type: boolean
-    field:
-      maxLength: 64
-      minLength: 1
-      type: string
-    query:
-      maxLength: 256
-      type: string
-    values:
-      items:
-        maxLength: 2000
-        type: string
-      maxItems: 200
-      type: array
-      uniqueItems: true
-  required:
-  - field
-  type: object
 ContractRegistryCursor:
   type: object
   additionalProperties: false

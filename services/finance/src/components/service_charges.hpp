@@ -2,7 +2,6 @@
 #include <components/exchange_rates.hpp>
 #include <models/pg/service_charge_raw.hpp>
 #include <models/reporting_charge_row.hpp>
-#include <models/service_charge_filter_values_result.hpp>
 #include <models/service_charge_list_result.hpp>
 #include <models/service_charge_registry_result.hpp>
 #include <openapi/models.hpp>
@@ -30,7 +29,7 @@ class ServiceChargesComponent final : public userver::components::ComponentBase 
     models::ServiceChargeRegistryResult ListServiceChargeRegistry(
         const boost::uuids::uuid& organization,
         const models::ServiceChargeRegistryRequest& request) const;
-    models::ServiceChargeFilterValuesResult GetServiceChargeFilterValues(
+    models::RegistryFilterValues GetServiceChargeFilterValues(
         const boost::uuids::uuid& organization,
         const models::ServiceChargeFilterValuesRequest& request) const;
 

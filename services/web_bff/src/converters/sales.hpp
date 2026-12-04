@@ -196,22 +196,10 @@ Result Convert(const models::sales::ListSalesContactsRequest& value) {
     return result;
 }
 
-inline clients::sales::models::RegistryCursor Convert(const models::RegistryCursor& value) {
-    clients::sales::models::RegistryCursor result;
-    result.date_value = value.date_value;
-    result.id = value.id;
-    result.scope = value.scope;
-    result.text_value = value.text_value;
-    return result;
-}
-
 template <typename Result = clients::sales::models::ListSalesRequest>
 Result Convert(const models::sales::ListSalesRequest& value) {
     Result result;
-    if (value.cursor.has_value()) {
-        result.cursor.emplace();
-        result.cursor.value() = Convert(value.cursor.value());
-    }
+    result.cursor = ConvertRegistryCursor<clients::sales::models::RegistryCursor>(value.cursor);
     result.customer_id = value.customer_id;
     result.descending = value.descending;
     result.filters = ConvertRegistryFilters<clients::sales::models::RegistryFilter>(value.filters);

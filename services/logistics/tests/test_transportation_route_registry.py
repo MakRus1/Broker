@@ -1,0 +1,319 @@
+"""Группы проверяются на одном участке до LIMIT; море/авиа берутся из маршрута поставки."""
+
+import json
+from uuid import uuid4
+import pytest
+from conftest import ORGANIZATION
+
+LIST = "/api/v1/transportations/list"
+VALUES = "/api/v1/transportations/filter-values"
+
+
+@pytest.fixture
+async def routes(pgsql, shipments, route_locations):
+    station_a, station_b = str(uuid4()), str(uuid4())
+    point = lambda identifier, name: {
+        "id": identifier,
+        "name": name,
+        "country_code": "RU",
+        "esr_code": "123456",
+    }
+    port = route_locations.add("sea_port", "Владивосток", "RU", "RUVVO")
+    airport = route_locations.add("airport", "Шереметьево", "RU", "SVO")
+    sea_id, rail_id, air_id = [str(uuid4()) for _ in range(3)]
+    ids = [str(uuid4()) for _ in range(3)]
+    structures = [
+        [{"id": sea_id, "type": "sea", "sea": {"pol": port}}, {"id": rail_id, "type": "rail"}],
+        [
+            {"id": rail_id, "type": "international_rail"},
+            {"id": air_id, "type": "air", "air": {"destination_airport": airport}},
+        ],
+        [{"id": rail_id, "type": "rail"}],
+    ]
+    created = [await shipments.create(structure) for structure in structures]
+    # Собственные ЖД-данные перевозок пишутся напрямую: станции в них нарочно общие по ЕСР.
+    with pgsql["db_1"].cursor() as cursor:
+        for shipment, identifier, structure in zip(created, ids, structures):
+            rail = next(stage for stage in structure if stage["id"] == rail_id)
+            local = {
+                "id": rail_id,
+                "mode": rail["type"],
+                "rail": {
+                    "origin_station": point(station_a, "Альфа"),
+                    "destination_station": point(station_b, "Бета"),
+                },
+            }
+            cursor.execute(
+                "INSERT INTO transportations (organization_id, id, shipment_id, type, route_segments) "
+                "VALUES (%s, %s, %s, 'rail', jsonb_build_array(%s::jsonb))",
+                (ORGANIZATION, identifier, shipment["id"], json.dumps(local)),
+            )
+    return {
+        "ids": ids,
+        "shipments": created,
+        "a": station_a,
+        "b": station_b,
+        "port": port["id"],
+        "airport": airport["id"],
+        "sea_id": sea_id,
+    }
+
+
+async def test_conditions_must_match_same_segment(api, routes):
+    # Первый маршрут содержит море и ЖД до Беты; станция не должна приписываться морю.
+    result = await api.post(
+        LIST,
+        {
+            "route_filters": [
+                {
+                    "filters": [
+                        {"field": "mode", "values": ["sea"]},
+                        {"field": "destination_station", "values": [routes["b"]]},
+                    ]
+                }
+            ]
+        },
+    )
+    assert result["items"] == []
+    result = await api.post(
+        LIST,
+        {
+            "route_filters": [
+                {
+                    "filters": [
+                        {"field": "mode", "values": ["rail"]},
+                        {"field": "destination_station", "values": [routes["b"]]},
+                    ]
+                }
+            ]
+        },
+    )
+    assert {value["id"] for value in result["items"]} == {
+        routes["ids"][0],
+        routes["ids"][2],
+    }
+
+
+async def test_multiple_groups_and_main_conditions(api, routes):
+    body = {
+        "route_filters": [
+            {
+                "filters": [
+                    {"field": "mode", "values": ["sea"]},
+                    {"field": "pol", "values": [routes["port"]]},
+                ]
+            },
+            {
+                "filters": [
+                    {"field": "mode", "values": ["rail"]},
+                    {"field": "destination_station", "values": [routes["b"]]},
+                ]
+            },
+        ],
+        "limit": 1,
+    }
+    result = await api.post(LIST, body)
+    assert [value["id"] for value in result["items"]] == [routes["ids"][0]]
+    assert "next_cursor" not in result
+    body["filters"] = [{"field": "id", "values": [routes["ids"][1]]}]
+    assert (await api.post(LIST, body))["items"] == []
+
+
+async def test_airport_and_port_come_from_shipment_route(api, shipments, routes):
+    result = await api.post(
+        LIST,
+        {
+            "route_filters": [
+                {
+                    "filters": [
+                        {"field": "destination_airport", "values": [routes["airport"]]}
+                    ]
+                }
+            ]
+        },
+    )
+    assert [value["id"] for value in result["items"]] == [routes["ids"][1]]
+    # Удалённый порт исчезает из поиска вместе с новой редакцией маршрута поставки.
+    await shipments.set_route(routes["shipments"][0]["id"], [{"id": routes["sea_id"], "type": "sea"}])
+    assert (
+        await api.post(
+            LIST,
+            {
+                "route_filters": [
+                    {"filters": [{"field": "pol", "values": [routes["port"]]}]}
+                ]
+            },
+        )
+    )["items"] == []
+
+
+async def test_values_respect_other_conditions_and_page(api, routes):
+    registry = {
+        "route_filters": [
+            {
+                "filters": [
+                    {"field": "mode", "values": ["sea"]},
+                    {"field": "pol", "values": [routes["port"]]},
+                ]
+            }
+        ]
+    }
+    result = await api.post(
+        VALUES,
+        {
+            "scope": "route",
+            "registry": registry,
+            "field": "mode",
+            "group": 0,
+            "limit": 1,
+        },
+    )
+    assert result["values"] == [{"value": "sea", "label": "sea"}]
+    result = await api.post(
+        VALUES,
+        {
+            "scope": "route",
+            "registry": {},
+            "field": "destination_station",
+            "query": "Бета",
+        },
+    )
+    assert result["values"] == [{"value": routes["b"], "label": "Бета · 123456"}]
+    assert (
+        await api.post(
+            VALUES,
+            {"scope": "route", "registry": {}, "field": "destination_station"},
+            user="other",
+        )
+    )["values"] == []
+
+
+async def test_route_cursor_scope_and_organization(api, routes):
+    first = await api.post(
+        LIST,
+        {
+            "limit": 1,
+            "route_filters": [
+                {"filters": [{"field": "destination_station", "values": [routes["b"]]}]}
+            ],
+        },
+    )
+    assert first.get("next_cursor")
+    await api.post(
+        LIST,
+        {
+            "cursor": first["next_cursor"],
+            "route_filters": [{"filters": [{"field": "mode", "values": ["sea"]}]}],
+        },
+        expected=400,
+    )
+    result = await api.post(
+        LIST,
+        {"route_filters": [{"filters": [{"field": "mode", "values": ["rail"]}]}]},
+        user="other",
+    )
+    assert result["items"] == []
+
+
+@pytest.mark.parametrize(
+    "filters",
+    [
+        [{"field": "mode; SELECT 1", "values": ["sea"]}],
+        [{"field": "pol", "values": ["not-uuid"]}],
+        [{"field": "mode", "values": ["sea"], "query": "sea"}],
+    ],
+)
+async def test_invalid_group_conditions(api, filters):
+    await api.post(LIST, {"route_filters": [{"filters": filters}]}, expected=400)
+
+
+async def test_route_values_cursor_covers_distinct_modes(api, routes):
+    first = await api.post(
+        VALUES, {"scope": "route", "registry": {}, "field": "mode", "limit": 2}
+    )
+    second = await api.post(
+        VALUES,
+        {
+            "scope": "route",
+            "registry": {},
+            "field": "mode",
+            "limit": 2,
+            "after": first["next_after"],
+        },
+    )
+    assert [value["value"] for value in first["values"] + second["values"]] == [
+        "air",
+        "international_rail",
+        "rail",
+        "sea",
+    ]
+    assert "next_after" not in second
+
+
+@pytest.mark.parametrize(
+    "field,key,label",
+    [
+        ("pol", "port", "Владивосток · RUVVO"),
+        ("pod", None, None),
+        ("origin_airport", None, None),
+        ("destination_airport", "airport", "Шереметьево · SVO"),
+    ],
+)
+async def test_location_values_catalogue(api, routes, field, key, label):
+    result = await api.post(VALUES, {"scope": "route", "registry": {}, "field": field})
+    expected = [] if key is None else [{"value": routes[key], "label": label}]
+    assert result["values"] == expected
+
+
+async def test_shared_endpoint_distinguishes_catalogues(api):
+    root = await api.post(VALUES, {"registry": {}})
+    route = await api.post(VALUES, {"registry": {}, "scope": "route"})
+    assert all("label" not in field for field in root["fields"] + route["fields"])
+    assert "container_number" in {field["id"] for field in root["fields"]}
+    assert "mode" not in {field["id"] for field in root["fields"]}
+    assert "mode" in {field["id"] for field in route["fields"]}
+    assert "container_number" not in {field["id"] for field in route["fields"]}
+    await api.post(VALUES, {"registry": {}, "scope": "unknown"}, expected=400)
+    await api.post(
+        VALUES,
+        {"registry": {}, "scope": "route", "field": "mode", "group": 1},
+        expected=400,
+    )
+    await api.post(
+        VALUES,
+        {"registry": {}, "scope": "route", "field": "mode", "candidates": ["sea"]},
+        expected=400,
+    )
+
+
+async def test_station_candidates_keep_empty_value_alternative(api, routes):
+    async def ids(values):
+        result = await api.post(LIST, {'route_filters': [{'filters': [
+            {'field': 'destination_station', 'values': values},
+        ]}]})
+        return {item['id'] for item in result['items']}
+
+    empty = await ids([''])
+    selected = await ids([routes['b']])
+    assert await ids(['', routes['b']]) == empty | selected
+
+
+async def test_customer_filter_follows_shipment_customer(api, routes):
+    shipment = routes["shipments"][0]
+    previous, current = shipment["customer_id"], str(uuid4())
+    await api.post("/api/v1/shipments/update", {
+        "shipment_id": shipment["id"], "expected_revision": shipment["revision"],
+        "customer_id": current,
+    })
+    filters = [{"field": "customer_id", "values": [current]}]
+    result = await api.post(LIST, {"filters": filters, "limit": 1})
+    assert [item["id"] for item in result["items"]] == [routes["ids"][0]]
+    stale = await api.post(LIST, {"filters": [{"field": "customer_id", "values": [previous]}]})
+    assert stale["items"] == []
+    facets = await api.post(VALUES, {"registry": {}, "field": "customer_id"})
+    assert {"value": current, "label": current} in facets["values"]
+    assert previous not in {value["value"] for value in facets["values"]}
+    result = await api.post(
+        LIST, {"filters": filters, "route_filters": [{"filters": [{"field": "mode", "values": ["sea"]}]}]}
+    )
+    assert [item["id"] for item in result["items"]] == [routes["ids"][0]]

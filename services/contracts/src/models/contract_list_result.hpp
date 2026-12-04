@@ -4,6 +4,6 @@
 namespace contracts::models {
 struct ContractListResult {
     std::vector<Contract> items;
-    std::optional<ContractRegistryCursor> next_cursor;
+    std::optional<RegistryCursor> next_cursor;
 };
 }  // namespace contracts::models

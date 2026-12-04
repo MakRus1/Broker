@@ -149,7 +149,7 @@ ListContractsRequest:
   additionalProperties: false
   properties:
     cursor:
-      $ref: '#/ContractRegistryCursor'
+      $ref: '../../../../../../schemas/openapi/registry.yaml#/RegistryCursor'
     descending:
       default: false
       type: boolean
@@ -183,26 +183,6 @@ ContractError:
   required:
   - error
   - message
-ContractRegistryCursor:
-  type: object
-  additionalProperties: false
-  required:
-  - id
-  - scope
-  properties:
-    id:
-      type: string
-      format: uuid
-      x-cpp-type: uuid
-    scope:
-      type: string
-      pattern: ^[a-f0-9]{64}$
-    text_value:
-      type: string
-      maxLength: 2048
-    date_value:
-      type: string
-      format: date
 ContractNumbering:
   type: object
   additionalProperties: false

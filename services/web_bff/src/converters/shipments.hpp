@@ -7,22 +7,21 @@
 #include <stdexcept>
 
 namespace web_bff::converters {
-inline std::optional<clients::shipments::models::ShipmentRegistryCursor> Convert(
-    const std::optional<models::shipments::ShipmentRegistryCursor>& value) {
+inline std::optional<clients::shipments::models::RegistryCursor> Convert(
+    const std::optional<models::RegistryCursor>& value) {
     if (!value.has_value())
         return std::nullopt;
-    return clients::shipments::models::ShipmentRegistryCursor{
-        .date_value = value.value().date_value,
+    return clients::shipments::models::RegistryCursor{.date_value = value.value().date_value,
         .id = value.value().id,
         .scope = value.value().scope,
         .text_value = value.value().text_value};
 }
 
-inline std::optional<models::shipments::ShipmentRegistryCursor> Convert(
-    const std::optional<clients::shipments::models::ShipmentRegistryCursor>& value) {
+inline std::optional<models::RegistryCursor> Convert(
+    const std::optional<clients::shipments::models::RegistryCursor>& value) {
     if (!value.has_value())
         return std::nullopt;
-    return models::shipments::ShipmentRegistryCursor{.date_value = value.value().date_value,
+    return models::RegistryCursor{.date_value = value.value().date_value,
         .id = value.value().id,
         .scope = value.value().scope,
         .text_value = value.value().text_value};

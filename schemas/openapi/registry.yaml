@@ -135,3 +135,25 @@ RegistryFilterValues:
     next_after:
       type: string
       description: after следующей страницы значений; нет — значения кончились.
+RegistryCursor:
+  type: object
+  additionalProperties: false
+  description: Курсор следующей страницы реестра. Клиент возвращает его без изменений; scope
+    связывает курсор с фильтрами и сортировкой, при которых он выдан.
+  required:
+  - id
+  - scope
+  properties:
+    id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+    scope:
+      type: string
+      pattern: ^[a-f0-9]{64}$
+    text_value:
+      type: string
+      maxLength: 2048
+    date_value:
+      type: string
+      format: date

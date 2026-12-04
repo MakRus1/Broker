@@ -196,9 +196,8 @@ Result Convert(const models::sales::ListSalesContactsRequest& value) {
     return result;
 }
 
-inline clients::sales::models::SalesRegistryCursor Convert(
-    const models::sales::SalesRegistryCursor& value) {
-    clients::sales::models::SalesRegistryCursor result;
+inline clients::sales::models::RegistryCursor Convert(const models::RegistryCursor& value) {
+    clients::sales::models::RegistryCursor result;
     result.date_value = value.date_value;
     result.id = value.id;
     result.scope = value.scope;
@@ -599,9 +598,8 @@ inline models::sales::Inquiry Convert(const clients::sales::models::Inquiry& val
     return result;
 }
 
-inline models::sales::SalesRegistryCursor Convert(
-    const clients::sales::models::SalesRegistryCursor& value) {
-    models::sales::SalesRegistryCursor result;
+inline models::RegistryCursor Convert(const clients::sales::models::RegistryCursor& value) {
+    models::RegistryCursor result;
     result.date_value = value.date_value;
     result.id = value.id;
     result.scope = value.scope;

@@ -47,7 +47,7 @@ inline clients::contracts::models::ListContractsRequest ConvertRegistry(
     result.filters =
         ConvertRegistryFilters<clients::contracts::models::RegistryFilter>(value.filters);
     if (value.cursor.has_value())
-        result.cursor = clients::contracts::models::ContractRegistryCursor{
+        result.cursor = clients::contracts::models::RegistryCursor{
             .date_value = value.cursor.value().date_value,
             .id = value.cursor.value().id,
             .scope = value.cursor.value().scope,

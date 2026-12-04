@@ -145,7 +145,7 @@ paths:
                     items:
                       $ref: ../components/schemas/models.yaml#/SalesCard
                   next_cursor:
-                    $ref: ../components/schemas/models.yaml#/SalesRegistryCursor
+                    $ref: ../../../../schemas/openapi/registry.yaml#/RegistryCursor
                 required:
                 - items
         '400':
@@ -387,7 +387,7 @@ paths:
                     items:
                       $ref: ../components/schemas/models.yaml#/Inquiry
                   next_cursor:
-                    $ref: ../components/schemas/models.yaml#/SalesRegistryCursor
+                    $ref: ../../../../schemas/openapi/registry.yaml#/RegistryCursor
                 required:
                 - items
         '400':

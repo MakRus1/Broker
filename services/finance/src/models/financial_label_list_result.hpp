@@ -4,6 +4,6 @@
 namespace finance::models {
 struct FinancialLabelListResult {
     std::vector<models::FinancialLabel> items;
-    std::optional<models::FinancialLabelRegistryCursor> next_cursor;
+    std::optional<models::RegistryCursor> next_cursor;
 };
 }  // namespace finance::models

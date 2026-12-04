@@ -88,7 +88,7 @@ paths:
                     items:
                       $ref: ../components/schemas/models.yaml#/Counterparty
                   next_cursor:
-                    $ref: ../components/schemas/models.yaml#/CounterpartyRegistryCursor
+                    $ref: ../../../../schemas/openapi/registry.yaml#/RegistryCursor
                 required:
                 - items
         '400':

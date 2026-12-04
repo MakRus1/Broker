@@ -297,7 +297,7 @@ ListCounterpartiesRequest:
       type: boolean
       default: false
     cursor:
-      $ref: '#/CounterpartyRegistryCursor'
+      $ref: '../../../../../../schemas/openapi/registry.yaml#/RegistryCursor'
     filters:
       type: array
       maxItems: 32
@@ -344,24 +344,6 @@ LookupCounterpartyRequest:
       pattern: ^([0-9]{10}|[0-9]{12})$
   required:
   - tax_id
-CounterpartyRegistryCursor:
-  type: object
-  additionalProperties: false
-  required:
-  - id
-  - scope
-  - value
-  properties:
-    id:
-      type: string
-      format: uuid
-      x-cpp-type: uuid
-    scope:
-      type: string
-      pattern: ^[a-f0-9]{64}$
-    value:
-      type: string
-      maxLength: 1024
 BankAccount:
   type: object
   additionalProperties: false

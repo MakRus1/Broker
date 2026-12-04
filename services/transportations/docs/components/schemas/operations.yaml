@@ -25,7 +25,7 @@ TransportationListResult:
       items:
         $ref: models.yaml#/Transportation
     next_cursor:
-      $ref: models.yaml#/RegistryCursor
+      $ref: ../../../../../schemas/openapi/registry.yaml#/RegistryCursor
   required:
   - items
 RouteUsageResult:

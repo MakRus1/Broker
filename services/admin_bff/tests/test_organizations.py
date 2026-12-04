@@ -113,7 +113,7 @@ async def test_shipment_rules_proxy_preserves_cookie_csrf_and_token(browser, moc
 ])
 async def test_registry_proxy_preserves_filters_and_cursor(browser,mockserver,path,filters):
     identity=ORG
-    cursor={'id':identity,'scope':'0'*64,'value':'alpha'}
+    cursor={'id':identity,'scope':'0'*64,'text_value':'alpha'}
     body={**filters,'query':'часть','limit':5,'descending':True,'cursor':cursor}
     @mockserver.json_handler(path)
     def upstream(request):

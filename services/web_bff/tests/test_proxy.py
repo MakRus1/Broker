@@ -685,7 +685,7 @@ async def test_transportation_registry_keeps_numbers_without_customers(browser, 
 
 async def test_registry_query_and_cursor_are_forwarded(browser, mockserver):
     await browser.sign_in()
-    cursor = {'id': ID, 'value': 'mscu1234567', 'scope': 'a' * 64}
+    cursor = {'id': ID, 'text_value': 'mscu1234567', 'scope': 'a' * 64}
     body = {
         'limit': 10,
         'sort': 'container_number',

@@ -27,7 +27,7 @@ paths:
                     items:
                       $ref: ../components/schemas/models.yaml#/ServiceCharge
                   next_cursor:
-                    $ref: ../components/schemas/models.yaml#/ServiceChargeRegistryCursor
+                    $ref: ../../../../schemas/openapi/registry.yaml#/RegistryCursor
                   invoices:
                     type: array
                     items:

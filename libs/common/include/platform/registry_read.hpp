@@ -33,7 +33,7 @@ auto ReadPage(const pg::ClusterPtr& cluster, const Registry& registry, const Req
         const auto scope = CursorScope(request, context);
         const auto order = RegistryOrderBy(registry.Fields, SortName(request.sort));
         bool date_sort = false;
-        if constexpr (requires(Cursor cursor) { cursor.date_value; })
+        if constexpr (requires(const Row& row) { row.DateKey; })
             date_sort = order.CursorType == CursorKeyType::Date;
         if constexpr (requires { request.after; }) {
             if (request.after.has_value() &&

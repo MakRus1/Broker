@@ -1,6 +1,6 @@
 export interface RegistryCursor {
   id: string;
-  value: string;
+  text_value?: string;
   scope: string;
 }
 export interface RegistryPage<T> {

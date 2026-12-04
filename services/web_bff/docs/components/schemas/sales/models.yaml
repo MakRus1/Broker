@@ -389,7 +389,7 @@ ListSalesRequest:
       type: boolean
       default: false
     cursor:
-      $ref: '#/SalesRegistryCursor'
+      $ref: '../../../../../../schemas/openapi/registry.yaml#/RegistryCursor'
     filters:
       type: array
       maxItems: 32
@@ -548,26 +548,6 @@ AirDetails:
       type: string
       maxLength: 64
   required: []
-SalesRegistryCursor:
-  type: object
-  additionalProperties: false
-  required:
-  - id
-  - scope
-  properties:
-    id:
-      type: string
-      format: uuid
-      x-cpp-type: uuid
-    scope:
-      type: string
-      pattern: ^[a-f0-9]{64}$
-    text_value:
-      type: string
-      maxLength: 2048
-    date_value:
-      type: string
-      format: date
 SalesFilterValuesRequest:
   type: object
   additionalProperties: false

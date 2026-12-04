@@ -134,29 +134,11 @@ FinancialLabelError:
   required:
   - error
   - message
-FinancialLabelRegistryCursor:
-  additionalProperties: false
-  properties:
-    id:
-      format: uuid
-      x-cpp-type: uuid
-      type: string
-    scope:
-      pattern: ^[a-f0-9]{64}$
-      type: string
-    value:
-      maxLength: 1024
-      type: string
-  required:
-  - id
-  - scope
-  - value
-  type: object
 ListFinancialLabelsRequest:
   additionalProperties: false
   properties:
     cursor:
-      $ref: '#/FinancialLabelRegistryCursor'
+      $ref: '../../../../../schemas/openapi/registry.yaml#/RegistryCursor'
     descending:
       default: false
       type: boolean
@@ -693,7 +675,7 @@ ListInvoicesRequest:
   additionalProperties: false
   properties:
     cursor:
-      $ref: '#/InvoiceRegistryCursor'
+      $ref: '../../../../../schemas/openapi/registry.yaml#/RegistryCursor'
     descending:
       default: false
       type: boolean
@@ -789,26 +771,6 @@ ServiceChargeInvoice:
   - direction
   - invoice_date
   - read_only
-InvoiceRegistryCursor:
-  type: object
-  additionalProperties: false
-  required:
-  - id
-  - scope
-  properties:
-    id:
-      type: string
-      format: uuid
-      x-cpp-type: uuid
-    scope:
-      type: string
-      pattern: ^[a-f0-9]{64}$
-    text_value:
-      type: string
-      maxLength: 2048
-    date_value:
-      type: string
-      format: date
 AddInvoiceServiceChargeRequest:
   type: object
   additionalProperties: false
@@ -1073,7 +1035,7 @@ ListPaymentsRequest:
   additionalProperties: false
   properties:
     cursor:
-      $ref: '#/InvoiceRegistryCursor'
+      $ref: '../../../../../schemas/openapi/registry.yaml#/RegistryCursor'
     descending:
       default: false
       type: boolean
@@ -1301,31 +1263,11 @@ MissingExchangeRate:
   required:
   - currency
   - date
-ServiceChargeRegistryCursor:
-  type: object
-  additionalProperties: false
-  required:
-  - id
-  - scope
-  properties:
-    id:
-      type: string
-      format: uuid
-      x-cpp-type: uuid
-    scope:
-      type: string
-      pattern: ^[a-f0-9]{64}$
-    text_value:
-      type: string
-      maxLength: 2048
-    date_value:
-      type: string
-      format: date
 ServiceChargeRegistryRequest:
   additionalProperties: false
   properties:
     cursor:
-      $ref: '#/ServiceChargeRegistryCursor'
+      $ref: '../../../../../schemas/openapi/registry.yaml#/RegistryCursor'
     descending:
       default: true
       type: boolean

@@ -196,7 +196,7 @@ paths:
                     items:
                       $ref: ../components/schemas/contracts/models.yaml#/Contract
                   next_cursor:
-                    $ref: ../components/schemas/contracts/models.yaml#/ContractRegistryCursor
+                    $ref: ../../../../schemas/openapi/registry.yaml#/RegistryCursor
                 required:
                 - items
         '400':

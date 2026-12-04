@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { initialRegistryQuery, registryRequest } from './transportationRegistry';
 describe('запрос реестра перевозок', () => {
   it('передаёт курсор и все условия через filters', () => {
-    const cursor = { id: 'id', value: 'mscu', scope: 'scope' };
+    const cursor = { id: 'id', text_value: 'mscu', scope: 'scope' };
     const filters = [
       { field: 'container_number', query: 'mscu' },
       { field: 'hazardous', values: ['false'] },

@@ -5,7 +5,7 @@
 namespace sales::models {
 template <typename Item> struct RegistryPage {
     std::vector<Item> items;
-    std::optional<SalesRegistryCursor> next_cursor;
+    std::optional<RegistryCursor> next_cursor;
 };
 
 }  // namespace sales::models

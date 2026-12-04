@@ -74,7 +74,7 @@ ShipmentsListResult:
       items:
         $ref: models.yaml#/Shipment
     next_cursor:
-      $ref: models.yaml#/ShipmentRegistryCursor
+      $ref: ../../../../../schemas/openapi/registry.yaml#/RegistryCursor
   required:
   - items
 ShipmentsUpdateResult:

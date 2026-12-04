@@ -18,7 +18,7 @@ API списков и `filter-values` принимают одну модель �
 
 ## Ручки и схемы
 
-Ручки `list` и `filter-values` у каждого реестра свои, со своим `x-permission`. Схемы фильтра, поля, значения и ответа `filter-values` общие — `schemas/openapi/registry.yaml` (`RegistryFilter`, `RegistryField`, `RegistryValue`, `RegistryFilterValues`); сервис и BFF ссылаются на них относительной ссылкой, а не копируют. В сервисе остаются запрос списка (`ListXRequest`) и курсор. Компонент отвечает одной строкой:
+Ручки `list` и `filter-values` у каждого реестра свои, со своим `x-permission`. Схемы фильтра, поля, значения и ответа `filter-values` общие — `schemas/openapi/registry.yaml` (`RegistryFilter`, `RegistryField`, `RegistryValue`, `RegistryFilterValues`); сервис и BFF ссылаются на них относительной ссылкой, а не копируют. В сервисе остаётся запрос списка (`ListXRequest`). Курсор у всех реестров один — `RegistryCursor` (`id`, `scope`, `text_value` или `date_value`); фронт его не разбирает и возвращает без изменений. Справочники админки (организации, сотрудники, станции, локации) используют курсор той же формы без `date_value`. Компонент отвечает одной строкой:
 
 ```cpp
 return platform::registry::ReadFilterValues<models::RegistryFilterValues>(

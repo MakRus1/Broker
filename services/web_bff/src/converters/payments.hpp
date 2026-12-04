@@ -128,11 +128,11 @@ inline clients::finance::models::ListPaymentsRequest ConvertRegistry(
     const models::finance::ListPaymentsRequest& value) {
     clients::finance::models::ListPaymentsRequest result;
     if (value.cursor.has_value())
-        result.cursor = clients::finance::models::InvoiceRegistryCursor{
-            .date_value = value.cursor.value().date_value,
-            .id = value.cursor.value().id,
-            .scope = value.cursor.value().scope,
-            .text_value = value.cursor.value().text_value};
+        result.cursor =
+            clients::finance::models::RegistryCursor{.date_value = value.cursor.value().date_value,
+                .id = value.cursor.value().id,
+                .scope = value.cursor.value().scope,
+                .text_value = value.cursor.value().text_value};
     result.descending = value.descending;
     result.filters =
         ConvertRegistryFilters<clients::finance::models::RegistryFilter>(value.filters);

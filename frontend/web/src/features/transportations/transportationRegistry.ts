@@ -1,10 +1,7 @@
 import { filterRequest, type ColumnFilter } from '../registry/registryFilters';
 export type RegistrySort = string;
-export interface RegistryCursor {
-  id: string;
-  value: string;
-  scope: string;
-}
+import type { RegistryCursor } from '../registry/registryCursor';
+export type { RegistryCursor };
 export interface RouteFilterGroup {
   filters: ColumnFilter[];
 }

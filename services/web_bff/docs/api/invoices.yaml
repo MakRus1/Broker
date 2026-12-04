@@ -134,7 +134,7 @@ paths:
                     items:
                       $ref: ../components/schemas/finance/models.yaml#/InvoiceRegistryItem
                   next_cursor:
-                    $ref: ../components/schemas/finance/models.yaml#/InvoiceRegistryCursor
+                    $ref: ../../../../schemas/openapi/registry.yaml#/RegistryCursor
                 required:
                 - items
         '400':

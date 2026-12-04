@@ -179,7 +179,8 @@ UTEST(RegistryQuery, DescendingCursorUsesSameExpressionAsOrdering) {
     models::ListTransportationsRequest request;
     request.sort = "container_number";
     request.descending = true;
-    request.cursor = models::RegistryCursor{.id = kOrganization, .scope = "scope", .value = "mscu"};
+    request.cursor =
+        models::RegistryCursor{.id = kOrganization, .scope = "scope", .text_value = "mscu"};
     const auto query = platform::registry::BuildPage(kRegistry, request, kOrganization);
     const auto sql = Statement(query);
     EXPECT_EQ(query.Parameters.Size(), 4);

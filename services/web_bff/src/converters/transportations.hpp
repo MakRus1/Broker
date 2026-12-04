@@ -303,7 +303,7 @@ inline clients::transportations::ApiV1TransportationsList::RequestBody Convert(
                 ? std::optional{clients::transportations::models::RegistryCursor{
                       .id = value.cursor.value().id,
                       .scope = value.cursor.value().scope,
-                      .value = value.cursor.value().value}}
+                      .text_value = value.cursor.value().text_value}}
                 : std::nullopt,
             .descending = value.descending,
             .filters = ConvertRegistryFilters<clients::transportations::models::RegistryFilter>(

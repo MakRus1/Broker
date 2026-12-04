@@ -6,20 +6,22 @@
 #include <stdexcept>
 
 namespace web_bff::converters {
-inline std::optional<clients::counterparties::models::CounterpartyRegistryCursor> Convert(
-    const std::optional<models::counterparties::CounterpartyRegistryCursor>& value) {
+inline std::optional<clients::counterparties::models::RegistryCursor> Convert(
+    const std::optional<models::RegistryCursor>& value) {
     if (!value.has_value())
         return std::nullopt;
-    return clients::counterparties::models::CounterpartyRegistryCursor{
-        .id = value.value().id, .scope = value.value().scope, .value = value.value().value};
+    return clients::counterparties::models::RegistryCursor{.id = value.value().id,
+        .scope = value.value().scope,
+        .text_value = value.value().text_value};
 }
 
-inline std::optional<models::counterparties::CounterpartyRegistryCursor> Convert(
-    const std::optional<clients::counterparties::models::CounterpartyRegistryCursor>& value) {
+inline std::optional<models::RegistryCursor> Convert(
+    const std::optional<clients::counterparties::models::RegistryCursor>& value) {
     if (!value.has_value())
         return std::nullopt;
-    return models::counterparties::CounterpartyRegistryCursor{
-        .id = value.value().id, .scope = value.value().scope, .value = value.value().value};
+    return models::RegistryCursor{.id = value.value().id,
+        .scope = value.value().scope,
+        .text_value = value.value().text_value};
 }
 
 inline models::counterparties::RegistryParty Convert(

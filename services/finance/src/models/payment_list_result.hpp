@@ -4,6 +4,6 @@
 namespace finance::models {
 struct PaymentListResult {
     std::vector<models::Payment> items;
-    std::optional<models::InvoiceRegistryCursor> next_cursor;
+    std::optional<models::RegistryCursor> next_cursor;
 };
 }  // namespace finance::models

@@ -27,7 +27,7 @@ it('uses the shared registry heading and keeps column settings out of section ma
   ];
   for (const path of pages) {
     const source = readFileSync(new URL(path, import.meta.url), 'utf8');
-    expect(source, path).toContain('<RegistryHeading');
+    expect(source, path).toMatch(/<Registry(Heading|View)\b/);
     expect(source, path).not.toContain('<RegistryColumnSettings');
   }
 });

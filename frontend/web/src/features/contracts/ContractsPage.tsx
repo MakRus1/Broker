@@ -5,42 +5,34 @@ import {
   RecordActions,
 } from '../../shared/ui/record/RecordLayout';
 
-import { RegistryPage } from '../../shared/ui/RegistryPage';
 import { RecordPage } from '../../shared/ui/record/RecordPage';
-import { useRegistryPage } from '../registry/useRegistryPage';
 import { RelatedCreationHint, useRelatedRequests } from '../../shared/forms/RelatedCreation';
 import { useDraftRecovery, draftStorageKey } from '../../shared/forms/useDraftRecovery';
 import { DraftRecovery } from '../../shared/ui/record/DraftRecovery';
 import { saveErrorMessage } from '../../shared/forms/saveError';
 
-import { RegistryResultState } from '../../shared/ui/RegistryExperience';
-import { RegistryHeading } from '../../shared/ui/RegistryHeading';
 import { useLocalization } from '../localization/Localization';
 import { BankAccountSelect } from '../counterparties/BankAccountSelect';
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { request } from '../../shared/api/http';
 import { type Session } from '../../shared/api/session';
 import { CustomerSelect, type Counterparty } from '../counterparties/CustomerSelect';
-import { useColumnFilters } from '../registry/RegistryColumnFilters';
-import { preferenceKey, useRegistryPreference } from '../registry/registryPreferences';
 import { initialContractQuery, restoreContractQuery } from '../registry/registryQueryPreferences';
-import { filterRequest } from '../registry/registryFilters';
 import { type BankAccount } from '../counterparties/BankAccounts';
 import { Select } from '../../shared/ui/Select';
 import { currenciesWithCurrent } from '../finance/currencies';
 import { CalendarDate } from '../../shared/dates/CalendarDate';
 import { DateInput } from '../../shared/dates/DateInput';
-import { AutoLoadMore } from '../../shared/ui/AutoLoadMore';
 import { useDiscardConfirmation } from '../../shared/ui/Dialog';
 import { useFieldValidation } from '../../shared/forms/fieldValidation';
-import { RegistryTable, useRegistryColumns, type RegistryColumn } from '../registry/RegistryTable';
+import { type RegistryColumn } from '../registry/RegistryTable';
+import { RegistryView, useRegistry } from '../registry/useRegistry';
 import { CardNavigation } from '../../shared/ui/CardNavigation';
 import { ChangeHistory } from '../../shared/ui/record/ChangeHistory';
 import { SalesCustomerName } from '../sales/SalesCustomerName';
 import type { MessageKey } from '../../../../shared/i18n/catalog';
 
 const emptyParties: Counterparty[] = [];
-type Cursor = { id: string; scope: string; text_value?: string; date_value?: string };
 
 export interface Contract {
   id: string;
@@ -243,41 +235,18 @@ export function ContractsPage({
   const initialDraft = useRef('');
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
-  const [registryQuery, setRegistryQuery] = useRegistryPreference(
-    preferenceKey(session.subject, 'contracts', 'query'),
-    initialContractQuery,
-    restoreContractQuery,
-  );
-  const columnFilters = useColumnFilters({
+  const registry = useRegistry<Contract, typeof initialContractQuery>({
     registry: 'contracts',
     session,
-    query: registryQuery,
-    onChange: (filters) => setRegistryQuery((old) => ({ ...old, filters })),
-    onSort: (sort, descending) => setRegistryQuery((old) => ({ ...old, sort, descending })),
+    active: active && !id && !creating,
+    readable: session.permissions.includes('contracts.read'),
+    preference: 'contracts',
+    initialQuery: initialContractQuery,
+    restoreQuery: restoreContractQuery,
+    endpoint: '/api/v1/contracts/list',
+    onError,
   });
-  const [version, setVersion] = useState(0);
-  const loadPage = useCallback(
-    (cursor: Cursor | undefined, signal: AbortSignal) => {
-      setFailure('');
-      return request<{ items: Contract[]; next_cursor?: Cursor }>(
-        '/api/v1/contracts/list',
-        session,
-        { ...registryQuery, filters: filterRequest(registryQuery.filters), limit: 50, cursor },
-        signal,
-      );
-    },
-    [registryQuery, session],
-  );
-  const page = useRegistryPage({
-    active: active && session.permissions.includes('contracts.read') && !id && !creating,
-    refreshVersion: version,
-    loadPage,
-    onError: (error) => {
-      setFailure((error as Error).message);
-      onError(error);
-    },
-  });
-  const items = page.items;
+  const items = registry.items;
   const [partyNames, setPartyNames] = useState<Record<string, string>>({});
   const names = useRef<Record<string, string>>({});
   const [namesFailed, setNamesFailed] = useState(false);
@@ -353,7 +322,7 @@ export function ContractsPage({
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [id, creating, session, read, version]);
+  }, [id, creating, session, read]);
   useEffect(() => {
     // Сохранённый номер вкладки остаётся видимым, пока карточка загружается.
     if (!creating && id && (!value || value.id !== id)) return;
@@ -434,11 +403,6 @@ export function ContractsPage({
       render: (item) => item.payment_delay_days ?? translate('routeFilter.pointNotSet'),
     },
   ];
-  const columnState = useRegistryColumns(session.subject, 'contracts', columns, {
-    active,
-    query: registryQuery,
-    apply: (raw) => setRegistryQuery(restoreContractQuery(raw)),
-  });
   const dirty =
     editing &&
     !!draft &&
@@ -535,78 +499,34 @@ export function ContractsPage({
   }
   if (!id && !creating)
     return (
-      <RegistryPage
+      <RegistryView
+        registry={registry}
+        columns={columns}
+        page
         className="contracts-page"
-        heading={
-          <RegistryHeading
-            columns={columnState}
-            title={translate('nav.contracts')}
-            count={page.count}
-            loading={page.loading}
-            onRefresh={() => setVersion((value) => value + 1)}
-          >
-            {write && (
-              <a className="button primary" href="#/contracts/new">
-                {translate('entity.newContract')}
-              </a>
-            )}
-          </RegistryHeading>
+        title={translate('nav.contracts')}
+        actions={
+          write && (
+            <a className="button primary" href="#/contracts/new">
+              {translate('entity.newContract')}
+            </a>
+          )
         }
-      >
-        {failure && items.length > 0 && (
-          <p className="error" role="alert">
-            {failure}
-          </p>
-        )}
-        <RegistryTable
-          pageSource={page.source}
-          items={items}
-          emptyMessage={
-            <RegistryResultState
-              loading={page.loading}
-              failed={Boolean(failure)}
-              failureMessage={failure}
-              filtered={Boolean(registryQuery.filters?.length)}
-              title={translate('registryPage.noContracts')}
-              onRetry={() => {
-                setVersion((value) => value + 1);
-              }}
-              onReset={() => setRegistryQuery((old) => ({ ...old, filters: [] }))}
-              create={
-                write
-                  ? {
-                      label: translate('entity.newContract'),
-                      onClick: () => {
-                        location.hash = '/contracts/new';
-                      },
-                    }
-                  : undefined
+        emptyTitle={translate('registryPage.noContracts')}
+        create={
+          write
+            ? {
+                label: translate('entity.newContract'),
+                onClick: () => {
+                  location.hash = '/contracts/new';
+                },
               }
-            />
-          }
-          columns={columnState}
-          filters={columnFilters}
-          sort={registryQuery.sort}
-          descending={registryQuery.descending}
-          onSort={(sort) =>
-            setRegistryQuery((old) => ({
-              ...old,
-              sort,
-              descending: old.sort === sort ? !old.descending : false,
-            }))
-          }
-          definitions={columns}
-          onOpen={(item) => {
-            location.hash = `/contracts/${item.id}`;
-          }}
-        />
-        <AutoLoadMore
-          enabled={page.more}
-          loading={page.loading}
-          failed={!!failure}
-          onLoad={page.loadMore}
-        />
-      </RegistryPage>
+            : undefined
+        }
+        onOpen={(item) => {
+          location.hash = `/contracts/${item.id}`;
+        }}
+      />
     );
   return (
     <RecordPage className="financial-record-workbench">

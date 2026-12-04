@@ -1,24 +1,14 @@
 import { useRouteRegistryFilters } from '../routes/RouteRegistryFilters';
-import { RegistryPage } from '../../shared/ui/RegistryPage';
-import { RegistryEmptyState } from '../../shared/ui/RegistryExperience';
-import { useCallback, useEffect } from 'react';
-import { RegistryHeading } from '../../shared/ui/RegistryHeading';
-import { AutoLoadMore } from '../../shared/ui/AutoLoadMore';
+import { useEffect } from 'react';
 import { CalendarDate } from '../../shared/dates/CalendarDate';
 import { request } from '../../shared/api/http';
 import type { Session } from '../../shared/api/session';
 import type { Counterparty } from '../counterparties/CustomerSelect';
 import { useLocalization } from '../localization/Localization';
-import { useColumnFilters } from '../registry/RegistryColumnFilters';
-import { RegistryTable, useRegistryColumns, type RegistryColumn } from '../registry/RegistryTable';
-import { preferenceKey, useRegistryPreference } from '../registry/registryPreferences';
+import { type RegistryColumn } from '../registry/RegistryTable';
 import { restoreShipmentQuery } from '../registry/registryQueryPreferences';
-import { useRegistryPage } from '../registry/useRegistryPage';
-import {
-  initialShipmentQuery,
-  shipmentRegistryRequest,
-  type ShipmentRegistryCursor,
-} from './shipmentRegistry';
+import { RegistryView, useRegistry } from '../registry/useRegistry';
+import { initialShipmentQuery } from './shipmentRegistry';
 import type { Shipment } from './types';
 import { RegistryRoute } from '../routes/RegistryRoute';
 import { sharedRouteDirection } from '../routes/SharedRouteDetails';
@@ -39,37 +29,22 @@ export function ShipmentRegistry({
   onError: (error: unknown) => void;
 }) {
   const { translate, locale } = useLocalization();
-  const [query, setQuery] = useRegistryPreference(
-    preferenceKey(session.subject, 'shipments', 'query'),
-    initialShipmentQuery,
-    restoreShipmentQuery,
-  );
-  const loadPage = useCallback(
-    (cursor: ShipmentRegistryCursor | undefined, signal: AbortSignal) =>
-      request<{ items: Shipment[]; next_cursor?: ShipmentRegistryCursor }>(
-        '/api/v1/shipments/list',
-        session,
-        shipmentRegistryRequest(query, cursor),
-        signal,
-      ),
-    [session, query],
-  );
-  const page = useRegistryPage({
-    active: active && session.permissions.includes('shipments.read'),
-    refreshVersion,
-    loadPage,
-    onError,
-  });
-  const filters = useColumnFilters({
+  const registry = useRegistry<Shipment, typeof initialShipmentQuery>({
     registry: 'shipments',
     session,
-    query,
-    onChange: (filters) => setQuery((old) => ({ ...old, filters })),
-    onSort: (sort, descending) => setQuery((old) => ({ ...old, sort, descending })),
+    active,
+    readable: session.permissions.includes('shipments.read'),
+    refreshVersion,
+    preference: 'shipments',
+    initialQuery: initialShipmentQuery,
+    restoreQuery: restoreShipmentQuery,
+    endpoint: '/api/v1/shipments/list',
+    onError,
   });
+  const { query, setQuery } = registry;
   useEffect(() => {
     if (!session.permissions.includes('counterparties.read')) return;
-    const ids = [...new Set(page.items.map((item) => item.customer_id))]
+    const ids = [...new Set(registry.items.map((item) => item.customer_id))]
       .filter((id) => !customers.some((item) => item.id === id))
       .slice(0, 100);
     if (!ids.length) return;
@@ -87,7 +62,7 @@ export function ShipmentRegistry({
         if (!controller.signal.aborted) onError(reason);
       });
     return () => controller.abort();
-  }, [session, page.items, customers, onCustomersLoaded, onError]);
+  }, [session, registry.items, customers, onCustomersLoaded, onError]);
   const routeFilters = useRouteRegistryFilters(
     session,
     query,
@@ -97,7 +72,6 @@ export function ShipmentRegistry({
   const customerName = (id: string) =>
     customers.find((item) => item.id === id)?.name || translate('lookup.counterpartyUnavailable');
   const canCreate = session.permissions.includes('shipments.create');
-  const hasFilters = Boolean(query.filters?.length || query.route_filters?.length);
   const createShipment = () => {
     location.hash = '/shipments/new/' + crypto.randomUUID();
   };
@@ -165,102 +139,41 @@ export function ShipmentRegistry({
     },
   ];
 
-  const columnState = useRegistryColumns(session.subject, 'shipments', columns, {
-    active,
-    query: query,
-    apply: (raw) => setQuery(restoreShipmentQuery(raw)),
-  });
   return (
-    <RegistryPage
-      className="shipment-registry"
+    <RegistryView
+      registry={registry}
+      columns={columns}
+      page
       hidden={!active}
-      heading={
-        <RegistryHeading
-          columns={columnState}
-          title={translate('nav.shipments')}
-          count={page.count}
-          loading={page.loading}
-          onRefresh={() => void page.refresh()}
-        >
-          {canCreate && (
-            <button className="primary" onClick={createShipment}>
-              {translate('action.createShipment')}
-            </button>
-          )}
-        </RegistryHeading>
+      className="shipment-registry"
+      title={translate('nav.shipments')}
+      actions={
+        canCreate && (
+          <button className="primary" onClick={createShipment}>
+            {translate('action.createShipment')}
+          </button>
+        )
+      }
+      emptyTitle={translate(canCreate ? 'registry.firstShipment' : 'empty.shipments')}
+      create={
+        canCreate
+          ? { label: translate('action.createShipment'), onClick: createShipment }
+          : undefined
+      }
+      onOpen={(item) => {
+        location.hash = `/shipments/${item.id}`;
+      }}
+      customFilters={{ route: routeFilters.button }}
+      filterSummary={
+        <>
+          {routeFilters.toolbar}
+          <span className="registry-loaded-count" role="status">
+            {translate('common.loaded', { count: registry.page.count })}
+          </span>
+        </>
       }
     >
-      <section className="surface registry-workbench-surface" aria-busy={page.loading}>
-        {routeFilters.editor}
-        <RegistryTable
-          customFilters={{ route: routeFilters.button }}
-          items={page.items}
-          pageSource={page.source}
-          columns={columnState}
-          definitions={columns}
-          filterSummary={
-            <>
-              {routeFilters.toolbar}
-              <span className="registry-loaded-count" role="status">
-                {translate('common.loaded', { count: page.count })}
-              </span>
-            </>
-          }
-          filters={filters}
-          sort={query.sort}
-          descending={query.descending}
-          onSort={(sort) =>
-            setQuery((old) => ({
-              ...old,
-              sort,
-              descending: old.sort === sort ? !old.descending : false,
-            }))
-          }
-          onOpen={(item) => {
-            location.hash = `/shipments/${item.id}`;
-          }}
-        />
-        {!page.loading && !page.items.length && (
-          <RegistryEmptyState
-            kind={page.failed ? 'failure' : hasFilters ? 'filtered' : 'empty'}
-            title={translate(
-              page.failed
-                ? 'registry.loadFailed'
-                : hasFilters
-                  ? 'registry.noMatches'
-                  : canCreate
-                    ? 'registry.firstShipment'
-                    : 'empty.shipments',
-            )}
-            description={translate(
-              page.failed
-                ? 'registry.loadFailedHint'
-                : hasFilters
-                  ? 'registry.noMatchesHint'
-                  : 'registry.firstShipmentHint',
-            )}
-            action={
-              page.failed
-                ? { label: translate('filter.retry'), onClick: () => void page.refresh() }
-                : hasFilters
-                  ? {
-                      label: translate('filter.reset'),
-                      onClick: () =>
-                        setQuery((old) => ({ ...old, filters: [], route_filters: [] })),
-                    }
-                  : canCreate
-                    ? { label: translate('action.createShipment'), onClick: createShipment }
-                    : undefined
-            }
-          />
-        )}
-        <AutoLoadMore
-          enabled={active && page.more}
-          loading={page.loading}
-          failed={page.failed}
-          onLoad={page.loadMore}
-        />
-      </section>
-    </RegistryPage>
+      {routeFilters.editor}
+    </RegistryView>
   );
 }

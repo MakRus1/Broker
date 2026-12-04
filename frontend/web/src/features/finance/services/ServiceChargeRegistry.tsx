@@ -1,6 +1,3 @@
-import { RegistryPage } from '../../../shared/ui/RegistryPage';
-import { useRegistryPage } from '../../registry/useRegistryPage';
-import { RegistryResultState } from '../../../shared/ui/RegistryExperience';
 import { registryValueLabel } from '../../registry/registryLabels';
 import { useLocalization } from '../../localization/Localization';
 import { RegistrySelectionActions } from '../../registry/RegistrySelectionActions';
@@ -11,32 +8,25 @@ import {
 } from '../invoices/BulkServiceInvoiceDialog';
 import { bulkInvoiceProblem } from '../invoices/bulkInvoices';
 import './bulkServices.css';
-import { RegistryHeading } from '../../../shared/ui/RegistryHeading';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { request } from '../../../shared/api/http';
 import { type Session } from '../../../shared/api/session';
 import { useReferenceNames } from '../../../shared/references/referenceNames';
 import { CalendarDate } from '../../../shared/dates/CalendarDate';
-import { AutoLoadMore } from '../../../shared/ui/AutoLoadMore';
-import { useColumnFilters } from '../../registry/RegistryColumnFilters';
-import {
-  filterRequest,
-  restoreColumnFilters,
-  type ColumnFilter,
-} from '../../registry/registryFilters';
-import { preferenceKey, useRegistryPreference } from '../../registry/registryPreferences';
-import {
-  RegistryTable,
-  useRegistryColumns,
-  type RegistryColumn,
-} from '../../registry/RegistryTable';
+import { restoreColumnFilters, type ColumnFilter } from '../../registry/registryFilters';
+import { type RegistryCursor } from '../../registry/registryCursor';
+import { type RegistryColumn } from '../../registry/RegistryTable';
+import { RegistryView, useRegistry } from '../../registry/useRegistry';
 import { formatFixed, type ServiceCharge } from './serviceCharges';
 import type { ServiceChargeInvoice } from '../invoices/invoices';
 import { serviceChargeRow } from './serviceChargeRow';
 import { vatLabel } from '../labels/financialLabels';
 
-type Cursor = { id: string; scope: string; text_value?: string; date_value?: string };
-type Page = { items: ServiceCharge[]; invoices: ServiceChargeInvoice[]; next_cursor?: Cursor };
+type Page = {
+  items: ServiceCharge[];
+  invoices: ServiceChargeInvoice[];
+  next_cursor?: RegistryCursor;
+};
 type Row = ServiceCharge & { invoice?: ServiceChargeInvoice };
 const rows = (page: Page): Row[] =>
   page.items.map((item) => ({
@@ -70,41 +60,23 @@ export function ServiceChargeRegistry({
   onCreate: (direction: 'income' | 'expense') => void;
 }) {
   const { translate, locale } = useLocalization();
-  const [failure, setFailure] = useState('');
-  const [refresh, setRefresh] = useState(0);
-  const [query, setQuery] = useRegistryPreference(
-    preferenceKey(session.subject, 'service-charges', 'query'),
-    initial,
-    restore,
-  );
-  const loadPage = useCallback(
-    async (cursor: Cursor | undefined, signal: AbortSignal) => {
-      setFailure('');
-      const result = await request<Page>(
-        '/api/v1/service-charges/registry',
-        session,
-        { ...query, filters: filterRequest(query.filters), limit: 50, cursor },
-        signal,
-      );
-      return { items: rows(result), next_cursor: result.next_cursor };
-    },
-    [query, session, version],
-  );
-  const page = useRegistryPage({
+  const registry = useRegistry<Row, typeof initial, Page>({
+    registry: 'service-charges',
+    session,
     active,
-    refreshVersion: refresh,
-    loadPage,
-    onError: (error) => setFailure((error as Error).message),
+    refreshVersion: version,
+    preference: 'service-charges',
+    initialQuery: initial,
+    restoreQuery: restore,
+    endpoint: '/api/v1/service-charges/registry',
+    select: rows,
   });
-  const items = page.items;
+  const { page, query, items } = registry;
   const counterpartyName = useReferenceNames(
     session,
     'counterparties',
     items.map((item) => item.counterparty_id),
   );
-  const loading = page.loading;
-  const cursor = page.more;
-  const more = page.loadMore;
   const selection = usePagedRowSelection(page, 500, active);
   const [menu, setMenu] = useState<{ x: number; y: number; ids: string[] }>();
   const [bulk, setBulk] = useState<BulkServiceInvoice>();
@@ -174,14 +146,7 @@ export function ServiceChargeRegistry({
   useEffect(() => {
     selection.clear();
     setMenu(undefined);
-  }, [query, session, version, refresh]);
-  const filters = useColumnFilters({
-    registry: 'service-charges',
-    session,
-    query,
-    onChange: (filters) => setQuery((old) => ({ ...old, filters })),
-    onSort: (sort, descending) => setQuery((old) => ({ ...old, sort, descending })),
-  });
+  }, [query, session, version, registry.version]);
   const write = session.permissions.includes('finance.write_service_charges');
   const columns: RegistryColumn<Row>[] = [
     {
@@ -325,33 +290,93 @@ export function ServiceChargeRegistry({
       render: (item) => (item.archived ? translate('filter.archived') : translate('filter.active')),
     },
   ];
-  const state = useRegistryColumns(session.subject, 'service-charges', columns, {
-    query: query,
-    apply: (raw) => setQuery(restore(raw)),
-  });
   return (
-    <RegistryPage
+    <RegistryView
+      registry={registry}
+      columns={columns}
+      page
       className="service-charge-registry"
-      heading={
-        <RegistryHeading
-          columns={state}
-          title={translate('nav.serviceCharges')}
-          count={page.count}
-          loading={loading}
-          onRefresh={() => setRefresh((v) => v + 1)}
-        >
-          {write && (
-            <>
-              <button className="primary" onClick={() => onCreate('income')}>
-                {translate('registryPage.addIncome')}
-              </button>
-              <button onClick={() => onCreate('expense')}>
-                {translate('registryPage.addExpense')}
-              </button>
-            </>
-          )}
-        </RegistryHeading>
+      title={translate('nav.serviceCharges')}
+      actions={
+        write && (
+          <>
+            <button className="primary" onClick={() => onCreate('income')}>
+              {translate('registryPage.addIncome')}
+            </button>
+            <button onClick={() => onCreate('expense')}>
+              {translate('registryPage.addExpense')}
+            </button>
+          </>
+        )
       }
+      emptyTitle={translate('registryPage.noCharges')}
+      create={
+        write
+          ? { label: translate('registryPage.addIncome'), onClick: () => onCreate('income') }
+          : undefined
+      }
+      onOpen={(item) => onEdit(item, item.invoice)}
+      selectionColumn={
+        canInvoice
+          ? {
+              header: (
+                <input
+                  type="checkbox"
+                  aria-label={translate('ui.selectCharges')}
+                  ref={(node) => {
+                    if (node)
+                      node.indeterminate =
+                        selection.selected.size > 0 && selection.selected.size < page.count;
+                  }}
+                  checked={selection.allSelected}
+                  onChange={(event) =>
+                    selection.setSelected(event.target.checked ? new Set(page.ids) : new Set())
+                  }
+                />
+              ),
+              render: (item) => (
+                <input
+                  type="checkbox"
+                  aria-label={translate('ui.selectCharge', { name: item.label_name })}
+                  checked={selection.selected.has(item.id)}
+                  onPointerDown={(event) => selection.start(event, item.id)}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    if (
+                      event.detail === 0 ||
+                      (event.nativeEvent as PointerEvent).pointerType === 'touch'
+                    )
+                      selection.toggle(item.id, !selection.selected.has(item.id), event.shiftKey);
+                  }}
+                  onChange={() => {}}
+                />
+              ),
+            }
+          : undefined
+      }
+      rowAttributes={(item) => ({
+        ...serviceChargeRow(
+          item,
+          () => onEdit(item, item.invoice),
+          !write || item.invoice?.read_only === true,
+          locale,
+        ),
+        'data-selection-row': item.id,
+        'aria-selected': selection.selected.has(item.id),
+        onContextMenu: canInvoice
+          ? (event) => {
+              if ((event.target as HTMLElement).closest('a,input,button')) return;
+              event.preventDefault();
+              const ids = selection.selected.has(item.id) ? [...selection.selected] : [item.id];
+              if (!selection.selected.has(item.id)) selection.setSelected(new Set(ids));
+              setMenu({
+                x: Math.max(8, Math.min(event.clientX, innerWidth - 320)),
+                y: Math.max(8, Math.min(event.clientY, innerHeight - 240)),
+                ids,
+              });
+            }
+          : undefined,
+      })}
     >
       {canInvoice && (
         <RegistrySelectionActions
@@ -373,112 +398,10 @@ export function ServiceChargeRegistry({
           onClose={() => setBulk(undefined)}
           onSaved={() => {
             selection.clear();
-            setRefresh((old) => old + 1);
+            registry.refresh();
           }}
         />
       )}
-      {failure && items.length > 0 && (
-        <p className="error" role="alert">
-          {failure}
-        </p>
-      )}
-      <RegistryTable
-        pageSource={page.source}
-        selectionColumn={
-          canInvoice
-            ? {
-                header: (
-                  <input
-                    type="checkbox"
-                    aria-label={translate('ui.selectCharges')}
-                    ref={(node) => {
-                      if (node)
-                        node.indeterminate =
-                          selection.selected.size > 0 && selection.selected.size < page.count;
-                    }}
-                    checked={selection.allSelected}
-                    onChange={(event) =>
-                      selection.setSelected(event.target.checked ? new Set(page.ids) : new Set())
-                    }
-                  />
-                ),
-                render: (item) => (
-                  <input
-                    type="checkbox"
-                    aria-label={translate('ui.selectCharge', { name: item.label_name })}
-                    checked={selection.selected.has(item.id)}
-                    onPointerDown={(event) => selection.start(event, item.id)}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      if (
-                        event.detail === 0 ||
-                        (event.nativeEvent as PointerEvent).pointerType === 'touch'
-                      )
-                        selection.toggle(item.id, !selection.selected.has(item.id), event.shiftKey);
-                    }}
-                    onChange={() => {}}
-                  />
-                ),
-              }
-            : undefined
-        }
-        items={items}
-        columns={state}
-        definitions={columns}
-        filters={filters}
-        sort={query.sort}
-        descending={query.descending}
-        onSort={(sort) =>
-          setQuery((old) => ({
-            ...old,
-            sort,
-            descending: old.sort === sort ? !old.descending : false,
-          }))
-        }
-        onOpen={(item) => onEdit(item, item.invoice)}
-        rowAttributes={(item) => ({
-          ...serviceChargeRow(
-            item,
-            () => onEdit(item, item.invoice),
-            !write || item.invoice?.read_only === true,
-            locale,
-          ),
-          'data-selection-row': item.id,
-          'aria-selected': selection.selected.has(item.id),
-          onContextMenu: canInvoice
-            ? (event) => {
-                if ((event.target as HTMLElement).closest('a,input,button')) return;
-                event.preventDefault();
-                const ids = selection.selected.has(item.id) ? [...selection.selected] : [item.id];
-                if (!selection.selected.has(item.id)) selection.setSelected(new Set(ids));
-                setMenu({
-                  x: Math.max(8, Math.min(event.clientX, innerWidth - 320)),
-                  y: Math.max(8, Math.min(event.clientY, innerHeight - 240)),
-                  ids,
-                });
-              }
-            : undefined,
-        })}
-        emptyMessage={
-          <RegistryResultState
-            loading={loading}
-            failed={Boolean(failure)}
-            failureMessage={failure}
-            filtered={Boolean(query.filters?.length)}
-            title={translate('registryPage.noCharges')}
-            onRetry={() => {
-              setRefresh((value) => value + 1);
-            }}
-            onReset={() => setQuery((old) => ({ ...old, filters: [] }))}
-            create={
-              write
-                ? { label: translate('registryPage.addIncome'), onClick: () => onCreate('income') }
-                : undefined
-            }
-          />
-        }
-      />
-      <AutoLoadMore enabled={!!cursor} loading={loading} failed={!!failure} onLoad={more} />
-    </RegistryPage>
+    </RegistryView>
   );
 }

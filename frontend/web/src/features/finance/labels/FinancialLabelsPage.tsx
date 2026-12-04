@@ -1,4 +1,3 @@
-import type { RegistryCursor } from '../../registry/registryCursor';
 import {
   RecordFields,
   RecordHeading,
@@ -6,20 +5,16 @@ import {
   RecordActions,
 } from '../../../shared/ui/record/RecordLayout';
 
-import { RegistryPage } from '../../../shared/ui/RegistryPage';
 import { RecordPage } from '../../../shared/ui/record/RecordPage';
-import { useRegistryPage } from '../../registry/useRegistryPage';
 import { RelatedCreationHint, useRelatedRequests } from '../../../shared/forms/RelatedCreation';
 import { draftStorageKey, useDraftRecovery } from '../../../shared/forms/useDraftRecovery';
 import { DraftRecovery } from '../../../shared/ui/record/DraftRecovery';
 import { saveErrorMessage } from '../../../shared/forms/saveError';
 
-import { RegistryResultState } from '../../../shared/ui/RegistryExperience';
 import { registryValueLabel } from '../../registry/registryLabels';
-import { RegistryHeading } from '../../../shared/ui/RegistryHeading';
 import { useLocalization } from '../../localization/Localization';
 import { VatRateSelect } from '../services/VatRateSelect';
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { request } from '../../../shared/api/http';
 import { type Session } from '../../../shared/api/session';
 import {
@@ -34,21 +29,13 @@ import { Select } from '../../../shared/ui/Select';
 import { currenciesWithCurrent } from '../currencies';
 import { useFieldValidation } from '../../../shared/forms/fieldValidation';
 import { useDiscardConfirmation } from '../../../shared/ui/Dialog';
-import { AutoLoadMore } from '../../../shared/ui/AutoLoadMore';
-import { useColumnFilters } from '../../registry/RegistryColumnFilters';
-import { filterRequest } from '../../registry/registryFilters';
-import { preferenceKey, useRegistryPreference } from '../../registry/registryPreferences';
 import {
   initialFinancialLabelQuery,
   restoreFinancialLabelQuery,
 } from '../../registry/registryQueryPreferences';
-import {
-  RegistryTable,
-  useRegistryColumns,
-  type RegistryColumn,
-} from '../../registry/RegistryTable';
+import { type RegistryColumn } from '../../registry/RegistryTable';
+import { RegistryView, useRegistry } from '../../registry/useRegistry';
 
-type Cursor = RegistryCursor;
 type Draft = Omit<FinancialLabel, 'vat_rate_basis_points'> & { vatRate: string };
 function draftOf(value: FinancialLabel): Draft {
   const { vat_rate_basis_points, ...rest } = value;
@@ -104,19 +91,6 @@ export function FinancialLabelsPage({
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
-  const [version, setVersion] = useState(0);
-  const [query, setQuery] = useRegistryPreference(
-    preferenceKey(session.subject, 'financial_labels', 'query'),
-    initialFinancialLabelQuery,
-    restoreFinancialLabelQuery,
-  );
-  const filters = useColumnFilters({
-    registry: 'financial-labels',
-    session: read ? session : null,
-    query,
-    onChange: (filters) => setQuery((old) => ({ ...old, filters })),
-    onSort: (sort, descending) => setQuery((old) => ({ ...old, sort, descending })),
-  });
   const validation = useFieldValidation();
   const { confirmDiscard, confirmation } = useDiscardConfirmation();
   const dirty =
@@ -198,28 +172,17 @@ export function FinancialLabelsPage({
       });
     return () => controller.abort();
   }, [creating, creationId, id, read, session]);
-  const loadPage = useCallback(
-    (cursor: Cursor | undefined, signal: AbortSignal) => {
-      setFailure('');
-      return request<{ items: FinancialLabel[]; next_cursor?: Cursor }>(
-        '/api/v1/financial-labels/list',
-        session,
-        { ...query, filters: filterRequest(query.filters), limit: 50, cursor },
-        signal,
-      );
-    },
-    [query, session],
-  );
-  const page = useRegistryPage({
-    active: active && read && !id && !creating,
-    refreshVersion: version,
-    loadPage,
-    onError: (error) => {
-      setFailure((error as Error).message);
-      onError(error);
-    },
+  const registry = useRegistry<FinancialLabel, typeof initialFinancialLabelQuery>({
+    registry: 'financial-labels',
+    session,
+    active: active && !id && !creating,
+    readable: read,
+    preference: 'financial_labels',
+    initialQuery: initialFinancialLabelQuery,
+    restoreQuery: restoreFinancialLabelQuery,
+    endpoint: '/api/v1/financial-labels/list',
+    onError,
   });
-  const items = page.items;
   const columns: RegistryColumn<FinancialLabel>[] = [
     {
       id: 'name',
@@ -273,11 +236,6 @@ export function FinancialLabelsPage({
       render: (item) => (item.archived ? translate('filter.archived') : translate('filter.active')),
     },
   ];
-  const columnState = useRegistryColumns(session.subject, 'financial_labels', columns, {
-    active,
-    query: query,
-    apply: (raw) => setQuery(restoreFinancialLabelQuery(raw)),
-  });
   function cancel() {
     if (busy) return;
     confirmDiscard(dirty, () => {
@@ -320,78 +278,34 @@ export function FinancialLabelsPage({
     );
   if (!id && !creating)
     return (
-      <RegistryPage
+      <RegistryView
+        registry={registry}
+        columns={columns}
+        page
         className="financial-label-page"
-        heading={
-          <RegistryHeading
-            columns={columnState}
-            title={translate('nav.financialLabels')}
-            count={page.count}
-            loading={page.loading}
-            onRefresh={() => setVersion((value) => value + 1)}
-          >
-            {write && (
-              <a className="button primary" href="#/financial-labels/new">
-                {translate('registryPage.newLabel')}
-              </a>
-            )}
-          </RegistryHeading>
+        title={translate('nav.financialLabels')}
+        actions={
+          write && (
+            <a className="button primary" href="#/financial-labels/new">
+              {translate('registryPage.newLabel')}
+            </a>
+          )
         }
-      >
-        {failure && items.length > 0 && (
-          <p className="error" role="alert">
-            {failure}
-          </p>
-        )}
-        <RegistryTable
-          pageSource={page.source}
-          items={items}
-          columns={columnState}
-          definitions={columns}
-          sort={query.sort}
-          descending={query.descending}
-          onSort={(sort) =>
-            setQuery((old) => ({
-              ...old,
-              sort,
-              descending: old.sort === sort ? !old.descending : false,
-            }))
-          }
-          filters={filters}
-          onOpen={(item) => {
-            location.hash = `/financial-labels/${item.id}`;
-          }}
-          emptyMessage={
-            <RegistryResultState
-              loading={page.loading}
-              failed={Boolean(failure)}
-              failureMessage={failure}
-              filtered={Boolean(query.filters?.length)}
-              title={translate('registryPage.noLabels')}
-              onRetry={() => {
-                setVersion((value) => value + 1);
-              }}
-              onReset={() => setQuery((old) => ({ ...old, filters: [] }))}
-              create={
-                write
-                  ? {
-                      label: translate('registryPage.newLabel'),
-                      onClick: () => {
-                        location.hash = '/financial-labels/new';
-                      },
-                    }
-                  : undefined
+        emptyTitle={translate('registryPage.noLabels')}
+        create={
+          write
+            ? {
+                label: translate('registryPage.newLabel'),
+                onClick: () => {
+                  location.hash = '/financial-labels/new';
+                },
               }
-            />
-          }
-        />
-        <AutoLoadMore
-          enabled={page.more}
-          loading={page.loading}
-          failed={!!failure}
-          onLoad={page.loadMore}
-        />
-      </RegistryPage>
+            : undefined
+        }
+        onOpen={(item) => {
+          location.hash = `/financial-labels/${item.id}`;
+        }}
+      />
     );
   return (
     <RecordPage className="financial-record-workbench financial-label-page">

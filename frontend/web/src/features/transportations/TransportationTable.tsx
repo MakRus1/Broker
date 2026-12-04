@@ -1,18 +1,9 @@
-import type { RegistryPageSource } from '../registry/registryPageCache';
 import { useLocalization } from '../localization/Localization';
 import { registryValueLabel } from '../registry/registryLabels';
-import type { ColumnFilterController } from '../registry/RegistryColumnFilters';
-import {
-  RegistryTable,
-  useRegistryColumns,
-  type RegistryColumns,
-  type RegistryColumn,
-} from '../registry/RegistryTable';
-import type { RegistrySort } from './transportationRegistry';
+import { RegistryTable, useRegistryColumns, type RegistryColumn } from '../registry/RegistryTable';
 import { calendarDate } from '../../shared/dates/calendar';
 import { routePoint } from './transportation';
 import { RegistryRoute } from '../routes/RegistryRoute';
-import type { ReactNode } from 'react';
 import { ownership } from '../routes/logisticsLabels';
 import { type Transportation } from './types';
 function MissingReference({ unavailable }: { unavailable?: boolean }) {
@@ -126,40 +117,14 @@ function RouteRegistrySummary({ item }: { item: Transportation }) {
   );
 }
 
-export function TransportationTable({
-  items,
-  pageSource,
-  sort,
-  descending = false,
-  onSort,
-  columns,
-  filters,
-  routeFilter,
-  routeFilterSummary,
-}: {
-  routeFilterSummary?: ReactNode;
-  filters?: ColumnFilterController;
-  routeFilter?: { active: boolean; expanded?: boolean; onOpen: (anchor: HTMLElement) => void };
-  items: Transportation[];
-  pageSource?: RegistryPageSource<Transportation>;
-  sort?: RegistrySort;
-  descending?: boolean;
-  onSort?: (sort: RegistrySort) => void;
-  columns?: RegistryColumns;
-}) {
-  const fallback = useRegistryColumns('', 'transportations', transportationColumns);
+// Перевозки внутри карточки поставки и плана контейнеров: без фильтров и сохранённых колонок.
+export function TransportationTable({ items }: { items: Transportation[] }) {
+  const columns = useRegistryColumns('', 'transportations', transportationColumns);
   return (
     <RegistryTable
       items={items}
-      pageSource={pageSource}
-      filters={filters}
-      customFilters={routeFilter ? { route: routeFilter } : undefined}
-      filterSummary={routeFilterSummary}
-      columns={columns ?? fallback}
+      columns={columns}
       definitions={transportationColumns}
-      sort={sort}
-      descending={descending}
-      onSort={onSort ? (field) => onSort(field as RegistrySort) : undefined}
       onOpen={(item) => {
         location.hash = `/transportations/${item.id}`;
       }}

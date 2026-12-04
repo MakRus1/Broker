@@ -742,7 +742,7 @@ async def test_registry_query_and_cursor_are_forwarded(browser, mockserver):
                     {'field': 'country_code', 'values': ['RU']},
                 ],
             },
-            {'id': ID, 'scope': 'a' * 64, 'value': 'alpha'},
+            {'id': ID, 'scope': 'a' * 64, 'text_value': 'alpha'},
         ),
     ],
 )

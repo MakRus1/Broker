@@ -6,6 +6,7 @@
 #include <converters/route.hpp>
 #include <converters/transportations.hpp>
 #include <domain/audit.hpp>
+#include <models/errors.hpp>
 #include <platform/auth/identity.hpp>
 #include <storage/route_usage.hpp>
 #include <userver/components/component_context.hpp>

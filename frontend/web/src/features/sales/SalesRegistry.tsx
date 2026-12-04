@@ -1,25 +1,27 @@
 import { SalesWorkFilters } from './SalesWorkFilters';
 import { toggleWorkFilter } from './salesWorkFilterState';
 import { NextActionDate } from './NextActionDate';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { request } from '../../shared/api/http';
 import type { Session } from '../../shared/api/session';
 import { EmployeeName } from '../../shared/profile/EmployeeName';
-import { RegistryHeading } from '../../shared/ui/RegistryHeading';
-import { AutoLoadMore } from '../../shared/ui/AutoLoadMore';
-import { RegistryTable, useRegistryColumns, type RegistryColumn } from '../registry/RegistryTable';
-import { useColumnFilters } from '../registry/RegistryColumnFilters';
-import {
-  filterRequest,
-  restoreColumnFilters,
-  type ColumnFilter,
-} from '../registry/registryFilters';
-import { preferenceKey, useRegistryPreference } from '../registry/registryPreferences';
-import { useRegistryPage } from '../registry/useRegistryPage';
-import { RegistryResultState } from '../../shared/ui/RegistryExperience';
+import { type RegistryColumn } from '../registry/RegistryTable';
+import { restoreColumnFilters, type ColumnFilter } from '../registry/registryFilters';
+import { type RegistryCursor } from '../registry/registryCursor';
+import { RegistryView, useRegistry } from '../registry/useRegistry';
 import { useLocalization } from '../localization/Localization';
 import type { Inquiry, SalesCard, SalesEntity, SalesResource, SalesSettings } from './types';
 type SalesRegistryItem = SalesEntity & { shipment_number?: string };
+type SalesQuery = { sort: string; descending: boolean; filters?: ColumnFilter[] };
+type Page = { items: SalesEntity[]; next_cursor?: RegistryCursor };
+function restoreSalesQuery(raw: unknown): SalesQuery {
+  const value = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  return {
+    sort: typeof value.sort === 'string' && value.sort.length <= 64 ? value.sort : 'id',
+    descending: value.descending === true,
+    filters: restoreColumnFilters(value.filters),
+  };
+}
 
 const baseRoute = (resource: SalesResource) => (resource === 'cards' ? '/sales' : '/inquiries');
 export function SalesRegistry({
@@ -38,52 +40,19 @@ export function SalesRegistry({
   title?: boolean;
 }) {
   const { translate } = useLocalization();
-  const [query, setQuery] = useRegistryPreference<{
-    sort: string;
-    descending: boolean;
-    filters?: ColumnFilter[];
-  }>(
-    preferenceKey(session.subject, `sales-${resource}`, 'query'),
-    { sort: resource === 'cards' ? 'next_action_date' : 'number', descending: false },
-    (raw) => {
-      const value = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-      return {
-        sort: typeof value.sort === 'string' && value.sort.length <= 64 ? value.sort : 'id',
-        descending: value.descending === true,
-        filters: restoreColumnFilters(value.filters),
-      };
-    },
-  );
-  const filters = useColumnFilters({
+  const registry = useRegistry<SalesRegistryItem, SalesQuery, Page>({
     registry: `sales/${resource}`,
     session,
-    query: { ...query, ...(customer ? { customer_id: customer } : {}) },
-    onChange: (filters) => setQuery((old) => ({ ...old, filters })),
-    onSort: (sort, descending) => setQuery((old) => ({ ...old, sort, descending })),
-  });
-  const [version, setVersion] = useState(0);
-  const [error, setError] = useState('');
-  const [names, setNames] = useState<Record<string, string>>({});
-  const loadPage = useCallback(
-    async (
-      cursor: { id: string; scope: string; text_value?: string; date_value?: string } | undefined,
-      signal: AbortSignal,
-    ) => {
-      const result = await request<{
-        items: SalesEntity[];
-        next_cursor?: { id: string; scope: string; text_value?: string; date_value?: string };
-      }>(
-        `/api/v1/sales/${resource}/list`,
-        session,
-        {
-          ...query,
-          filters: filterRequest(query.filters),
-          limit: 50,
-          ...(cursor ? { cursor } : {}),
-          ...(customer ? { customer_id: customer } : {}),
-        },
-        signal,
-      );
+    active,
+    preference: `sales-${resource}`,
+    initialQuery: {
+      sort: resource === 'cards' ? 'next_action_date' : 'number',
+      descending: false,
+    },
+    restoreQuery: restoreSalesQuery,
+    endpoint: `/api/v1/sales/${resource}/list`,
+    params: customer ? { customer_id: customer } : undefined,
+    select: async (result, signal) => {
       const shipmentIds =
         resource === 'inquiries' && session.permissions.includes('shipments.read')
           ? [
@@ -95,8 +64,7 @@ export function SalesRegistry({
               ),
             ]
           : [];
-      if (!shipmentIds.length) return { items: result.items, next: result.next_cursor };
-
+      if (!shipmentIds.length) return result.items;
       const shipments = await request<{ items: { id: string; number: string }[] }>(
         '/api/v1/shipments/list',
         session,
@@ -104,25 +72,14 @@ export function SalesRegistry({
         signal,
       ).catch(() => ({ items: [] }));
       const numbers = new Map(shipments.items.map(({ id, number }) => [id, number]));
-      return {
-        items: result.items.map((item) => {
-          const shipmentId = (item as Inquiry).shipment_id;
-          return shipmentId ? { ...item, shipment_number: numbers.get(shipmentId) } : item;
-        }),
-        next: result.next_cursor,
-      };
+      return result.items.map((item) => {
+        const shipmentId = (item as Inquiry).shipment_id;
+        return shipmentId ? { ...item, shipment_number: numbers.get(shipmentId) } : item;
+      });
     },
-    [resource, session, customer, query],
-  );
-  const page = useRegistryPage<
-    SalesRegistryItem,
-    { id: string; scope: string; text_value?: string; date_value?: string }
-  >({
-    active,
-    refreshVersion: version,
-    loadPage,
-    onError: (e) => setError(e instanceof Error ? e.message : translate('sales.loadFailed')),
   });
+  const { page, query, setQuery } = registry;
+  const [names, setNames] = useState<Record<string, string>>({});
   useEffect(() => {
     const ids = [...new Set(page.items.map((item) => item.customer_id))];
     if (!ids.length) return;
@@ -235,41 +192,28 @@ export function SalesRegistry({
           },
         ]),
   ];
-  const columns = useRegistryColumns(session.subject, `sales-${resource}`, definitions, {
-    active,
-    query,
-    apply: (raw) => {
-      const value = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-      setQuery({
-        sort: typeof value.sort === 'string' ? value.sort : 'id',
-        descending: value.descending === true,
-        filters: restoreColumnFilters(value.filters),
-      });
-    },
-  });
   return (
-    <>
-      <RegistryHeading
-        title={
-          title ? translate(resource === 'cards' ? 'sales.funnel' : 'sales.inquiries') : undefined
-        }
-        count={page.items.length}
-        columns={columns}
-        loading={page.loading}
-        onRefresh={() => {
-          setError('');
-          setVersion((v) => v + 1);
-        }}
-      >
-        {session.permissions.includes('sales.write') && (
+    <RegistryView
+      registry={registry}
+      columns={definitions}
+      title={
+        title ? translate(resource === 'cards' ? 'sales.funnel' : 'sales.inquiries') : undefined
+      }
+      actions={
+        session.permissions.includes('sales.write') && (
           <a
             className="button primary"
             href={`#${baseRoute(resource)}/new${customer ? `/${customer}` : ''}`}
           >
             {translate(resource === 'cards' ? 'sales.newCard' : 'sales.newInquiry')}
           </a>
-        )}
-      </RegistryHeading>
+        )
+      }
+      emptyTitle={translate('sales.empty')}
+      onOpen={(item) => {
+        location.hash = `${baseRoute(resource)}/${item.id}`;
+      }}
+    >
       {resource === 'cards' && (
         <SalesWorkFilters
           session={session}
@@ -279,42 +223,6 @@ export function SalesRegistry({
           }
         />
       )}
-      <RegistryTable
-        filters={filters}
-        sort={query.sort}
-        descending={query.descending}
-        onSort={(sort) =>
-          setQuery((old) => ({
-            ...old,
-            sort,
-            descending: old.sort === sort ? !old.descending : false,
-          }))
-        }
-        items={page.items}
-        pageSource={page.source}
-        columns={columns}
-        definitions={definitions}
-        onOpen={(item) => {
-          location.hash = `${baseRoute(resource)}/${item.id}`;
-        }}
-        emptyMessage={
-          <RegistryResultState
-            loading={page.loading}
-            failed={!!error}
-            failureMessage={error}
-            filtered={!!query.filters?.length}
-            title={translate('sales.empty')}
-            onRetry={() => setVersion((v) => v + 1)}
-            onReset={() => setQuery((old) => ({ ...old, filters: [] }))}
-          />
-        }
-      />
-      <AutoLoadMore
-        enabled={page.more}
-        loading={page.loading}
-        failed={!!error}
-        onLoad={() => page.loadMore()}
-      />
-    </>
+    </RegistryView>
   );
 }

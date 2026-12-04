@@ -1,9 +1,6 @@
-import { filterRequest, type ColumnFilter } from '../registry/registryFilters';
-export type CounterpartySort = string;
-import type { RegistryCursor } from '../registry/registryCursor';
-export type CounterpartyRegistryCursor = RegistryCursor;
+import { type ColumnFilter } from '../registry/registryFilters';
 export interface CounterpartyRegistryQuery {
   filters?: ColumnFilter[];
-  sort: CounterpartySort;
+  sort: string;
   descending: boolean;
 }

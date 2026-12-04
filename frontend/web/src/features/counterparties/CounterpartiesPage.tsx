@@ -1,27 +1,19 @@
-import { RegistryPage } from '../../shared/ui/RegistryPage';
 import { RecordPage } from '../../shared/ui/record/RecordPage';
-import { useRegistryPage } from '../registry/useRegistryPage';
 import { RelatedCreationHint, useRelatedRequests } from '../../shared/forms/RelatedCreation';
 import { RecordHeading } from '../../shared/ui/record/RecordLayout';
-import { RegistryResultState } from '../../shared/ui/RegistryExperience';
 import { registryValueLabel } from '../registry/registryLabels';
-import { RegistryHeading } from '../../shared/ui/RegistryHeading';
 import { useLocalization } from '../localization/Localization';
 import { CounterpartySettlements } from '../finance/settlements/CounterpartySettlements';
 import { BankAccounts } from './BankAccounts';
 import { useDiscardConfirmation } from '../../shared/ui/Dialog';
-import { preferenceKey, useRegistryPreference } from '../registry/registryPreferences';
 import {
   initialCounterpartyQuery,
   restoreCounterpartyQuery,
 } from '../registry/registryQueryPreferences';
-import { useColumnFilters } from '../registry/RegistryColumnFilters';
-import { filterRequest } from '../registry/registryFilters';
-import { RegistryTable, useRegistryColumns, type RegistryColumn } from '../registry/RegistryTable';
-import type { CounterpartyRegistryCursor, CounterpartySort } from './counterpartyRegistry';
+import { type RegistryColumn } from '../registry/RegistryTable';
+import { RegistryView, useRegistry } from '../registry/useRegistry';
 import { EmployeeName } from '../../shared/profile/EmployeeName';
-import { AutoLoadMore } from '../../shared/ui/AutoLoadMore';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { request } from '../../shared/api/http';
 import { type Session } from '../../shared/api/session';
 import { CardNavigation } from '../../shared/ui/CardNavigation';
@@ -119,25 +111,6 @@ export function CounterpartiesPage({
   const [historyVersion, setHistoryVersion] = useState(0);
   const [item, setItem] = useState<Counterparty>();
   const [failure, setFailure] = useState('');
-  const [registryFilters, setRegistryFilters] = useRegistryPreference(
-    preferenceKey(session.subject, 'counterparties', 'query'),
-    initialCounterpartyQuery,
-    restoreCounterpartyQuery,
-  );
-  const columnState = useRegistryColumns(session.subject, 'counterparties', columns, {
-    active,
-    query: registryFilters,
-    apply: (raw) => setRegistryFilters(restoreCounterpartyQuery(raw)),
-  });
-  const { sort, descending } = registryFilters;
-  const filters = useColumnFilters({
-    registry: 'counterparties',
-    session,
-    query: registryFilters,
-    onChange: (filters) => setRegistryFilters((old) => ({ ...old, filters })),
-    onSort: (sort, descending) =>
-      setRegistryFilters((old) => ({ ...old, sort: sort as CounterpartySort, descending })),
-  });
   const [archiving, setArchiving] = useState(false);
   const [archiveFailure, setArchiveFailure] = useState('');
   const [busy, setBusy] = useState(false);
@@ -146,31 +119,17 @@ export function CounterpartiesPage({
   }, [item?.name]);
   const write = session.permissions.includes('counterparties.write');
   const read = session.permissions.includes('counterparties.read');
-  const loadPage = useCallback(
-    (cursor: CounterpartyRegistryCursor | undefined, signal: AbortSignal) => {
-      setFailure('');
-      return request<{ items: Counterparty[]; next_cursor?: CounterpartyRegistryCursor }>(
-        '/api/v1/counterparties/list',
-        session,
-        { filters: filterRequest(registryFilters.filters), sort, descending, limit: 50, cursor },
-        signal,
-      );
-    },
-    [registryFilters, session],
-  );
-  const page = useRegistryPage({
-    active: active && !id && !creating && read,
-    refreshVersion: 0,
-    loadPage,
-    onError: (error) => {
-      setFailure(
-        error instanceof Error ? error.message : translate('counterparty.couldNotLoadData'),
-      );
-      onError(error);
-    },
+  const registry = useRegistry<Counterparty, typeof initialCounterpartyQuery>({
+    registry: 'counterparties',
+    session,
+    active: active && !id && !creating,
+    readable: read,
+    preference: 'counterparties',
+    initialQuery: initialCounterpartyQuery,
+    restoreQuery: restoreCounterpartyQuery,
+    endpoint: '/api/v1/counterparties/list',
+    onError,
   });
-  const items = page.items;
-  const loading = page.loading;
   const refresh = useCallback(
     async (signal?: AbortSignal) => {
       if (!id) return;
@@ -443,82 +402,33 @@ export function CounterpartiesPage({
       </RecordPage>
     );
   return (
-    <RegistryPage
+    <RegistryView
+      registry={registry}
+      columns={columns}
+      page
       className="counterparty-registry"
-      heading={
-        <RegistryHeading
-          columns={columnState}
-          title={translate('nav.counterparties')}
-          count={page.count}
-          loading={loading}
-          onRefresh={() => void page.refresh()}
-        >
-          {write && (
-            <a className="button primary" href="#/counterparties/new">
-              {translate('registryPage.newCounterparty')}
-            </a>
-          )}
-        </RegistryHeading>
+      title={translate('nav.counterparties')}
+      actions={
+        write && (
+          <a className="button primary" href="#/counterparties/new">
+            {translate('registryPage.newCounterparty')}
+          </a>
+        )
       }
-    >
-      <section className="surface counterparty-list registry-workbench-surface" aria-busy={loading}>
-        {failure && items.length > 0 && (
-          <p className="error" role="alert">
-            {failure}
-          </p>
-        )}
-        <RegistryTable
-          pageSource={page.source}
-          items={items}
-          columns={columnState}
-          definitions={columns}
-          filters={filters}
-          sort={sort}
-          descending={descending}
-          onSort={(field) => {
-            setRegistryFilters((old) => ({
-              ...old,
-              sort: field as CounterpartySort,
-              descending: old.sort === field ? !old.descending : false,
-            }));
-          }}
-          onOpen={(value) => {
-            location.hash = `/counterparties/${value.id}`;
-          }}
-        />
-        {loading && (
-          <p className="directory-loading" role="status">
-            {translate('counterparty.loadingCounterparties')}
-          </p>
-        )}
-        {!items.length && !loading && (
-          <RegistryResultState
-            loading={loading}
-            failed={Boolean(failure)}
-            failureMessage={failure}
-            filtered={Boolean(registryFilters.filters?.length)}
-            title={translate('registryPage.noCounterparties')}
-            onRetry={() => void page.refresh()}
-            onReset={() => setRegistryFilters((old) => ({ ...old, filters: [] }))}
-            create={
-              write
-                ? {
-                    label: translate('registryPage.newCounterparty'),
-                    onClick: () => {
-                      location.hash = '/counterparties/new';
-                    },
-                  }
-                : undefined
+      emptyTitle={translate('registryPage.noCounterparties')}
+      create={
+        write
+          ? {
+              label: translate('registryPage.newCounterparty'),
+              onClick: () => {
+                location.hash = '/counterparties/new';
+              },
             }
-          />
-        )}
-        <AutoLoadMore
-          enabled={page.more}
-          loading={loading}
-          failed={Boolean(failure)}
-          onLoad={page.loadMore}
-        />
-      </section>
-    </RegistryPage>
+          : undefined
+      }
+      onOpen={(value) => {
+        location.hash = `/counterparties/${value.id}`;
+      }}
+    />
   );
 }

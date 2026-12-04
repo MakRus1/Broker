@@ -1,13 +1,14 @@
-import { useCallback, useState, type HTMLAttributes, type ReactNode } from 'react';
+import { useCallback, useRef, useState, type HTMLAttributes, type ReactNode } from 'react';
 import { request } from '../../shared/api/http';
 import { type Session } from '../../shared/api/session';
 import { AutoLoadMore } from '../../shared/ui/AutoLoadMore';
 import { RegistryResultState } from '../../shared/ui/RegistryExperience';
 import { RegistryHeading } from '../../shared/ui/RegistryHeading';
+import { RegistryPage } from '../../shared/ui/RegistryPage';
 import { useColumnFilters } from './RegistryColumnFilters';
 import { type RegistryCursor } from './registryCursor';
 import {
-  filterRequest,
+  registryRequest,
   scopedFilters,
   type ColumnFilter,
   type RegistryScope,
@@ -16,14 +17,26 @@ import { preferenceKey, useRegistryPreference } from './registryPreferences';
 import { RegistryTable, useRegistryColumns, type RegistryColumn } from './RegistryTable';
 import { useRegistryPage } from './useRegistryPage';
 
-export type RegistryQuery = { filters?: ColumnFilter[]; sort: string; descending: boolean };
+export type RegistryQuery = {
+  filters?: ColumnFilter[];
+  // Группы фильтров маршрута (поставки и перевозки).
+  route_filters?: { filters: ColumnFilter[] }[];
+  sort: string;
+  descending: boolean;
+};
+type RegistryResponse = { items: unknown[]; next_cursor?: RegistryCursor | null };
 
 // Связки реестра: сохранённый запрос, загрузка страниц, фильтры столбцов и ошибка.
 // Страница задаёт только то, что отличает реестр: адрес, тело запроса и колонки (в RegistryView).
-export function useRegistry<T extends { id: string }, Query extends RegistryQuery>({
+export function useRegistry<
+  T extends { id: string },
+  Query extends RegistryQuery,
+  Response extends RegistryResponse = { items: T[]; next_cursor?: RegistryCursor },
+>({
   registry,
   session,
   active,
+  readable = true,
   refreshVersion = 0,
   preference,
   initialQuery,
@@ -32,11 +45,15 @@ export function useRegistry<T extends { id: string }, Query extends RegistryQuer
   endpoint,
   params,
   pageSize = 50,
+  select,
+  onError,
 }: {
   // Имя реестра в BFF: /api/v1/{registry}/filter-values.
   registry: string;
   session: Session;
   active: boolean;
+  // Без права чтения реестр не запрашивает ни строки, ни каталог фильтров.
+  readable?: boolean;
   refreshVersion?: number;
   // Ключ сохранённых колонок и запроса пользователя.
   preference: string;
@@ -48,9 +65,14 @@ export function useRegistry<T extends { id: string }, Query extends RegistryQuer
   endpoint: string;
   params?: Record<string, unknown>;
   pageSize?: number;
+  // Строки из ответа, если ответ несёт больше, чем items (счета, связанные документы).
+  select?: (response: Response, signal: AbortSignal) => T[] | Promise<T[]>;
+  onError?: (error: unknown) => void;
 }) {
   const [failure, setFailure] = useState('');
   const [version, setVersion] = useState(0);
+  const callbacks = useRef({ select, onError });
+  callbacks.current = { select, onError };
   // Колонки общие для встроенных копий реестра, запрос — свой у каждой области.
   const queryKey = preferenceKey(
     session.subject,
@@ -62,30 +84,37 @@ export function useRegistry<T extends { id: string }, Query extends RegistryQuer
   const loadPage = useCallback(
     async (cursor: RegistryCursor | undefined, signal: AbortSignal) => {
       setFailure('');
-      return request<{ items: T[]; next_cursor?: RegistryCursor }>(
+      const response = await request<Response>(
         endpoint,
         session,
-        {
-          ...query,
-          ...(JSON.parse(paramsKey) as Record<string, unknown>),
-          filters: filterRequest(scopedFilters(query.filters, scope)),
+        registryRequest(query, {
+          scope,
+          params: JSON.parse(paramsKey) as Record<string, unknown>,
           limit: pageSize,
           cursor,
-        },
+        }),
         signal,
       );
+      const select = callbacks.current.select;
+      return {
+        items: select ? await select(response, signal) : (response.items as T[]),
+        next_cursor: response.next_cursor,
+      };
     },
     [query, session, scope, refreshVersion, endpoint, paramsKey, pageSize],
   );
   const page = useRegistryPage({
-    active,
+    active: active && readable,
     refreshVersion: version + refreshVersion,
     loadPage,
-    onError: (error) => setFailure((error as Error).message),
+    onError: (error) => {
+      setFailure((error as Error).message);
+      callbacks.current.onError?.(error);
+    },
   });
   const all = useColumnFilters({
     registry,
-    session,
+    session: readable ? session : null,
     query: { ...query, ...params, filters: scopedFilters(query.filters, scope) },
     onChange: (filters) => setQuery((old) => ({ ...old, filters })),
     onSort: (sort, descending) => setQuery((old) => ({ ...old, sort, descending })),
@@ -108,6 +137,8 @@ export function useRegistry<T extends { id: string }, Query extends RegistryQuer
     items: page.items,
     failure,
     filters,
+    // Меняется при обновлении реестра пользователем: страницы сбрасывают по нему выделение.
+    version,
     refresh: () => setVersion((value) => value + 1),
   };
 }
@@ -116,7 +147,8 @@ export type Registry<T extends { id: string }, Query extends RegistryQuery> = Re
   typeof useRegistry<T, Query>
 >;
 
-// Каркас страницы реестра: заголовок со счётчиком, ошибка, таблица, пустое состояние и догрузка.
+// Каркас реестра: заголовок со счётчиком, ошибка, таблица, пустое состояние и догрузка.
+// page — отдельная страница (RegistryPage), иначе реестр встраивается секцией в карточку.
 export function RegistryView<T extends { id: string }, Query extends RegistryQuery>({
   registry,
   columns,
@@ -125,9 +157,13 @@ export function RegistryView<T extends { id: string }, Query extends RegistryQue
   emptyTitle,
   create,
   onOpen,
-  className = 'registry-workbench',
+  page: standalone = false,
+  hidden,
+  className,
+  children,
   selectionColumn,
   rowAttributes,
+  customFilters,
   filterSummary,
 }: {
   registry: Registry<T, Query>;
@@ -137,9 +173,14 @@ export function RegistryView<T extends { id: string }, Query extends RegistryQue
   emptyTitle: string;
   create?: { label: string; onClick: () => void };
   onOpen: (item: T) => void;
+  page?: boolean;
+  hidden?: boolean;
   className?: string;
+  // Панели и диалоги страницы между заголовком и таблицей.
+  children?: ReactNode;
   selectionColumn?: { header: ReactNode; render: (item: T) => ReactNode };
   rowAttributes?: (item: T) => HTMLAttributes<HTMLTableRowElement>;
+  customFilters?: Parameters<typeof RegistryTable<T>>[0]['customFilters'];
   filterSummary?: ReactNode;
 }) {
   const { session, query, setQuery, page, items, failure, filters, refresh } = registry;
@@ -149,17 +190,20 @@ export function RegistryView<T extends { id: string }, Query extends RegistryQue
     query,
     apply: (raw) => setQuery(registry.restoreQuery(raw)),
   });
-  return (
-    <section className={className}>
-      <RegistryHeading
-        columns={columnState}
-        title={title}
-        count={page.count}
-        loading={page.loading}
-        onRefresh={refresh}
-      >
-        {actions}
-      </RegistryHeading>
+  const heading = (
+    <RegistryHeading
+      columns={columnState}
+      title={title}
+      count={page.count}
+      loading={page.loading}
+      onRefresh={refresh}
+    >
+      {actions}
+    </RegistryHeading>
+  );
+  const content = (
+    <>
+      {children}
       {failure && items.length > 0 && (
         <p className="error" role="alert">
           {failure}
@@ -171,6 +215,7 @@ export function RegistryView<T extends { id: string }, Query extends RegistryQue
         columns={columnState}
         definitions={columns}
         filters={filters}
+        customFilters={customFilters}
         filterSummary={filterSummary}
         selectionColumn={selectionColumn}
         rowAttributes={rowAttributes}
@@ -189,20 +234,40 @@ export function RegistryView<T extends { id: string }, Query extends RegistryQue
             loading={page.loading}
             failed={Boolean(failure)}
             failureMessage={failure}
-            filtered={Boolean(query.filters?.length)}
+            filtered={Boolean(query.filters?.length || query.route_filters?.length)}
             title={emptyTitle}
             onRetry={refresh}
-            onReset={() => setQuery((old) => ({ ...old, filters: [] }))}
+            onReset={() =>
+              setQuery((old) => ({
+                ...old,
+                filters: [],
+                ...(old.route_filters && { route_filters: [] }),
+              }))
+            }
             create={create}
           />
         }
       />
       <AutoLoadMore
-        enabled={!!page.more}
+        enabled={registry.active && !!page.more}
         loading={page.loading}
         failed={!!failure}
         onLoad={page.loadMore}
       />
+    </>
+  );
+  if (standalone)
+    return (
+      <RegistryPage className={className} hidden={hidden} heading={heading}>
+        <section className="surface registry-workbench-surface" aria-busy={page.loading}>
+          {content}
+        </section>
+      </RegistryPage>
+    );
+  return (
+    <section className={className ?? 'registry-workbench'} hidden={hidden}>
+      {heading}
+      {content}
     </section>
   );
 }

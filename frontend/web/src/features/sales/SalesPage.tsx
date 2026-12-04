@@ -384,16 +384,14 @@ export function SalesPage({
           customerId={draft.customer_id}
         />
       ) : tab === 'inquiries' && !editing ? (
-        <div className="registry-workbench">
-          <SalesRegistry
-            resource="inquiries"
-            customer={draft.customer_id}
-            settings={settings}
-            session={session}
-            active={active}
-            title={false}
-          />
-        </div>
+        <SalesRegistry
+          resource="inquiries"
+          customer={draft.customer_id}
+          settings={settings}
+          session={session}
+          active={active}
+          title={false}
+        />
       ) : editing && write ? (
         <form
           className="document-editor counterparty-form"

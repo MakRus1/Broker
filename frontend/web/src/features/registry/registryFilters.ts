@@ -181,3 +181,35 @@ export function scopedFilters(filters: ColumnFilter[] | undefined, scope?: Regis
     ...(scope?.filters ?? []),
   ];
 }
+
+// Тело запроса списка: сохранённый запрос, параметры реестра, фильтры области без подписей UI
+// и курсор следующей страницы.
+export function registryRequest<
+  Query extends { filters?: ColumnFilter[]; route_filters?: { filters: ColumnFilter[] }[] },
+>(
+  query: Query,
+  {
+    scope,
+    params,
+    limit = 50,
+    cursor,
+  }: {
+    scope?: RegistryScope;
+    params?: Record<string, unknown>;
+    limit?: number;
+    cursor?: unknown;
+  } = {},
+) {
+  return {
+    ...query,
+    ...params,
+    filters: filterRequest(scopedFilters(query.filters, scope)),
+    ...(query.route_filters && {
+      route_filters: query.route_filters.map((group) => ({
+        filters: filterRequest(group.filters),
+      })),
+    }),
+    limit,
+    ...(cursor ? { cursor } : {}),
+  };
+}

@@ -377,23 +377,20 @@ export function InvoicesPage({
     e.preventDefault();
     if (!draft || busy || recovery.candidate) return;
     if (!e.currentTarget.checkValidity()) return;
-    // Поле помечено required, но черновик допускает пустую дату: сообщаем, а не молчим.
-    if (!draft.invoice_date) {
-      setFailure(translate('forms.enterTheInvoiceDate'));
-      return;
-    }
+    const { revision, ...fields } = draft;
+    const body = validation.check(e.currentTarget, '/api/v1/invoices/save', {
+      ...fields,
+      number: creating && !draft.number.trim() ? null : draft.number,
+      invoice_date: draft.invoice_date?.toIso(),
+      due_date: draft.due_date?.toIso() ?? null,
+      expected_revision: revision,
+      service_charge_ids: selected.map((x) => x.id),
+    });
+    if (!body) return;
     setBusy(true);
     setFailure('');
     try {
-      const { revision, net_minor, vat_minor, total_minor, ...body } = draft;
-      const r = await api('/api/v1/invoices/save', session, {
-        ...body,
-        number: creating && !draft.number.trim() ? null : draft.number,
-        invoice_date: draft.invoice_date.toIso(),
-        due_date: draft.due_date?.toIso() ?? null,
-        expected_revision: revision,
-        service_charge_ids: selected.map((x) => x.id),
-      });
+      const r = await api('/api/v1/invoices/save', session, body);
       setDetails(r);
       setLabels(r.labels ?? []);
       setDraft(undefined);

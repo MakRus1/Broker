@@ -114,22 +114,18 @@ export function SalesProposals({
       0,
     );
   }
-  async function save(event: FormEvent) {
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!draft || busy) return;
-    const calculationDate = draft.calculation_date;
-    if (!calculationDate) {
-      setFailure(translate('proposal.enterTheCalculationDate'));
-      return;
-    }
+    const body = validation.check(event.currentTarget, '/api/v1/sales/proposals/save', {
+      ...draft,
+      expected_revision: revision,
+    });
+    if (!body) return;
     setBusy(true);
     setFailure('');
     try {
-      const { item } = await api('/api/v1/sales/proposals/save', session, {
-        ...draft,
-        calculation_date: calculationDate,
-        expected_revision: revision,
-      });
+      const { item } = await api('/api/v1/sales/proposals/save', session, body);
       recovery.discard();
       setDraft(undefined);
       setSelected(item);
@@ -230,6 +226,7 @@ export function SalesProposals({
                     {translate('proposal.date')}
                     <IsoDateInput
                       required
+                      name="calculation_date"
                       value={draft.calculation_date}
                       onChange={(calculation_date) => setDraft({ ...draft, calculation_date })}
                     />
@@ -237,6 +234,7 @@ export function SalesProposals({
                   <label>
                     {translate('proposal.validUntil')}
                     <IsoDateInput
+                      name="valid_until"
                       value={draft.valid_until}
                       min={draft.calculation_date}
                       onChange={(valid_until) => setDraft({ ...draft, valid_until: valid_until })}

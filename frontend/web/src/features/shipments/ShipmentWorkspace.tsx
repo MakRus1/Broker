@@ -33,7 +33,7 @@ import { useLocalization } from '../localization/Localization';
 import { ServiceCharges } from '../finance/FinancePanel';
 import { IsoDateInput } from '../../shared/dates/DateInput';
 import { ShipmentRoute } from './ShipmentRoute';
-import { createPayload, draftOf, isSavable, updatePayload, type CardDraft } from './shipmentDraft';
+import { createPayload, draftOf, updatePayload, type CardDraft } from './shipmentDraft';
 import { useFieldValidation } from '../../shared/forms/fieldValidation';
 import { changeShipmentCustomer } from './shipmentParticipants';
 import {
@@ -370,7 +370,7 @@ function ShipmentCard({
       );
     }
   }
-  async function save(event: FormEvent) {
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || !write || !settings || !dictionaries) return;
     if (!draft.customer_id) {
@@ -378,25 +378,34 @@ function ShipmentCard({
       setTab('details');
       return;
     }
-    if (!isSavable(draft)) {
-      setFailure(translate('shipment.enterTheDate'));
-      setTab('details');
-      return;
+    const form = event.currentTarget;
+    let send: (() => Promise<{ shipment: Shipment }>) | undefined;
+    if (initial) {
+      const body = validation.check(form, '/api/v1/shipments/update', {
+        ...updatePayload(draft, baseline, initial.logist, manualNumber),
+        shipment_id: initial.id,
+        expected_revision: baseRevision,
+      });
+      if (body) send = () => api('/api/v1/shipments/update', props.session, body);
+    } else {
+      const body = validation.check(
+        form,
+        '/api/v1/shipments/create',
+        createPayload(draft, manualNumber),
+      );
+      if (body)
+        send = () =>
+          commands.current.send<{ shipment: Shipment }>(
+            '/api/v1/shipments/create',
+            props.session,
+            body,
+          );
     }
+    if (!send) return;
     setBusy(true);
     setFailure('');
     try {
-      const result = initial
-        ? await api('/api/v1/shipments/update', props.session, {
-            ...updatePayload(draft, baseline, initial.logist, manualNumber),
-            shipment_id: initial.id,
-            expected_revision: baseRevision,
-          })
-        : await commands.current.send<{ shipment: Shipment }>(
-            '/api/v1/shipments/create',
-            props.session,
-            createPayload(draft, manualNumber),
-          );
+      const result = await send();
       validation.reset();
       startFrom(result.shipment);
       recovery.markSaved();

@@ -1,3 +1,4 @@
+import type { ReferenceLabel } from '../../../shared/references/referenceLabels';
 import type { Invoice } from '../invoices/invoices';
 export type PaymentKind = 'receipt' | 'disbursement';
 export type Payment = {
@@ -22,6 +23,8 @@ export type PaymentDetails = {
   allocations: Allocation[];
   allocated_minor: number;
   unallocated_minor: number;
+  // Подписи своей компании и контрагента платежа из BFF.
+  labels?: ReferenceLabel[];
 };
 export type InvoiceBalance = {
   payments: { payment: Payment; amount_minor: number }[];

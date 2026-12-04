@@ -1,3 +1,4 @@
+import type { ReferenceLabel } from '../../../shared/references/referenceLabels';
 import type { ServiceCharge } from '../services/serviceCharges';
 export type InvoiceDirection = 'incoming' | 'outgoing';
 export interface Invoice {
@@ -37,6 +38,8 @@ export interface InvoiceRegistryRow extends Invoice {
 export interface InvoiceDetails {
   invoice: Invoice;
   charges: ServiceCharge[];
+  // Подписи ссылок счёта и его услуг из BFF.
+  labels?: ReferenceLabel[];
 }
 export const invoiceRegistry = (direction: InvoiceDirection) => `/${direction}-invoices`;
 export const invoiceTitle = (direction: InvoiceDirection) =>

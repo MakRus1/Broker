@@ -1,4 +1,5 @@
 #include <converters.hpp>
+#include <converters/references.hpp>
 #include <platform/browser/session.hpp>
 #include <views/api/v1/counterparty_reconciliation/get/view.hpp>
 
@@ -17,6 +18,13 @@ Response View::Handle(
              .date_to = body.date_to,
              .own_company_id = body.own_company_id}},
         session.Access);
-    return Response200{.operations = Convert(result.operations), .totals = Convert(result.totals)};
+    // Акт показывает свою компанию каждой операции по названию.
+    std::set<boost::uuids::uuid> own_company_ids;
+    for (const auto& operation : result.operations)
+        own_company_ids.insert(operation.own_company_id);
+    const auto names = CounterpartyNames(deps.counterparties, own_company_ids, session.Access);
+    return Response200{.labels = LabelList({&names}),
+        .operations = Convert(result.operations),
+        .totals = Convert(result.totals)};
 }
 }  // namespace web_bff::views::api::v1::counterparty_reconciliation::get

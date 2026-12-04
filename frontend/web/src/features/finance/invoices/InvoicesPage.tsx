@@ -25,7 +25,7 @@ import { InvoiceRegistry } from './InvoiceRegistry';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { request } from '../../../shared/api/http';
 import { type Session } from '../../../shared/api/session';
-import { ReferenceName } from '../../../shared/references/referenceNames';
+import { referenceLabel, type ReferenceLabel } from '../../../shared/references/referenceLabels';
 import { CustomerSelect, type Counterparty } from '../../counterparties/CustomerSelect';
 import type { Contract } from '../../contracts/ContractsPage';
 import { BankAccountSelect } from '../../counterparties/BankAccountSelect';
@@ -121,6 +121,10 @@ export function InvoicesPage({
   const [historyOpen, setHistoryOpen] = useState(false);
   useEffect(() => setHistoryOpen(false), [route]);
   const [details, setDetails] = useState<InvoiceDetails>();
+  // Подписи из ответов BFF: карточка счёта и кандидаты в услуги.
+  const [labels, setLabels] = useState<ReferenceLabel[]>([]);
+  const counterpartyName = (id?: string | null) =>
+    referenceLabel(labels, id) ?? translate('lookup.counterpartyUnavailable');
   const [draft, setDraft] = useState<Draft>();
   const [selected, setSelected] = useState<ServiceCharge[]>([]);
   const [candidates, setCandidates] = useState<ServiceCharge[]>([]);
@@ -248,6 +252,7 @@ export function InvoicesPage({
         .then((r) => {
           if (!controller.signal.aborted) {
             setDetails(r);
+            setLabels(r.labels ?? []);
             automaticDue.current = false;
             setDraft(undefined);
             onTitle(r.invoice.number);
@@ -279,7 +284,7 @@ export function InvoicesPage({
     if (!draft?.counterparty_id) return;
     const controller = new AbortController();
     setCandidateLoading(true);
-    request<{ items: ServiceCharge[]; next_after: string | null }>(
+    request<{ items: ServiceCharge[]; next_after: string | null; labels?: ReferenceLabel[] }>(
       '/api/v1/invoices/service-charge-candidates',
       session,
       {
@@ -296,6 +301,7 @@ export function InvoicesPage({
       .then((r) => {
         if (!controller.signal.aborted) {
           setCandidates(r.items);
+          setLabels((old) => [...old, ...(r.labels ?? [])]);
           setCandidateAfter(r.next_after);
         }
       })
@@ -320,20 +326,21 @@ export function InvoicesPage({
     setCandidateLoading(true);
     setCandidateFailure('');
     try {
-      const r = await request<{ items: ServiceCharge[]; next_after: string | null }>(
-        '/api/v1/invoices/service-charge-candidates',
-        session,
-        {
-          direction,
-          counterparty_id: draft.counterparty_id,
-          currency: draft.currency,
-          contract_id: draft.contract_id,
-          invoice_id: creating ? null : draft.id,
-          after: candidateAfter,
-          limit: 50,
-        },
-      );
+      const r = await request<{
+        items: ServiceCharge[];
+        next_after: string | null;
+        labels?: ReferenceLabel[];
+      }>('/api/v1/invoices/service-charge-candidates', session, {
+        direction,
+        counterparty_id: draft.counterparty_id,
+        currency: draft.currency,
+        contract_id: draft.contract_id,
+        invoice_id: creating ? null : draft.id,
+        after: candidateAfter,
+        limit: 50,
+      });
       setCandidates((old) => [...old, ...r.items]);
+      setLabels((old) => [...old, ...(r.labels ?? [])]);
       setCandidateAfter(r.next_after);
     } catch (e) {
       setCandidateFailure((e as Error).message);
@@ -383,6 +390,7 @@ export function InvoicesPage({
         service_charge_ids: selected.map((x) => x.id),
       });
       setDetails(r);
+      setLabels(r.labels ?? []);
       setDraft(undefined);
       recovery.markSaved();
       onSaved(r.invoice);
@@ -678,13 +686,7 @@ export function InvoicesPage({
                       <div className="invoice-charge" key={charge.id}>
                         <div>
                           <strong>{charge.label_name}</strong>
-                          <span>
-                            <ReferenceName
-                              session={session}
-                              kind="counterparties"
-                              id={charge.counterparty_id}
-                            />
-                          </span>
+                          <span>{counterpartyName(charge.counterparty_id)}</span>
                         </div>
                         <span>
                           {formatFixed(charge.invoice_total_minor, 2)} {charge.invoice_currency}
@@ -715,14 +717,7 @@ export function InvoicesPage({
                                   {charge.transportation_id
                                     ? translate('registryValue.unit.transportation')
                                     : translate('registryField.shipment_id')}{' '}
-                                  ·{' '}
-                                  {charge.note ?? (
-                                    <ReferenceName
-                                      session={session}
-                                      kind="counterparties"
-                                      id={charge.counterparty_id}
-                                    />
-                                  )}
+                                  · {charge.note ?? counterpartyName(charge.counterparty_id)}
                                 </small>
                               </span>
                               <span>
@@ -812,27 +807,19 @@ export function InvoicesPage({
                   revision={value.revision}
                   active={active}
                   session={session}
+                  parties={{
+                    ownCompany: referenceLabel(labels, value.own_company_id),
+                    counterparty: referenceLabel(labels, value.counterparty_id),
+                  }}
                 />
                 <dl className="invoice-details">
                   <div>
                     <dt>{translate('forms.ownLegalEntityLabel')}</dt>
-                    <dd>
-                      <ReferenceName
-                        session={session}
-                        kind="counterparties"
-                        id={value.own_company_id}
-                      />
-                    </dd>
+                    <dd>{counterpartyName(value.own_company_id)}</dd>
                   </div>
                   <div>
                     <dt>{translate('registryField.counterparty_id')}</dt>
-                    <dd>
-                      <ReferenceName
-                        session={session}
-                        kind="counterparties"
-                        id={value.counterparty_id}
-                      />
-                    </dd>
+                    <dd>{counterpartyName(value.counterparty_id)}</dd>
                   </div>
                   <div>
                     <dt>{translate('registryField.invoice_date')}</dt>
@@ -845,11 +832,10 @@ export function InvoicesPage({
                   <div>
                     <dt>{translate('registryField.contract_id')}</dt>
                     <dd>
-                      {value.contract_id ? (
-                        <ReferenceName session={session} kind="contracts" id={value.contract_id} />
-                      ) : (
-                        '—'
-                      )}
+                      {value.contract_id
+                        ? (referenceLabel(labels, value.contract_id) ??
+                          translate('lookup.contractUnavailable'))
+                        : '—'}
                     </dd>
                   </div>
                   <div>

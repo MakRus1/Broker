@@ -6,7 +6,11 @@ import type { ServiceCharge } from '../services/serviceCharges';
 import type { InvoiceDetails, ServiceChargeInvoice } from './invoices';
 import type { ServiceInvoiceSelection } from './ServiceInvoiceActions';
 
-export type SelectableCharge = ServiceCharge & { invoice?: ServiceChargeInvoice };
+// Выбранная услуга с её счётом и названием контрагента из BFF.
+export type SelectableCharge = ServiceCharge & {
+  invoice?: ServiceChargeInvoice;
+  counterparty_name?: string;
+};
 export function bulkInvoiceProblem(
   items: SelectableCharge[],
   locale: Locale = 'ru',

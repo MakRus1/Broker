@@ -23,6 +23,7 @@ import { vatLabel } from '../labels/financialLabels';
 type Row = ServiceCharge & {
   invoice?: ServiceChargeInvoice;
   counterparty_name?: string;
+  contract_number?: string;
   shipment_number?: string;
   container_number?: string;
 };

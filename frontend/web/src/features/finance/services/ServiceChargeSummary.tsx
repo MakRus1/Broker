@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { request } from '../../../shared/api/http';
 import type { Session } from '../../../shared/api/session';
-import { ReferenceName } from '../../../shared/references/referenceNames';
 import { RecordSection } from '../../../shared/ui/record/RecordLayout';
 import { CalendarDate } from '../../../shared/dates/CalendarDate';
 import { useLocalization } from '../../localization/Localization';
@@ -13,9 +12,12 @@ import type { ServiceChargeInvoice } from '../invoices/invoices';
 export function ServiceChargeSummary({
   charge,
   invoice,
+  names = {},
   session,
 }: {
   charge: ServiceCharge;
+  // Названия контрагента и номер договора из строки реестра BFF.
+  names?: { counterparty?: string; contract?: string };
   session: Session;
   invoice?: ServiceChargeInvoice;
 }) {
@@ -80,11 +82,7 @@ export function ServiceChargeSummary({
             <dt>{translate('registryField.counterparty_id')}</dt>
             <dd>
               <a className="link" href={`#/counterparties/${charge.counterparty_id}`}>
-                <ReferenceName
-                  session={session}
-                  kind="counterparties"
-                  id={charge.counterparty_id}
-                />
+                {names.counterparty ?? translate('lookup.counterpartyUnavailable')}
               </a>
             </dd>
           </div>
@@ -93,7 +91,7 @@ export function ServiceChargeSummary({
             <dd>
               {charge.contract_id ? (
                 <a className="link" href={`#/contracts/${charge.contract_id}`}>
-                  <ReferenceName session={session} kind="contracts" id={charge.contract_id} />
+                  {names.contract ?? translate('lookup.contractUnavailable')}
                 </a>
               ) : (
                 '—'

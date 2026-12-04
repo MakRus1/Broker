@@ -1,3 +1,4 @@
+import type { ReferenceLabel } from '../../../shared/references/referenceLabels';
 import { translate, type Locale } from '../../../../../shared/i18n/catalog';
 import { CalendarDate } from '../../../shared/dates/CalendarDate';
 import { formatFixed } from '../services/serviceCharges';
@@ -30,6 +31,8 @@ export type ReconciliationOperation = {
 export type Reconciliation = {
   totals: ReconciliationTotal[];
   operations: ReconciliationOperation[];
+  // Названия своих компаний операций из BFF.
+  labels?: ReferenceLabel[];
 };
 export type ReconciliationContext = {
   counterparty: string;

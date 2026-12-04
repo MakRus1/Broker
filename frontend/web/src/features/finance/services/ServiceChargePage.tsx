@@ -30,7 +30,12 @@ export function ServiceChargePage({
   onClose: () => void;
 }) {
   const { translate } = useLocalization();
-  const [value, setValue] = useState<{ charge: ServiceCharge; invoice?: ServiceChargeInvoice }>();
+  const [value, setValue] = useState<{
+    charge: ServiceCharge;
+    invoice?: ServiceChargeInvoice;
+    // Подписи ссылок из строки реестра BFF.
+    names: { counterparty?: string; contract?: string };
+  }>();
   const [failure, setFailure] = useState('');
   const [version, setVersion] = useState(0);
   const [editing, setEditing] = useState(false);
@@ -41,7 +46,15 @@ export function ServiceChargePage({
     const controller = new AbortController();
     setFailure('');
     setValue(undefined);
-    request<{ items: (ServiceCharge & { invoice?: ServiceChargeInvoice })[] }>(
+    request<{
+      items: (ServiceCharge & {
+        invoice?: ServiceChargeInvoice;
+        counterparty_name?: string;
+        contract_number?: string;
+        shipment_number?: string;
+        container_number?: string;
+      })[];
+    }>(
       '/api/v1/service-charges/registry',
       session,
       { filters: [{ field: 'id', values: [id] }], limit: 1 },
@@ -51,8 +64,20 @@ export function ServiceChargePage({
         if (controller.signal.aborted) return;
         const row = result.items[0];
         if (!row) throw new Error(translate('finance.serviceNotFound'));
-        const { invoice, ...charge } = row;
-        setValue({ charge, invoice });
+        // Подписи не входят в услугу: редактор сохраняет её поля как есть.
+        const {
+          invoice,
+          counterparty_name,
+          contract_number,
+          shipment_number: _shipment,
+          container_number: _container,
+          ...charge
+        } = row;
+        setValue({
+          charge,
+          invoice,
+          names: { counterparty: counterparty_name, contract: contract_number },
+        });
         title.current(row.label_name);
       })
       .catch((error) => {
@@ -129,7 +154,12 @@ export function ServiceChargePage({
               session={session}
             />
           ) : (
-            <ServiceChargeSummary charge={value.charge} invoice={value.invoice} session={session} />
+            <ServiceChargeSummary
+              charge={value.charge}
+              invoice={value.invoice}
+              names={value.names}
+              session={session}
+            />
           )}
         </>
       )}

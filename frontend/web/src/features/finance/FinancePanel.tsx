@@ -14,7 +14,7 @@ import { CalendarDate } from '../../shared/dates/CalendarDate';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { request } from '../../shared/api/http';
 import { type Session } from '../../shared/api/session';
-import { useReferenceNames } from '../../shared/references/referenceNames';
+import { referenceLabel, type ReferenceLabel } from '../../shared/references/referenceLabels';
 import type { Counterparty } from '../counterparties/CustomerSelect';
 import { AutoLoadMore } from '../../shared/ui/AutoLoadMore';
 import { vatLabel, financialLabelUnits } from './labels/financialLabels';
@@ -82,16 +82,12 @@ export function ServiceCharges({
   const read = session.permissions.includes('finance.read_service_charges');
   const write = session.permissions.includes('finance.write_service_charges');
   const [items, setItems] = useState<ServiceCharge[]>([]);
-  const counterpartyName = useReferenceNames(
-    session,
-    'counterparties',
-    items.map((item) => item.counterparty_id),
-  );
-  const contractNumber = useReferenceNames(
-    session,
-    'contracts',
-    items.map((item) => item.contract_id),
-  );
+  // Подписи контрагентов и договоров услуг приходят из BFF вместе со страницей.
+  const [labels, setLabels] = useState<ReferenceLabel[]>([]);
+  const counterpartyName = (id: string) =>
+    referenceLabel(labels, id) ?? translate('lookup.counterpartyUnavailable');
+  const contractNumber = (id: string) =>
+    referenceLabel(labels, id) ?? translate('lookup.contractUnavailable');
   const [invoices, setInvoices] = useState<ServiceChargeInvoice[]>([]);
   const [summary, setSummary] = useState(emptySummary);
   const [reporting, setReporting] = useState<ReportingSummary>();
@@ -118,7 +114,11 @@ export function ServiceCharges({
   const invoiceByCharge = new Map(invoices.map((invoice) => [invoice.service_charge_id, invoice]));
   const selectedItems = items
     .filter((item) => selected.has(item.id))
-    .map((item) => ({ ...item, invoice: invoiceByCharge.get(item.id) }));
+    .map((item) => ({
+      ...item,
+      invoice: invoiceByCharge.get(item.id),
+      counterparty_name: referenceLabel(labels, item.counterparty_id),
+    }));
   const selectionProblem = bulkInvoiceProblem(selectedItems, locale);
   function openBulk(mode: BulkServiceInvoice['mode']) {
     if (selectionProblem) return;
@@ -156,6 +156,7 @@ export function ServiceCharges({
       }
       await request<{
         items: ServiceCharge[];
+        labels?: ReferenceLabel[];
         next_after: string | null;
         invoices: typeof invoices;
         summary: ServiceChargeSummary;
@@ -170,6 +171,7 @@ export function ServiceCharges({
           if (!signal.aborted) {
             loadedScope.current = scopeKey;
             setItems(result.items);
+            setLabels(result.labels ?? []);
             setInvoices(result.invoices);
             setSummary(result.summary);
             setReporting(result.reporting);
@@ -192,6 +194,7 @@ export function ServiceCharges({
     try {
       const result = await request<{
         items: ServiceCharge[];
+        labels?: ReferenceLabel[];
         next_after: string | null;
         summary: ServiceChargeSummary;
         reporting: ReportingSummary;
@@ -206,6 +209,7 @@ export function ServiceCharges({
         ...old,
         ...result.items.filter((item) => !old.some((existing) => existing.id === item.id)),
       ]);
+      setLabels((old) => [...old, ...(result.labels ?? [])]);
       setAfter(result.next_after);
       setInvoices((old) => [
         ...old.filter(

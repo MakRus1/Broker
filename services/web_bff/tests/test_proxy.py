@@ -123,27 +123,21 @@ PAYMENT_DETAILS={'payment':PAYMENT,'allocations':PAYMENT_SAVE['allocations'],'al
     'path,body,result,status',
     [
         ('payments/payment-candidates',{'invoice_id':ID,'limit':40},{'items':[{'payment':PAYMENT,'unallocated_minor':2000}],'next_after':None},200),
-        ('payments/save',PAYMENT_SAVE,PAYMENT_DETAILS,200),
-        ('payments/get',{'id':ID},PAYMENT_DETAILS,200),
         ('payments/invoice-balance',{'id':ID},{'invoice':INVOICE,'paid_minor':10000,'outstanding_minor':8000,'payments':[]},200),
         ('payments/invoice-candidates',{'kind':'receipt','own_company_id':ID,'counterparty_id':CUSTOMER,'currency':'RUB','limit':40},{'items':[{'invoice':INVOICE,'paid_minor':10000,'outstanding_minor':8000,'payments':[]}],'next_after':None},200),
         ('payments/filter-values',{'registry':{'kind':'receipt','sort':'id','descending':False,'limit':50}},{'fields':[],'values':[]},200),
-        ('invoices/save',INVOICE_SAVE,{'invoice':INVOICE,'charges':[SERVICE_CHARGE]},200),
         ('invoices/detach-service-charge',{'invoice_id':ID,'service_charge_id':ID},{'invoice':INVOICE,'charges':[SERVICE_CHARGE]},200),
         ('invoices/add-service-charge',{'invoice_id':ID,'service_charge_id':ID,'expected_revision':1},{'invoice':INVOICE,'charges':[SERVICE_CHARGE]},200),
         ('service-charges/get',{'id':ID},{'charge':SERVICE_CHARGE},200),
         ('service-charges/filter-values',{'registry':{'sort':'service_date','descending':True,'limit':50}},{'fields':[],'values':[]},200),
         ('invoices/filter-values',{'registry':{'direction':'incoming','sort':'id','descending':False,'limit':50}},{'fields':[],'values':[]},200),
-        ('invoices/get',{'id':ID},{'invoice':INVOICE,'charges':[SERVICE_CHARGE]},200),
         ('service-charges/history',{'id':ID,'limit':30},{'items':[{'actor':'issuer#author','actor_name':'Автор','action':'update','id':7,'entity':'service_charge','entity_id':ID,'revision':2,'occurred_at':'2026-10-31T12:00:00+00:00','changes':[{'field':'note','kind':'text','before':['Было'],'after':['Стало']}]}]},200),
         ('invoices/history',{'id':ID,'limit':30},{'items':[{'actor':'issuer#author','actor_name':'Автор','action':'update','id':7,'entity':'invoice','entity_id':ID,'revision':2,'occurred_at':'2026-10-31T12:00:00+00:00','changes':[{'field':'note','kind':'text','before':['Было'],'after':['Стало']}]}]},200),
         ('payments/history',{'id':ID,'limit':30},{'items':[{'actor':'issuer#author','actor_name':'Автор','action':'update','id':7,'entity':'payment','entity_id':ID,'revision':2,'occurred_at':'2026-10-31T12:00:00+00:00','changes':[{'field':'note','kind':'text','before':['Было'],'after':['Стало']}]}]},200),
         ('invoices/print-data',{'id':ID,'revision':1},{'invoice':INVOICE,'charges':[SERVICE_CHARGE],'contract_number':'Д-1','supplier':{'name':'Компания','tax_id':None,'kpp':None,'registration_id':None,'legal_address':None},'customer':{'name':'Компания','tax_id':None,'kpp':None,'registration_id':None,'legal_address':None}},200),
         ('invoices/list',{'direction':'outgoing','sort':'invoice_date','limit':50,'filters':[{'field':'total_minor','money':[{'currency':'RUB','number':{'op':'between','value':100,'to':500}},{'currency':'USD'}]}]},{'items':[]},200),
         ('invoices/filter-values',{'registry':{'direction':'outgoing','sort':'id','descending':False,'limit':50}},{'fields':[{'id':'total_minor','kind':'money','sortable':True,'case_insensitive':False,'scale':2,'currency_field':'currency'}],'values':[]},200),
-        ('invoices/service-charge-candidates',{'direction':'outgoing','counterparty_id':CUSTOMER,'currency':'RUB','contract_id':None,'invoice_id':None,'after':None,'limit':50},{'items':[SERVICE_CHARGE],'next_after':None},200),
         ('service-charges/save', SERVICE_CHARGE_SAVE, {'charge':SERVICE_CHARGE},200),
-        ('service-charges/list', {'scope':{'shipment_id':ID,'transportation_id':None},'after':None,'limit':50,'include_archived':False}, {'items':[SERVICE_CHARGE],'next_after':None,'summary':SERVICE_CHARGE_SUMMARY,'invoices':[],'reporting':{'currency':'RUB','summary':SERVICE_CHARGE_SUMMARY,'missing_rates':[]}},200),
         ('exchange-rates/get',{'from_currency':'USD','to_currency':'RUB','date':'2026-10-30'},{'date':'2026-10-30','rate_millionths':90000000,'source':'cbr'},200),
         ('finance/settings/get',{}, {'outgoing_number_template':'ИС-{sequence}/{yyyy}','incoming_number_template':'ВС-{sequence}/{yyyy}','reset_numbers_yearly':False,'reporting_currency':'USD','revision':1},200),
         ('financial-labels/get',{'id':ID},{'label':FINANCIAL_LABEL},200),
@@ -938,6 +932,102 @@ async def test_counterparty_settlements_proxy(browser, mockserver):
     assert response.json() == result
 
 
+CONTRACT_ID = '44444444-4444-4444-8444-444444444444'
+CHARGE_WITH_CONTRACT = {**SERVICE_CHARGE, 'contract_id': CONTRACT_ID}
+INVOICE_WITH_CONTRACT = {**INVOICE, 'contract_id': CONTRACT_ID}
+CARD_LABELS = {ID: 'Своя компания', CUSTOMER: 'Клиент', CONTRACT_ID: 'Д-7'}
+
+
+# Карточки финансов получают подписи ссылок одним списком labels рядом с данными.
+@pytest.mark.parametrize(
+    'path,body,upstream,labels',
+    [
+        ('invoices/get', {'id': ID}, {'invoice': INVOICE_WITH_CONTRACT, 'charges': [SERVICE_CHARGE]},
+         [ID, CUSTOMER, CONTRACT_ID]),
+        ('invoices/save', INVOICE_SAVE, {'invoice': INVOICE_WITH_CONTRACT, 'charges': [SERVICE_CHARGE]},
+         [ID, CUSTOMER, CONTRACT_ID]),
+        ('payments/get', {'id': ID}, PAYMENT_DETAILS, [ID, CUSTOMER]),
+        ('payments/save', PAYMENT_SAVE, PAYMENT_DETAILS, [ID, CUSTOMER]),
+        ('invoices/service-charge-candidates',
+         {'direction': 'outgoing', 'counterparty_id': CUSTOMER, 'currency': 'RUB', 'contract_id': None,
+          'invoice_id': None, 'after': None, 'limit': 50},
+         {'items': [SERVICE_CHARGE], 'next_after': None}, [CUSTOMER]),
+        ('service-charges/list',
+         {'scope': {'shipment_id': ID, 'transportation_id': None}, 'after': None, 'limit': 50,
+          'include_archived': False},
+         {'items': [CHARGE_WITH_CONTRACT], 'next_after': None, 'summary': SERVICE_CHARGE_SUMMARY,
+          'invoices': [], 'reporting': {'currency': 'RUB', 'summary': SERVICE_CHARGE_SUMMARY, 'missing_rates': []}},
+         [CUSTOMER, CONTRACT_ID]),
+    ],
+)
+async def test_finance_cards_include_reference_labels(browser, mockserver, path, body, upstream, labels):
+    await browser.sign_in()
+
+    @mockserver.json_handler('/api/v1/' + path)
+    def card(request):
+        assert request.json == body
+        return upstream
+
+    @mockserver.json_handler('/api/v1/counterparties/list')
+    def counterparties(request):
+        ids = request.json['filters'][0]['values']
+        return {'items': [{**COUNTERPARTY, 'id': id, 'name': CARD_LABELS[id]} for id in ids]}
+
+    @mockserver.json_handler('/api/v1/contracts/list')
+    def contracts(request):
+        ids = request.json['filters'][0]['values']
+        assert request.json['limit'] == len(ids)
+        return {'items': [{**CONTRACT, 'id': id, 'number': CARD_LABELS[id]} for id in ids]}
+
+    response = await browser.post('/api/v1/' + path, body)
+    assert response.status == 200, response.text
+    result = response.json()
+    received = sorted(result.pop('labels'), key=lambda item: item['id'])
+    assert received == sorted(({'id': id, 'label': CARD_LABELS[id]} for id in labels), key=lambda item: item['id'])
+    assert result == upstream
+    assert counterparties.times_called == 1
+    assert contracts.times_called == (1 if CONTRACT_ID in labels else 0)
+
+
+@pytest.mark.parametrize('status', [403, 500])
+async def test_finance_card_without_counterparty_directory(browser, mockserver, status):
+    await browser.sign_in()
+
+    @mockserver.json_handler('/api/v1/payments/get')
+    def card(request):
+        return PAYMENT_DETAILS
+
+    @mockserver.json_handler('/api/v1/counterparties/list')
+    def counterparties(request):
+        return mockserver.make_response(status=status, json={'error': 'failure', 'message': 'Ошибка'})
+
+    response = await browser.post('/api/v1/payments/get', {'id': ID})
+    assert response.status == 200, response.text
+    # Без права и при сбое справочника карточка открывается без подписей.
+    assert response.json() == {**PAYMENT_DETAILS, 'labels': []}
+
+
+async def test_reconciliation_names_own_companies(browser, mockserver):
+    await browser.sign_in()
+    body = {'counterparty_id': CUSTOMER, 'date_from': '2026-01-01', 'date_to': '2026-10-31'}
+    operation = {'id': ID, 'kind': 'outgoing_invoice', 'date': '2026-10-30', 'number': 'ИС-1',
+                 'own_company_id': ID, 'currency': 'RUB', 'debit_minor': '100',
+                 'credit_minor': '0', 'balance_minor': '100'}
+
+    @mockserver.json_handler('/api/v1/counterparty-reconciliation/get')
+    def upstream(request):
+        return {'totals': [], 'operations': [operation]}
+
+    @mockserver.json_handler('/api/v1/counterparties/list')
+    def counterparties(request):
+        assert request.json['filters'] == [{'field': 'id', 'values': [ID]}]
+        return {'items': [{**COUNTERPARTY, 'id': ID, 'name': 'Своя компания'}]}
+
+    response = await browser.post('/api/v1/counterparty-reconciliation/get', body)
+    assert response.status == 200, response.text
+    assert response.json()['labels'] == [{'id': ID, 'label': 'Своя компания'}]
+
+
 async def test_reconciliation_proxy(browser, mockserver):
     await browser.sign_in()
     body = {'counterparty_id': CUSTOMER, 'date_from': '2026-01-01', 'date_to': '2026-10-31'}
@@ -950,7 +1040,7 @@ async def test_reconciliation_proxy(browser, mockserver):
 
     response = await browser.post('/api/v1/counterparty-reconciliation/get', body)
     assert response.status == 200
-    assert response.json() == result
+    assert response.json() == {**result, 'labels': []}
 
 @pytest.mark.parametrize('path,source', [
     ('service-charges', 'service_charge'),

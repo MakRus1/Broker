@@ -57,7 +57,10 @@ export function InvoiceRegistry({
     invoice: item,
     outstanding_minor: item.outstanding_minor,
   }));
-  const [paying, setPaying] = useState<PaymentTarget[]>();
+  const [paying, setPaying] = useState<{
+    targets: PaymentTarget[];
+    parties: { ownCompany?: string; counterparty?: string };
+  }>();
   const [menu, setMenu] = useState<{ x: number; y: number }>();
   const notifications = useNotifications();
   const setNotice = (message: string) =>
@@ -77,7 +80,13 @@ export function InvoiceRegistry({
   function distribute() {
     if (problem) return;
     setMenu(undefined);
-    setPaying(targets);
+    setPaying({
+      targets,
+      parties: {
+        ownCompany: chosen[0]?.own_company_name,
+        counterparty: chosen[0]?.counterparty_name,
+      },
+    });
   }
   const base = invoiceRegistry(direction);
   useEffect(() => {
@@ -320,8 +329,9 @@ export function InvoiceRegistry({
       )}
       {paying && (
         <InvoicePaymentPicker
-          balance={paying[0]}
-          balances={paying}
+          balance={paying.targets[0]}
+          balances={paying.targets}
+          parties={paying.parties}
           session={session}
           onClose={() => setPaying(undefined)}
           onSaved={() => {

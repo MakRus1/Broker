@@ -1,3 +1,4 @@
+import { api } from '../../shared/api/bff';
 import { useContainerTypes } from '../../shared/api/useContainerTypes';
 import { CardNavigation } from '../../shared/ui/CardNavigation';
 import { rememberEmployees } from '../../shared/profile/employeeDirectory';
@@ -85,7 +86,9 @@ export function ShipmentWorkspace(props: Props) {
   const [failure, setFailure] = useState('');
   const loadShipment = useCallback(
     async (signal: AbortSignal) => {
-      const { shipment, ...names } = await request<{ shipment: Shipment } & ShipmentPartyNames>(
+      // Загрузка включается только для сохранённой поставки (см. useActivationLoad ниже).
+      if (id === undefined) return;
+      const { shipment, ...names } = await api(
         '/api/v1/shipments/get',
         props.session,
         { shipment_id: id },
@@ -202,12 +205,7 @@ function ShipmentCard({
   const [dictionaries, setDictionaries] = useState<ShipmentDictionaries>();
   useEffect(() => {
     const controller = new AbortController();
-    request<ShipmentDictionaries>(
-      '/api/v1/shipments/dictionaries',
-      props.session,
-      {},
-      controller.signal,
-    )
+    api('/api/v1/shipments/dictionaries', props.session, {}, controller.signal)
       .then(setDictionaries)
       .catch((error) => {
         if (!controller.signal.aborted) setFailure(error.message);
@@ -282,7 +280,7 @@ function ShipmentCard({
     const controller = new AbortController();
     setSettingsFailure('');
     setSettings(undefined);
-    request<ShipmentSettings>(
+    api(
       '/api/v1/shipments/settings',
       props.session,
       draft.customer_id ? { customer_id: draft.customer_id } : {},
@@ -333,7 +331,7 @@ function ShipmentCard({
     setCargoLoading(true);
     setSuggestions([]);
     const timer = setTimeout(() => {
-      request<{ items: string[] }>(
+      api(
         '/api/v1/shipments/cargo-suggestions',
         props.session,
         { customer_id: draft.customer_id, query: draft.cargo_description.slice(0, 200) },
@@ -359,7 +357,7 @@ function ShipmentCard({
   }, [props.session, draft.customer_id, draft.cargo_description, cargoOpen]);
   async function removeSuggestion(value: string) {
     try {
-      await request('/api/v1/shipments/cargo-suggestions/remove', props.session, {
+      await api('/api/v1/shipments/cargo-suggestions/remove', props.session, {
         customer_id: draft.customer_id,
         value,
       });
@@ -382,10 +380,10 @@ function ShipmentCard({
     setFailure('');
     try {
       const result = initial
-        ? await request<{ shipment: Shipment }>('/api/v1/shipments/update', props.session, {
+        ? await api('/api/v1/shipments/update', props.session, {
             ...updatePayload(draft, baseline, initial.logist, manualNumber),
             shipment_id: initial.id,
-            expected_revision: revision,
+            expected_revision: revision ?? initial.revision,
           })
         : await commands.current.send<{ shipment: Shipment }>(
             '/api/v1/shipments/create',
@@ -520,7 +518,7 @@ function ShipmentCard({
   useEffect(() => {
     if (!loadRouteProgress || !shipmentId) return;
     const controller = new AbortController();
-    request<ShipmentRouteProgress>(
+    api(
       '/api/v1/transportations/shipment-route-progress',
       props.session,
       { shipment_id: shipmentId },
@@ -825,9 +823,15 @@ function ShipmentCard({
   const pendingItemPage = useRef<Promise<ContainerPlanPage> | undefined>(undefined);
   const loadFirstItemPage = useCallback(() => {
     if (pendingItemPage.current) return pendingItemPage.current;
+    if (shipmentId === undefined)
+      return Promise.resolve<ContainerPlanPage>({
+        items: [],
+        unplanned_items: [],
+        plan_revision: 0,
+      });
     const controller = new AbortController();
     itemPageRequest.current = controller;
-    const pending = request<ContainerPlanPage>(
+    const pending = api(
       '/api/v1/shipment-items/list',
       props.session,
       { shipment_id: shipmentId, limit: 100 },
@@ -1176,7 +1180,7 @@ function ShipmentSummary({
       return;
     }
     const controller = new AbortController();
-    request<{ items: { subject: string; display_name: string }[] }>(
+    api(
       '/api/organizations/employees/list',
       session,
       { subject: shipment.logist, limit: 1 },

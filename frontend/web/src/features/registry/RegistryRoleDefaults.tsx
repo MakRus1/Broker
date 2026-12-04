@@ -1,3 +1,4 @@
+import { api } from '../../shared/api/bff';
 import { useNotifications } from '../notifications/Notifications';
 import { useState, type ReactNode } from 'react';
 import { useLocalization } from '../localization/Localization';
@@ -29,11 +30,9 @@ export function RegistryRoleDefaults({
     setBusy(true);
     setError('');
     try {
-      const data = await request<{ roles: typeof roles; items: RoleRegistryDefault[] }>(
-        '/api/preferences/roles/list',
-        session!,
-        { organization_id: session!.organization_id },
-      );
+      const data = await api('/api/preferences/roles/list', session!, {
+        organization_id: session!.organization_id,
+      });
       setRoles(data.roles);
       setItems(data.items);
       setRole(data.roles.some((item) => item.id === role) ? role : (data.roles[0]?.id ?? ''));
@@ -44,16 +43,17 @@ export function RegistryRoleDefaults({
     }
   }
   async function save(reset = false) {
+    const registry = state.registry;
+    if (!registry) return;
     setBusy(true);
     setError('');
     try {
-      await request('/api/preferences/roles/save', session!, {
+      await api('/api/preferences/roles/save', session!, {
         organization_id: session!.organization_id,
         role,
-        registry: state.registry,
+        registry,
         expected_revision:
-          items.find((item) => item.role === role && item.registry === state.registry)?.revision ??
-          0,
+          items.find((item) => item.role === role && item.registry === registry)?.revision ?? 0,
         value: reset ? {} : { columns: state.columns, query: state.view!.query },
       });
       setOpen(false);

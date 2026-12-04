@@ -1,5 +1,5 @@
+import { api } from '../../shared/api/bff';
 import { useCallback, useState } from 'react';
-import { request } from '../../shared/api/http';
 import type { Session } from '../../shared/api/session';
 import { useActivationLoad } from '../../shared/api/useActivationLoad';
 import {
@@ -25,7 +25,7 @@ async function loadContainerPlan(
   let after: string | undefined;
   for (;;) {
     const { items } = after
-      ? await request<{ items: Item[] }>(
+      ? await api(
           '/api/v1/shipment-items/list',
           session,
           { shipment_id: shipmentId, limit: 100, after },
@@ -81,7 +81,7 @@ export function ShipmentOverview({
   );
   const loadFallbackCount = useCallback(
     async (signal: AbortSignal) => {
-      const { items } = await request<{ items: { id: string }[] }>(
+      const { items } = await api(
         '/api/v1/transportations/list',
         session,
         { filters: [{ field: 'shipment_id', values: [shipmentId] }], limit: countLimit },
@@ -93,10 +93,7 @@ export function ShipmentOverview({
   );
   const loadFinance = useCallback(
     async (signal: AbortSignal) => {
-      const { summary, reporting } = await request<{
-        summary: ServiceChargeSummary;
-        reporting?: ReportingSummary;
-      }>(
+      const { summary, reporting } = await api(
         '/api/v1/service-charges/list',
         session,
         {

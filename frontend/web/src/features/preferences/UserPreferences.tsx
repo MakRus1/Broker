@@ -1,15 +1,13 @@
+import type { RegistryDefault } from '../../shared/api/bff';
+import { api } from '../../shared/api/bff';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { interfaceText } from '../../shared/localization/interfaceText';
-import { request, ApiError } from '../../shared/api/http';
+import { ApiError } from '../../shared/api/http';
 import type { Session } from '../../shared/api/session';
 import { PreferenceStore, type Preference, type PreferenceTransport } from './preferenceStore';
 
-export interface RoleRegistryDefault {
-  role: string;
-  registry: string;
-  value: { columns: unknown; query: unknown };
-  revision: number;
-}
+// Значение — свободный JSON: columns и query раскладки реестра.
+export type RoleRegistryDefault = RegistryDefault;
 const PreferencesContext = createContext<PreferenceStore | undefined>(undefined);
 const SessionContext = createContext<{
   session: Session | null | undefined;
@@ -29,19 +27,11 @@ export function UserPreferences({ children }: { children: ReactNode }) {
     let current: PreferenceStore | undefined;
     void (async () => {
       try {
-        const user = await request<Session>(
-          '/api/session',
-          undefined,
-          undefined,
-          controller.signal,
-        );
+        const user = await api('/api/session', undefined, undefined, controller.signal);
         let roleDefaults: RoleRegistryDefault[] = [];
         const transport: PreferenceTransport = {
           list: async () => {
-            const result = await request<{
-              preferences: Preference[];
-              role_defaults?: RoleRegistryDefault[];
-            }>(
+            const result = await api(
               '/api/preferences/list',
               user,
               { organization_id: user.organization_id },
@@ -52,7 +42,7 @@ export function UserPreferences({ children }: { children: ReactNode }) {
           },
           save: async (key, value, expected_revision) =>
             (
-              await request<{ preference: Preference }>(
+              await api(
                 '/api/preferences/save',
                 user,
                 { key, value, expected_revision, organization_id: user.organization_id },

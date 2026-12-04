@@ -1,3 +1,4 @@
+import { api } from '../../../shared/api/bff';
 import { useRelatedCreate } from '../../../shared/forms/RelatedCreation';
 import { useLocalization } from '../../localization/Localization';
 import { useCallback, useEffect, useState } from 'react';
@@ -43,12 +44,7 @@ export function ServiceChargeLookup<T extends FinancialLabel | Contract>({
   useEffect(() => {
     if (kind !== 'contracts' || !value || contract?.id === value) return;
     const controller = new AbortController();
-    void request<{ contract: Contract }>(
-      '/api/v1/contracts/get',
-      session,
-      { id: value },
-      controller.signal,
-    )
+    void api('/api/v1/contracts/get', session, { id: value }, controller.signal)
       .then((result) => {
         if (!controller.signal.aborted) setContract(result.contract);
       })

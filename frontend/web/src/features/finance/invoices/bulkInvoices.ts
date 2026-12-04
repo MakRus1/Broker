@@ -1,6 +1,6 @@
+import { api } from '../../../shared/api/bff';
 import { interfaceText } from '../../../shared/localization/interfaceText';
 import { translate, type Locale } from '../../../../../shared/i18n/catalog';
-import { request } from '../../../shared/api/http';
 import type { Session } from '../../../shared/api/session';
 import type { ServiceCharge } from '../services/serviceCharges';
 import type { InvoiceDetails, ServiceChargeInvoice } from './invoices';
@@ -42,7 +42,7 @@ export async function attachBulkInvoice(
   if (selection.kind === 'new') {
     body = { ...selection.body, expected_revision: 0, service_charge_ids: ids };
   } else {
-    const current = await request<InvoiceDetails>('/api/v1/invoices/get', session, {
+    const current = await api('/api/v1/invoices/get', session, {
       id: selection.invoice.id,
     });
     if (current.invoice.revision !== selection.invoice.revision)
@@ -69,11 +69,11 @@ export async function attachBulkInvoice(
   if (body.service_charge_ids.length > 500)
     throw new Error(interfaceText('bulk.invoiceChargeLimit'));
   try {
-    return await request<InvoiceDetails>('/api/v1/invoices/save', session, body);
+    return await api('/api/v1/invoices/save', session, body);
   } catch (error) {
     // Потерянный ответ после commit не должен приводить к повторному созданию счёта.
     try {
-      const saved = await request<InvoiceDetails>('/api/v1/invoices/get', session, { id: body.id });
+      const saved = await api('/api/v1/invoices/get', session, { id: body.id });
       if (
         !saved.invoice.archived &&
         ids.every((id) => saved.charges.some((item) => item.id === id))

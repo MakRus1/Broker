@@ -1,8 +1,8 @@
+import { api } from '../../../shared/api/bff';
 import { useLocalization } from '../../localization/Localization';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useRelatedCreate } from '../../../shared/forms/RelatedCreation';
 import { LookupField } from '../../../shared/ui/LookupField';
-import { request } from '../../../shared/api/http';
 import type { Session } from '../../../shared/api/session';
 import { Dialog } from '../../../shared/ui/Dialog';
 import { CalendarDate } from '../../../shared/dates/CalendarDate';
@@ -39,13 +39,13 @@ export async function attachServiceInvoice(
   const invoiceId = selection.kind === 'existing' ? selection.invoice.id : selection.body.id;
   try {
     return selection.kind === 'existing'
-      ? await request<InvoiceDetails>('/api/v1/invoices/add-service-charge', session, {
+      ? await api('/api/v1/invoices/add-service-charge', session, {
           invoice_id: invoiceId,
           service_charge_id: serviceChargeId,
           expected_revision: selection.invoice.revision,
           ...(previousInvoiceId ? { previous_invoice_id: previousInvoiceId } : {}),
         })
-      : await request<InvoiceDetails>('/api/v1/invoices/save', session, {
+      : await api('/api/v1/invoices/save', session, {
           ...selection.body,
           service_charge_ids: [serviceChargeId],
           expected_revision: 0,
@@ -54,7 +54,7 @@ export async function attachServiceInvoice(
   } catch (error) {
     // A response may be lost after commit; checking the same ID makes a retry safe.
     try {
-      const saved = await request<InvoiceDetails>('/api/v1/invoices/get', session, {
+      const saved = await api('/api/v1/invoices/get', session, {
         id: invoiceId,
       });
       if (!saved.invoice.archived && saved.charges.some((charge) => charge.id === serviceChargeId))
@@ -139,7 +139,7 @@ export function ServiceInvoiceActions({
   }, [initialMode, create]);
   const load = useCallback(
     async (query: string, signal: AbortSignal) => {
-      const result = await request<{ items: InvoiceRegistryRow[]; next_cursor?: unknown }>(
+      const result = await api(
         '/api/v1/invoices/list',
         session,
         {

@@ -1,5 +1,5 @@
+import { api } from '../../../shared/api/bff';
 import { useEffect, useState } from 'react';
-import { request } from '../../../shared/api/http';
 import type { Session } from '../../../shared/api/session';
 import { RecordSection } from '../../../shared/ui/record/RecordLayout';
 import { CalendarDate } from '../../../shared/dates/CalendarDate';
@@ -26,7 +26,7 @@ export function ServiceChargeSummary({
   useEffect(() => {
     if (!charge.shipment_id || !session.permissions.includes('shipments.read')) return;
     const controller = new AbortController();
-    void request<{ shipment: { id: string; number: string } }>(
+    void api(
       '/api/v1/shipments/get',
       session,
       { shipment_id: charge.shipment_id },

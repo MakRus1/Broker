@@ -1,8 +1,8 @@
+import { api } from '../../../shared/api/bff';
 import { useLocalization } from '../../localization/Localization';
 import './settlements.css';
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { request } from '../../../shared/api/http';
 import type { Session } from '../../../shared/api/session';
 import { CalendarDate } from '../../../shared/dates/CalendarDate';
 import { DateInput } from '../../../shared/dates/DateInput';
@@ -79,7 +79,7 @@ export function CounterpartySettlements({
     setLoading(true);
     setFailure('');
     setTotals([]);
-    request<{ totals: SettlementTotal[] }>(
+    api(
       '/api/v1/counterparty-settlements/get',
       session,
       {

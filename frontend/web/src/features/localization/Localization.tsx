@@ -1,3 +1,4 @@
+import { api } from '../../shared/api/bff';
 import { request } from '../../shared/api/http';
 import {
   createContext,
@@ -65,7 +66,7 @@ export function Localization({ children }: { children: ReactNode }) {
       pending = true;
       try {
         const result = session
-          ? await request<{ messages: unknown }>(
+          ? await api(
               '/api/localization/catalog',
               sessionRef.current!,
               { organization_id: session.organization_id, locale },

@@ -1,7 +1,7 @@
+import { api } from '../../../shared/api/bff';
 import { useLocalization } from '../../localization/Localization';
 import { DecimalInput } from '../../../shared/ui/DecimalInput';
 import { useEffect, useState } from 'react';
-import { request } from '../../../shared/api/http';
 import { type Session } from '../../../shared/api/session';
 import { Dialog, DialogActions } from '../../../shared/ui/Dialog';
 import { AutoLoadMore } from '../../../shared/ui/AutoLoadMore';
@@ -73,7 +73,7 @@ export function InvoicePaymentPicker({
     const timer = setTimeout(() => {
       setLoading(true);
       setFailure('');
-      request<{ items: Available[]; next_after: string | null }>(
+      api(
         '/api/v1/payments/payment-candidates',
         session,
         { invoice_id: balance.invoice.id, query: query || undefined, limit: 40 },
@@ -101,11 +101,12 @@ export function InvoicePaymentPicker({
     if (!after || loading) return;
     setLoading(true);
     try {
-      const r = await request<{ items: Available[]; next_after: string | null }>(
-        '/api/v1/payments/payment-candidates',
-        session,
-        { invoice_id: balance.invoice.id, query: query || undefined, after, limit: 40 },
-      );
+      const r = await api('/api/v1/payments/payment-candidates', session, {
+        invoice_id: balance.invoice.id,
+        query: query || undefined,
+        after,
+        limit: 40,
+      });
       setItems((old) => [...old, ...r.items]);
       setAfter(r.next_after);
     } catch (e) {
@@ -120,7 +121,7 @@ export function InvoicePaymentPicker({
     setSelected(undefined);
     setDetails(undefined);
     try {
-      const value = await request<PaymentDetails>('/api/v1/payments/get', session, {
+      const value = await api('/api/v1/payments/get', session, {
         id: item.payment.id,
       });
       if (value.payment.archived) throw new Error(labels.archived);

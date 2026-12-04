@@ -1,3 +1,4 @@
+import { api } from '../../../shared/api/bff';
 import {
   RecordFields,
   RecordHeading,
@@ -177,7 +178,7 @@ export function PaymentsPage({
       return;
     }
     setLoading(true);
-    request<PaymentDetails>('/api/v1/payments/get', session, { id })
+    api('/api/v1/payments/get', session, { id })
       .then(async (r) => {
         if (cancelled) return;
         if (r.payment.kind !== kind)
@@ -186,7 +187,7 @@ export function PaymentsPage({
         onTitle(r.payment.number);
         const items = await Promise.all(
           r.allocations.map((a) =>
-            request<InvoiceBalance>('/api/v1/payments/invoice-balance', session, {
+            api('/api/v1/payments/invoice-balance', session, {
               id: a.invoice_id,
             }),
           ),
@@ -210,7 +211,7 @@ export function PaymentsPage({
     const timer = setTimeout(() => {
       setCandidateFailure('');
       setLoading(true);
-      request<{ items: InvoiceBalance[]; next_after?: string | null }>(
+      api(
         '/api/v1/payments/invoice-candidates',
         session,
         {
@@ -257,20 +258,16 @@ export function PaymentsPage({
     if (!draft || !after || loading) return;
     setLoading(true);
     try {
-      const r = await request<{ items: InvoiceBalance[]; next_after?: string | null }>(
-        '/api/v1/payments/invoice-candidates',
-        session,
-        {
-          kind: draft.kind,
-          payment_id: draft.id,
-          own_company_id: draft.own_company_id,
-          counterparty_id: draft.counterparty_id,
-          currency: draft.currency,
-          query: search || undefined,
-          after,
-          limit: 40,
-        },
-      );
+      const r = await api('/api/v1/payments/invoice-candidates', session, {
+        kind: draft.kind,
+        payment_id: draft.id,
+        own_company_id: draft.own_company_id,
+        counterparty_id: draft.counterparty_id,
+        currency: draft.currency,
+        query: search || undefined,
+        after,
+        limit: 40,
+      });
       setCandidates((old) => [...old, ...r.items]);
       setInvoiceMap((old) => ({
         ...old,
@@ -313,15 +310,18 @@ export function PaymentsPage({
       setFailure(translate('forms.enterThePaymentAmountAndDate'));
       return;
     }
-    const items = Object.entries(allocations).map(([invoice_id, text]) => ({
+    const parsed = Object.entries(allocations).map(([invoice_id, text]) => ({
       invoice_id,
       amount_minor: parseFixed(text, 2, amount),
     }));
-    if (items.some((i) => !i.amount_minor)) {
+    const items = parsed.flatMap(({ invoice_id, amount_minor }) =>
+      amount_minor ? [{ invoice_id, amount_minor }] : [],
+    );
+    if (items.length !== parsed.length) {
       setFailure(translate('forms.enterAPositiveAmountForEachSelectedInvoice'));
       return;
     }
-    if (items.reduce((s, i) => s + (i.amount_minor ?? 0), 0) > amount) {
+    if (items.reduce((s, i) => s + i.amount_minor, 0) > amount) {
       setFailure(translate('forms.theAllocatedAmountExceedsThePaymentAmount'));
       return;
     }
@@ -342,7 +342,7 @@ export function PaymentsPage({
         note: draft.note,
         archived: draft.archived,
       };
-      const result = await request<PaymentDetails>('/api/v1/payments/save', session, {
+      const result = await api('/api/v1/payments/save', session, {
         ...body,
         expected_revision: draft.revision,
         amount_minor: amount,

@@ -1,7 +1,7 @@
+import { api } from '../../../../shared/api/bff';
 import { useLocalization } from '../../../localization/Localization';
 import './invoicePrint.css';
 import { useState } from 'react';
-import { request } from '../../../../shared/api/http';
 import type { Session } from '../../../../shared/api/session';
 import type { Invoice } from '../invoices';
 import type { InvoicePrintData } from './invoicePdf';
@@ -18,7 +18,7 @@ export function InvoicePdfButton({ invoice, session }: { invoice: Invoice; sessi
           setBusy(true);
           setError('');
           try {
-            const data = await request<InvoicePrintData>('/api/v1/invoices/print-data', session, {
+            const data = await api('/api/v1/invoices/print-data', session, {
               id: invoice.id,
               revision: invoice.revision,
             });

@@ -1,6 +1,6 @@
+import { api } from '../../../shared/api/bff';
 import { QuotationRouteNotice } from './QuotationRouteNotice';
 import { useEffect, useState } from 'react';
-import { request } from '../../../shared/api/http';
 import type { Session } from '../../../shared/api/session';
 import { sharedRouteDirection } from '../../routes/SharedRouteDetails';
 import { EmployeeName } from '../../../shared/profile/EmployeeName';
@@ -32,7 +32,7 @@ export function SalesRfqs({
     if (!active || freshness.isFresh()) return;
     setError('');
     const c = new AbortController();
-    request<{ items: Rfq[] }>('/api/v1/sales/rfqs/list', session, { id: inquiry.id }, c.signal)
+    api('/api/v1/sales/rfqs/list', session, { id: inquiry.id }, c.signal)
       .then((r) => {
         if (c.signal.aborted) return;
         setItems(r.items);

@@ -7,10 +7,19 @@ export type * from './generated/bff';
 export type ApiRequest<P extends ApiPath> = Operations[P]['request'];
 export type ApiResponse<P extends ApiPath> = Operations[P]['response'];
 
+// В JSON значение с toJSON() становится строкой: так передаются CalendarDate и подобные типы.
+type Serializable<T> = T extends string
+  ? T | { toJSON(): string }
+  : T extends (infer U)[]
+    ? Serializable<U>[]
+    : T extends object
+      ? { [K in keyof T]: Serializable<T[K]> }
+      : T;
+
 type Arguments<P extends ApiPath> =
   ApiRequest<P> extends undefined
     ? [body?: undefined, signal?: AbortSignal]
-    : [body: ApiRequest<P>, signal?: AbortSignal];
+    : [body: Serializable<ApiRequest<P>>, signal?: AbortSignal];
 
 /** Вызов ручки BFF: путь, тело и ответ проверяются по контракту. */
 export function api<P extends ApiPath>(
@@ -18,5 +27,8 @@ export function api<P extends ApiPath>(
   session: Session | undefined,
   ...[body, signal]: Arguments<P>
 ): Promise<ApiResponse<P>> {
-  return request<ApiResponse<P>>(path, session, body, signal);
+  // Без signal вызываем с тремя аргументами, как раньше: на это опираются тесты с моком request.
+  return signal === undefined
+    ? request<ApiResponse<P>>(path, session, body)
+    : request<ApiResponse<P>>(path, session, body, signal);
 }

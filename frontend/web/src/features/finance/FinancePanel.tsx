@@ -1,3 +1,4 @@
+import { api } from '../../shared/api/bff';
 import { RecordPage } from '../../shared/ui/record/RecordPage';
 import { RecordHeading } from '../../shared/ui/record/RecordLayout';
 import { useActivationLoad } from '../../shared/api/useActivationLoad';
@@ -12,7 +13,6 @@ import { Chevron } from '../../shared/ui/Select';
 import type { ServiceChargeInvoice } from './invoices/invoices';
 import { CalendarDate } from '../../shared/dates/CalendarDate';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { request } from '../../shared/api/http';
 import { type Session } from '../../shared/api/session';
 import { referenceLabel, type ReferenceLabel } from '../../shared/references/referenceLabels';
 import type { Counterparty } from '../counterparties/CustomerSelect';
@@ -154,14 +154,7 @@ export function ServiceCharges({
         setReporting(undefined);
         setAfter(null);
       }
-      await request<{
-        items: ServiceCharge[];
-        labels?: ReferenceLabel[];
-        next_after: string | null;
-        invoices: typeof invoices;
-        summary: ServiceChargeSummary;
-        reporting: ReportingSummary;
-      }>(
+      await api(
         '/api/v1/service-charges/list',
         session,
         { scope, after: null, limit: 50, include_archived: archived },
@@ -192,14 +185,7 @@ export function ServiceCharges({
     setLoading(true);
     setFailure('');
     try {
-      const result = await request<{
-        items: ServiceCharge[];
-        labels?: ReferenceLabel[];
-        next_after: string | null;
-        summary: ServiceChargeSummary;
-        reporting: ReportingSummary;
-        invoices: typeof invoices;
-      }>('/api/v1/service-charges/list', session, {
+      const result = await api('/api/v1/service-charges/list', session, {
         scope,
         after,
         limit: 50,

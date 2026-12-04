@@ -1,6 +1,6 @@
+import { api } from '../../../../shared/api/bff';
 import { interfaceText } from '../../../../shared/localization/interfaceText';
 import { strToU8, zipSync } from 'fflate';
-import { request } from '../../../../shared/api/http';
 import type { Session } from '../../../../shared/api/session';
 import type { Invoice } from '../invoices';
 import type { InvoicePrintData } from './invoicePdf';
@@ -35,7 +35,7 @@ export async function buildInvoiceArchive(
     signal.throwIfAborted();
     try {
       if (invoice.direction !== 'outgoing') throw new Error(interfaceText('print.outgoingOnly'));
-      const data = await request<InvoicePrintData>(
+      const data = await api(
         '/api/v1/invoices/print-data',
         session,
         { id: invoice.id, revision: invoice.revision },

@@ -1,10 +1,10 @@
+import { api } from '../../../shared/api/bff';
 import { CardNavigation } from '../../../shared/ui/CardNavigation';
 import { RecordPage } from '../../../shared/ui/record/RecordPage';
 import { sharedRouteDirection } from '../../routes/SharedRouteDetails';
 import { registryValueLabel } from '../../registry/registryLabels';
 import { useEffect, useRef, useState } from 'react';
 import type { Session } from '../../../shared/api/session';
-import { request } from '../../../shared/api/http';
 import { RecordHeading, RecordSection } from '../../../shared/ui/record/RecordLayout';
 import { ChangeHistory } from '../../../shared/ui/record/ChangeHistory';
 import { EmployeeName } from '../../../shared/profile/EmployeeName';
@@ -36,11 +36,11 @@ export function RfqPage({
   title.current = onTitle;
   useEffect(() => {
     const c = new AbortController();
-    request<{ item: Rfq }>('/api/v1/sales/rfqs/get', session, { id }, c.signal)
+    api('/api/v1/sales/rfqs/get', session, { id }, c.signal)
       .then(async ({ item }) => {
         setValue(item);
         title.current(item.input.title);
-        const result = await request<{ item: Inquiry }>(
+        const result = await api(
           '/api/v1/sales/inquiries/get',
           session,
           { id: item.input.inquiry_id },

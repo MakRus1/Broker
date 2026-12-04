@@ -1,3 +1,4 @@
+import { api } from '../../../shared/api/bff';
 import { quotationRouteState } from './quotationRoute';
 import { QuotationRouteNotice } from './QuotationRouteNotice';
 import { quotationUpdates } from './quotationUpdates';
@@ -75,7 +76,7 @@ export function RfqQuotePicker({
     setAutomatic(false);
     setError('');
     try {
-      const result = await request<ProposalSuggestionResult>(
+      const result = await api(
         '/api/v1/sales/proposals/suggest',
         session,
         { inquiry_id: inquiry.id, calculation_date: calculationDate, strategy: 'minimum_purchase' },
@@ -109,12 +110,7 @@ export function RfqQuotePicker({
     const controller = new AbortController();
     setLoading(true);
     setError('');
-    request<{ items: Rfq[] }>(
-      '/api/v1/sales/rfqs/list',
-      session,
-      { id: inquiry.id },
-      controller.signal,
-    )
+    api('/api/v1/sales/rfqs/list', session, { id: inquiry.id }, controller.signal)
       .then(({ items }) => {
         if (!controller.signal.aborted) setItems(items);
       })

@@ -1,3 +1,4 @@
+import { api } from '../../shared/api/bff';
 import { request } from '../api/http';
 import type { Session } from '../api/session';
 
@@ -18,7 +19,7 @@ export function cachedEmployee(session: Session, subject: string) {
   return directories.get(session)?.get(subject);
 }
 export async function loadEmployee(session: Session, subject: string, signal: AbortSignal) {
-  const result = await request<{ items: Employee[] }>(
+  const result = await api(
     '/api/organizations/employees/list',
     session,
     { subject, limit: 1 },

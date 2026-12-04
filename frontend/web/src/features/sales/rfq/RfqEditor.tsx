@@ -1,7 +1,7 @@
+import { api } from '../../../shared/api/bff';
 import { sharedRouteDirection } from '../../routes/SharedRouteDetails';
 import { useRef, useState, type FormEvent } from 'react';
 import type { Session } from '../../../shared/api/session';
-import { request } from '../../../shared/api/http';
 import { RecordSection, RecordActions } from '../../../shared/ui/record/RecordLayout';
 import { useDiscardConfirmation } from '../../../shared/ui/Dialog';
 import { useFieldValidation } from '../../../shared/forms/fieldValidation';
@@ -62,7 +62,7 @@ export function RfqEditor({
     setBusy(true);
     setError('');
     try {
-      const result = await request<{ item: Rfq }>('/api/v1/sales/rfqs/save', session, {
+      const result = await api('/api/v1/sales/rfqs/save', session, {
         ...draft,
         expected_revision: value.revision,
       });

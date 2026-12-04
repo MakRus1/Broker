@@ -1,3 +1,4 @@
+import { api } from '../../shared/api/bff';
 import { CardNavigation } from '../../shared/ui/CardNavigation';
 import { RegistryPage } from '../../shared/ui/RegistryPage';
 import { RecordPage } from '../../shared/ui/record/RecordPage';
@@ -79,7 +80,7 @@ export function SalesPage({
   const { confirmDiscard, confirmation } = useDiscardConfirmation();
   useEffect(() => {
     const controller = new AbortController();
-    request<SalesSettings>('/api/v1/sales/settings', session, {}, controller.signal)
+    api('/api/v1/sales/settings', session, {}, controller.signal)
       .then((result) => {
         if (!controller.signal.aborted) setSettings(result);
       })
@@ -91,7 +92,7 @@ export function SalesPage({
   useEffect(() => {
     if (resource !== 'inquiries' || !editing) return;
     const controller = new AbortController();
-    request<ShipmentDictionaries>('/api/v1/shipments/dictionaries', session, {}, controller.signal)
+    api('/api/v1/shipments/dictionaries', session, {}, controller.signal)
       .then((result) => {
         if (!controller.signal.aborted) setDictionaries(result);
       })
@@ -148,12 +149,7 @@ export function SalesPage({
     const timer = setInterval(() => {
       if (pending) return;
       pending = true;
-      void request<{ item: Inquiry }>(
-        '/api/v1/sales/inquiries/get',
-        session,
-        { id: value.id },
-        controller.signal,
-      )
+      void api('/api/v1/sales/inquiries/get', session, { id: value.id }, controller.signal)
         .then(({ item }) => {
           if (!controller.signal.aborted) {
             setValue(item);
@@ -232,11 +228,10 @@ export function SalesPage({
     setBusy(true);
     setFailure('');
     try {
-      const { item } = await request<{ item: Inquiry }>(
-        '/api/v1/sales/inquiries/create-shipment',
-        session,
-        { id: value.id, expected_revision: value.revision },
-      );
+      const { item } = await api('/api/v1/sales/inquiries/create-shipment', session, {
+        id: value.id,
+        expected_revision: value.revision,
+      });
       setValue(item);
       setDraft(item);
     } catch (e) {
@@ -364,7 +359,7 @@ export function SalesPage({
           inquiry={inquiry}
           session={session}
           onChanged={() => {
-            void request<{ item: Inquiry }>('/api/v1/sales/inquiries/get', session, {
+            void api('/api/v1/sales/inquiries/get', session, {
               id: inquiry.id,
             })
               .then(({ item }) => {

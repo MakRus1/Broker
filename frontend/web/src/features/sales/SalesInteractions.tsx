@@ -1,10 +1,7 @@
+import { api, type HistoryEvent } from '../../shared/api/bff';
 import { RecordFields } from '../../shared/ui/record/RecordLayout';
 import { RecordHistoryEntry } from '../../shared/ui/record/RecordHistory';
-import {
-  HistoryChanges,
-  type HistoryChange,
-  type HistoryValueFormat,
-} from '../../shared/ui/record/HistoryChanges';
+import { HistoryChanges, type HistoryValueFormat } from '../../shared/ui/record/HistoryChanges';
 import { translate as translateMessage } from '../../../../shared/i18n/catalog';
 import { useEffect, useState, type FormEvent } from 'react';
 import { request } from '../../shared/api/http';
@@ -80,15 +77,7 @@ export function SalesInteractions({
     next_action_date: string;
   }>();
   // События от новых к старым; changes — поля, изменённые относительно предыдущей редакции.
-  const [history, setHistory] = useState<
-    {
-      id: number;
-      revision: number;
-      actor: string;
-      occurred_at: string;
-      changes: HistoryChange[];
-    }[]
-  >([]);
+  const [history, setHistory] = useState<HistoryEvent[]>([]);
   const [historyError, setHistoryError] = useState('');
   const original = form?.revision ? items.find((item) => item.id === form.id) : undefined;
   const dirty =
@@ -120,7 +109,7 @@ export function SalesInteractions({
   useEffect(() => {
     const controller = new AbortController();
     setVisibleCount(interactionPageSize);
-    request<{ items: Interaction[]; next_before?: string }>(
+    api(
       '/api/v1/sales/contacts/list',
       session,
       { card_id: card.id, limit: interactionPageSize },
@@ -172,7 +161,7 @@ export function SalesInteractions({
       recovery.markSaved();
       if (!form.revision) onSaved(result.card);
       else {
-        const current = await request<{ item: SalesCard }>('/api/v1/sales/cards/get', session, {
+        const current = await api('/api/v1/sales/cards/get', session, {
           id: card.id,
         });
         onSaved(current.item);
@@ -199,11 +188,7 @@ export function SalesInteractions({
     setHistory([]);
     setHistoryError('');
     try {
-      const result = await request<{ items: typeof history }>(
-        '/api/v1/sales/contacts/history',
-        session,
-        { id: item.id },
-      );
+      const result = await api('/api/v1/sales/contacts/history', session, { id: item.id });
       setHistory(result.items);
     } catch (error) {
       setHistoryError((error as Error).message);
@@ -219,11 +204,11 @@ export function SalesInteractions({
     setBusy(true);
     setFailure('');
     try {
-      const result = await request<{ items: Interaction[]; next_before?: string }>(
-        '/api/v1/sales/contacts/list',
-        session,
-        { card_id: card.id, before, limit: interactionPageSize },
-      );
+      const result = await api('/api/v1/sales/contacts/list', session, {
+        card_id: card.id,
+        before,
+        limit: interactionPageSize,
+      });
       setItems((current) => [
         ...current,
         ...result.items.filter((item) => !current.some((saved) => saved.id === item.id)),
@@ -360,7 +345,7 @@ export function SalesInteractions({
                 />
               }
               occurredAt={entry.occurred_at}
-              revision={translate('sales.revision', { revision: entry.revision })}
+              revision={translate('sales.revision', { revision: entry.revision ?? '—' })}
             >
               <HistoryChanges
                 changes={entry.changes}

@@ -1,3 +1,4 @@
+import { api, type RegistryCursor } from '../../shared/api/bff';
 import './registryControls.css';
 import {
   hasRegistryValueLabels,
@@ -89,9 +90,9 @@ export function useColumnFilters({
       const body = { ...query, filters: filterRequest(query.filters) };
       const endpoint = `/api/v1/${registry}/filter-values`;
       const source = field.lookup;
-      const sourceRequest = async (ids?: string[], cursor?: unknown) => {
+      const sourceRequest = async (ids?: string[], cursor?: RegistryCursor) => {
         if (source === 'employees') {
-          const result = await request<{ items: { subject: string; display_name: string }[] }>(
+          const result = await api(
             '/api/organizations/employees/list',
             session ?? undefined,
             { query: search || undefined, limit: 100 },
@@ -105,10 +106,7 @@ export function useColumnFilters({
           };
         }
         if (source === 'transportations') {
-          const result = await request<{
-            items: { id: string; container_number: string | null }[];
-            next_cursor?: unknown;
-          }>(
+          const result = await api(
             '/api/v1/transportations/list',
             session ?? undefined,
             {
@@ -132,7 +130,7 @@ export function useColumnFilters({
           };
         }
         if (source === 'shipments')
-          return request<{ items: { id: string; number: string }[]; next_cursor?: unknown }>(
+          return api(
             '/api/v1/shipments/list',
             session ?? undefined,
             {
@@ -145,10 +143,7 @@ export function useColumnFilters({
             },
             signal,
           );
-        const response = await request<{
-          items: { id: string; name: string }[];
-          next_cursor?: unknown;
-        }>(
+        const response = await api(
           '/api/v1/counterparties/list',
           session ?? undefined,
           {
@@ -169,7 +164,11 @@ export function useColumnFilters({
         };
       };
       if (source && search) {
-        const found = await sourceRequest(undefined, after ? JSON.parse(after) : undefined);
+        // after — курсор, который сами же отдали выше через JSON.stringify(next_cursor).
+        const found = await sourceRequest(
+          undefined,
+          after ? (JSON.parse(after) as RegistryCursor) : undefined,
+        );
         const labels = Object.fromEntries(found.items.map((item) => [item.id, item.number]));
         const available = await request<{ values: RegistryValue[] }>(
           endpoint,

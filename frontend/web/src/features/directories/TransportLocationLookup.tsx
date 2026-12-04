@@ -1,6 +1,6 @@
+import { api } from '../../shared/api/bff';
 import { useLocalization } from '../localization/Localization';
 import { useCallback } from 'react';
-import { request } from '../../shared/api/http';
 import { type Session } from '../../shared/api/session';
 import { LookupField } from '../../shared/ui/LookupField';
 import { type TransportLocation, type TransportLocationKind } from '../routes/types';
@@ -21,12 +21,7 @@ export function TransportLocationLookup({
   const { translate } = useLocalization();
   const load = useCallback(
     async (query: string, signal: AbortSignal) => {
-      const result = await request<{ items: TransportLocation[] }>(
-        '/api/geography/route-locations',
-        session,
-        { kind, query },
-        signal,
-      );
+      const result = await api('/api/geography/route-locations', session, { kind, query }, signal);
       return { items: result.items, hasMore: result.items.length === 20 };
     },
     [session, kind],

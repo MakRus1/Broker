@@ -1,8 +1,8 @@
+import { api } from '../../shared/api/bff';
 import { translate as translateMessage, type Locale } from '../../../../shared/i18n/catalog';
 import { useLocalization } from '../localization/Localization';
 import { IsoDateInput } from '../../shared/dates/DateInput';
 import { useEffect, useState, type ReactNode } from 'react';
-import { request } from '../../shared/api/http';
 import { type Session } from '../../shared/api/session';
 import { type SeaDetails, type AirDetails, type TransportLocation, type RoutePlan } from './types';
 import { CustomerSelect, type Counterparty } from '../counterparties/CustomerSelect';
@@ -176,12 +176,7 @@ export function CompanyName({
   useEffect(() => {
     if (!id || known || !session) return;
     const controller = new AbortController();
-    request<{ counterparty: Counterparty }>(
-      '/api/v1/counterparties/get',
-      session,
-      { id },
-      controller.signal,
-    )
+    api('/api/v1/counterparties/get', session, { id }, controller.signal)
       .then((value) => {
         if (!controller.signal.aborted) setName(value.counterparty.name);
       })

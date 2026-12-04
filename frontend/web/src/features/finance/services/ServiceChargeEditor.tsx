@@ -1,3 +1,4 @@
+import { api } from '../../../shared/api/bff';
 import { RecordFields, RecordSection, RecordActions } from '../../../shared/ui/record/RecordLayout';
 
 import { restoreDraft } from '../../../shared/forms/restoreDraft';
@@ -219,37 +220,33 @@ export function ServiceChargeEditor({
     setBusy(true);
     setFailure('');
     try {
-      const saved = await request<{ charge: ServiceCharge }>(
-        '/api/v1/service-charges/save',
-        session,
-        {
-          id: draft.id,
-          ...(invoice && draft.revision === 0
-            ? { target_invoice_id: invoice.id, target_invoice_revision: invoice.revision }
-            : {}),
-          shipment_id: draft.shipment_id,
-          transportation_id: draft.transportation_id,
-          label_id: draft.label_id,
-          direction: draft.direction,
-          unit: draft.unit,
-          counterparty_id: draft.counterparty_id,
-          contract_id: draft.contract_id,
-          quantity_milli: quantity,
-          price_minor: price,
-          price_mode: draft.price_mode,
-          currency: draft.currency,
-          service_date: draft.service_date?.toString(),
-          invoice_currency: draft.invoice_currency,
-          manual_invoice_rate_millionths: draft.manualExchange
-            ? parseFixed(draft.exchangeValue, 6, 1000000000000)
-            : null,
-          vat_mode: draft.vat_mode,
-          vat_rate_basis_points: rate,
-          note: draft.note,
-          archived: draft.archived,
-          expected_revision: draft.revision,
-        },
-      );
+      const saved = await api('/api/v1/service-charges/save', session, {
+        id: draft.id,
+        ...(invoice && draft.revision === 0
+          ? { target_invoice_id: invoice.id, target_invoice_revision: invoice.revision }
+          : {}),
+        shipment_id: draft.shipment_id,
+        transportation_id: draft.transportation_id,
+        label_id: draft.label_id,
+        direction: draft.direction,
+        unit: draft.unit,
+        counterparty_id: draft.counterparty_id,
+        contract_id: draft.contract_id,
+        quantity_milli: quantity,
+        price_minor: price,
+        price_mode: draft.price_mode,
+        currency: draft.currency,
+        service_date: draft.service_date?.toString(),
+        invoice_currency: draft.invoice_currency,
+        manual_invoice_rate_millionths: draft.manualExchange
+          ? (parseFixed(draft.exchangeValue, 6, 1000000000000) ?? null)
+          : null,
+        vat_mode: draft.vat_mode,
+        vat_rate_basis_points: rate,
+        note: draft.note,
+        archived: draft.archived,
+        expected_revision: draft.revision,
+      });
       if (invoiceSelection) {
         try {
           await attachServiceInvoice(saved.charge.id, invoiceSelection, session);
@@ -436,7 +433,7 @@ export function ServiceChargeEditor({
                               read_only: false,
                             });
                           } else {
-                            await request('/api/v1/invoices/detach-service-charge', session, {
+                            await api('/api/v1/invoices/detach-service-charge', session, {
                               invoice_id: previous.invoice_id,
                               service_charge_id: draft.id,
                             });

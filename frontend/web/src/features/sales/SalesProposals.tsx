@@ -1,3 +1,4 @@
+import { api } from '../../shared/api/bff';
 import { ProposalComparison } from './ProposalComparison';
 import { ProposalSalesTable } from './ProposalSalesTable';
 import { scrollIntent } from '../../shared/ui/scrollIntent';
@@ -11,7 +12,6 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ChangeHistory } from '../../shared/ui/record/ChangeHistory';
 import { historySubjectName, proposalHistoryFields, proposalHistoryFormat } from './SalesHistory';
 import { useFieldValidation } from '../../shared/forms/fieldValidation';
-import { request } from '../../shared/api/http';
 import type { Session } from '../../shared/api/session';
 import { RecordActions, RecordSection } from '../../shared/ui/record/RecordLayout';
 import { useDiscardConfirmation } from '../../shared/ui/Dialog';
@@ -55,12 +55,7 @@ export function SalesProposals({
     session.permissions.includes('sales.write') && !inquiry.shipment_id && !inquiry.converting;
   useEffect(() => {
     const abort = new AbortController();
-    request<{ items: Proposal[] }>(
-      '/api/v1/sales/proposals/list',
-      session,
-      { id: inquiry.id },
-      abort.signal,
-    )
+    api('/api/v1/sales/proposals/list', session, { id: inquiry.id }, abort.signal)
       .then((r) => {
         if (!abort.signal.aborted) setItems(r.items);
       })
@@ -126,7 +121,7 @@ export function SalesProposals({
     setBusy(true);
     setFailure('');
     try {
-      const { item } = await request<{ item: Proposal }>('/api/v1/sales/proposals/save', session, {
+      const { item } = await api('/api/v1/sales/proposals/save', session, {
         ...draft,
         expected_revision: revision,
       });
@@ -151,11 +146,11 @@ export function SalesProposals({
     setBusy(true);
     setFailure('');
     try {
-      const { item } = await request<{ item: Proposal }>(
-        '/api/v1/sales/proposals/action',
-        session,
-        { id: value.input.id, expected_revision: value.revision, action },
-      );
+      const { item } = await api('/api/v1/sales/proposals/action', session, {
+        id: value.input.id,
+        expected_revision: value.revision,
+        action,
+      });
       setSelected(item);
       setItems((previous) =>
         previous.map((value) => (value.input.id === item.input.id ? item : value)),

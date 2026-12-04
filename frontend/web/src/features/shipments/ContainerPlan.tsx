@@ -1,8 +1,8 @@
+import { api } from '../../shared/api/bff';
 import { draftStorageKey, useDraftRecovery } from '../../shared/forms/useDraftRecovery';
 import { DraftRecovery } from '../../shared/ui/record/DraftRecovery';
 import { useLocalization } from '../localization/Localization';
 import { useEffect, useState } from 'react';
-import { request } from '../../shared/api/http';
 import { type Item } from './types';
 import { type Transportation } from '../transportations/types';
 import { type Session } from '../../shared/api/session';
@@ -122,7 +122,7 @@ export function IncompleteContainers({
     setBusy(true);
     setFailure('');
     try {
-      const result = await request<{ items: Transportation[] }>(
+      const result = await api(
         '/api/v1/transportations/list',
         session,
         {

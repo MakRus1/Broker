@@ -1,3 +1,4 @@
+import { api } from '../../shared/api/bff';
 import {
   RecordFields,
   RecordHeading,
@@ -14,7 +15,6 @@ import { saveErrorMessage } from '../../shared/forms/saveError';
 import { useLocalization } from '../localization/Localization';
 import { BankAccountSelect } from '../counterparties/BankAccountSelect';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { request } from '../../shared/api/http';
 import { type Session } from '../../shared/api/session';
 import { CustomerSelect, type Counterparty } from '../counterparties/CustomerSelect';
 import { initialContractQuery, restoreContractQuery } from '../registry/registryQueryPreferences';
@@ -93,12 +93,7 @@ function PartyDetails({
   const [account, setAccount] = useState('');
   useEffect(() => {
     const controller = new AbortController();
-    request<{ counterparty: { name: string } }>(
-      '/api/v1/counterparties/get',
-      session,
-      { id },
-      controller.signal,
-    )
+    api('/api/v1/counterparties/get', session, { id }, controller.signal)
       .then((result) => {
         if (!controller.signal.aborted) setName(result.counterparty.name);
       })
@@ -106,7 +101,7 @@ function PartyDetails({
         if (!controller.signal.aborted) setName(translate('forms.companyUnavailable'));
       });
     if (accountId && session.permissions.includes('counterparties.read_bank_accounts'))
-      request<{ items: BankAccount[] }>(
+      api(
         '/api/v1/counterparties/bank-accounts/list',
         session,
         { counterparty_id: id },
@@ -182,7 +177,7 @@ function BankAccountName({
     const controller = new AbortController();
     Promise.all(
       owners.map((owner) =>
-        request<{ items: BankAccount[] }>(
+        api(
           '/api/v1/counterparties/bank-accounts/list',
           session,
           { counterparty_id: owner },
@@ -272,7 +267,7 @@ export function ContractsPage({
     const controller = new AbortController();
     setLoading(true);
     setFailure('');
-    request<{ contract: Contract }>('/api/v1/contracts/get', session, { id }, controller.signal)
+    api('/api/v1/contracts/get', session, { id }, controller.signal)
       .then((result) => {
         if (controller.signal.aborted) return;
         setValue(result.contract);
@@ -435,6 +430,8 @@ export function ContractsPage({
   async function save(event: FormEvent) {
     event.preventDefault();
     if (!draft || busy || recovery.candidate) return;
+    // Поле даты обязательное: форма не отправится без него.
+    if (!draft.contract_date) return;
     if (draft.own_company_id === draft.counterparty_id) {
       setFailure(translate('forms.selectDifferentPartiesToTheContract'));
       return;
@@ -443,8 +440,9 @@ export function ContractsPage({
     setFailure('');
     try {
       const { revision, ...body } = draft;
-      const result = await request<{ contract: Contract }>('/api/v1/contracts/save', session, {
+      const result = await api('/api/v1/contracts/save', session, {
         ...body,
+        contract_date: draft.contract_date,
         number: creating && !draft.number.trim() ? null : draft.number,
         expected_revision: revision,
       });

@@ -41,11 +41,4 @@ export interface ContainerPlanPage {
   unplanned_items: ContainerFact[];
   plan_revision: number;
 }
-export interface Operation {
-  id: string;
-  item_id: string;
-  quantity: number;
-  status: 'pending' | 'succeeded' | 'rejected';
-  transportation_ids?: string[];
-  rejection_code?: string;
-}
+export type { CreationOperation as Operation } from '../../shared/api/bff';

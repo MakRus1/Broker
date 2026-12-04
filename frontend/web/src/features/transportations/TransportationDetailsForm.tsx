@@ -1,3 +1,4 @@
+import { api } from '../../shared/api/bff';
 import { useContainerTypes } from '../../shared/api/useContainerTypes';
 import { RouteEditorFields } from '../routes/RouteEditor';
 import type { Counterparty } from '../counterparties/CustomerSelect';
@@ -340,7 +341,7 @@ export function NewTransportation(props: Omit<Props, 'initial' | 'shipmentRoute'
   const { session, shipmentId } = props;
   useEffect(() => {
     const controller = new AbortController();
-    request<{ shipment: Shipment }>(
+    api(
       '/api/v1/shipments/get',
       session,
       {

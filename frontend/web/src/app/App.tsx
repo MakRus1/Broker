@@ -1,3 +1,4 @@
+import { api } from '../shared/api/bff';
 import { SidebarHints } from './SidebarHints';
 import { NavigationAppearance } from './NavigationAppearance';
 import { NavigationIcon } from './NavigationIcon';
@@ -238,7 +239,7 @@ function WorkspaceApp() {
     const controller = new AbortController();
     async function loadCustomers() {
       const items: Counterparty[] = [];
-      const page = await request<{ items: Counterparty[] }>(
+      const page = await api(
         '/api/v1/counterparties/list',
         session!,
         { limit: 100 },
@@ -255,7 +256,7 @@ function WorkspaceApp() {
   }, [session, error]);
   async function logout() {
     try {
-      const result = await request<{ logout_url: string }>('/api/logout', session!, {});
+      const result = await api('/api/logout', session!, {});
       location.assign(result.logout_url);
     } catch (value) {
       error(value);

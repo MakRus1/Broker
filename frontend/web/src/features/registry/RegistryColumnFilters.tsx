@@ -1057,30 +1057,22 @@ function MoneyEditor({
     (value?.money ?? (value?.number ? [{ number: value.number }] : [{}])).map((item) => row(item)),
   );
   const [currencies, setCurrencies] = useState<string[]>([]);
-  const currencyField = field.currency_field;
-  // Поле валюты может не входить в колонки реестра: тогда описываем его сами.
-  const currencySource = (id: string): LabeledRegistryField =>
-    controller.fields.find((item) => item.id === id) ?? {
-      id,
-      kind: 'values',
-      sortable: false,
-      case_insensitive: false,
-      label: '',
-    };
-  const currencyScope = currencyField
-    ? controller.scope?.(currencySource(currencyField))
-    : undefined;
+  // Поле валюты всегда есть в метаданных реестра: без него сервис не принимает фильтр по сумме.
+  const currencySource = controller.fields.find((item) => item.id === field.currency_field);
+  const currencyField = currencySource?.id;
+  const currencyScope = currencySource ? controller.scope?.(currencySource) : undefined;
   useEffect(() => {
-    if (!currencyField) return;
+    if (!currencySource) return;
     const abort = new AbortController();
     controller
-      .values(currencySource(currencyField), '', undefined, abort.signal)
+      .values(currencySource, '', undefined, abort.signal)
       .then((result) => {
         if (!abort.signal.aborted)
           setCurrencies(result.values.map((item) => item.value).filter(Boolean));
       })
       .catch(() => undefined);
     return () => abort.abort();
+    // Метаданные полей пересоздаются при каждом рендере, поэтому зависим от id поля.
   }, [currencyField, currencyScope]);
   const invalid = (text: string) =>
     text.trim() !== '' && parseScaledNumber(text, scale) === undefined;

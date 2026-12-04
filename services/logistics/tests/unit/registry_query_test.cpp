@@ -20,7 +20,7 @@ UTEST(RegistryQuery, MissingFiltersProduceOnlyOrganizationAndLimit) {
     const auto sql = Statement(query);
     EXPECT_EQ(query.Parameters.Size(), 2);
     EXPECT_NE(sql.find("WHERE transportations.organization_id = $1::UUID"), std::string::npos);
-    EXPECT_NE(sql.find("ORDER BY id ASC\nLIMIT $2::INTEGER"), std::string::npos);
+    EXPECT_NE(sql.find("ORDER BY transportations.id ASC\nLIMIT $2::INTEGER"), std::string::npos);
     EXPECT_EQ(sql.find("CASE"), std::string::npos);
     EXPECT_EQ(sql.find(" IS NULL"), std::string::npos);
 }
@@ -187,12 +187,12 @@ UTEST(RegistryQuery, DescendingCursorUsesSameExpressionAsOrdering) {
     EXPECT_NE(
         sql.find(
             "(lower(COALESCE(transportations.container_number, '') COLLATE \"und-x-icu\") COLLATE "
-            "public.registry_number_order, id) < "
+            "public.registry_number_order, transportations.id) < "
             "($2::TEXT, $3::UUID)"),
         std::string::npos);
     EXPECT_NE(sql.find("ORDER BY lower(COALESCE(transportations.container_number, '') COLLATE "
                        "\"und-x-icu\") COLLATE "
-                       "public.registry_number_order DESC, id DESC"),
+                       "public.registry_number_order DESC, transportations.id DESC"),
         std::string::npos);
 }
 

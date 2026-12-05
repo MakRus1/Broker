@@ -15,7 +15,6 @@ auth:
   protected-prefix: /api/
   service-clients:
     notifications.publish:
-    - shipments-dispatcher
     - logistics-dispatcher
     - sales-dispatcher
 http_logging:

@@ -185,11 +185,11 @@ auth:
   protected-prefix: /api/
   organization-access: true
   service-clients:
-    transportations.create: shipments-dispatcher
+    shipments.ensure_created: sales-dispatcher
 ```
 
-Право `transportations.create` при этом указано в `x-permission` ручки
-`/api/internal/v1/transportations/ensure-created`.
+Право `shipments.ensure_created` при этом указано в `x-permission` ручки
+`/api/internal/v1/shipments/ensure-created`.
 
 Для указанного служебного разрешения проверяются одновременно роль и `azp` токена;
 центральное членство сотрудника не применяется. Поэтому это настройка доверенного

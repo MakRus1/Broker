@@ -70,7 +70,7 @@ class CodegenTest(unittest.TestCase):
         import generate
         import permissions
 
-        service = ROOT / 'services/shipments'
+        service = ROOT / 'services/logistics'
         before_header = permissions.outputs(service, generate.UniqueLoader)
         values = permissions.catalog(ROOT, generate.UniqueLoader)
         values['unrelated.read'] = dict(

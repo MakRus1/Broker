@@ -25,7 +25,7 @@ DOCKER_STATE_VOLUMES = $(foreach dir,.venv-gen build-debug build-release build-s
 
 .PHONY: format check-format help gen check-gen check-gen-all test-tools doctor docker-image docker-pull lock-images new-service testsuite-clean
 help:
-	@echo 'make local-update SERVICE=shipments | doctor | gen | check-gen-all | test-tools | cmake-debug | test-debug | docker-pull | docker-image | docker-test-debug | lock-images'
+	@echo 'make local-update SERVICE=logistics | doctor | gen | check-gen-all | test-tools | cmake-debug | test-debug | docker-pull | docker-image | docker-test-debug | lock-images'
 
 gen:
 	@PYTHON=$$(PYTHON3="$(PYTHON3)" scripts/openapi_gen/ensure_venv.sh); "$$PYTHON" scripts/openapi_gen/update.py --service-dir "services/$(SERVICE)"

@@ -5,12 +5,12 @@ API, фильтры, сортировки и курсоры сохранены. 
 
 ## Где смотреть
 
-- `services/transportations/postgresql/queries/list_transportations.sql` — базовая выборка
+- `services/logistics/postgresql/queries/list_transportations.sql` — базовая выборка
   и состав возвращаемой модели, по одному полю на строку.
-- `services/transportations/src/registry/query.hpp` — разрешённые поля,
+- `services/logistics/src/registry/transportation_query.hpp` — разрешённые поля,
   выбор сортировки и применение фильтров запроса.
 - `libs/common/include/platform/registry_query.hpp` — общий построитель SQL и параметров userver.
-- `services/shipments/src/registry/query.hpp` и
+- `services/logistics/src/registry/shipment_query.hpp` и
   `services/counterparties/src/registry/query.hpp` — описания двух других реестров.
 
 Обработчик проверяет права и курсор, вызывает `BuildRegistryQuery`, затем выполняет
@@ -145,7 +145,7 @@ SET LOCAL force_custom_plan сохранён: даже без CASE общий п
 Добавлены проверки пропущенных фильтров, пустых наборов, false и отделения значений
 от SQL-текста. Диагностическая утилита строит SQL тем же BuildRegistryQuery, что и API.
 
-Внутри dev-контейнера после конфигурации Transportations:
+Внутри dev-контейнера после конфигурации Logistics:
 
 Скрипты и стенды замера удалены 04.12.2026 (они не проверялись в CI); последняя версия — в истории git на `a81abac`.
 

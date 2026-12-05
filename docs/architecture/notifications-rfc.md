@@ -402,4 +402,4 @@ cron-конструктор, генератор отчётов или обеща
 - [PostgreSQL: SELECT / SKIP LOCKED](https://www.postgresql.org/docs/current/sql-select.html): механизм конкурирующих потребителей очереди, не универсальная гарантия порядка.
 - [Idempotent Consumer](https://microservices.io/patterns/communication-style/idempotent-consumer.html): фиксация ID обработанных сообщений в транзакции эффекта.
 - Реальная библиотека: `libs/outbox/src/component.cpp`, `libs/outbox/include/platform/outbox/worker.hpp`, SQL в `libs/outbox/postgresql/queries`.
-- Подключение в Broker: `docs/outbox.md`, `services/shipments/src/components/transportation_dispatcher.cpp`.
+- Подключение в Broker: `docs/outbox.md`, `services/logistics/src/main.cpp`.

@@ -99,6 +99,16 @@ def insert_member(cursor, organization, subject, role, *, username=None, name=No
         )
 
 
+# Без обновлений конфигов pytest.mark.config не доходит до сервиса (PERMISSION_CLEANUP).
+@pytest.fixture(name='userver_config_testsuite', scope='session')
+def _config_updates(userver_config_testsuite):
+    def patch(config, config_vars):
+        userver_config_testsuite(config, config_vars)
+        config_vars['config-updates-enabled'] = True
+
+    return patch
+
+
 @pytest.fixture(autouse=True)
 def memberships(pgsql):
     import sys

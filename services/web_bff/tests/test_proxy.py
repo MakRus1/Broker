@@ -24,10 +24,9 @@ ITEM = {
     'planned_quantity': 5,
     'created_quantity': 0,
     'excess_quantity': 0,
-    'pending_quantity': 0,
     'available_quantity': 5,
 }
-PLAN = {key: value for key,value in ITEM.items() if key not in {'available_quantity','created_quantity','pending_quantity','excess_quantity'}}
+PLAN = {key: value for key,value in ITEM.items() if key not in {'available_quantity','created_quantity','excess_quantity'}}
 
 TRANSPORTATION = {
     'type': 'container',

@@ -11,11 +11,4 @@ ON CONFLICT (organization_id, shipment_id, container_type_code, container_owners
     WHERE NOT archived
 DO UPDATE SET planned_quantity = shipment_items.planned_quantity + EXCLUDED.planned_quantity,
     revision = shipment_items.revision + 1
-RETURNING ROW(
-    id,
-    revision,
-    shipment_id,
-    container_type_code,
-    container_ownership,
-    planned_quantity::BIGINT
-)::public.shipment_item_v1;
+RETURNING id;

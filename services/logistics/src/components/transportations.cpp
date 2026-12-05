@@ -2,6 +2,7 @@
 #include <configs/keys.hpp>
 #include <converters/transportations.hpp>
 #include <domain/audit.hpp>
+#include <domain/revision.hpp>
 #include <models/errors.hpp>
 #include <platform/auth/identity.hpp>
 #include <platform/db.hpp>
@@ -78,7 +79,10 @@ TransportationsComponent::TransportationsComponent(
     : ComponentBase(config, context),
       cluster_(
           context.FindComponent<userver::components::Postgres>("postgres-logistics").GetCluster()),
-      configs_(context.FindComponent<userver::components::DynamicConfig>().GetSource()) {}
+      configs_(context.FindComponent<userver::components::DynamicConfig>().GetSource()),
+      counterparties_(context.FindComponent<clients::counterparties::Component>().GetClient()),
+      transport_locations_(
+          context.FindComponent<clients::transport_locations::Component>().GetClient()) {}
 
 models::Transportation TransportationsComponent::FindTransportation(
     const boost::uuids::uuid& organization, const boost::uuids::uuid& id) const {
@@ -87,6 +91,13 @@ models::Transportation TransportationsComponent::FindTransportation(
     auto result = storage::transportations::Load(transaction, organization, id);
     transaction.Commit();
     return result;
+}
+
+models::Transportation TransportationsComponent::LoadCurrent(const boost::uuids::uuid& organization,
+    const boost::uuids::uuid& id, std::int64_t expected_revision) const {
+    auto current = FindTransportation(organization, id);
+    domain::CheckRevision(current.revision, expected_revision);
+    return current;
 }
 
 models::TransportationHistoryResult TransportationsComponent::GetTransportationHistory(
@@ -159,8 +170,9 @@ models::Transportation TransportationsComponent::CreateTransportation(
 
 models::Transportation TransportationsComponent::UpdateTransportation(
     const boost::uuids::uuid& organization, const platform::auth::Identity& identity,
-    const models::UpdateTransportationRequest& request,
-    const models::Transportation& current) const {
+    const models::UpdateTransportationRequest& request) const {
+    const auto current =
+        LoadCurrent(organization, request.transportation_id, request.expected_revision);
     const auto requested_iso = request.container_iso_code.value_or(std::nullopt);
     ValidateDetails(request.type, request.container_type_code, request.container_ownership,
         request.container_number, requested_iso.has_value());

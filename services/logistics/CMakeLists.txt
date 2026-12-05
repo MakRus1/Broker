@@ -8,19 +8,18 @@ add_library(
     src/components/cargo_suggestions.cpp
     src/components/cargo_suggestions_cleanup.cpp
     src/components/container_plan.cpp
-    src/components/container_plan_calculation.cpp
     src/components/dictionaries_cache.cpp
-    src/components/route_dates.cpp
-    src/components/route_details.cpp
-    src/components/routes.cpp
     src/components/settings.cpp
-    src/components/shipment_registry.cpp
-    src/components/shipment_routes.cpp
     src/components/shipments.cpp
-    src/components/transportation_registry.cpp
+    src/components/transportation_routes.cpp
     src/components/transportations.cpp
+    src/domain/container_plan.cpp
+    src/domain/route_dates.cpp
     src/domain/route_execution.cpp
+    src/domain/route_plan.cpp
     src/domain/shipment_card.cpp
+    src/registry/shipments.cpp
+    src/registry/transportations.cpp
     ${OPENAPI_GEN_SRCS}
 )
 target_link_libraries(

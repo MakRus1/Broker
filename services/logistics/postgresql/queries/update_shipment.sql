@@ -21,22 +21,4 @@ SET
     revision = s.revision + 1
 FROM (SELECT ($4::public.shipment_data_v1).*) AS card
 WHERE s.organization_id = $1::UUID AND s.id = $2::UUID AND s.revision = $3
-RETURNING ROW(
-    s.id,
-    s.revision,
-    s.number,
-    s.customer_id,
-    s.reference,
-    s.shipment_date,
-    s.recipient_id,
-    s.logist,
-    s.cargo_description,
-    s.status,
-    s.incoterms,
-    s.carriage_terms,
-    s.loading,
-    s.delivery_city,
-    s.delivery_country,
-    s.delivery_address,
-    public.shipment_route(s.organization_id, s.id)
-)::public.shipment_v1;
+RETURNING s.id;

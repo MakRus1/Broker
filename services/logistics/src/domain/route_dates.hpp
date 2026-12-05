@@ -4,7 +4,7 @@
 #include <string>
 #include <userver/utils/datetime/date.hpp>
 
-namespace logistics::route_rules {
+namespace logistics::domain::route_dates {
 enum class DateKind { Planned, Actual };
 
 // Один календарный день и единые границы для всех дат проверяемого участка.
@@ -22,4 +22,4 @@ class RouteDateValidation final {
     std::string sequence_error_;
     std::string sequence_message_;
 };
-}  // namespace logistics::route_rules
+}  // namespace logistics::domain::route_dates

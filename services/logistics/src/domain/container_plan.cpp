@@ -1,7 +1,7 @@
 #include <boost/uuid/uuid_io.hpp>
-#include <components/container_plan_calculation.hpp>
 #include <converters/container_facts.hpp>
 #include <converters/shipments.hpp>
+#include <domain/container_plan.hpp>
 #include <set>
 
 namespace {
@@ -32,7 +32,7 @@ ContainerPlan ReconcileContainerPlan(const ContainerPlanSnapshot& snapshot) {
 
 }  // namespace
 
-namespace logistics::container_plan {
+namespace logistics::domain::container_plan {
 models::ContainerPlanListResult BuildPlanPage(const ContainerPlanSnapshot& snapshot,
     const std::optional<boost::uuids::uuid>& after, std::int64_t limit) {
     auto plan = ReconcileContainerPlan(snapshot);
@@ -52,4 +52,4 @@ models::ContainerPlanListResult BuildPlanPage(const ContainerPlanSnapshot& snaps
     return result;
 }
 
-}  // namespace logistics::container_plan
+}  // namespace logistics::domain::container_plan

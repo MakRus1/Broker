@@ -13,8 +13,6 @@ components_manager:
                     network_timeout_ms: 750
                     statement_timeout_ms: 500
         shipments: {}
-        shipment-routes: {}
-        shipment-registry: {}
         shipment-dictionaries-cache:
             update-types: only-full
             update-interval: 60s
@@ -22,8 +20,6 @@ components_manager:
         shipment-container-plan: {}
         cargo-suggestions: {}
         transportations: {}
-        transportation-registry: {}
-        transportation-routes: {}
         platform-http-telemetry:
             service-name: logistics
             environment: $environment

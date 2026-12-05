@@ -14,8 +14,8 @@ class ContainerPlanComponent final : public userver::components::ComponentBase {
         const userver::components::ComponentConfig&, const userver::components::ComponentContext&);
     models::ShipmentItem AddPlannedContainer(
         const models::AddItemRequest&, const platform::auth::Identity&) const;
-    ContainerPlanSnapshot LoadPlan(
-        const boost::uuids::uuid& organization, const boost::uuids::uuid& shipment_id) const;
+    models::ContainerPlanListResult ListPlan(
+        const boost::uuids::uuid& organization, const models::ListItemsRequest&) const;
     models::ShipmentItem UpdatePlannedContainer(
         const models::UpdateItemRequest&, const platform::auth::Identity&) const;
     // Создаёт перевозки по позиции в одной транзакции с новой редакцией позиции.

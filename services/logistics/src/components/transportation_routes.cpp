@@ -1,6 +1,7 @@
-#include <components/routes.hpp>
+#include <components/transportations.hpp>
 #include <converters/railway_station.hpp>
 #include <domain/audit.hpp>
+#include <domain/revision.hpp>
 #include <domain/route_execution.hpp>
 #include <logistics/sql_queries.hpp>
 #include <models/errors.hpp>
@@ -16,52 +17,11 @@ namespace logistics {
 namespace pg = userver::storages::postgres;
 namespace execution = domain::route_execution;
 
-RoutesComponent::RoutesComponent(const userver::components::ComponentConfig& config,
-    const userver::components::ComponentContext& context)
-    : ComponentBase(config, context),
-      cluster_(
-          context.FindComponent<userver::components::Postgres>("postgres-logistics").GetCluster()),
-      counterparties_(context.FindComponent<clients::counterparties::Component>().GetClient()),
-      transport_locations_(
-          context.FindComponent<clients::transport_locations::Component>().GetClient()) {}
-
-models::Transportation RoutesComponent::SaveSegment(const boost::uuids::uuid& organization,
-    const platform::auth::Identity& identity, std::string_view access_token,
-    const models::SaveRouteSegmentRequest& request, const models::Transportation& current) const {
-    const auto& previous = execution::FindSegment(current, request.route_segment_id);
-    auto segment = execution::ApplySave(previous, request);
-    execution::Validate(segment);
-    ValidateCounterparties(access_token, segment, previous);
-    execution::ResolveRailwayStations(segment, previous,
-        FindRailwayStations(access_token, execution::RailwayStationIds(segment)));
-    return Write(organization, identity, audit::kSaveRouteSegment, request, segment);
-}
-
-models::Transportation RoutesComponent::RecordActual(const boost::uuids::uuid& organization,
-    const platform::auth::Identity& identity, const models::RecordActualRequest& request,
-    const models::Transportation& current) const {
-    const auto segment =
-        execution::ApplyActual(execution::FindSegment(current, request.route_segment_id),
-            request.event_kind, request.occurred_at, execution::ActualChange::Record);
-    execution::Validate(segment);
-    return Write(organization, identity, audit::kRecordActual, request, segment);
-}
-
-models::Transportation RoutesComponent::CorrectActual(const boost::uuids::uuid& organization,
-    const platform::auth::Identity& identity, const models::CorrectActualRequest& request,
-    const models::Transportation& current) const {
-    const auto segment =
-        execution::ApplyActual(execution::FindSegment(current, request.route_segment_id),
-            request.event_kind, request.occurred_at, execution::ActualChange::Correction);
-    execution::Validate(segment);
-    return Write(organization, identity, audit::kCorrectActual, request, segment);
-}
-
 // Участок мог измениться в поставке после чтения перевозки: тогда внешний ключ исполнения
 // отклоняет запись, и пользователь повторяет её по свежему маршруту.
 template <typename Request>
-models::Transportation RoutesComponent::Write(const boost::uuids::uuid& organization,
-    const platform::auth::Identity& identity,
+models::Transportation TransportationsComponent::WriteSegment(
+    const boost::uuids::uuid& organization, const platform::auth::Identity& identity,
     platform::audit::Action<models::Transportation> action, const Request& request,
     const models::RouteSegment& segment) const {
     const auto stored = execution::ToStored(segment);
@@ -86,7 +46,45 @@ models::Transportation RoutesComponent::Write(const boost::uuids::uuid& organiza
     return result;
 }
 
-void RoutesComponent::ValidateCounterparties(std::string_view access_token,
+models::Transportation TransportationsComponent::SaveSegment(const boost::uuids::uuid& organization,
+    const platform::auth::Identity& identity, std::string_view access_token,
+    const models::SaveRouteSegmentRequest& request) const {
+    const auto current =
+        LoadCurrent(organization, request.transportation_id, request.expected_revision);
+    const auto& previous = execution::FindSegment(current, request.route_segment_id);
+    auto segment = execution::ApplySave(previous, request);
+    execution::Validate(segment);
+    ValidateCounterparties(access_token, segment, previous);
+    execution::ResolveRailwayStations(segment, previous,
+        FindRailwayStations(access_token, execution::RailwayStationIds(segment)));
+    return WriteSegment(organization, identity, audit::kSaveRouteSegment, request, segment);
+}
+
+models::Transportation TransportationsComponent::RecordActual(
+    const boost::uuids::uuid& organization, const platform::auth::Identity& identity,
+    const models::RecordActualRequest& request) const {
+    const auto current =
+        LoadCurrent(organization, request.transportation_id, request.expected_revision);
+    const auto segment =
+        execution::ApplyActual(execution::FindSegment(current, request.route_segment_id),
+            request.event_kind, request.occurred_at, execution::ActualChange::Record);
+    execution::Validate(segment);
+    return WriteSegment(organization, identity, audit::kRecordActual, request, segment);
+}
+
+models::Transportation TransportationsComponent::CorrectActual(
+    const boost::uuids::uuid& organization, const platform::auth::Identity& identity,
+    const models::CorrectActualRequest& request) const {
+    const auto current =
+        LoadCurrent(organization, request.transportation_id, request.expected_revision);
+    const auto segment =
+        execution::ApplyActual(execution::FindSegment(current, request.route_segment_id),
+            request.event_kind, request.occurred_at, execution::ActualChange::Correction);
+    execution::Validate(segment);
+    return WriteSegment(organization, identity, audit::kCorrectActual, request, segment);
+}
+
+void TransportationsComponent::ValidateCounterparties(std::string_view access_token,
     const models::RouteSegment& next, const models::RouteSegment& previous) const {
     const auto old = execution::Counterparties(previous);
     for (const auto& id : execution::Counterparties(next)) {
@@ -105,7 +103,7 @@ void RoutesComponent::ValidateCounterparties(std::string_view access_token,
     }
 }
 
-models::RailwayStations RoutesComponent::FindRailwayStations(
+models::RailwayStations TransportationsComponent::FindRailwayStations(
     std::string_view access_token, const std::vector<boost::uuids::uuid>& ids) const {
     models::RailwayStations stations;
     if (ids.empty())

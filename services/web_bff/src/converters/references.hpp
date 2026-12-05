@@ -1,8 +1,7 @@
 #pragma once
 #include <clients/contracts.hpp>
 #include <clients/counterparties.hpp>
-#include <clients/shipments.hpp>
-#include <clients/transportations.hpp>
+#include <clients/logistics.hpp>
 #include <openapi/models.hpp>
 
 #include <initializer_list>
@@ -29,18 +28,18 @@ inline Labels CounterpartyNames(const clients::counterparties::Client& client,
     return result;
 }
 
-inline Labels ShipmentNumbers(const clients::shipments::Client& client,
+inline Labels ShipmentNumbers(const clients::logistics::Client& client,
     const std::set<boost::uuids::uuid>& ids, std::string_view access_token) {
     Labels result;
-    for (const auto& item : clients::shipments::ListByIds(client, ids, access_token))
+    for (const auto& item : clients::logistics::ShipmentsByIds(client, ids, access_token))
         result.emplace(item.id, item.number);
     return result;
 }
 
-inline Labels ContainerNumbers(const clients::transportations::Client& client,
+inline Labels ContainerNumbers(const clients::logistics::Client& client,
     const std::set<boost::uuids::uuid>& ids, std::string_view access_token) {
     Labels result;
-    for (const auto& item : clients::transportations::ListByIds(client, ids, access_token))
+    for (const auto& item : clients::logistics::TransportationsByIds(client, ids, access_token))
         if (item.container_number.has_value() && !item.container_number->empty())
             result.emplace(item.id, *item.container_number);
     return result;

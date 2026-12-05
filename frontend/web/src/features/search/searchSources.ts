@@ -95,7 +95,7 @@ export const searchSources: SearchSource[] = [
         v.container_ownership,
         ...v.route_segments
           .slice(0, 2)
-          .map((s) => [s.origin?.name, s.destination?.name].filter(Boolean).join(' → ')),
+          .map((s) => [s.plan?.origin_name, s.plan?.destination_name].filter(Boolean).join(' → ')),
       ]
         .filter(Boolean)
         .join(' · '),

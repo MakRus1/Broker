@@ -1,4 +1,4 @@
-import type { ShipmentsSeaDetails } from '../../shared/api/bff';
+import type { LogisticsSeaDetails } from '../../shared/api/bff';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { translate } from '../../../../shared/i18n/catalog';
@@ -14,7 +14,7 @@ vi.mock('../localization/Localization', () => ({
   }),
 }));
 
-const sea: ShipmentsSeaDetails = {
+const sea: LogisticsSeaDetails = {
   pol: { id: 'port', kind: 'sea_port', name: 'Порт клиента', country_code: 'RU' },
   vessel: 'Судно заказчика',
   voyage: 'Рейс №42',

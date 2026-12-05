@@ -1,7 +1,7 @@
 import { api, type Transportation, type Shipment, type Counterparty } from '../../shared/api/bff';
 import { useContainerTypes } from '../../shared/api/useContainerTypes';
 import { RouteEditorFields } from '../routes/RouteEditor';
-import { routeSegment, routeRequest } from './transportation';
+import { changedSegments, segmentSaveRequest } from './transportation';
 import { RecordPage } from '../../shared/ui/record/RecordPage';
 import { draftStorageKey, useDraftRecovery } from '../../shared/forms/useDraftRecovery';
 import { DraftRecovery } from '../../shared/ui/record/DraftRecovery';
@@ -10,7 +10,7 @@ import { RecordHeading, RecordSection, RecordActions } from '../../shared/ui/rec
 import { registryValueLabel } from '../registry/registryLabels';
 import { useLocalization } from '../localization/Localization';
 import { containerNumberWarning } from './transportation';
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { request } from '../../shared/api/http';
 import { transportationTypes } from '../routes/logisticsLabels';
 import { type Session } from '../../shared/api/session';
@@ -21,7 +21,6 @@ type Props = {
   initial?: Transportation;
   shipmentRoute?: Transportation['route_segments'];
   customers?: Counterparty[];
-  historicalRoute?: ReactNode;
   shipmentId: string;
   session: Session;
   onSaved: (value: Transportation) => void;
@@ -32,7 +31,6 @@ export function TransportationDetailsForm({
   initial: source,
   shipmentRoute,
   customers = [],
-  historicalRoute,
   shipmentId,
   session,
   onSaved,
@@ -40,15 +38,14 @@ export function TransportationDetailsForm({
   onError,
 }: Props) {
   const [initial] = useState(source);
+  // Последняя сохранённая редакция: при сбое на середине сохранения повтор продолжает с неё.
+  const [current, setCurrent] = useState(source);
   const { translate, locale } = useLocalization();
   const { groups, types: containerTypes, failure: catalogFailure } = useContainerTypes(session);
   const [routeSource] = useState(initial?.route_segments ?? shipmentRoute ?? []);
-  const [originalRoute] = useState(() =>
-    routeSource.filter((stage) => stage.inherited !== false).map(routeSegment),
-  );
-  const [routeSegments, setRouteSegments] = useState(originalRoute);
-  const routeDirty =
-    JSON.stringify(routeSegments.map(routeSegment)) !== JSON.stringify(originalRoute);
+  const [routeSegments, setRouteSegments] = useState(routeSource);
+  const changedRoute = changedSegments(current?.route_segments ?? routeSource, routeSegments);
+  const routeDirty = changedRoute.length > 0;
   const [id, setId] = useState<string>(() => crypto.randomUUID());
   const [type, setType] = useState<Transportation['type']>(initial?.type ?? 'container');
   const [hazardous, setHazardous] = useState(initial?.hazardous ?? false);
@@ -62,15 +59,14 @@ export function TransportationDetailsForm({
   const [failure, setFailure] = useState('');
   const [saved, setSaved] = useState(false);
   const { confirmDiscard, confirmation } = useDiscardConfirmation();
-  const dirty =
-    !saved &&
-    (routeDirty ||
-      type !== (initial?.type ?? 'container') ||
-      hazardous !== (initial?.hazardous ?? false) ||
-      containerType !== (initial?.container_type_code ?? '') ||
-      isoCode !== (initial?.container_iso_code ?? '') ||
-      ownership !== (initial?.container_ownership ?? '') ||
-      containerNumber !== (initial?.container_number ?? ''));
+  const cardDirty =
+    type !== (current?.type ?? 'container') ||
+    hazardous !== (current?.hazardous ?? false) ||
+    containerType !== (current?.container_type_code ?? '') ||
+    isoCode !== (current?.container_iso_code ?? '') ||
+    ownership !== (current?.container_ownership ?? '') ||
+    containerNumber !== (current?.container_number ?? '');
+  const dirty = !saved && (routeDirty || cardDirty);
   const storageKey = draftStorageKey(session, 'transportation', initial?.id ?? `new-${shipmentId}`);
   const recovery = useDraftRecovery({
     storageKey,
@@ -139,40 +135,48 @@ export function TransportationDetailsForm({
     setBusy(true);
     setFailure('');
     try {
-      const result = await request<{ transportation: Transportation }>(
-        `/api/v1/transportations/${initial ? 'update' : 'create'}`,
-        session,
-        {
-          ...(initial
-            ? { transportation_id: initial.id, expected_revision: initial.revision }
-            : { id, shipment_id: shipmentId }),
-          ...(routeDirty
-            ? {
-                route_segments: routeRequest(
-                  initial?.id ?? id,
-                  initial?.revision ?? 0,
-                  routeSegments,
-                  locale,
-                ).route_segments,
-              }
-            : {}),
-          type,
-          hazardous,
-          ...(type === 'container' && containerNumber.trim()
-            ? { container_number: containerNumber.trim().toUpperCase() }
-            : {}),
-          ...(type === 'container' && containerType
-            ? { container_type_code: containerType.trim().toUpperCase() }
-            : {}),
-          ...(type === 'container' && (isoCode || initial?.container_iso_code)
-            ? { container_iso_code: isoCode || null }
-            : {}),
-          ...(type === 'container' && ownership ? { container_ownership: ownership } : {}),
-        },
-      );
+      const card = {
+        type,
+        hazardous,
+        ...(type === 'container' && containerNumber.trim()
+          ? { container_number: containerNumber.trim().toUpperCase() }
+          : {}),
+        ...(type === 'container' && containerType
+          ? { container_type_code: containerType.trim().toUpperCase() }
+          : {}),
+        ...(type === 'container' && (isoCode || current?.container_iso_code)
+          ? { container_iso_code: isoCode || null }
+          : {}),
+        ...(type === 'container' && ownership ? { container_ownership: ownership } : {}),
+      };
+      // Карточка и каждый изменённый участок сохраняются отдельными командами Logistics:
+      // следующая команда ждёт редакцию, которую вернула предыдущая.
+      let result = current;
+      if (!result || cardDirty) {
+        result = (
+          await request<{ transportation: Transportation }>(
+            `/api/v1/transportations/${result ? 'update' : 'create'}`,
+            session,
+            result
+              ? { transportation_id: result.id, expected_revision: result.revision, ...card }
+              : { id, shipment_id: shipmentId, ...card },
+          )
+        ).transportation;
+        setCurrent(result);
+      }
+      for (const segment of changedRoute) {
+        result = (
+          await request<{ transportation: Transportation }>(
+            '/api/v1/transportation-routes/save',
+            session,
+            segmentSaveRequest(result.id, result.revision, segment),
+          )
+        ).transportation;
+        setCurrent(result);
+      }
       recovery.markSaved();
       setSaved(true);
-      onSaved(result.transportation);
+      onSaved(result);
     } catch (error) {
       setFailure(saveErrorMessage(error, translate('forms.couldNotSaveTheTransportation')));
       onError(error);
@@ -277,18 +281,14 @@ export function TransportationDetailsForm({
               )}
             </div>
           </RecordSection>
-          {(routeSegments.length > 0 || !historicalRoute) && (
-            <RouteEditorFields
-              initial={{ shipment_id: shipmentId, route_segments: routeSource }}
-              session={session}
-              customers={customers}
-              segments={routeSegments}
-              onChange={setRouteSegments}
-              disabled={busy || !!recovery.candidate}
-              onError={setFailure}
-            />
-          )}
-          {historicalRoute}
+          <RouteEditorFields
+            initial={{ shipment_id: shipmentId, route_segments: routeSource }}
+            session={session}
+            customers={customers}
+            segments={routeSegments}
+            onChange={setRouteSegments}
+            disabled={busy || !!recovery.candidate}
+          />
         </fieldset>
         <RecordActions
           error={failure}

@@ -84,7 +84,8 @@ def operation_code(scope, op):
         raise ValueError(f'{op.name}: enum name collides with generated API error')
     text += ''.join(enums(t) for t in types)
     if op.body:
-        if op.body.union:
+        # Тело со ссылкой на модель передаётся самой моделью, как и на стороне сервера.
+        if op.body.union or op.body.model_name:
             text += f'using RequestBody = {models_scope}::{op.body.model_name};\n'
             text += 'inline std::string ToJson(const RequestBody& value) { return userver::formats::json::ToString(userver::formats::json::ValueBuilder(value).ExtractValue()); }\n'
             text += 'inline RequestBody ParseBody(const userver::formats::json::Value& json) { return broker_codegen::ParseJson<RequestBody>(json); }\n'

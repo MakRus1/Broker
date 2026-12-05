@@ -4,25 +4,15 @@
 namespace admin_bff::views::api::admin::shipments::settings::update {
 Response View::Handle(
     Request&& request, const platform::browser::BrowserSession& session, Deps deps) {
-    namespace api = clients::shipments::ApiAdminShipmentsSettingsUpdate;
-    const auto result = deps.shipments.ApiAdminShipmentsSettingsUpdate(
-        api::Request{.body = {.expected_revision = request.body.expected_revision,
-                         .organization_id = request.body.organization_id,
-                         .rules = {.number_template = request.body.rules.number_template,
-                             .planned_containers = request.body.rules.planned_containers,
-                             .reset_number_yearly = request.body.rules.reset_number_yearly,
-                             .route_types = request.body.rules.route_types,
-                             .statuses = request.body.rules.statuses}}},
+    auto& body = request.body;
+    auto result = deps.logistics.ApiAdminShipmentsSettingsUpdate(
+        {.body = {.expected_revision = body.expected_revision,
+             .organization_id = body.organization_id,
+             .rules = std::move(body.rules)}},
         session.Access);
-    Response200 response{.planned_containers_allowed = result.planned_containers_allowed,
+    return Response200{.allowed_route_types = std::move(result.allowed_route_types),
+        .planned_containers_allowed = result.planned_containers_allowed,
         .revision = result.revision,
-        .rules = {.number_template = result.rules.number_template,
-            .planned_containers = result.rules.planned_containers,
-            .reset_number_yearly = result.rules.reset_number_yearly,
-            .route_types = result.rules.route_types,
-            .statuses = result.rules.statuses}};
-    for (const auto& route : result.allowed_route_types)
-        response.allowed_route_types.push_back({.code = route.code, .name = route.name});
-    return response;
+        .rules = std::move(result.rules)};
 }
 }  // namespace admin_bff::views::api::admin::shipments::settings::update

@@ -40,9 +40,8 @@ def configure_admin(mockserver_info, service_source_dir):
         config_vars['client-localization-base-url'] = mockserver_info.base_url
         config_vars['client-finance-base-url'] = mockserver_info.base_url
         config_vars['client-contracts-base-url'] = mockserver_info.base_url
-        config_vars['client-shipments-base-url'] = mockserver_info.base_url
+        config_vars['client-logistics-base-url'] = mockserver_info.base_url
         config_vars['client-transport_locations-base-url'] = mockserver_info.base_url.rstrip('/')
-        config_vars['client-transportations-base-url'] = mockserver_info.base_url.rstrip('/')
     return patch
 
 

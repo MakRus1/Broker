@@ -51,6 +51,11 @@ class ClientTest(unittest.TestCase):
         self.assertIn('enum class status', code)
         self.assertIn('status::New', code)
         self.assertIn('Validate_RequestBody_', code)
+        # Тело со ссылкой на модель — сама модель клиента, без копии полей.
+        echo = next(op for op in ops if op.path == '/models/echo')
+        code = operation_code('::example::clients::api::' + echo.name, echo)
+        self.assertIn('using RequestBody = ::example::clients::api::models::Payload;', code)
+        self.assertNotIn('struct RequestBody', code)
 
     def test_operation_id_is_rejected(self):
         data = yaml.safe_load((ROOT / 'services/broker/docs/api/foo.yaml').read_text())

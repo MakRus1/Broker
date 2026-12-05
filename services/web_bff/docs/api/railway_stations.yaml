@@ -31,7 +31,7 @@ paths:
                   items:
                     type: array
                     items:
-                      $ref: ../components/schemas/transportations/models.yaml#/RailwayStation
+                      $ref: ../components/schemas/geography/models.yaml#/RailwayStation
                 required:
                 - items
         '400':

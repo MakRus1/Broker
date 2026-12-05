@@ -1,6 +1,6 @@
 #pragma once
 #include <boost/uuid/uuid.hpp>
-#include <clients/shipments/client.hpp>
+#include <clients/logistics/client.hpp>
 #include <models/number_allocation.hpp>
 #include <openapi/models.hpp>
 #include <optional>
@@ -41,7 +41,7 @@ std::optional<models::Inquiry> Update(pg::Transaction& transaction,
 // Отмечает начало создания поставки, если оно ещё не начато.
 models::Inquiry StartConversion(pg::Transaction& transaction,
     const boost::uuids::uuid& organization, const boost::uuids::uuid& id,
-    const clients::shipments::models::EnsureShipmentRequest& command);
+    const clients::logistics::models::EnsureShipmentRequest& command);
 
 // Запоминает в запросе согласованную редакцию предложения.
 models::Inquiry AcceptProposal(pg::Transaction& transaction, const boost::uuids::uuid& organization,

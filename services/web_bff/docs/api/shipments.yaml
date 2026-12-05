@@ -11,56 +11,52 @@ paths:
         content:
           application/json:
             schema:
-              $ref: ../components/schemas/shipments/models.yaml#/CreateShipmentRequest
+              $ref: ../components/schemas/logistics/models.yaml#/CreateShipmentRequest
       responses:
         '201':
           description: Успех
           content:
             application/json:
               schema:
-                type: object
-                additionalProperties: false
-                required:
-                - shipment
-                properties:
-                  shipment:
-                    $ref: ../components/schemas/shipments/models.yaml#/Shipment
+                $ref: ../components/schemas/logistics/models.yaml#/ShipmentsCreateResult
         '400':
-          description: Некорректное тело запроса, значения полей или последовательность дат
+          description: Некорректное тело запроса, значения полей или последовательность
+            дат
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '401':
           description: Отсутствует действительный Bearer-токен
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '403':
           description: Нет требуемого права или доверенной привязки к клиенту
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '404':
           description: Объект не найден в доступном клиенте
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '409':
-          description: Ключ идемпотентности уже использован с другим запросом или изменена редакция родительской поставки
+          description: Ключ идемпотентности уже использован с другим запросом или
+            изменена редакция родительской поставки
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '503':
           description: Недоступны ключи проверки авторизации
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
   /api/v1/shipments/history:
     post:
       summary: История изменений поставки и её плановых позиций
@@ -69,7 +65,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: ../components/schemas/shipments/models.yaml#/ShipmentHistoryRequest
+              $ref: ../components/schemas/logistics/models.yaml#/ShipmentHistoryRequest
       responses:
         '200':
           description: События от новых к старым с изменёнными полями
@@ -90,25 +86,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '401':
           description: Требуется вход
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '403':
           description: Нет права на чтение поставок
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '404':
           description: Поставка не найдена
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
   /api/v1/shipments/get:
     post:
       summary: Получить поставку
@@ -117,7 +113,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: ../components/schemas/shipments/models.yaml#/GetShipmentRequest
+              $ref: ../components/schemas/logistics/models.yaml#/GetShipmentRequest
       responses:
         '200':
           description: Успех
@@ -130,55 +126,57 @@ paths:
                 - shipment
                 properties:
                   shipment:
-                    $ref: ../components/schemas/shipments/models.yaml#/Shipment
+                    $ref: ../components/schemas/logistics/models.yaml#/Shipment
                   customer_name:
                     type: string
                     minLength: 1
                     maxLength: 256
-                    description: Название клиента из сервиса контрагентов. Нет, если у пользователя
-                      нет права читать контрагентов, запись не найдена или сервис не ответил.
+                    description: Название клиента из сервиса контрагентов. Нет, если
+                      у пользователя нет права читать контрагентов, запись не найдена
+                      или сервис не ответил.
                   recipient_name:
                     type: string
                     minLength: 1
                     maxLength: 256
-                    description: Название получателя, если он указан. Нет по тем же причинам, что
-                      и customer_name.
+                    description: Название получателя, если он указан. Нет по тем же
+                      причинам, что и customer_name.
         '400':
-          description: Некорректное тело запроса, значения полей или последовательность дат
+          description: Некорректное тело запроса, значения полей или последовательность
+            дат
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '401':
           description: Отсутствует действительный Bearer-токен
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '403':
           description: Нет требуемого права или доверенной привязки к клиенту
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '404':
           description: Объект не найден в доступном клиенте
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '409':
           description: 'Объект изменен: expected_revision не совпадает с текущей редакцией'
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '503':
           description: Недоступны ключи проверки авторизации
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
   /api/v1/shipments/list:
     post:
       summary: Список поставок
@@ -187,7 +185,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: ../components/schemas/shipments/models.yaml#/ListShipmentsRequest
+              $ref: ../components/schemas/logistics/models.yaml#/ListShipmentsRequest
       responses:
         '200':
           description: Успех
@@ -200,47 +198,48 @@ paths:
                   items:
                     type: array
                     items:
-                      $ref: ../components/schemas/shipments/models.yaml#/ShipmentRegistryRow
+                      $ref: ../components/schemas/logistics/models.yaml#/ShipmentRegistryRow
                   next_cursor:
                     $ref: ../../../../schemas/openapi/registry.yaml#/RegistryCursor
                 required:
                 - items
         '400':
-          description: Некорректное тело запроса, значения полей или последовательность дат
+          description: Некорректное тело запроса, значения полей или последовательность
+            дат
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '401':
           description: Отсутствует действительный Bearer-токен
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '403':
           description: Нет требуемого права или доверенной привязки к клиенту
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '404':
           description: Объект не найден в доступном клиенте
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '409':
           description: 'Объект изменен: expected_revision не совпадает с текущей редакцией'
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '503':
           description: Недоступны ключи проверки авторизации
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
   /api/v1/shipments/update:
     post:
       summary: Изменить поставку
@@ -249,56 +248,51 @@ paths:
         content:
           application/json:
             schema:
-              $ref: ../components/schemas/shipments/models.yaml#/UpdateShipmentRequest
+              $ref: ../components/schemas/logistics/models.yaml#/UpdateShipmentRequest
       responses:
         '200':
           description: Успех
           content:
             application/json:
               schema:
-                type: object
-                additionalProperties: false
-                required:
-                - shipment
-                properties:
-                  shipment:
-                    $ref: ../components/schemas/shipments/models.yaml#/Shipment
+                $ref: ../components/schemas/logistics/models.yaml#/ShipmentsUpdateResult
         '400':
-          description: Некорректное тело запроса, значения полей или последовательность дат
+          description: Некорректное тело запроса, значения полей или последовательность
+            дат
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '401':
           description: Отсутствует действительный Bearer-токен
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '403':
           description: Нет требуемого права или доверенной привязки к клиенту
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '404':
           description: Объект не найден в доступном клиенте
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '409':
           description: 'Объект изменен: expected_revision не совпадает с текущей редакцией'
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '503':
           description: Недоступны ключи проверки авторизации
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
   /api/v1/shipments/settings:
     post:
       summary: Настройки карточки поставки
@@ -307,50 +301,51 @@ paths:
         content:
           application/json:
             schema:
-              $ref: ../components/schemas/shipments/models.yaml#/GetShipmentSettingsRequest
+              $ref: ../components/schemas/logistics/models.yaml#/GetShipmentSettingsRequest
       responses:
         '200':
           description: Успех
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ShipmentSettings
+                $ref: ../components/schemas/logistics/models.yaml#/ShipmentSettings
         '400':
-          description: Некорректное тело запроса, значения полей или последовательность дат
+          description: Некорректное тело запроса, значения полей или последовательность
+            дат
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '401':
           description: Отсутствует действительный Bearer-токен
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '403':
           description: Нет требуемого права или доверенной привязки к клиенту
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '404':
           description: Объект не найден в доступном клиенте
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '409':
           description: 'Объект изменен: expected_revision не совпадает с текущей редакцией'
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '503':
           description: Недоступны ключи проверки авторизации
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
   /api/v1/shipments/cargo-suggestions:
     post:
       summary: Подсказки описания груза
@@ -359,59 +354,51 @@ paths:
         content:
           application/json:
             schema:
-              $ref: ../components/schemas/shipments/models.yaml#/CargoSuggestionsRequest
+              $ref: ../components/schemas/logistics/models.yaml#/CargoSuggestionsRequest
       responses:
         '200':
           description: Успех
           content:
             application/json:
               schema:
-                type: object
-                additionalProperties: false
-                properties:
-                  items:
-                    type: array
-                    items:
-                      type: string
-                      maxLength: 2000
-                required:
-                - items
+                $ref: ../components/schemas/logistics/models.yaml#/CargoSuggestionsListResult
         '400':
-          description: Некорректное тело запроса, значения полей или последовательность дат
+          description: Некорректное тело запроса, значения полей или последовательность
+            дат
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '401':
           description: Отсутствует действительный Bearer-токен
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '403':
           description: Нет требуемого права или доверенной привязки к клиенту
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '404':
           description: Объект не найден в доступном клиенте
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '409':
           description: 'Объект изменен: expected_revision не совпадает с текущей редакцией'
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '503':
           description: Недоступны ключи проверки авторизации
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
   /api/v1/shipments/cargo-suggestions/remove:
     post:
       summary: Удалить ошибочное описание из подсказок
@@ -420,56 +407,51 @@ paths:
         content:
           application/json:
             schema:
-              $ref: ../components/schemas/shipments/models.yaml#/DeleteCargoSuggestionRequest
+              $ref: ../components/schemas/logistics/models.yaml#/DeleteCargoSuggestionRequest
       responses:
         '200':
           description: Успех
           content:
             application/json:
               schema:
-                type: object
-                additionalProperties: false
-                properties:
-                  deleted:
-                    type: boolean
-                required:
-                - deleted
+                $ref: ../components/schemas/logistics/models.yaml#/CargoSuggestionsRemoveResult
         '400':
-          description: Некорректное тело запроса, значения полей или последовательность дат
+          description: Некорректное тело запроса, значения полей или последовательность
+            дат
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '401':
           description: Отсутствует действительный Bearer-токен
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '403':
           description: Нет требуемого права или доверенной привязки к клиенту
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '404':
           description: Объект не найден в доступном клиенте
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '409':
           description: 'Объект изменен: expected_revision не совпадает с текущей редакцией'
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '503':
           description: Недоступны ключи проверки авторизации
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
   /api/v1/shipments/dictionaries:
     post:
       summary: Справочники карточки поставки
@@ -478,53 +460,51 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              additionalProperties: false
-              properties: {}
-              required: []
+              $ref: ../components/schemas/logistics/models.yaml#/SettingsDictionariesRequest
       responses:
         '200':
           description: Успех
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ShipmentDictionaries
+                $ref: ../components/schemas/logistics/models.yaml#/ShipmentDictionaries
         '400':
-          description: Некорректное тело запроса, значения полей или последовательность дат
+          description: Некорректное тело запроса, значения полей или последовательность
+            дат
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '401':
           description: Отсутствует действительный Bearer-токен
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '403':
           description: Нет требуемого права или доверенной привязки к клиенту
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '404':
           description: Объект не найден в доступном клиенте
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '409':
           description: 'Объект изменен: expected_revision не совпадает с текущей редакцией'
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '503':
           description: Недоступны ключи проверки авторизации
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/shipments/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
 components:
   securitySchemes:
     BrowserSession:

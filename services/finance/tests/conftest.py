@@ -34,7 +34,7 @@ def auth_key(tmp_path_factory):
 @pytest.fixture(scope='session')
 def configure_auth(mockserver_info):
     def patch(config, config_vars):
-        for name in ['shipments', 'transportations', 'counterparties', 'contracts', 'organizations']:
+        for name in ['logistics', 'counterparties', 'contracts', 'organizations']:
             config_vars[f'client-{name}-base-url'] = mockserver_info.base_url
         rates=config['components_manager']['components']['exchange-rates']
         rates['endpoint']=mockserver_info.url('/cbr')

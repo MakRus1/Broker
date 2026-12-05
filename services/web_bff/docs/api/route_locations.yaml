@@ -15,7 +15,7 @@ paths:
               additionalProperties: false
               properties:
                 kind:
-                  $ref: ../components/schemas/shipments/models.yaml#/TransportLocationKind
+                  $ref: ../components/schemas/geography/models.yaml#/TransportLocationKind
                 query:
                   type: string
                   maxLength: 200
@@ -33,7 +33,7 @@ paths:
                   items:
                     type: array
                     items:
-                      $ref: ../components/schemas/shipments/models.yaml#/TransportLocation
+                      $ref: ../components/schemas/geography/models.yaml#/TransportLocation
                 required:
                 - items
         '400':

@@ -22,7 +22,7 @@ Response View::Handle(Request&& request, const platform::auth::Caller& caller, D
     try {
         if (scope.transportation_id.has_value()) {
             const auto transportation =
-                deps.transportations
+                deps.logistics
                     .ApiV1TransportationsGet(
                         {.body = {.transportation_id = scope.transportation_id.value()}}, token)
                     .transportation;
@@ -30,7 +30,7 @@ Response View::Handle(Request&& request, const platform::auth::Caller& caller, D
                 throw platform::ApiError<400>{
                     "wrong_shipment", "Перевозка относится к другой поставке"};
         } else if (scope.shipment_id.has_value()) {
-            deps.shipments.ApiV1ShipmentsGet(
+            deps.logistics.ApiV1ShipmentsGet(
                 {.body = {.shipment_id = scope.shipment_id.value()}}, token);
         }
 

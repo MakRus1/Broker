@@ -4,7 +4,7 @@
 namespace web_bff::views::api::v1::transportations::shipment_route_progress {
 Response View::Handle(
     Request&& request, const platform::browser::BrowserSession& session, Deps deps) {
-    const auto result = deps.transportations.ApiV1TransportationsShipmentRouteProgress(
+    const auto result = deps.logistics.ApiV1TransportationsShipmentRouteProgress(
         {.body = {.shipment_id = request.body.shipment_id}}, session.Access);
     Response200 response{.total = result.total};
     for (const auto& stage : result.current)

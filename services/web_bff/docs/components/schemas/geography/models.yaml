@@ -1,0 +1,60 @@
+TransportLocationKind:
+  type: string
+  enum:
+  - sea_port
+  - airport
+TransportLocation:
+  type: object
+  additionalProperties: false
+  properties:
+    id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+    kind:
+      $ref: '#/TransportLocationKind'
+    name:
+      type: string
+      minLength: 1
+      maxLength: 256
+    country_code:
+      type: string
+      pattern: ^[A-Z]{2}$
+    code:
+      type: string
+      minLength: 1
+      maxLength: 16
+  required:
+  - id
+  - kind
+  - name
+  - country_code
+RailwayStation:
+  type: object
+  additionalProperties: false
+  properties:
+    esr_code:
+      type: string
+      pattern: ^[0-9]{6}$
+    name:
+      type: string
+      minLength: 1
+      maxLength: 256
+    country_code:
+      type: string
+      pattern: ^[A-Z]{2}$
+    id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+    uic_code:
+      type: string
+      pattern: ^[0-9]{7}$
+    esr_source:
+      type: string
+      description: 'Источник ЕСР: manual — ручной ввод, osm_hint — неподтверждённая
+        подсказка OSM'
+  required:
+  - id
+  - name
+  - country_code

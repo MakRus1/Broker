@@ -1,14 +1,14 @@
 #pragma once
-#include <clients/shipments/client.hpp>
+#include <clients/logistics/client.hpp>
 #include <models/shipment_creation_context.hpp>
 #include <platform/auth/identity.hpp>
 
 namespace sales::converters {
-inline clients::shipments::models::EnsureShipmentRequest ToShipmentCommand(
+inline clients::logistics::models::EnsureShipmentRequest ToShipmentCommand(
     const boost::uuids::uuid& organization, const platform::auth::Identity& actor,
     const models::Inquiry& inquiry, const models::ShipmentCreationContext& creation) {
     namespace json = userver::formats::json;
-    namespace shipment_models = clients::shipments::models;
+    namespace shipment_models = clients::logistics::models;
     constexpr auto kInquirySourceType = "sales.inquiry";
     shipment_models::CreateShipmentRequest shipment;
     shipment.customer_id = inquiry.customer_id;

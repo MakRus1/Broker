@@ -25,7 +25,7 @@ it('ошибка записи не инвалидирует загруженны
 });
 it('учитывает изменение маршрута и связей счёта, исключает поисковые ручки', () => {
   for (const path of [
-    '/api/v1/transportation-routes/set',
+    '/api/v1/transportation-routes/save',
     '/api/v1/counterparties/set-archived',
     '/api/v1/invoices/add-service-charge',
     '/api/v1/invoices/detach-service-charge',

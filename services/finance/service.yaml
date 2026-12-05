@@ -14,11 +14,8 @@ auth:
     finance.import_service_charges:
     - sales-dispatcher
 clients:
-  shipments:
-    service: shipments
-    transport: http
-  transportations:
-    service: transportations
+  logistics:
+    service: logistics
     transport: http
   counterparties:
     service: counterparties

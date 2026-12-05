@@ -71,7 +71,7 @@ std::optional<models::Inquiry> Update(pg::Transaction& transaction,
 
 models::Inquiry StartConversion(pg::Transaction& transaction,
     const boost::uuids::uuid& organization, const boost::uuids::uuid& id,
-    const clients::shipments::models::EnsureShipmentRequest& command) {
+    const clients::logistics::models::EnsureShipmentRequest& command) {
     return Require(transaction.Execute(
         sql::kStartConversion, organization, id, json::ValueBuilder(command).ExtractValue()));
 }

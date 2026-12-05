@@ -7,8 +7,6 @@
 #include <converters/locations.hpp>
 #include <converters/payments.hpp>
 #include <converters/reconciliation.hpp>
-#include <converters/shipments.hpp>
-#include <converters/transportations.hpp>
 #include <vector>
 
 namespace web_bff::converters {

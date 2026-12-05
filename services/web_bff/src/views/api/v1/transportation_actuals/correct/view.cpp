@@ -1,15 +1,11 @@
-#include <converters/transportations.hpp>
 #include <platform/browser/session.hpp>
 #include <views/api/v1/transportation_actuals/correct/view.hpp>
 
 namespace web_bff::views::api::v1::transportation_actuals::correct {
-using namespace ::web_bff::converters;
-
 Response View::Handle(
     Request&& request, const platform::browser::BrowserSession& session, Deps deps) {
-    namespace api = clients::transportations::ApiV1TransportationActualsCorrect;
-    const auto result = deps.transportations.ApiV1TransportationActualsCorrect(
-        api::Request{.body = Convert(request.body)}, session.Access);
-    return Response200{.transportation = Convert(result.transportation)};
+    auto result = deps.logistics.ApiV1TransportationActualsCorrect(
+        {.body = std::move(request.body)}, session.Access);
+    return Response200{.transportation = std::move(result.transportation)};
 }
 }  // namespace web_bff::views::api::v1::transportation_actuals::correct

@@ -25,9 +25,8 @@ Response View::Handle(
             contract_ids.insert(*item.contract_id);
     }
     const auto names = CounterpartyNames(deps.counterparties, counterparty_ids, session.Access);
-    const auto shipments = ShipmentNumbers(deps.shipments, shipment_ids, session.Access);
-    const auto containers =
-        ContainerNumbers(deps.transportations, transportation_ids, session.Access);
+    const auto shipments = ShipmentNumbers(deps.logistics, shipment_ids, session.Access);
+    const auto containers = ContainerNumbers(deps.logistics, transportation_ids, session.Access);
     const auto contracts = ContractNumbers(deps.contracts, contract_ids, session.Access);
 
     std::vector<models::finance::ServiceChargeRegistryRow> rows;

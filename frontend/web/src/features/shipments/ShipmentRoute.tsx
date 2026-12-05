@@ -1,5 +1,5 @@
 import type {
-  ShipmentsShipmentRouteSegment,
+  LogisticsShipmentRouteSegment,
   ShipmentRouteProgress,
   Counterparty,
 } from '../../shared/api/bff';
@@ -34,9 +34,9 @@ export function ShipmentRoute({
   planningOnly?: boolean;
   progress?: ShipmentRouteProgress | null;
   showHeading?: boolean;
-  segments: ShipmentsShipmentRouteSegment[];
+  segments: LogisticsShipmentRouteSegment[];
   onEdit?: () => void;
-  onChange?: (segments: ShipmentsShipmentRouteSegment[]) => void;
+  onChange?: (segments: LogisticsShipmentRouteSegment[]) => void;
   allowedTypes: string[];
   types: RouteType[];
   session: Session;
@@ -54,7 +54,7 @@ export function ShipmentRoute({
     registryValueLabel('mode', type, locale) ??
     types.find((item) => item.code === type)?.name ??
     type;
-  const update = (index: number, value: ShipmentsShipmentRouteSegment) =>
+  const update = (index: number, value: LogisticsShipmentRouteSegment) =>
     onChange?.(segments.map((old, i) => (i === index ? value : old)));
   function move(index: number, delta: number) {
     const next = [...segments];

@@ -2,15 +2,14 @@ import { translate, type Locale, type MessageKey } from '../../../../shared/i18n
 import { registryValueLabel } from '../registry/registryLabels';
 import { transportationTypes } from '../routes/logisticsLabels';
 import type { HistoryValueFormat } from '../../shared/ui/record/HistoryChanges';
-import type { RouteSegment, Transportation } from '../../shared/api/bff';
-import { isoDatePart } from '../../shared/dates/calendar';
+import type { RouteSegment, SaveRouteSegmentRequest, Transportation } from '../../shared/api/bff';
 
+// Участок в форме перевозки: план, море и авиа приходят из поставки, факты — отдельными командами.
 export type PlannedRouteSegment = Omit<RouteSegment, 'actual_departure_at' | 'actual_arrival_at'>;
 
 export function currentRouteSegmentId(segments: readonly RouteSegment[]) {
   for (let index = segments.length - 1; index >= 0; index -= 1) {
     const stage = segments[index];
-    if (stage.inherited === false) continue;
     if (stage.actual_arrival_at) return undefined;
     if (stage.actual_departure_at) return stage.id;
   }
@@ -43,7 +42,12 @@ export function routePoint(segment: RouteSegment, point: 'origin' | 'destination
       name: segment.pickup.delivery_city ?? '',
       country_code: segment.pickup.delivery_country ?? '',
     };
-  return segment[point] ?? { name: '', country_code: '' };
+  return point === 'origin'
+    ? { name: segment.plan?.origin_name ?? '', country_code: segment.plan?.origin_country ?? '' }
+    : {
+        name: segment.plan?.destination_name ?? '',
+        country_code: segment.plan?.destination_country ?? '',
+      };
 }
 
 export function routeDirection(segment: RouteSegment, locale: Locale = 'ru'): string {
@@ -107,99 +111,57 @@ export function formatDate(value?: string, locale: Locale = 'ru'): string {
     ? new Date(value).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' })
     : '—';
 }
-export function routeSegment(value: RouteSegment): PlannedRouteSegment {
+// Данные перевозки по участку в том виде, в котором их сохраняет Logistics.
+export function segmentDetails(value: PlannedRouteSegment) {
   const road = value.international_road && { ...value.international_road };
   if (road?.planned_border_crossings) {
     const crossings = road.planned_border_crossings.map((name) => name.trim()).filter(Boolean);
     road.planned_border_crossings = crossings.length ? crossings : undefined;
   }
   return {
-    ...(value.rail
+    ...(value.contractor_id ? { contractor_id: value.contractor_id } : {}),
+    ...(value.mode === 'sea' && value.sea_unloading_date
+      ? { sea_unloading_date: value.sea_unloading_date }
+      : {}),
+    ...(value.rail && Object.values(value.rail).some((field) => field !== undefined)
       ? { rail: { ...value.rail } }
-      : (value.mode === 'rail' || value.mode === 'international_rail') &&
-          (value.planned_departure_at ||
-            value.planned_arrival_at ||
-            value.actual_departure_at ||
-            value.actual_arrival_at)
-        ? {
-            rail: {
-              ...(value.planned_departure_at
-                ? { etd: isoDatePart(localDateTime(value.planned_departure_at)) }
-                : {}),
-              ...(value.planned_arrival_at
-                ? { eta: isoDatePart(localDateTime(value.planned_arrival_at)) }
-                : {}),
-              ...(value.actual_departure_at
-                ? { departure_date: isoDatePart(localDateTime(value.actual_departure_at)) }
-                : {}),
-              ...(value.actual_arrival_at
-                ? { arrival_date: isoDatePart(localDateTime(value.actual_arrival_at)) }
-                : {}),
-            },
-          }
-        : {}),
+      : {}),
     ...(road && Object.values(road).some((field) => field !== undefined)
       ? { international_road: road }
       : {}),
-    ...(value.pickup ? { pickup: { ...value.pickup } } : {}),
-    ...(value.mode === 'sea' && value.sea_unloading_date !== undefined
-      ? { sea_unloading_date: value.sea_unloading_date }
+    ...(value.pickup && Object.values(value.pickup).some((field) => field !== undefined)
+      ? { pickup: { ...value.pickup } }
       : {}),
-    id: value.id,
-    mode: value.mode,
-    ...(value.origin && value.mode !== 'rail' && value.mode !== 'international_rail'
-      ? { origin: { ...value.origin } }
-      : {}),
-    ...(value.destination && value.mode !== 'rail' && value.mode !== 'international_rail'
-      ? { destination: { ...value.destination } }
-      : {}),
-    ...(value.contractor_id ? { contractor_id: value.contractor_id } : {}),
-    ...(value.planned_departure_at ? { planned_departure_at: value.planned_departure_at } : {}),
-    ...(value.planned_arrival_at ? { planned_arrival_at: value.planned_arrival_at } : {}),
   };
 }
-export function routeRequest(
-  id: string,
-  revision: number,
-  route_segments: PlannedRouteSegment[],
-  locale: Locale = 'ru',
+
+// Участки, данные которых изменились: каждый сохраняется своей командой.
+export function changedSegments(
+  before: readonly PlannedRouteSegment[],
+  after: readonly PlannedRouteSegment[],
 ) {
-  if (!route_segments.length || route_segments.length > 32)
-    throw new Error(translate(locale, 'transport.routeSize'));
-  if (
-    new Set(route_segments.map((route_segment) => route_segment.id)).size !== route_segments.length
-  )
-    throw new Error(translate(locale, 'transport.uniqueLegs'));
+  const original = new Map(
+    before.map((stage) => [stage.id, JSON.stringify(segmentDetails(stage))]),
+  );
+  return after.filter((stage) => original.get(stage.id) !== JSON.stringify(segmentDetails(stage)));
+}
+
+export function segmentSaveRequest(
+  transportationId: string,
+  revision: number,
+  segment: PlannedRouteSegment,
+): SaveRouteSegmentRequest {
   return {
-    transportation_id: id,
+    transportation_id: transportationId,
+    route_segment_id: segment.id,
     expected_revision: revision,
-    route_segments: route_segments.map((route_segment) => {
-      const result = routeSegment(route_segment);
-      for (const point of [result.origin, result.destination]) {
-        if (!point) continue;
-        point.name = point.name.trim();
-        point.country_code = point.country_code.trim().toUpperCase();
-        if (point.country_code && !/^[A-Z]{2}$/.test(point.country_code))
-          throw new Error(translate(locale, 'transport.countryCode'));
-      }
-      for (const value of [route_segment.planned_departure_at, route_segment.planned_arrival_at]) {
-        if (value && !Number.isFinite(new Date(value).getTime()))
-          throw new Error(translate(locale, 'transport.invalidPlannedDate'));
-      }
-      if (
-        route_segment.planned_departure_at &&
-        route_segment.planned_arrival_at &&
-        new Date(route_segment.planned_departure_at) > new Date(route_segment.planned_arrival_at)
-      )
-        throw new Error(translate(locale, 'transport.departureAfterArrival'));
-      return result;
-    }),
+    ...segmentDetails(segment),
   };
 }
 export const historyActions = {
   create_transportation: 'transport.transportationCreated',
   update_transportation: 'transport.detailsChanged',
-  set_route: 'transport.routeChanged',
+  save_route_segment: 'transport.routeChanged',
   record_actual: 'transport.actualRecorded',
   correct_actual: 'transport.actualCorrected',
 } as const;

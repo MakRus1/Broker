@@ -4,14 +4,13 @@
 namespace web_bff::views::api::v1::shipments::settings {
 Response View::Handle(
     Request&& request, const platform::browser::BrowserSession& session, Deps deps) {
-    namespace api = clients::shipments::ApiV1ShipmentsSettings;
-    const auto result = deps.shipments.ApiV1ShipmentsSettings(
-        api::Request{.body = {.customer_id = request.body.customer_id}}, session.Access);
-    return Response200{.customer_logist = result.customer_logist,
-        .number_template = result.number_template,
-        .planned_containers = result.planned_containers,
-        .reset_number_yearly = result.reset_number_yearly,
-        .route_types = result.route_types,
-        .statuses = result.statuses};
+    auto result =
+        deps.logistics.ApiV1ShipmentsSettings({.body = std::move(request.body)}, session.Access);
+    return Response200{.customer_logist = std::move(result.customer_logist),
+        .number_template = std::move(result.number_template),
+        .planned_containers = std::move(result.planned_containers),
+        .reset_number_yearly = std::move(result.reset_number_yearly),
+        .route_types = std::move(result.route_types),
+        .statuses = std::move(result.statuses)};
 }
 }  // namespace web_bff::views::api::v1::shipments::settings

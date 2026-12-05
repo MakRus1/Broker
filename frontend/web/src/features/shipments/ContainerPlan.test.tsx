@@ -20,7 +20,6 @@ const item: ContainerPlanItem = {
   container_ownership: 'COC',
   planned_quantity: 2,
   created_quantity: 4,
-  pending_quantity: 0,
   available_quantity: 0,
   excess_quantity: 2,
 };

@@ -11,52 +11,44 @@ paths:
         content:
           application/json:
             schema:
-              $ref: ../components/schemas/transportations/models.yaml#/ListHistoryRequest
+              $ref: ../components/schemas/logistics/models.yaml#/ListHistoryRequest
       responses:
         '200':
           description: История изменений маршрута и фактических дат
           content:
             application/json:
               schema:
-                type: object
-                additionalProperties: false
-                properties:
-                  items:
-                    type: array
-                    items:
-                      $ref: ../components/schemas/transportations/models.yaml#/TransportationEvent
-                required:
-                - items
+                $ref: ../components/schemas/logistics/models.yaml#/TransportationHistoryResult
         '400':
           description: Некорректный идентификатор перевозки, курсор или лимит
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/transportations/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '401':
           description: Отсутствует действительный Bearer-токен
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/transportations/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '403':
           description: Нет права transportations.read или привязки к организации
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/transportations/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '404':
           description: Перевозка не найдена в доступной организации
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/transportations/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '503':
           description: Недоступны ключи проверки авторизации
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/transportations/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
 components:
   securitySchemes:
     BrowserSession:

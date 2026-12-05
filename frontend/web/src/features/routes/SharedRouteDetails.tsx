@@ -1,7 +1,7 @@
 import {
   api,
-  type ShipmentsSeaDetails,
-  type ShipmentsAirDetails,
+  type LogisticsSeaDetails,
+  type LogisticsAirDetails,
   type IsoDate,
   type TransportLocation,
   type RoutePlan,
@@ -29,12 +29,12 @@ export function SharedRouteFields({
 }: {
   planningOnly?: boolean;
   type: string;
-  sea?: ShipmentsSeaDetails;
-  air?: ShipmentsAirDetails;
+  sea?: LogisticsSeaDetails;
+  air?: LogisticsAirDetails;
   session: Session;
   customers: Counterparty[];
-  onSea: (value: ShipmentsSeaDetails) => void;
-  onAir: (value: ShipmentsAirDetails) => void;
+  onSea: (value: LogisticsSeaDetails) => void;
+  onAir: (value: LogisticsAirDetails) => void;
 }) {
   const { translate } = useLocalization();
   function date(
@@ -190,7 +190,7 @@ export function CompanyName({
   return <>{id ? known || name || translate('filter.loading') : '—'}</>;
 }
 export function sharedRouteDirection(
-  value: { sea?: ShipmentsSeaDetails; air?: ShipmentsAirDetails; plan?: RoutePlan },
+  value: { sea?: LogisticsSeaDetails; air?: LogisticsAirDetails; plan?: RoutePlan },
   locale: Locale,
 ) {
   const from = value.sea?.pol ?? value.air?.origin_airport;
@@ -207,8 +207,8 @@ export function SharedRouteDetailsView({
 }: {
   planningOnly?: boolean;
   mode?: 'sea' | 'air';
-  sea?: ShipmentsSeaDetails;
-  air?: ShipmentsAirDetails;
+  sea?: LogisticsSeaDetails;
+  air?: LogisticsAirDetails;
   customers: Counterparty[];
   session?: Session;
 }) {

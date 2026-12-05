@@ -50,10 +50,10 @@ class PermissionCatalogTest(unittest.TestCase):
         self.assertTrue(all(values[entry['code']]['owner'] == owner for entry in body['permissions']))
         self.assertEqual(sync_body('web_bff', values), dict(owner='web_bff', permissions=[]))
         with patch('release_catalog_api.request_json', side_effect=[{'access_token': 'token'}, {'success': True}]) as request:
-            register('http://organizations', 'http://auth/token', 'secret', body)
+            register('http://organizations', 'http://auth/token', 'secret', body, remove_missing=True)
         self.assertEqual(request.call_args_list[0].args[1]['client_id'], 'permission-publisher')
         self.assertEqual(request.call_args.args[0], 'http://organizations/api/internal/permissions/catalog/sync')
-        self.assertEqual(request.call_args.args[1], body)
+        self.assertEqual(request.call_args.args[1], {**body, 'remove_missing': True})
         self.assertEqual(request.call_args.args[2], 'token')
 
     def test_code_prefix_does_not_have_to_match_the_service(self):

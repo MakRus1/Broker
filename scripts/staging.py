@@ -207,7 +207,8 @@ def _apply(directory, context, services, infrastructure, paths, jobs):
     permission_secret = (directory / 'permission-publisher-secret').read_text().strip()
     # Новые права появляются до раскатки сервиса; права других сервисов не меняются.
     for service in sorted(services):
-        sync_permissions([*kubectl, *ns], permission_catalogs[service], permission_secret)
+        sync_permissions([*kubectl, *ns], permission_catalogs[service], permission_secret,
+                         remove_missing=True)
     if {'web_bff', 'admin_bff'} & set(services):
         from localization_catalog import configure_cluster as register_localization
 

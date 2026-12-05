@@ -76,7 +76,7 @@ for attempt in range(60):
 secret = json.loads(Path('/workspaces/broker/.local/auth-secrets.json').read_text())['permission-publisher-secret']
 for service in sorted(path.name for path in Path('/workspaces/broker/services').iterdir() if (path / 'service.yaml').exists()):
     register('http://organizations:8130', 'http://keycloak:8080/realms/broker/protocol/openid-connect/token',
-             secret, sync_body(service, catalog))
+             secret, sync_body(service, catalog), remove_missing=True)
 
 print('Каталоги прав сервисов синхронизированы через API Organizations')
 

@@ -207,6 +207,8 @@ class RollbackTest(unittest.TestCase):
             if not (preview or missing_config or lock_busy):
                 # Откат отправляет каталог прав из снимка целевой версии.
                 sync_permissions.assert_called_once()
+                # Откат только возвращает права из снимка и ничего не помечает удалённым.
+                self.assertIs(sync_permissions.call_args.kwargs['remove_missing'], False)
                 self.assertEqual(sync_permissions.call_args.args[1]['revision'], 'a')
             self.assertEqual(cluster[2:], neighbor)
             self.assertFalse(

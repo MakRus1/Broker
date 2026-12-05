@@ -39,17 +39,19 @@ def sync_body(service, entries):
     return dict(owner=service, permissions=service_entries(service, entries))
 
 
-def register(base_url, token_url, secret, body):
+def register(base_url, token_url, secret, body, *, remove_missing):
+    """Отправляет каталог сервиса. remove_missing=False только возвращает права из каталога:
+    так работает откат, потому что старый код не проверяет права, которых в нём ещё нет."""
     from release_catalog_api import request_json
     access = request_json(token_url, {'grant_type': 'client_credentials',
         'client_id': 'permission-publisher', 'client_secret': secret}, form=True)
     return request_json(base_url + '/api/internal/permissions/catalog/sync',
-                        body, access['access_token'])
+                        {**body, 'remove_missing': remove_missing}, access['access_token'])
 
 
-def sync(kubectl, body, secret):
-    """Заменяет каталог одного сервиса; права других сервисов не меняются."""
+def sync(kubectl, body, secret, *, remove_missing):
+    """Синхронизирует каталог одного сервиса; права других сервисов не меняются."""
     from release_catalog_api import forward_service
     with forward_service(kubectl, 'keycloak') as keycloak, forward_service(kubectl, 'organizations') as organizations:
         return register(organizations, keycloak + '/realms/broker/protocol/openid-connect/token',
-                        secret, body)
+                        secret, body, remove_missing=remove_missing)

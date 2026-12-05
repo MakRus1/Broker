@@ -303,12 +303,17 @@ AccessEmployeesResult:
 PermissionCatalogSyncRequest:
   type: object
   additionalProperties: false
-  description: Каталог прав одного сервиса из его релиза. Права этого сервиса, которых нет
-    в каталоге, помечаются удалёнными; права других сервисов не меняются.
+  description: Каталог прав одного сервиса из его релиза. Права других сервисов не меняются.
   required:
   - owner
   - permissions
+  - remove_missing
   properties:
+    remove_missing:
+      type: boolean
+      description: Помечать удалёнными права сервиса, которых нет в каталоге. Деплой передаёт
+        true; откат передаёт false и только возвращает права из снимка, потому что старый код
+        не проверяет права, которых в нём ещё нет.
     owner:
       type: string
       description: Сервис, который объявляет эти права.

@@ -18,7 +18,8 @@ def entry(code='example.read', dependencies=None, scope='organization'):
                 dependencies=dependencies or [])
 
 
-async def sync(api, body, expected=200):
+async def sync(api, body, expected=200, remove_missing=True):
+    body = {**body, 'remove_missing': remove_missing}
     return await api.call(SYNC, body, user='publisher',
                           roles=['organizations.register_permissions'],
                           client='permission-publisher', expected=expected)
@@ -37,7 +38,7 @@ async def access(api, permission, expected=200):
 
 
 async def test_sync_requires_trusted_service_client(api):
-    body = dict(owner='example', permissions=[entry()])
+    body = dict(owner='example', permissions=[entry()], remove_missing=True)
     await api.call(SYNC, body, expected=403)
     await api.call(SYNC, body, user='viewer',
                    roles=['organizations.register_permissions'], expected=403)
@@ -54,6 +55,18 @@ async def test_removed_permission_is_denied_and_redeploy_restores_grant(api):
     await access(api, 'shipments.read')
     await access(api, 'counterparties.write')
     await sync(api, sync_body(owner, CATALOG))
+    await access(api, 'shipments.write')
+
+
+async def test_rollback_restores_permissions_and_removes_nothing(api):
+    owner = CATALOG['shipments.read']['owner']
+    await sync(api, without(owner, 'shipments.write'))
+    await access(api, 'shipments.write', expected=403)
+    # Снимок без каталога сервиса (например, до появления permissions.yaml) ничего не выключает.
+    await sync(api, dict(owner=owner, permissions=[]), remove_missing=False)
+    await access(api, 'shipments.read')
+    # Снимок с правом возвращает его вместе с назначениями.
+    await sync(api, sync_body(owner, CATALOG), remove_missing=False)
     await access(api, 'shipments.write')
 
 

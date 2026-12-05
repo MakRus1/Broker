@@ -3,18 +3,18 @@
 #include <openapi/models.hpp>
 
 namespace web_bff::converters {
-inline models::shipments::TransportLocation Convert(
+inline models::geography::TransportLocation Convert(
     const clients::transport_locations::models::TransportLocation& value) {
     return {.code = value.code,
         .country_code = value.country_code,
         .id = value.id,
-        .kind = models::shipments::ParseEnumScalar(
+        .kind = models::geography::ParseEnumScalar(
             clients::transport_locations::models::EnumValue(value.kind),
-            models::shipments::TransportLocationKind{}),
+            models::geography::TransportLocationKind{}),
         .name = value.name};
 }
 
-inline models::transportations::RailwayStation Convert(
+inline models::geography::RailwayStation Convert(
     const clients::transport_locations::models::RailwayStation& value) {
     return {.country_code = value.country_code,
         .esr_code = value.esr_code,

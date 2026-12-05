@@ -5,7 +5,6 @@ import {
   type ContainerFact,
   type Shipment,
   type Transportation,
-  type CreationOperation,
 } from '../../shared/api/bff';
 import { useActivationLoad } from '../../shared/api/useActivationLoad';
 import { draftStorageKey, useDraftRecovery } from '../../shared/forms/useDraftRecovery';
@@ -15,20 +14,12 @@ import { Select } from '../../shared/ui/Select';
 import { PlanQuantityForm, IncompleteContainers } from './ContainerPlan';
 import { AutoLoadMore } from '../../shared/ui/AutoLoadMore';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { ApiError } from '../../shared/api/http';
 import { Commands } from '../../shared/api/commands';
-import { operationStorageKey, readOperationIds } from './operations';
 import { ownership } from '../routes/logisticsLabels';
 import { type Session } from '../../shared/api/session';
 import { CardNavigation } from '../../shared/ui/CardNavigation';
 import { Dialog, useDiscardConfirmation } from '../../shared/ui/Dialog';
 import { TransportationTable } from '../transportations/TransportationTable';
-
-const operationStatusKeys = {
-  pending: 'shipment.creating',
-  succeeded: 'shipment.created',
-  rejected: 'shipment.rejected',
-} as const;
 
 type Props = {
   active?: boolean;
@@ -75,7 +66,6 @@ export function ShipmentPanel({
   const [selectedTab, setTab] = useState<'items' | 'transportations'>('items');
   const tab = section ?? selectedTab;
   const [form, setForm] = useState<'item' | ContainerPlanItem | null>(null);
-  const [operations, setOperations] = useState<CreationOperation[]>([]);
   const [loading, setLoading] = useState(true);
   const [failure, setFailure] = useState('');
   const [moreItems, setMoreItems] = useState(false);
@@ -83,8 +73,6 @@ export function ShipmentPanel({
   const panel = useRef<HTMLElement>(null);
   const { confirmDiscard, confirmation } = useDiscardConfirmation();
   const commands = useRef(new Commands());
-  const storageKey = operationStorageKey(session.actor, shipment.id);
-  const [ids, setIds] = useState(() => readOperationIds(storageKey));
   const write = session.permissions.includes('shipments.write') && !readOnly;
   const canReadTransportations = session.permissions.includes('transportations.read');
   const loadDeliveries = canReadTransportations && tab === 'transportations';
@@ -143,51 +131,6 @@ export function ShipmentPanel({
     setFailure(value instanceof Error ? value.message : String(value));
     onError(value);
   });
-  useEffect(() => {
-    if (!active || !ids.length) return;
-    const controller = new AbortController();
-    let timer: ReturnType<typeof setTimeout>;
-    let warned = false;
-    async function poll() {
-      try {
-        const values = await Promise.all(
-          ids.map(async (id) => {
-            try {
-              return (
-                await api(
-                  '/api/v1/transportation-operations/get',
-                  session,
-                  { operation_id: id },
-                  controller.signal,
-                )
-              ).operation;
-            } catch (value) {
-              if (value instanceof ApiError && value.status === 404) return null;
-              throw value;
-            }
-          }),
-        );
-        if (controller.signal.aborted) return;
-        const found = values.filter((value): value is CreationOperation => value !== null);
-        setOperations(found);
-        warned = false;
-        await refresh(controller.signal);
-        if (found.some((value) => value.status === 'pending')) timer = setTimeout(poll, 2000);
-      } catch (value) {
-        if (controller.signal.aborted) return;
-        if (!warned) {
-          onError(value);
-          warned = true;
-        }
-        timer = setTimeout(poll, 5000);
-      }
-    }
-    if (ids.length) void poll();
-    return () => {
-      controller.abort();
-      clearTimeout(timer);
-    };
-  }, [ids, session, refresh, onError, active]);
   function close() {
     if (panel.current?.querySelector('form[data-busy="true"]')) return;
     confirmDiscard(!!panel.current?.querySelector('form[data-dirty="true"]'), onClose);
@@ -228,25 +171,12 @@ export function ShipmentPanel({
         expected_plan_revision: planRevision,
       });
     else if (form) {
-      const result = await commands.current.send<{ operation: CreationOperation }>(
-        '/api/v1/transportation-operations/create',
-        session,
-        { ...body, item_id: form.id, expected_revision: form.revision },
-      );
-      const updated = [
-        ...ids.filter((id) => id !== result.operation.id),
-        result.operation.id,
-      ].slice(-100);
-      setIds(updated);
-      try {
-        localStorage.setItem(storageKey, JSON.stringify(updated));
-      } catch {
-        /* Без хранилища статус доступен до закрытия страницы. */
-      }
-      setOperations((old) => [
-        ...old.filter((value) => value.id !== result.operation.id),
-        result.operation,
-      ]);
+      // Logistics создаёт перевозки сразу: после ответа они уже в списке.
+      await commands.current.send('/api/v1/shipment-items/create-transportations', session, {
+        ...body,
+        item_id: form.id,
+        expected_revision: form.revision,
+      });
     }
     setForm(null);
     await refresh();
@@ -341,7 +271,6 @@ export function ShipmentPanel({
                         <th>{translate('registryField.container_ownership')}</th>
                         <th className="numeric">{translate('shipment.planned')}</th>
                         <th className="numeric">{translate('shipment.created')}</th>
-                        <th className="numeric">{translate('shipment.creating')}</th>
                         <th className="numeric">{translate('shipment.remaining')}</th>
                         {write && (
                           <th>
@@ -361,7 +290,6 @@ export function ShipmentPanel({
                           <td>{ownership[item.container_ownership]}</td>
                           <td className="numeric">{item.planned_quantity}</td>
                           <td className="numeric">{item.created_quantity}</td>
-                          <td className="numeric">{item.pending_quantity || '—'}</td>
                           <td className="numeric">
                             <span className={item.excess_quantity > 0 ? 'plan-excess' : undefined}>
                               {item.excess_quantity > 0
@@ -439,26 +367,6 @@ export function ShipmentPanel({
                 failed={Boolean(failure)}
                 onLoad={() => nextPage('items')}
               />
-              {operations.length > 0 && (
-                <section className="operations">
-                  <h3>{translate('shipment.creationOperations')}</h3>
-                  <p className="hint">{translate('shipment.operationsHint')}</p>
-                  {operations.map((value) => (
-                    <div className="operation" key={value.id}>
-                      <div>
-                        <strong>
-                          {value.quantity} {translate('shipment.transportationShort')}
-                        </strong>
-                        <small className="mono">{value.id}</small>
-                        {value.rejection_code && <small>{value.rejection_code}</small>}
-                      </div>
-                      <span className={`badge ${value.status}`}>
-                        {translate(operationStatusKeys[value.status])}
-                      </span>
-                    </div>
-                  ))}
-                </section>
-              )}
             </>
           ) : (
             <>

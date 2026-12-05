@@ -1,0 +1,248 @@
+ApiError:
+  type: object
+  additionalProperties: false
+  properties:
+    error:
+      type: string
+    message:
+      type: string
+  required:
+  - error
+  - message
+AddItemRequest:
+  $ref: ../../../../../logistics/docs/components/schemas/models.yaml#/AddItemRequest
+CargoSuggestionsListResult:
+  $ref: ../../../../../logistics/docs/components/schemas/operations.yaml#/CargoSuggestionsListResult
+CargoSuggestionsRemoveResult:
+  $ref: ../../../../../logistics/docs/components/schemas/operations.yaml#/CargoSuggestionsRemoveResult
+CargoSuggestionsRequest:
+  $ref: ../../../../../logistics/docs/components/schemas/models.yaml#/CargoSuggestionsRequest
+ContainerPlanAddResult:
+  $ref: ../../../../../logistics/docs/components/schemas/operations.yaml#/ContainerPlanAddResult
+ContainerPlanCreateTransportationsResult:
+  $ref: ../../../../../logistics/docs/components/schemas/operations.yaml#/ContainerPlanCreateTransportationsResult
+ContainerPlanListResult:
+  $ref: ../../../../../logistics/docs/components/schemas/operations.yaml#/ContainerPlanListResult
+ContainerPlanUpdateResult:
+  $ref: ../../../../../logistics/docs/components/schemas/operations.yaml#/ContainerPlanUpdateResult
+CorrectActualRequest:
+  $ref: ../../../../../logistics/docs/components/schemas/models.yaml#/CorrectActualRequest
+CreateShipmentRequest:
+  $ref: ../../../../../logistics/docs/components/schemas/models.yaml#/CreateShipmentRequest
+CreateTransportationRequest:
+  $ref: ../../../../../logistics/docs/components/schemas/models.yaml#/CreateTransportationRequest
+CreateTransportationsRequest:
+  $ref: ../../../../../logistics/docs/components/schemas/models.yaml#/CreateTransportationsRequest
+DeleteCargoSuggestionRequest:
+  $ref: ../../../../../logistics/docs/components/schemas/models.yaml#/DeleteCargoSuggestionRequest
+FilterValuesRequest:
+  $ref: ../../../../../logistics/docs/components/schemas/operations.yaml#/FilterValuesRequest
+GetShipmentRequest:
+  $ref: ../../../../../logistics/docs/components/schemas/models.yaml#/GetShipmentRequest
+GetShipmentSettingsRequest:
+  $ref: ../../../../../logistics/docs/components/schemas/models.yaml#/GetShipmentSettingsRequest
+GetTransportationRequest:
+  $ref: ../../../../../logistics/docs/components/schemas/models.yaml#/GetTransportationRequest
+ListHistoryRequest:
+  $ref: ../../../../../logistics/docs/components/schemas/models.yaml#/ListHistoryRequest
+ListItemsRequest:
+  $ref: ../../../../../logistics/docs/components/schemas/models.yaml#/ListItemsRequest
+ListShipmentsRequest:
+  $ref: ../../../../../logistics/docs/components/schemas/models.yaml#/ListShipmentsRequest
+ListTransportationsRequest:
+  $ref: ../../../../../logistics/docs/components/schemas/models.yaml#/ListTransportationsRequest
+RecordActualRequest:
+  $ref: ../../../../../logistics/docs/components/schemas/models.yaml#/RecordActualRequest
+SaveRouteSegmentRequest:
+  $ref: ../../../../../logistics/docs/components/schemas/models.yaml#/SaveRouteSegmentRequest
+SettingsDictionariesRequest:
+  $ref: ../../../../../logistics/docs/components/schemas/operations.yaml#/SettingsDictionariesRequest
+Shipment:
+  $ref: ../../../../../logistics/docs/components/schemas/models.yaml#/Shipment
+ShipmentDictionaries:
+  $ref: ../../../../../logistics/docs/components/schemas/models.yaml#/ShipmentDictionaries
+ShipmentHistoryRequest:
+  $ref: ../../../../../logistics/docs/components/schemas/models.yaml#/ShipmentHistoryRequest
+ShipmentSettings:
+  $ref: ../../../../../logistics/docs/components/schemas/models.yaml#/ShipmentSettings
+ShipmentsCreateResult:
+  $ref: ../../../../../logistics/docs/components/schemas/operations.yaml#/ShipmentsCreateResult
+ShipmentsFilterValuesRequest:
+  $ref: ../../../../../logistics/docs/components/schemas/operations.yaml#/ShipmentsFilterValuesRequest
+ShipmentsUpdateResult:
+  $ref: ../../../../../logistics/docs/components/schemas/operations.yaml#/ShipmentsUpdateResult
+TransportationHistoryResult:
+  $ref: ../../../../../logistics/docs/components/schemas/operations.yaml#/TransportationHistoryResult
+TransportationResult:
+  $ref: ../../../../../logistics/docs/components/schemas/operations.yaml#/TransportationResult
+UpdateItemRequest:
+  $ref: ../../../../../logistics/docs/components/schemas/models.yaml#/UpdateItemRequest
+UpdateShipmentRequest:
+  $ref: ../../../../../logistics/docs/components/schemas/models.yaml#/UpdateShipmentRequest
+UpdateTransportationRequest:
+  $ref: ../../../../../logistics/docs/components/schemas/models.yaml#/UpdateTransportationRequest
+ShipmentRegistryRow:
+  type: object
+  additionalProperties: false
+  description: 'Строка реестра поставок: поставка и название клиента.'
+  properties:
+    id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+    revision:
+      type: integer
+      minimum: 1
+      maximum: 2147483647
+    number:
+      type: string
+      minLength: 1
+      maxLength: 128
+    customer_id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+    reference:
+      type: string
+      maxLength: 256
+    shipment_date:
+      type: string
+      format: date
+    recipient_id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+      nullable: true
+    logist:
+      description: Идентификатор сотрудника организации (subject), не ФИО
+      type: string
+      maxLength: 200
+      nullable: true
+    cargo_description:
+      type: string
+      maxLength: 2000
+      nullable: true
+    status:
+      type: string
+      maxLength: 100
+    incoterms:
+      type: string
+      maxLength: 16
+      nullable: true
+    carriage_terms:
+      type: string
+      maxLength: 32
+      nullable: true
+    loading:
+      type: string
+      maxLength: 32
+      nullable: true
+    delivery_city:
+      type: string
+      maxLength: 200
+      nullable: true
+    delivery_country:
+      type: string
+      pattern: ^[A-Z]{2}$
+      nullable: true
+    delivery_address:
+      type: string
+      maxLength: 1000
+      nullable: true
+    route_segments:
+      type: array
+      maxItems: 30
+      items:
+        $ref: '#/ShipmentRouteSegment'
+    customer_name:
+      type: string
+      minLength: 1
+      maxLength: 256
+      description: Название из справочника контрагентов. Нет, если справочник недоступен
+        пользователю.
+  required:
+  - id
+  - revision
+  - number
+  - customer_id
+  - shipment_date
+  - status
+  - route_segments
+TransportationRegistryRow:
+  type: object
+  additionalProperties: false
+  description: 'Строка реестра перевозок: перевозка, номер поставки и название клиента.'
+  properties:
+    id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+    revision:
+      type: integer
+      minimum: 1
+      maximum: 2147483647
+    shipment_id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+    item_id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+    container_iso_code:
+      type: string
+      pattern: ^[A-Z0-9]{4}$
+      description: Фактический код размера и типа контейнера по ISO 6346.
+    container_type_code:
+      type: string
+      minLength: 1
+      maxLength: 16
+    container_ownership:
+      $ref: '#/ContainerOwnership'
+    route_segments:
+      type: array
+      items:
+        $ref: '#/RouteSegment'
+    type:
+      $ref: '#/TransportationType'
+    hazardous:
+      type: boolean
+    incoterms:
+      type: string
+    loading:
+      type: string
+    carriage_terms:
+      type: string
+    container_number:
+      type: string
+      maxLength: 64
+      description: Фактический номер контейнера. Необязателен; нестандартный формат
+        не запрещает сохранение.
+    shipment_number:
+      type: string
+      minLength: 1
+      maxLength: 128
+      description: Номер поставки. Нет, если поставка недоступна пользователю.
+    customer_name:
+      type: string
+      minLength: 1
+      maxLength: 256
+      description: Название из справочника контрагентов. Нет, если справочник недоступен
+        пользователю.
+  required:
+  - id
+  - revision
+  - shipment_id
+  - route_segments
+  - type
+  - hazardous
+Transportation:
+  $ref: ../../../../../logistics/docs/components/schemas/models.yaml#/Transportation
+ShipmentRouteSegment:
+  $ref: ../../../../../logistics/docs/components/schemas/models.yaml#/ShipmentRouteSegment
+RouteSegment:
+  $ref: ../../../../../logistics/docs/components/schemas/models.yaml#/RouteSegment
+ContainerOwnership:
+  $ref: ../../../../../logistics/docs/components/schemas/models.yaml#/ContainerOwnership
+TransportationType:
+  $ref: ../../../../../logistics/docs/components/schemas/models.yaml#/TransportationType

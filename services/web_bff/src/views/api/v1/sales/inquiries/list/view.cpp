@@ -21,7 +21,7 @@ Response View::Handle(
     const auto names =
         converters::CounterpartyNames(deps.counterparties, customer_ids, session.Access);
     const auto shipments =
-        converters::ShipmentNumbers(deps.shipments, shipment_ids, session.Access);
+        converters::ShipmentNumbers(deps.logistics, shipment_ids, session.Access);
 
     std::vector<models::sales::InquiryRegistryRow> rows;
     rows.reserve(result.items.size());

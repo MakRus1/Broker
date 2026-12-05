@@ -1,7 +1,7 @@
 #pragma once
 #include <clients/finance/client.hpp>
 #include <clients/notifications/client.hpp>
-#include <clients/shipments/client.hpp>
+#include <clients/logistics/client.hpp>
 #include <events/shipment_command.hpp>
 #include <models/shipment_delivery.hpp>
 #include <platform/auth/service_token.hpp>
@@ -25,7 +25,7 @@ class ShipmentDispatcher final : public userver::components::ComponentBase {
         const std::string& token) const;
 
     clients::finance::Client finance_;
-    clients::shipments::Client shipments_;
+    clients::logistics::Client logistics_;
     clients::notifications::Client notifications_;
     userver::storages::postgres::ClusterPtr cluster_;
     platform::auth::ServiceTokenProvider& tokens_;

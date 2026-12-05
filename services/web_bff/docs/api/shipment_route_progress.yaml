@@ -18,7 +18,8 @@ paths:
                   type: string
                   format: uuid
                   x-cpp-type: uuid
-              required: [shipment_id]
+              required:
+              - shipment_id
       responses:
         '200':
           description: Прогресс перевозок поставки
@@ -31,7 +32,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/transportations/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
 components:
   schemas:
     RouteProgressCount:
@@ -46,7 +47,9 @@ components:
           type: integer
           format: int64
           minimum: 1
-      required: [route_segment_id, quantity]
+      required:
+      - route_segment_id
+      - quantity
     ShipmentRouteProgress:
       type: object
       additionalProperties: false
@@ -59,7 +62,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/RouteProgressCount'
-      required: [total, current]
+      required:
+      - total
+      - current
   securitySchemes:
     BrowserSession:
       type: apiKey

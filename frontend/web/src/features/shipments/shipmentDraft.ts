@@ -1,4 +1,4 @@
-import type { ShipmentsShipmentRouteSegment, IsoDate, Shipment } from '../../shared/api/bff';
+import type { LogisticsShipmentRouteSegment, IsoDate, Shipment } from '../../shared/api/bff';
 import { localDate } from '../../shared/dates/calendar';
 
 export type CardDraft = {
@@ -16,7 +16,7 @@ export type CardDraft = {
   delivery_country: string;
   delivery_address: string;
   reference: string;
-  route_segments: ShipmentsShipmentRouteSegment[];
+  route_segments: LogisticsShipmentRouteSegment[];
 };
 
 export function draftOf(initial?: Shipment): CardDraft {

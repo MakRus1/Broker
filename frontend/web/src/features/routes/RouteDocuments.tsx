@@ -1,5 +1,5 @@
 import type {
-  ShipmentsSeaDetails,
+  LogisticsSeaDetails,
   AirWaybill,
   BillOfLading,
   RouteBooking,
@@ -20,10 +20,10 @@ export function RouteDocumentsEditor({
   onDocuments,
   onSea,
 }: {
-  sea?: ShipmentsSeaDetails;
+  sea?: LogisticsSeaDetails;
   documents?: (BillOfLading | AirWaybill)[];
   onDocuments: (documents?: (BillOfLading | AirWaybill)[]) => void;
-  onSea?: (sea: ShipmentsSeaDetails) => void;
+  onSea?: (sea: LogisticsSeaDetails) => void;
 }) {
   const { translate } = useLocalization();
   const booking = sea?.booking ?? {};
@@ -134,7 +134,7 @@ export function RouteDocumentsView({
   sea,
   documents = [],
 }: {
-  sea?: ShipmentsSeaDetails;
+  sea?: LogisticsSeaDetails;
   documents?: (BillOfLading | AirWaybill)[];
 }) {
   const { translate } = useLocalization();

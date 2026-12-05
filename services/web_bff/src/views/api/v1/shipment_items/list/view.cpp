@@ -1,17 +1,13 @@
-#include <converters.hpp>
 #include <platform/browser/session.hpp>
 #include <views/api/v1/shipment_items/list/view.hpp>
 
 namespace web_bff::views::api::v1::shipment_items::list {
-using namespace ::web_bff::converters;
-
 Response View::Handle(
     Request&& request, const platform::browser::BrowserSession& session, Deps deps) {
-    namespace api = clients::shipments::ApiV1ShipmentItemsList;
-    const auto result = deps.shipments.ApiV1ShipmentItemsList(
-        api::Request{.body = Convert(request.body)}, session.Access);
-    return Response200{.items = Convert(result.items),
-        .plan_revision = result.plan_revision,
-        .unplanned_items = Convert(result.unplanned_items)};
+    auto result =
+        deps.logistics.ApiV1ShipmentItemsList({.body = std::move(request.body)}, session.Access);
+    return Response200{.items = std::move(result.items),
+        .plan_revision = std::move(result.plan_revision),
+        .unplanned_items = std::move(result.unplanned_items)};
 }
 }  // namespace web_bff::views::api::v1::shipment_items::list

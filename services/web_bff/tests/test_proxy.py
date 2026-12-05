@@ -29,7 +29,6 @@ ITEM = {
 }
 PLAN = {key: value for key,value in ITEM.items() if key not in {'available_quantity','created_quantity','pending_quantity','excess_quantity'}}
 
-OPERATION = {'id': ID, 'item_id': ID, 'quantity': 3, 'status': 'pending', 'transportation_ids': []}
 TRANSPORTATION = {
     'type': 'container',
     'hazardous': False,
@@ -38,7 +37,6 @@ TRANSPORTATION = {
     'revision': 1,
     'shipment_id': ID,
     'item_id': ID,
-    'operation_id': ID,
     'container_type_code': '40HC',
     'container_ownership': 'COC',
     'route_segments': [],
@@ -274,12 +272,11 @@ PAYMENT_DETAILS={'payment':PAYMENT,'allocations':PAYMENT_SAVE['allocations'],'al
             200,
         ),
         (
-            'transportation-operations/create',
+            'shipment-items/create-transportations',
             {'item_id': ID, 'expected_revision': 1, 'quantity': 3, 'idempotency_key': ID},
-            {'operation': OPERATION},
-            202,
+            {'item': PLAN, 'transportation_ids': [ID]},
+            201,
         ),
-        ('transportation-operations/get', {'operation_id': ID}, {'operation': OPERATION}, 200),
         (
             'transportations/get',
             {'transportation_id': ID},
@@ -464,11 +461,15 @@ async def test_converted_transportation_with_route(browser, mockserver, mode, ow
             {
                 'id': str(uuid4()),
                 'mode': mode,
-                'origin': {'name': 'Шанхай', 'country_code': 'CN'},
-                'destination': {'name': 'Владивосток', 'country_code': 'RU'},
+                'plan': {
+                    'origin_name': 'Шанхай',
+                    'origin_country': 'CN',
+                    'destination_name': 'Владивосток',
+                    'destination_country': 'RU',
+                    'departure_date': '2026-10-21',
+                    'arrival_date': '2026-10-23',
+                },
                 'contractor_id': str(uuid4()),
-                'planned_departure_at': '2026-10-21T10:00:00+00:00',
-                'planned_arrival_at': '2026-10-23T10:00:00+00:00',
                 'actual_departure_at': '2026-10-21T11:00:00+00:00',
             }
         ],
@@ -488,21 +489,13 @@ async def test_converted_transportation_with_route(browser, mockserver, mode, ow
     'path,body,result',
     [
         (
-            'transportation-routes/set',
+            'transportation-routes/save',
             {
                 'transportation_id': ID,
+                'route_segment_id': ID,
                 'expected_revision': 1,
-                'route_segments': [
-                    {
-                        'id': ID,
-                        'mode': 'sea',
-                        'origin': {'name': 'Шанхай', 'country_code': 'CN'},
-                        'destination': {'name': 'Владивосток', 'country_code': 'RU'},
-                        'contractor_id': CUSTOMER,
-                        'planned_departure_at': '2026-10-21T10:00:00+00:00',
-                        'planned_arrival_at': '2026-10-23T10:00:00+00:00',
-                    }
-                ],
+                'contractor_id': CUSTOMER,
+                'sea_unloading_date': '2026-10-24',
             },
             {'transportation': TRANSPORTATION},
         ),

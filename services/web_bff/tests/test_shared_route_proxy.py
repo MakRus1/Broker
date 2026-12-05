@@ -132,70 +132,65 @@ async def test_transportation_receives_source_plan(browser, mockserver):
     assert response.json()['transportation']['route_segments'] == [stage]
 
 
-async def test_transportation_details_and_route_saved_together(browser, mockserver):
+async def test_segment_details_saved_through_logistics(browser, mockserver):
     from test_proxy import TRANSPORTATION
 
     await browser.sign_in()
-    stage = {
-        'id': str(uuid4()), 'mode': 'international_road',
-        'international_road': {
-            'cmr_number': 'CMR-42',
-            'cmr_received_date': '2020-01-04',
-            'loading_address': 'Склад отправителя',
-            'unloading_terminal_id': str(uuid4()),
-            'unloading_address': 'Склад получателя',
-            'customs_terminal_id': str(uuid4()),
-            'customs_arrival_date': '2020-01-02',
-            'customs_departure_date': '2020-01-03',
-            'planned_border_crossings': ['Кукурыки — Козловичи', 'Красная Горка'],
-        },
+    road = {
+        'cmr_number': 'CMR-42',
+        'cmr_received_date': '2020-01-04',
+        'loading_address': 'Склад отправителя',
+        'unloading_terminal_id': str(uuid4()),
+        'unloading_address': 'Склад получателя',
+        'customs_terminal_id': str(uuid4()),
+        'customs_arrival_date': '2020-01-02',
+        'customs_departure_date': '2020-01-03',
+        'planned_border_crossings': ['Кукурыки — Козловичи', 'Красная Горка'],
     }
-    sea = {'id': str(uuid4()), 'mode': 'sea', 'sea_unloading_date': '2020-01-02'}
-    cleared = {'id': str(uuid4()), 'mode': 'sea'}
+    stage = {'id': str(uuid4()), 'mode': 'international_road', 'international_road': road}
     body = {
-        'transportation_id': TRANSPORTATION['id'], 'expected_revision': 1,
-        'type': 'container', 'hazardous': True, 'container_number': 'CSQU3054383',
-        'route_segments': [stage, sea, {**cleared, 'sea_unloading_date': None}],
+        'transportation_id': TRANSPORTATION['id'], 'route_segment_id': stage['id'],
+        'expected_revision': 1, 'international_road': road,
     }
 
-    @mockserver.json_handler('/api/v1/transportations/update')
+    @mockserver.json_handler('/api/v1/transportation-routes/save')
     def save(request):
         assert request.json == body
-        return {'transportation': {
-            **TRANSPORTATION, 'revision': 2, 'container_number': 'CSQU3054383',
-            'hazardous': True, 'route_segments': [stage, sea, cleared],
-        }}
+        return {'transportation': {**TRANSPORTATION, 'revision': 2, 'route_segments': [stage]}}
 
-    response = await browser.post('/api/v1/transportations/update', body)
+    response = await browser.post('/api/v1/transportation-routes/save', body)
     assert response.status == 200, response.text
     assert save.times_called == 1
-    assert response.json()['transportation']['route_segments'] == [stage, sea, cleared]
-    assert response.json()['transportation']['container_number'] == 'CSQU3054383'
+    assert response.json()['transportation']['route_segments'] == [stage]
 
 
-async def test_create_transportation_forwards_route(browser, mockserver):
+async def test_transportation_update_and_create_forward_card(browser, mockserver):
     from test_proxy import TRANSPORTATION
 
     await browser.sign_in()
-    stage = {
-        'id': str(uuid4()),
-        'mode': 'international_road',
-        'international_road': {'cmr_number': 'CMR-42', 'cmr_received_date': '2020-01-04'},
+    update = {
+        'transportation_id': TRANSPORTATION['id'], 'expected_revision': 1,
+        'type': 'container', 'hazardous': True, 'container_number': 'CSQU3054383',
     }
-    body = {
-        'id': TRANSPORTATION['id'],
-        'shipment_id': TRANSPORTATION['shipment_id'],
-        'type': 'container',
-        'hazardous': False,
-        'route_segments': [stage],
+    create = {
+        'id': TRANSPORTATION['id'], 'shipment_id': TRANSPORTATION['shipment_id'],
+        'type': 'container', 'hazardous': False,
     }
+    result = {'transportation': {**TRANSPORTATION, 'hazardous': True}}
+
+    @mockserver.json_handler('/api/v1/transportations/update')
+    def updated(request):
+        assert request.json == update
+        return result
 
     @mockserver.json_handler('/api/v1/transportations/create')
-    def create(request):
-        assert request.json == body
-        return {'transportation': {**TRANSPORTATION, 'route_segments': [stage]}}
+    def created(request):
+        assert request.json == create
+        return result
 
-    response = await browser.post('/api/v1/transportations/create', body)
-    assert response.status == 200, response.text
-    assert create.times_called == 1
-    assert response.json()['transportation']['route_segments'] == [stage]
+    for path, body in (('update', update), ('create', create)):
+        response = await browser.post('/api/v1/transportations/' + path, body)
+        assert response.status == 200, response.text
+        assert response.json() == result
+    assert updated.times_called == 1
+    assert created.times_called == 1

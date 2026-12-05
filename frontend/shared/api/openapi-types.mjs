@@ -140,10 +140,14 @@ for (const [base, keys] of byBase) {
   const bodies = new Set(keys.map(content));
   for (const key of keys) {
     const { file } = named.get(key);
+    // models.yaml называется по каталогу; корневой каталог схем сервиса — по сервису.
+    const folder = basename(dirname(file));
     const owner =
-      basename(file, extname(file)) === "models"
-        ? basename(dirname(file))
-        : basename(file, extname(file));
+      basename(file, extname(file)) !== "models"
+        ? basename(file, extname(file))
+        : folder === "schemas"
+          ? basename(resolve(dirname(file), "../../.."))
+          : folder;
     names.set(
       key,
       keys.length === 1 || bodies.size === 1 ? base : pascal(owner) + base,

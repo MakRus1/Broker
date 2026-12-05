@@ -13,11 +13,8 @@ clients:
   organizations:
     service: organizations
     transport: http
-  shipments:
-    service: shipments
-    transport: http
-  transportations:
-    service: transportations
+  logistics:
+    service: logistics
     transport: http
   transport_locations:
     service: transport_locations

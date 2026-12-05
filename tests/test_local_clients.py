@@ -24,7 +24,7 @@ class LocalClientsTest(unittest.TestCase):
             'http://counterparties:8120',
         )
         clients = local_environment.client_variables('admin_bff')
-        self.assertEqual(clients['client-shipments-base-url'], 'http://shipments:8100')
+        self.assertEqual(clients['client-logistics-base-url'], 'http://logistics:8210')
         self.assertEqual(clients['client-config_admin-base-url'], 'http://configs:8092')
 
     def test_localization_is_addressable_by_both_bffs(self):

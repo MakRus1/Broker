@@ -10,7 +10,7 @@ Response View::Handle(
     namespace api = clients::transport_locations::ApiV1RouteLocationsSearch;
     const auto result = deps.transport_locations.ApiV1RouteLocationsSearch(
         api::Request{
-            .body = {.kind = request.body.kind == models::shipments::TransportLocationKind::SeaPort
+            .body = {.kind = request.body.kind == models::geography::TransportLocationKind::SeaPort
                     ? clients::transport_locations::models::TransportLocationKind::SeaPort
                     : clients::transport_locations::models::TransportLocationKind::Airport,
                 .query = request.body.query}},

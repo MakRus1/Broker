@@ -1,4 +1,3 @@
-#include <converters.hpp>
 #include <converters/registry.hpp>
 #include <platform/browser/session.hpp>
 #include <views/api/v1/shipments/filter_values/view.hpp>
@@ -8,19 +7,8 @@ using namespace ::web_bff::converters;
 
 Response View::Handle(
     Request&& request, const platform::browser::BrowserSession& session, Deps deps) {
-    namespace api = clients::shipments::ApiV1ShipmentsFilterValues;
-    const auto response = deps.shipments.ApiV1ShipmentsFilterValues(
-        api::Request{.body = {.after = request.body.after,
-                         .candidates = request.body.candidates,
-                         .field = request.body.field,
-                         .group = request.body.group,
-                         .limit = request.body.limit,
-                         .query = request.body.query,
-                         .registry = ConvertRegistry(request.body.registry),
-                         .scope = clients::shipments::models::ParseEnumScalar(
-                             models::shipments::EnumValue(request.body.scope),
-                             clients::shipments::models::FilterValuesScope{})}},
-        session.Access);
-    return ConvertFilterValues<Response200>(response);
+    const auto result = deps.logistics.ApiV1ShipmentsFilterValues(
+        {.body = std::move(request.body)}, session.Access);
+    return ConvertFilterValues<Response200>(result);
 }
 }  // namespace web_bff::views::api::v1::shipments::filter_values

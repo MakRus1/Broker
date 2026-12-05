@@ -34,7 +34,7 @@ ShipmentDispatcher::ShipmentDispatcher(const userver::components::ComponentConfi
     const userver::components::ComponentContext& context)
     : ComponentBase(config, context),
       finance_(context.FindComponent<clients::finance::Component>().GetClient()),
-      shipments_(context.FindComponent<clients::shipments::Component>().GetClient()),
+      logistics_(context.FindComponent<clients::logistics::Component>().GetClient()),
       notifications_(context.FindComponent<clients::notifications::Component>().GetClient()),
       cluster_(context.FindComponent<userver::components::Postgres>("postgres-sales").GetCluster()),
       tokens_(context.FindComponent<platform::auth::ServiceTokenProvider>()) {
@@ -61,7 +61,7 @@ models::ShipmentDelivery ShipmentDispatcher::DeliverShipmentCreation(
     const ShipmentCommand& command) const {
     boost::uuids::uuid shipment_id;
     try {
-        const auto result = shipments_.ApiInternalV1ShipmentsEnsureCreated(
+        const auto result = logistics_.ApiInternalV1ShipmentsEnsureCreated(
             {.body = {.actor_issuer = command.actor_issuer,
                  .actor_subject = command.actor_subject,
                  .organization_id = command.organization_id,

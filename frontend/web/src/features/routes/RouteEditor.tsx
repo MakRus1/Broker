@@ -4,17 +4,11 @@ import { TransportationRouteHeading } from './TransportationRouteHeading';
 import { RoutePlanView } from './RoutePlan';
 import { registryValueLabel } from '../registry/registryLabels';
 import { useLocalization } from '../localization/Localization';
-import { DateTimeInput, IsoDateInput } from '../../shared/dates/DateInput';
+import { IsoDateInput } from '../../shared/dates/DateInput';
 import { businessDate } from '../../shared/dates/calendar';
 import { RoadFields } from './RoadFields';
 import { SharedRouteDetailsView, sharedRouteDirection } from './SharedRouteDetails';
-import {
-  routePoint,
-  routeDirection,
-  localDateTime,
-  utcDateTime,
-  type PlannedRouteSegment,
-} from '../transportations/transportation';
+import { routeDirection, type PlannedRouteSegment } from '../transportations/transportation';
 import { RailFields } from './RailFields';
 import { useRouteCollapse } from './routeCollapse';
 import { modes } from './logisticsLabels';
@@ -28,7 +22,6 @@ export function RouteEditorFields({
   segments,
   onChange,
   disabled = false,
-  onError,
 }: {
   initial: Pick<Transportation, 'shipment_id' | 'route_segments'>;
   session: Session;
@@ -36,7 +29,6 @@ export function RouteEditorFields({
   segments: PlannedRouteSegment[];
   onChange: (value: PlannedRouteSegment[]) => void;
   disabled?: boolean;
-  onError: (message: string) => void;
 }) {
   const { translate, locale } = useLocalization();
   const collapse = useRouteCollapse(segments.map((stage) => stage.id));
@@ -44,7 +36,6 @@ export function RouteEditorFields({
     initial.route_segments.find((value) => value.id === stage.id) ?? stage;
   const update = (index: number, value: PlannedRouteSegment) =>
     onChange(segments.map((stage, i) => (i === index ? value : stage)));
-  const setFailure = onError;
   return (
     <div className="route-editor">
       <TransportationRouteHeading
@@ -180,7 +171,7 @@ export function RouteEditorFields({
                     }
                     onPickup={(pickup) => update(index, { ...route_segment, pickup })}
                   />
-                ) : route_segment.mode === 'rail' || route_segment.mode === 'international_rail' ? (
+                ) : (
                   <RailFields
                     value={route_segment.rail ?? {}}
                     session={session}
@@ -189,80 +180,9 @@ export function RouteEditorFields({
                       update(index, {
                         ...route_segment,
                         rail: filled ? rail : undefined,
-                        origin: undefined,
-                        destination: undefined,
                       });
                     }}
                   />
-                ) : (
-                  <>
-                    {(['origin', 'destination'] as const).map((point) => (
-                      <div key={point} className="point-fields">
-                        <label>
-                          {point === 'origin'
-                            ? translate('forms.origin')
-                            : translate('forms.destination')}
-                          <input
-                            maxLength={256}
-                            value={routePoint(route_segment, point).name}
-                            onChange={(event) =>
-                              update(index, {
-                                ...route_segment,
-                                [point]: {
-                                  ...routePoint(route_segment, point),
-                                  name: event.target.value,
-                                },
-                              })
-                            }
-                          />
-                        </label>
-                        <label>
-                          {translate('registryField.country_code')}
-                          <input
-                            pattern="[A-Za-z]{2}"
-                            minLength={2}
-                            maxLength={2}
-                            placeholder="RU"
-                            value={routePoint(route_segment, point).country_code}
-                            onChange={(event) =>
-                              update(index, {
-                                ...route_segment,
-                                [point]: {
-                                  ...routePoint(route_segment, point),
-                                  country_code: event.target.value.toUpperCase(),
-                                },
-                              })
-                            }
-                          />
-                        </label>
-                      </div>
-                    ))}
-                    {(['planned_departure_at', 'planned_arrival_at'] as const).map((field) => (
-                      <label key={field}>
-                        {field === 'planned_departure_at'
-                          ? translate('forms.plannedDeparture')
-                          : translate('forms.plannedArrival')}
-                        <DateTimeInput
-                          value={localDateTime(route_segment[field])}
-                          onChange={(dateValue) => {
-                            try {
-                              update(index, {
-                                ...route_segment,
-                                [field]: dateValue ? utcDateTime(dateValue, locale) : undefined,
-                              });
-                              setFailure('');
-                            } catch (error) {
-                              setFailure(
-                                error instanceof Error
-                                  ? error.message
-                                  : translate('forms.checkTheDate'),
-                              );
-                            }
-                          }}
-                        />
-                      </label>
-                    ))}
-                  </>
                 )}
               </div>
             </details>

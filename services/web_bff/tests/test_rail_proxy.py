@@ -35,16 +35,17 @@ async def test_rail_route_roundtrip(browser, mockserver):
     }
     body = {
         'transportation_id': TRANSPORTATION['id'],
+        'route_segment_id': stage['id'],
         'expected_revision': 1,
-        'route_segments': [stage],
+        **{key: value for key, value in stage.items() if key not in ('id', 'mode')},
     }
 
-    @mockserver.json_handler('/api/v1/transportation-routes/set')
+    @mockserver.json_handler('/api/v1/transportation-routes/save')
     def save(request):
         assert request.json == body
         return {'transportation': {**TRANSPORTATION, 'route_segments': [stage]}}
 
-    response = await browser.post('/api/v1/transportation-routes/set', body)
+    response = await browser.post('/api/v1/transportation-routes/save', body)
     assert response.status == 200, response.text
     assert response.json()['transportation']['route_segments'][0]['rail'] == stage['rail']
 
@@ -63,15 +64,16 @@ async def test_road_details_roundtrip(browser, mockserver):
     }
     body = {
         'transportation_id': TRANSPORTATION['id'],
+        'route_segment_id': stage['id'],
         'expected_revision': 1,
-        'route_segments': [stage],
+        **{key: value for key, value in stage.items() if key not in ('id', 'mode')},
     }
 
-    @mockserver.json_handler('/api/v1/transportation-routes/set')
+    @mockserver.json_handler('/api/v1/transportation-routes/save')
     def save(request):
         assert request.json == body
         return {'transportation': {**TRANSPORTATION, 'route_segments': [stage]}}
 
-    response = await browser.post('/api/v1/transportation-routes/set', body)
+    response = await browser.post('/api/v1/transportation-routes/save', body)
     assert response.status == 200, response.text
     assert response.json()['transportation']['route_segments'] == [stage]

@@ -11,40 +11,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              additionalProperties: false
-              required:
-              - registry
-              properties:
-                scope:
-                  $ref: ../components/schemas/transportations/models.yaml#/FilterValuesScope
-                group:
-                  type: integer
-                  minimum: 0
-                  maximum: 7
-                  default: 0
-                registry:
-                  $ref: ../components/schemas/transportations/models.yaml#/ListTransportationsRequest
-                field:
-                  type: string
-                  maxLength: 64
-                query:
-                  type: string
-                  maxLength: 256
-                after:
-                  type: string
-                  maxLength: 2000
-                limit:
-                  type: integer
-                  minimum: 1
-                  maximum: 100
-                  default: 40
-                candidates:
-                  type: array
-                  maxItems: 100
-                  items:
-                    type: string
-                    maxLength: 2000
+              $ref: ../components/schemas/logistics/models.yaml#/FilterValuesRequest
       responses:
         '200':
           description: Каталог полей и очередная страница значений
@@ -57,25 +24,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/transportations/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '401':
           description: Требуется вход в систему
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/transportations/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '403':
           description: Недостаточно прав для чтения реестра
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/transportations/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '503':
           description: Сервис авторизации временно недоступен
           content:
             application/json:
               schema:
-                $ref: ../components/schemas/transportations/models.yaml#/ApiError
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
 components:
   securitySchemes:
     BrowserSession:

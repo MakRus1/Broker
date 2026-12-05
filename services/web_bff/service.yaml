@@ -8,11 +8,8 @@ postgresql:
   enabled: true
   cluster: web-bff
 clients:
-  shipments:
-    service: shipments
-    transport: http
-  transportations:
-    service: transportations
+  logistics:
+    service: logistics
     transport: http
   counterparties:
     service: counterparties

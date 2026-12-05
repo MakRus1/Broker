@@ -88,6 +88,7 @@ paths:
 - /api/v1/service-charges/registry
 - /api/v1/service-charges/save
 - /api/v1/shipment-items/add
+- /api/v1/shipment-items/create-transportations
 - /api/v1/shipment-items/list
 - /api/v1/shipment-items/update
 - /api/v1/shipments/cargo-suggestions
@@ -102,9 +103,7 @@ paths:
 - /api/v1/shipments/update
 - /api/v1/transportation-actuals/correct
 - /api/v1/transportation-actuals/record
-- /api/v1/transportation-operations/create
-- /api/v1/transportation-operations/get
-- /api/v1/transportation-routes/set
+- /api/v1/transportation-routes/save
 - /api/v1/transportations/create
 - /api/v1/transportations/filter-values
 - /api/v1/transportations/get

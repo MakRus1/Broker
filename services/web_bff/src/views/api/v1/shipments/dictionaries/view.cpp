@@ -2,19 +2,13 @@
 #include <views/api/v1/shipments/dictionaries/view.hpp>
 
 namespace web_bff::views::api::v1::shipments::dictionaries {
-Response View::Handle(Request&&, const platform::browser::BrowserSession& session, Deps deps) {
-    namespace api = clients::shipments::ApiV1ShipmentsDictionaries;
-    const auto source = deps.shipments.ApiV1ShipmentsDictionaries(api::Request{}, session.Access);
-    const auto convert = [](const auto& values) {
-        std::vector<models::shipments::DictionaryValue> result;
-        result.reserve(values.size());
-        for (const auto& value : values)
-            result.push_back({.code = value.code, .name = value.name});
-        return result;
-    };
-    return Response200{.carriage_terms = convert(source.carriage_terms),
-        .incoterms = convert(source.incoterms),
-        .loading = convert(source.loading),
-        .route_types = convert(source.route_types)};
+Response View::Handle(
+    Request&& request, const platform::browser::BrowserSession& session, Deps deps) {
+    auto result = deps.logistics.ApiV1ShipmentsDictionaries(
+        {.body = std::move(request.body)}, session.Access);
+    return Response200{.carriage_terms = std::move(result.carriage_terms),
+        .incoterms = std::move(result.incoterms),
+        .loading = std::move(result.loading),
+        .route_types = std::move(result.route_types)};
 }
 }  // namespace web_bff::views::api::v1::shipments::dictionaries

@@ -35,7 +35,6 @@ import { type Session } from '../../shared/api/session';
 import { CardNavigation } from '../../shared/ui/CardNavigation';
 import { Dialog, useDiscardConfirmation } from '../../shared/ui/Dialog';
 import {
-  routeSegment,
   formatDate,
   transportationTitle,
   historyActions,
@@ -214,22 +213,6 @@ export function TransportationPage({
             <TransportationDetailsForm
               initial={transportation}
               customers={customers}
-              historicalRoute={
-                transportation.route_segments.some((stage) => stage.inherited === false) ? (
-                  <RecordSection
-                    title={translate('forms.transportationRoute')}
-                    description={translate('transport.historicalLegHint')}
-                  >
-                    <RouteView
-                      route_segments={transportation.route_segments.filter(
-                        (stage) => stage.inherited === false,
-                      )}
-                      customers={customers}
-                      session={session}
-                    />
-                  </RecordSection>
-                ) : undefined
-              }
               shipmentId={transportation.shipment_id}
               session={session}
               onSaved={(value) => {
@@ -431,15 +414,10 @@ export function RouteView({
         showTitle={Boolean(shipmentId)}
         railHint={
           Boolean(shipmentId) &&
-          route_segments.some(
-            ({ mode, inherited }) =>
-              inherited !== false && (mode === 'rail' || mode === 'international_rail'),
-          )
+          route_segments.some(({ mode }) => mode === 'rail' || mode === 'international_rail')
         }
         shipmentId={
-          route_segments.some(
-            ({ mode, inherited }) => inherited !== false && (mode === 'sea' || mode === 'air'),
-          )
+          route_segments.some(({ mode }) => mode === 'sea' || mode === 'air')
             ? shipmentId
             : undefined
         }
@@ -493,9 +471,6 @@ export function RouteView({
                 .join(' → ')}
             </p>
           )}
-          {route_segment.inherited === false && (
-            <p className="hint">{translate('transport.historicalLegHint')}</p>
-          )}
           {route_segment.plan && (
             <section className="route-plan-source">
               <h4>{translate('route.sourcePlan')}</h4>
@@ -530,7 +505,7 @@ export function RouteView({
               customers={customers}
             />
           ) : route_segment.mode === 'rail' || route_segment.mode === 'international_rail' ? (
-            <RailDetailsView value={routeSegment(route_segment).rail ?? {}} />
+            <RailDetailsView value={route_segment.rail ?? {}} />
           ) : (
             <div className="route-segment-dates">
               {(['departure', 'arrival'] as const).map((kind) => {
@@ -549,8 +524,8 @@ export function RouteView({
                       {translate('forms.planned')}{' '}
                       {formatDate(
                         kind === 'departure'
-                          ? route_segment.planned_departure_at
-                          : route_segment.planned_arrival_at,
+                          ? route_segment.plan?.departure_date
+                          : route_segment.plan?.arrival_date,
                         locale,
                       )}
                     </span>
@@ -558,7 +533,7 @@ export function RouteView({
                       {translate('forms.actual')}
                       {formatDate(value, locale)}
                     </span>
-                    {onActual && route_segment.inherited !== false && (
+                    {onActual && (
                       <button type="button" onClick={() => onActual(route_segment, kind)}>
                         {value ? translate('forms.correct') : translate('forms.recordEvent')}
                       </button>

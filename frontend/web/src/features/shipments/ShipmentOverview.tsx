@@ -12,7 +12,7 @@ import { useLocalization } from '../localization/Localization';
 
 const countLimit = 51;
 
-type ContainerPlanFacts = { planned: number; created: number; pending: number; remaining: number };
+type ContainerPlanFacts = { planned: number; created: number; remaining: number };
 
 async function loadContainerPlan(
   shipmentId: string,
@@ -20,7 +20,7 @@ async function loadContainerPlan(
   signal: AbortSignal,
   loadFirstItemPage: () => Promise<{ items: ContainerPlanItem[] }>,
 ): Promise<ContainerPlanFacts | null> {
-  const totals = { planned: 0, created: 0, pending: 0, remaining: 0 };
+  const totals = { planned: 0, created: 0, remaining: 0 };
   let after: string | undefined;
   for (;;) {
     const { items } = after
@@ -35,11 +35,7 @@ async function loadContainerPlan(
     for (const item of items) {
       totals.planned += item.planned_quantity;
       totals.created += item.created_quantity;
-      totals.pending += item.pending_quantity;
-      totals.remaining += Math.max(
-        0,
-        item.planned_quantity - item.created_quantity - item.pending_quantity,
-      );
+      totals.remaining += Math.max(0, item.planned_quantity - item.created_quantity);
     }
     if (items.length < 100) break;
     after = items[99].id;
@@ -138,7 +134,6 @@ export function ShipmentOverview({
   } else if (plannedContainers === true && typeof plan === 'object' && plan) {
     transportText = [
       translate('shipment.overviewContainerPlan', { created: plan.created, planned: plan.planned }),
-      plan.pending > 0 && translate('shipment.overviewPending', { count: plan.pending }),
       plan.remaining > 0 && translate('shipment.overviewRemaining', { count: plan.remaining }),
     ]
       .filter(Boolean)

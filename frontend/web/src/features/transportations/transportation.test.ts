@@ -8,7 +8,8 @@ import {
   currentRouteSegmentId,
   transportationTitle,
   localDateTime,
-  routeRequest,
+  changedSegments,
+  segmentSaveRequest,
   routePoint,
   utcDateTime,
 } from './transportation';
@@ -16,36 +17,38 @@ import {
 const route_segment = {
   id: '11111111-1111-4111-8111-111111111111',
   mode: 'sea' as const,
-  origin: { name: ' Шанхай ', country_code: 'cn' },
-  destination: { name: 'Владивосток', country_code: 'ru' },
-  planned_departure_at: '2026-10-21T10:00:00Z',
-  planned_arrival_at: '2026-10-23T10:00:00Z',
+  plan: {
+    origin_name: 'Шанхай',
+    origin_country: 'CN',
+    destination_name: 'Владивосток',
+    destination_country: 'RU',
+    departure_date: isoDate('2026-10-21'),
+    arrival_date: isoDate('2026-10-23'),
+  },
 };
+const save = (stage: Parameters<typeof segmentSaveRequest>[2]) =>
+  segmentSaveRequest('transportation', 1, stage);
 
 describe('Маршрут и время', () => {
-  it('отправляет стабильный ID и редакцию, нормализует пункты и исключает факты из маршрута', () => {
-    const result = routeRequest('transportation', 7, [
-      { ...route_segment, actual_departure_at: '2026-10-21T10:30:00Z' } as typeof route_segment,
-    ]);
-    expect(result.expected_revision).toBe(7);
-    expect(result.route_segments[0].id).toBe(route_segment.id);
-    expect(result.route_segments[0].origin).toEqual({ name: 'Шанхай', country_code: 'CN' });
-    expect(result.route_segments[0]).not.toHaveProperty('actual_departure_at');
-    expect(route_segment.origin.name).toBe(' Шанхай ');
+  it('сохраняет участок по ID и редакции без плана, фактов и данных поставки', () => {
+    const result = segmentSaveRequest('transportation', 7, {
+      ...route_segment,
+      sea_unloading_date: isoDate('2026-10-24'),
+      actual_departure_at: '2026-10-21T10:30:00Z',
+    } as typeof route_segment);
+    expect(result).toEqual({
+      transportation_id: 'transportation',
+      route_segment_id: route_segment.id,
+      expected_revision: 7,
+      sea_unloading_date: '2026-10-24',
+    });
   });
-  it.each([
-    { name: 'пустой маршрут', route_segments: [] },
-    {
-      name: 'некорректный код страны',
-      route_segments: [{ ...route_segment, destination: { name: '', country_code: 'RUS' } }],
-    },
-    { name: 'повтор ID', route_segments: [route_segment, route_segment] },
-    {
-      name: 'обратный интервал',
-      route_segments: [{ ...route_segment, planned_arrival_at: '2026-10-20T10:00:00Z' }],
-    },
-  ])('отклоняет $name', ({ route_segments }) => {
-    expect(() => routeRequest('transportation', 1, route_segments)).toThrow();
+  it('отправляет только изменённые участки', () => {
+    const second = { ...route_segment, id: 'second', mode: 'road' as const };
+    const before = [route_segment, second];
+    expect(changedSegments(before, before)).toEqual([]);
+    const changed = { ...second, contractor_id: 'carrier' };
+    expect(changedSegments(before, [route_segment, changed])).toEqual([changed]);
   });
   it('переводит время из локального поля в UTC и обратно без сдвига', () => {
     const input = '2026-01-15T14:30';
@@ -98,77 +101,69 @@ it('сохраняет календарные даты и выбранные с�
     departure_date: isoDate('2020-01-01'),
     unloading_date: isoDate('2020-01-04'),
   };
-  const result = routeRequest('id', 3, [{ ...route_segment, mode: 'rail', rail }]);
-  expect(result.route_segments[0].rail).toEqual(rail);
-  expect(result.route_segments[0]).not.toHaveProperty('origin');
-  expect(result.route_segments[0]).not.toHaveProperty('destination');
-  expect(routePoint(result.route_segments[0], 'origin')).toEqual(rail.origin_station);
-  expect(routePoint(result.route_segments[0], 'destination').name).toBe('');
+  const stage = { ...route_segment, mode: 'rail' as const, rail };
+  expect(save(stage).rail).toEqual(rail);
+  expect(routePoint(stage, 'origin')).toEqual(rail.origin_station);
+  expect(routePoint(stage, 'destination').name).toBe('');
 });
 
-it('не использует старые свободные пункты в ЖД-участке', () => {
-  const stage = { ...route_segment, mode: 'rail' as const };
-  const result = routeRequest('id', 1, [stage]).route_segments[0];
-  expect(result).not.toHaveProperty('origin');
-  expect(result).not.toHaveProperty('destination');
-  expect(routePoint(stage, 'origin').name).toBe('');
+it('берёт пункты автомобильного участка из плана поставки', () => {
+  const stage = { ...route_segment, mode: 'road' as const };
+  expect(routePoint(stage, 'origin')).toEqual({ name: 'Шанхай', country_code: 'CN' });
+  expect(routePoint({ id: 'empty', mode: 'road' }, 'destination').name).toBe('');
 });
 
 it('читает морские и авиационные пункты из поставки и не отправляет их в редактирование перевозки', () => {
   const location = { id: 'port', kind: 'sea_port' as const, name: 'Порт', country_code: 'RU' };
   const stage = { ...route_segment, sea: { pol: location, eta: isoDate('2030-01-01') } };
   expect(routePoint(stage, 'origin').name).toBe('Порт');
-  expect(routeRequest('id', 1, [stage]).route_segments[0]).not.toHaveProperty('sea');
+  expect(save(stage)).not.toHaveProperty('sea');
   const air = {
     ...route_segment,
     mode: 'air' as const,
     air: { origin_airport: { ...location, kind: 'airport' as const }, flight_number: 'SU123' },
   };
   expect(routePoint(air, 'origin').name).toBe('Порт');
-  expect(routeRequest('id', 1, [air]).route_segments[0]).not.toHaveProperty('air');
+  expect(save(air)).not.toHaveProperty('air');
 });
 
 it('сохраняет поля автоучастков и не подставляет город или адрес', () => {
   const pickup = { ...route_segment, mode: 'pickup' as const };
-  const empty = routeRequest('transportation', 1, [pickup]).route_segments[0];
-  expect(empty.pickup).toBeUndefined();
+  expect(save(pickup).pickup).toBeUndefined();
   const details = { delivery_city: 'Казань', delivery_address: 'Склад 2', driver: 'Иванов И. И.' };
-  const filled = routeRequest('transportation', 1, [{ ...pickup, pickup: details }]);
-  expect(filled.route_segments[0].pickup).toEqual(details);
+  expect(save({ ...pickup, pickup: details }).pickup).toEqual(details);
   const road = { vehicle_number: 'А123АА', trailer_number: 'В456ВВ', cmr_number: 'CMR-1' };
-  const international = routeRequest('transportation', 1, [
-    { ...route_segment, mode: 'international_road', international_road: road },
-  ]);
-  expect(international.route_segments[0].international_road).toEqual(road);
+  expect(
+    save({ ...route_segment, mode: 'international_road', international_road: road })
+      .international_road,
+  ).toEqual(road);
 });
 
 it('отправляет заполненные погранпереходы в порядке следования', () => {
   const stage = { ...route_segment, mode: 'international_road' as const };
-  const result = routeRequest('transportation', 1, [
-    {
-      ...stage,
-      international_road: { planned_border_crossings: ['  Первый переход ', '', 'Второй переход'] },
-    },
-  ]);
-  expect(result.route_segments[0].international_road?.planned_border_crossings).toEqual([
+  const result = save({
+    ...stage,
+    international_road: { planned_border_crossings: ['  Первый переход ', '', 'Второй переход'] },
+  });
+  expect(result.international_road?.planned_border_crossings).toEqual([
     'Первый переход',
     'Второй переход',
   ]);
-  const empty = routeRequest('transportation', 1, [
-    { ...stage, international_road: { planned_border_crossings: [' '] } },
-  ]);
-  expect(empty.route_segments[0].international_road).toBeUndefined();
+  const empty = save({ ...stage, international_road: { planned_border_crossings: [' '] } });
+  expect(empty.international_road).toBeUndefined();
 });
 
 it('не называет пункты автомобильных участков станциями', async () => {
   const { routeDirection } = await import('./transportation');
-  expect(routeDirection({ ...route_segment, mode: 'international_road' })).toBe(
+  const unplanned = { id: route_segment.id };
+  expect(routeDirection({ ...unplanned, mode: 'international_road' })).toBe(
     'Место погрузки не указано',
   );
   expect(
-    routeDirection({ ...route_segment, mode: 'pickup', pickup: { delivery_city: 'Находка' } }),
+    routeDirection({ ...unplanned, mode: 'pickup', pickup: { delivery_city: 'Находка' } }),
   ).toBe('Находка');
-  expect(routeDirection({ ...route_segment, mode: 'road' })).toBe('Место доставки не указано');
+  expect(routeDirection({ ...unplanned, mode: 'road' })).toBe('Место доставки не указано');
+  expect(routeDirection({ ...route_segment, mode: 'road' })).toBe('Шанхай → Владивосток');
   expect(routeDirection({ id: route_segment.id, mode: 'rail' })).toBe(
     'Станция не выбрана → Станция не выбрана',
   );
@@ -219,15 +214,6 @@ describe('Текущий участок перевозки', () => {
       currentRouteSegmentId([
         { ...road, international_road, actual_departure_at: departure },
         second,
-      ]),
-    ).toBe('first');
-  });
-
-  it('игнорирует исключённые из маршрута участки', () => {
-    expect(
-      currentRouteSegmentId([
-        { ...first, actual_departure_at: departure },
-        { ...second, inherited: false, actual_arrival_at: arrival },
       ]),
     ).toBe('first');
   });

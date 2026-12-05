@@ -26,8 +26,6 @@ config-server-url: http://localhost:8090
 config-cache-path: ''
 
 web-assets-dir: frontend/web/dist
-client-shipments-base-url: http://localhost:8080
-client-transportations-base-url: http://localhost:8080
 client-counterparties-base-url: http://localhost:8080
 client-organizations-base-url: http://localhost:8130
 client-transport_locations-base-url: http://localhost:8080
@@ -38,3 +36,4 @@ client-localization-base-url: http://localhost:8080
 client-notifications-base-url: http://localhost:8080
 client-sales-base-url: http://localhost:8080
 config-wait-for-snapshot: false
+client-logistics-base-url: http://localhost:8080

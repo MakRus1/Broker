@@ -508,18 +508,6 @@ small {
   font-size: 12px;
   padding: 8px 12px;
 }
-.operations {
-  margin-top: 30px;
-}
-.operation {
-  padding: 16px 0;
-  border-bottom: 1px solid var(--divider);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  font-size: 12px;
-}
 dialog {
   padding: 28px;
   width: min(460px, 94vw);

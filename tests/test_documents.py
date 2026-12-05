@@ -209,7 +209,19 @@ class ProviderSchemasTest(unittest.TestCase):
                              'segment': {'$ref': '#/Segment'},
                              'cost': {'$ref': '../../../../../schemas/openapi/common.yaml#/Money'}}},
             'Segment': {'type': 'object', 'additionalProperties': False,
-                        'properties': {'name': {'type': 'string'}}},
+                        'properties': {'name': {'type': 'string'},
+                                       'tags': {'type': 'array', 'items': {
+                                           'type': 'string', 'enum': ['a', 'b']}},
+                                       'place': {'$ref': '#/Place'},
+                                       'extra': {'$ref': '#/Extended'}}},
+            'Port': {'type': 'object', 'additionalProperties': False, 'required': ['kind'],
+                     'properties': {'kind': {'type': 'string', 'enum': ['port']}}},
+            'Airport': {'type': 'object', 'additionalProperties': False, 'required': ['kind'],
+                        'properties': {'kind': {'type': 'string', 'enum': ['airport']}}},
+            'Place': {'oneOf': [{'$ref': '#/Port'}, {'$ref': '#/Airport'}]},
+            'Base': {'type': 'object', 'properties': {'id': {'type': 'string'}}},
+            'Extended': {'allOf': [{'$ref': '#/Base'},
+                                   {'type': 'object', 'properties': {'note': {'type': 'string'}}}]},
             'Unused': {'type': 'object', 'properties': {'name': {'type': 'string'}}}})
         self.write(provider / 'docs/api/shipments.yaml', {'openapi': '3.0.3', 'paths': {
             '/shipments/get': response('../components/schemas/models.yaml#/Shipment')}})
@@ -241,13 +253,22 @@ class ProviderSchemasTest(unittest.TestCase):
                       generated['include/openapi/models/logistics/Shipment_status.hpp'])
         self.assertIn('using Money = ::example::clients::logistics::models::Money;',
                       generated['include/openapi/models/logistics/Money.hpp'])
+        for name in ('Place', 'Port', 'Airport', 'Extended', 'Segment_tags_item'):
+            self.assertIn(f'using {name} = ::example::clients::logistics::models::{name};',
+                          generated[f'include/openapi/models/logistics/{name}.hpp'])
         self.assertIn('using Shipment = ::example::models::logistics::Shipment;',
                       generated['include/openapi/models/shipments/Shipment.hpp'])
         # Сам клиент по-прежнему объявляет полные типы поставщика.
         from clients import client_outputs
         from generate import UniqueLoader
         client = client_outputs(self.service, UniqueLoader, lambda provider: load(provider, external=False))
-        self.assertIn('struct Shipment : ', client['include/clients/logistics/client.hpp'])
+        client = client['include/clients/logistics/client.hpp']
+        self.assertIn('struct Shipment : ', client)
+        # У каждого using из BFF есть тип в клиенте.
+        for path, text in generated.items():
+            if path.startswith('include/openapi/models/logistics/'):
+                external = text.split('::example::clients::logistics::models::')[1].split(';')[0]
+                self.assertRegex(client, rf'(struct|enum class|using) {external}\b')
 
     def test_schema_outside_provider_api_is_rejected(self):
         self.write(self.schemas, {'Shipment': {'$ref': self.provider_ref + 'Unused'}})

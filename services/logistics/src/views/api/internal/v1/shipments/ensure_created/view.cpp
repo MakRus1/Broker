@@ -1,5 +1,4 @@
 #include <components/shipments.hpp>
-#include <converters/json.hpp>
 #include <platform/auth/identity.hpp>
 #include <utility>
 #include <views/api/internal/v1/shipments/ensure_created/view.hpp>
@@ -18,11 +17,7 @@ Response View::Handle(Request&& request, const platform::auth::Caller& caller, D
         .Type = command.source.type,
         .Id = command.source.id,
         .ManualIdempotencyKey = std::nullopt};
-    const auto document = converters::Document(command);
-    if (auto replay = deps.shipments->FindCreatedShipment(organization, source, document);
-        replay.has_value())
-        return Response200{.shipment = std::move(replay.value())};
-    return Response200{.shipment = deps.shipments->CreateShipmentFromSource(
-                           organization, actor, command.shipment, source, document)};
+    return Response200{
+        .shipment = deps.shipments->EnsureCreated(organization, actor, source, command)};
 }
 }  // namespace logistics::views::api::internal::v1::shipments::ensure_created

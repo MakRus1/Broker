@@ -1,4 +1,3 @@
-#include <components/transportation_registry.hpp>
 #include <converters/transportation_registry.hpp>
 #include <converters/transportations.hpp>
 #include <models/errors.hpp>
@@ -6,25 +5,16 @@
 #include <platform/db.hpp>
 #include <platform/registry_read.hpp>
 #include <registry/transportation_query.hpp>
-#include <userver/components/component_context.hpp>
-#include <userver/storages/postgres/component.hpp>
+#include <registry/transportations.hpp>
 
-namespace logistics {
+namespace logistics::transportation_registry {
 namespace pg = userver::storages::postgres;
 namespace registry = platform::registry;
 
-TransportationRegistry::TransportationRegistry(const userver::components::ComponentConfig& config,
-    const userver::components::ComponentContext& context)
-    : ComponentBase(config, context),
-      cluster_(
-          context.FindComponent<userver::components::Postgres>("postgres-logistics").GetCluster()) {
-}
-
-models::TransportationListResult TransportationRegistry::ListTransportations(
-    const boost::uuids::uuid& organization,
-    const models::ListTransportationsRequest& request) const {
+models::TransportationListResult List(const pg::ClusterPtr& cluster,
+    const boost::uuids::uuid& organization, const models::ListTransportationsRequest& request) {
     // Все данные карточек страницы читаются одним запросом.
-    const auto page = platform::registry::ReadPage<models::TransportationRegistryRow>(cluster_,
+    const auto page = platform::registry::ReadPage<models::TransportationRegistryRow>(cluster,
         transportation_registry_query::kRegistry, request, organization,
         [](const auto& row) { return row.Transportation.Id; });
     return models::TransportationListResult{
@@ -32,8 +22,8 @@ models::TransportationListResult TransportationRegistry::ListTransportations(
         .next_cursor = page.NextCursor};
 }
 
-models::RegistryFilterValues TransportationRegistry::GetFilterValues(
-    const boost::uuids::uuid& organization, const models::FilterValuesRequest& request) const {
+models::RegistryFilterValues FilterValues(const pg::ClusterPtr& cluster,
+    const boost::uuids::uuid& organization, const models::FilterValuesRequest& request) {
     try {
         const bool route = request.scope == models::FilterValuesScope::Route;
         models::RegistryFilterValues result;
@@ -67,7 +57,7 @@ models::RegistryFilterValues TransportationRegistry::GetFilterValues(
                   transportation_registry_query::kRegistry, request, organization);
         // Custom plan сохраняет селективность условий и вариантов связанной коллекции.
         auto transaction =
-            cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
+            cluster->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
         const auto rows = platform::registry::ExecuteWithCustomPlan(transaction, query)
                               .AsContainer<std::vector<registry::ValueRow>>(pg::kRowTag);
         transaction.Commit();
@@ -79,4 +69,4 @@ models::RegistryFilterValues TransportationRegistry::GetFilterValues(
     }
 }
 
-}  // namespace logistics
+}  // namespace logistics::transportation_registry

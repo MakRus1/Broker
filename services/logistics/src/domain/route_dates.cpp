@@ -1,4 +1,4 @@
-#include <components/route_dates.hpp>
+#include <domain/route_dates.hpp>
 #include <models/errors.hpp>
 #include <platform/date_validation.hpp>
 #include <userver/utils/datetime_light.hpp>
@@ -9,7 +9,7 @@ constexpr auto kMinimumDate = std::chrono::year{1900} / std::chrono::January / 1
 constexpr auto kMaximumDate = std::chrono::year{9999} / std::chrono::December / 31;
 }  // namespace
 
-namespace logistics::route_rules {
+namespace logistics::domain::route_dates {
 RouteDateValidation::RouteDateValidation(
     std::string date_error, std::string sequence_error, std::string sequence_message)
     // Календарь бизнесовых событий — Europe/Moscow.
@@ -35,4 +35,4 @@ void RouteDateValidation::ValidateOrder(const std::optional<userver::utils::date
     if (from.has_value() && to.has_value() && from.value() > to.value())
         throw platform::ApiError<400>{sequence_error_, sequence_message_};
 }
-}  // namespace logistics::route_rules
+}  // namespace logistics::domain::route_dates

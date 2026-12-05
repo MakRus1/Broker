@@ -1,4 +1,4 @@
-#include <components/route_dates.hpp>
+#include <domain/route_dates.hpp>
 #include <models/errors.hpp>
 #include <userver/utest/utest.hpp>
 #include <userver/utils/mock_now.hpp>
@@ -7,11 +7,11 @@ UTEST(RouteDates, ActualDatesUseMoscowCalendarAndPlannedDatesAllowFuture) {
     using namespace std::chrono;
     using userver::utils::datetime::Date;
     userver::utils::datetime::MockNowSet(sys_days{year{2026} / November / 12} + hours{21});
-    const logistics::route_rules::RouteDateValidation dates{
+    const logistics::domain::route_dates::RouteDateValidation dates{
         "invalid_road_date", "invalid_road_sequence", "Проверьте последовательность"};
     userver::utils::datetime::MockNowUnset();
 
-    using logistics::route_rules::DateKind;
+    using logistics::domain::route_dates::DateKind;
     EXPECT_NO_THROW(dates.ValidateDate(Date{2026, 11, 13}, DateKind::Actual));
     EXPECT_THROW(dates.ValidateDate(Date{2026, 11, 14}, DateKind::Actual), platform::ApiError<400>);
     EXPECT_NO_THROW(dates.ValidateDate(Date{9999, 12, 31}, DateKind::Planned));
@@ -22,7 +22,7 @@ UTEST(RouteDates, ActualDatesUseMoscowCalendarAndPlannedDatesAllowFuture) {
 
 UTEST(RouteDates, SequenceAllowsMissingOrEqualDatesAndRejectsReversedDates) {
     using userver::utils::datetime::Date;
-    const logistics::route_rules::RouteDateValidation dates{
+    const logistics::domain::route_dates::RouteDateValidation dates{
         "invalid_rail_date", "invalid_rail_sequence", "Проверьте последовательность"};
     EXPECT_NO_THROW(dates.ValidateOrder(std::nullopt, Date{2026, 11, 12}));
     EXPECT_NO_THROW(dates.ValidateOrder(Date{2026, 11, 12}, Date{2026, 11, 12}));

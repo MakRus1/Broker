@@ -1,12 +1,12 @@
 #include <algorithm>
 #include <chrono>
-#include <components/route_details.hpp>
+#include <domain/route_plan.hpp>
 #include <platform/date_validation.hpp>
 #include <platform/handler_error.hpp>
 #include <platform/route_plan.hpp>
 #include <userver/utils/datetime.hpp>
 
-namespace logistics::route_details {
+namespace logistics::domain::route_plan {
 namespace {
 void CheckDate(const std::optional<userver::utils::datetime::Date>& value, bool actual) {
     if (!value.has_value())
@@ -127,4 +127,4 @@ void ResolveRouteDetails(std::vector<models::ShipmentRouteSegment>& segments,
         }
     }
 }
-}  // namespace logistics::route_details
+}  // namespace logistics::domain::route_plan

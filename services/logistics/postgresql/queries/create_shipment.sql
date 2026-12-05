@@ -34,22 +34,4 @@ SELECT
     card.delivery_country,
     card.delivery_address
 FROM (SELECT ($2::public.shipment_data_v1).*) AS card
-RETURNING ROW(
-    id,
-    revision,
-    number,
-    customer_id,
-    reference,
-    shipment_date,
-    recipient_id,
-    logist,
-    cargo_description,
-    status,
-    incoterms,
-    carriage_terms,
-    loading,
-    delivery_city,
-    delivery_country,
-    delivery_address,
-    public.shipment_route(organization_id, id)
-)::public.shipment_v1;
+RETURNING id;

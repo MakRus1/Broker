@@ -1,4 +1,3 @@
-#include <components/settings.hpp>
 #include <components/shipments.hpp>
 #include <platform/auth/identity.hpp>
 #include <utility>
@@ -6,20 +5,13 @@
 
 namespace logistics::views::api::v1::shipments::settings {
 Response View::Handle(Request&& request, const platform::auth::Caller& caller, Deps deps) {
-    const auto organization = caller.Organization();
-    const auto& access_token = caller.AccessToken();
-
-    const auto& customer = request.body.customer_id;
-    auto settings = deps.settings->Effective(organization, customer);
-    auto customer_logist = customer.has_value()
-        ? deps.shipments->GetCustomerLogist(access_token, customer.value())
-        : std::nullopt;
-
-    return Response200{.customer_logist = std::move(customer_logist),
-        .number_template = std::move(settings.NumberTemplate),
-        .planned_containers = settings.PlannedContainers,
-        .reset_number_yearly = settings.ResetNumberYearly,
-        .route_types = std::move(settings.RouteTypes),
-        .statuses = std::move(settings.Statuses)};
+    auto settings = deps.shipments->GetSettings(
+        caller.Organization(), caller.AccessToken(), request.body.customer_id);
+    return Response200{.customer_logist = std::move(settings.customer_logist),
+        .number_template = std::move(settings.number_template),
+        .planned_containers = settings.planned_containers,
+        .reset_number_yearly = settings.reset_number_yearly,
+        .route_types = std::move(settings.route_types),
+        .statuses = std::move(settings.statuses)};
 }
 }  // namespace logistics::views::api::v1::shipments::settings

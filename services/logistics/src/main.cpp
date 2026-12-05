@@ -20,12 +20,8 @@
 #include <components/cargo_suggestions.hpp>
 #include <components/cargo_suggestions_cleanup.hpp>
 #include <components/container_plan.hpp>
-#include <components/routes.hpp>
 #include <components/settings.hpp>
-#include <components/shipment_registry.hpp>
-#include <components/shipment_routes.hpp>
 #include <components/shipments.hpp>
-#include <components/transportation_registry.hpp>
 #include <components/transportations.hpp>
 #include <openapi/handlers.hpp>
 #include <platform/notifications/dispatcher.hpp>
@@ -61,16 +57,12 @@ int main(int argc, char* argv[]) {
     component_list.Append<platform::auth::ServiceTokenProvider>();
     component_list.Append<NotificationDispatcher>();
     component_list.Append<logistics::CargoSuggestionsCleanup>();
-    component_list.Append<logistics::ShipmentRoutes>();
     component_list.Append<logistics::ShipmentsComponent>();
-    component_list.Append<logistics::ShipmentRegistryComponent>();
     component_list.Append<logistics::DictionariesCache>();
     component_list.Append<logistics::SettingsComponent>();
     component_list.Append<logistics::ContainerPlanComponent>();
     component_list.Append<logistics::CargoSuggestionsComponent>();
     component_list.Append<logistics::TransportationsComponent>();
-    component_list.Append<logistics::TransportationRegistry>();
-    component_list.Append<logistics::RoutesComponent>();
     component_list = logistics::openapi::AppendGeneratedHandlers(component_list);
 
     return userver::utils::DaemonMain(argc, argv, component_list);

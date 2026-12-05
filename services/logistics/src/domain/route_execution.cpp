@@ -1,5 +1,5 @@
 #include <algorithm>
-#include <components/route_dates.hpp>
+#include <domain/route_dates.hpp>
 #include <domain/route_execution.hpp>
 #include <models/errors.hpp>
 #include <userver/formats/json/value_builder.hpp>
@@ -7,8 +7,8 @@
 namespace {
 namespace models = logistics::models;
 namespace json = userver::formats::json;
-using logistics::route_rules::DateKind;
-using logistics::route_rules::RouteDateValidation;
+using logistics::domain::route_dates::DateKind;
+using logistics::domain::route_dates::RouteDateValidation;
 using platform::ApiError;
 
 // Поля участка поставки: в исполнении перевозки не хранятся.

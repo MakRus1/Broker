@@ -1,31 +1,20 @@
-#include <components/shipment_registry.hpp>
 #include <converters/shipment_registry.hpp>
 #include <logistics/sql_queries.hpp>
 #include <models/shipment_registry_row.hpp>
 #include <platform/handler_error.hpp>
 #include <platform/registry_read.hpp>
 #include <registry/shipment_query.hpp>
-#include <userver/components/component_context.hpp>
-#include <userver/storages/postgres/component.hpp>
+#include <registry/shipments.hpp>
 #include <userver/storages/postgres/io/json_types.hpp>
 #include <userver/storages/postgres/io/uuid.hpp>
 #include <userver/storages/postgres/transaction.hpp>
 
-namespace logistics {
+namespace logistics::shipment_registry {
 namespace pg = userver::storages::postgres;
 namespace registry = platform::registry;
 
-ShipmentRegistryComponent::ShipmentRegistryComponent(
-    const userver::components::ComponentConfig& config,
-    const userver::components::ComponentContext& context)
-    : ComponentBase(config, context),
-      cluster_(
-          context.FindComponent<userver::components::Postgres>("postgres-logistics").GetCluster()) {
-}
-
-models::RegistryFilterValues ShipmentRegistryComponent::GetShipmentFilterValues(
-    const models::ShipmentsFilterValuesRequest& request,
-    const boost::uuids::uuid& organization) const {
+models::RegistryFilterValues FilterValues(const pg::ClusterPtr& cluster,
+    const models::ShipmentsFilterValuesRequest& request, const boost::uuids::uuid& organization) {
     try {
         models::RegistryFilterValues result;
         const bool route = request.scope == models::FilterValuesScope::Route;
@@ -56,7 +45,7 @@ models::RegistryFilterValues ShipmentRegistryComponent::GetShipmentFilterValues(
             : platform::registry::BuildFilterValues(
                   shipment_registry_query::kRegistry, request, organization);
         const auto rows =
-            cluster_->Execute(pg::ClusterHostType::kMaster, query.Statement, query.Parameters)
+            cluster->Execute(pg::ClusterHostType::kMaster, query.Statement, query.Parameters)
                 .AsContainer<std::vector<registry::ValueRow>>(pg::kRowTag);
         platform::registry::FillFilterValues(result, rows, request.limit);
         return result;
@@ -65,13 +54,13 @@ models::RegistryFilterValues ShipmentRegistryComponent::GetShipmentFilterValues(
     }
 }
 
-models::ShipmentsListResult ShipmentRegistryComponent::FindShipments(
-    const models::ListShipmentsRequest& request, const boost::uuids::uuid& organization) const {
-    const auto page = platform::registry::ReadPage<models::ShipmentRegistryRow>(cluster_,
+models::ShipmentsListResult List(const pg::ClusterPtr& cluster,
+    const models::ListShipmentsRequest& request, const boost::uuids::uuid& organization) {
+    const auto page = platform::registry::ReadPage<models::ShipmentRegistryRow>(cluster,
         shipment_registry_query::kRegistry, request, organization,
         [](const auto& row) { return row.Shipment.Id; });
     return models::ShipmentsListResult{
         .items = converters::Convert(page.Rows), .next_cursor = page.NextCursor};
 }
 
-}  // namespace logistics
+}  // namespace logistics::shipment_registry

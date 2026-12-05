@@ -1,5 +1,6 @@
 #include <components/shipments.hpp>
 #include <platform/auth/identity.hpp>
+#include <platform/handler_error.hpp>
 #include <utility>
 #include <views/api/internal/v1/shipments/ensure_created/view.hpp>
 

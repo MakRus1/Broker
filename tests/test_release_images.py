@@ -79,8 +79,8 @@ class ImageSelectionTest(unittest.TestCase):
             ('frontend/shared/currencies.ts', {'admin_bff', 'web_bff'}),
             ('frontend/shared/i18n/ru.json', {'admin_bff', 'web_bff'}),
             (
-                'services/shipments/docs/components/schemas/models.yaml',
-                {'shipments', 'admin_bff', 'web_bff', 'transportations', 'finance', 'sales'},
+                'services/logistics/docs/components/schemas/models.yaml',
+                {'logistics', 'admin_bff', 'web_bff', 'finance', 'sales'},
             ),
             ('libs/common/include/shared.hpp', set(self.services)),
             ('tools/deploy/Dockerfile', set(self.services)),

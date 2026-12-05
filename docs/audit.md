@@ -83,7 +83,7 @@ auto events = audit::kCounterpartyHistory.Read<models::HistoryEvent>(transaction
 ```
 
 `Read` читает журнал (`List`) и сравнивает снимки «до» и «после» по описанию
-истории. Сложные истории описываются там же (пример — `services/shipments/src/domain/audit.hpp`):
+истории. Сложные истории описываются там же (пример — `services/logistics/src/domain/audit.hpp`):
 
 ```cpp
 inline constexpr auto kShipmentHistory =

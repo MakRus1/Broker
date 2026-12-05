@@ -167,15 +167,15 @@ class ServiceAuthPolicyTest(unittest.TestCase):
 
     def test_central_access_and_service_identity_are_declared_in_manifest(self):
         from auth import policy
-        service = yaml.safe_load((ROOT / 'services/transportations/service.yaml').read_text())
+        service = yaml.safe_load((ROOT / 'services/logistics/service.yaml').read_text())
         result = policy(service)
         self.assertTrue(result['organization-access'])
-        self.assertEqual(result['service-clients'], {'transportations.create': 'shipments-dispatcher'})
+        self.assertEqual(result['service-clients'], {'shipments.ensure_created': 'sales-dispatcher'})
 
     def test_existing_bearer_services_are_managed(self):
         from auth import validate
 
-        for name in ('configs', 'shipments', 'transportations'):
+        for name in ('configs', 'logistics'):
             service = ROOT / 'services' / name
             spec = yaml.safe_load((service / 'service.yaml').read_text())
             validate(spec, load(service))

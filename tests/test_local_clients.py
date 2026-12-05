@@ -20,7 +20,7 @@ class LocalClientsTest(unittest.TestCase):
             'http://organizations:8130',
         )
         self.assertEqual(
-            local_environment.client_variables('shipments')['client-counterparties-base-url'],
+            local_environment.client_variables('logistics')['client-counterparties-base-url'],
             'http://counterparties:8120',
         )
         clients = local_environment.client_variables('admin_bff')

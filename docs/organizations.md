@@ -122,7 +122,7 @@ export KUBECONFIG="$HOME/.kube/config"
 подписи, issuer и audience сохраняется; проверка членства сотрудника в организации
 для такого вызова не выполняется. Это отдельный механизм от пользовательских ролей.
 
-Старые `organization_memberships` в Shipments, Transportations и Counterparties
+Старые `organization_memberships` в Counterparties и прежних сервисах логистики
 удаляются отдельными миграциями. Источник членства — только Organizations;
 `organization_id` в бизнесовых таблицах остаётся ключом изоляции данных.
 Перед применением этих миграций все работающие экземпляры бизнес-сервисов

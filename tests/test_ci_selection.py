@@ -28,11 +28,11 @@ class CiSelectionTest(unittest.TestCase):
         )
 
     def test_service_change_does_not_build_scaffolds(self):
-        plan = ci.select_checks(['services/shipments/src/view.cpp'], ['shipments', 'web_bff'])
+        plan = ci.select_checks(['services/logistics/src/view.cpp'], ['logistics', 'web_bff'])
         self.assertFalse(plan['scaffolds'])
         self.assertTrue(plan['smoke'])
         self.assertEqual(plan['frontends'], ['web'])
-        self.assertEqual(plan['build_services'], ['shipments', 'transportations', 'web_bff'])
+        self.assertEqual(plan['build_services'], ['logistics', 'web_bff'])
 
     def test_frontend_only(self):
         plan = ci.select_checks(['frontend/admin/src/App.tsx'], [])
@@ -59,7 +59,7 @@ class CiSelectionTest(unittest.TestCase):
                 self.assertTrue(ci.select_checks([path], ['configs'])['scaffolds'])
 
     def test_missing_base_runs_everything(self):
-        plan = ci.select_checks(None, ['broker', 'configs', 'shipments', 'transportations'])
+        plan = ci.select_checks(None, ['broker', 'configs', 'logistics'])
         self.assertTrue(plan['scaffolds'])
         self.assertTrue(plan['smoke'])
         self.assertEqual(plan['frontends'], ['admin', 'web'])

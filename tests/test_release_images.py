@@ -73,7 +73,7 @@ class ImageSelectionTest(unittest.TestCase):
 
     def test_code_frontend_contract_library_and_packaging_changes(self):
         cases = [
-            ('services/shipments/src/view.cpp', {'shipments'}),
+            ('services/logistics/src/view.cpp', {'logistics'}),
             ('frontend/web/src/App.tsx', {'web_bff'}),
             ('frontend/admin/src/App.tsx', {'admin_bff'}),
             ('frontend/shared/currencies.ts', {'admin_bff', 'web_bff'}),

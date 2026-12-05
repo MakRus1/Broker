@@ -53,10 +53,10 @@ class SelectionTest(unittest.TestCase):
         self.assertEqual(
             tools.select(
                 [
-                    'services/transportations/docs/components/schemas/models.yaml',
+                    'services/logistics/docs/components/schemas/models.yaml',
                     'libs/auth/src/verifier.cpp',
-                    'services/transportations/CMakeLists.txt',
-                    'services/transportations/src/models/pg/transportation_raw.hpp',
+                    'services/logistics/CMakeLists.txt',
+                    'services/logistics/src/storage/transportations.hpp',
                 ],
                 ALL,
             ),

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Изолированный smoke двух реплик каждого сервиса с настоящим PostgreSQL и тестовым OIDC."""
+"""Изолированный smoke двух реплик Logistics с общим PostgreSQL и тестовым OIDC."""
 
 import argparse
 import contextlib
@@ -105,14 +105,7 @@ def run(build):
 
             def do_POST(self):
                 self.rfile.read(int(self.headers.get('Content-Length', '0')))
-                if self.path == '/access':
-                    return self.respond(
-                        {
-                            'organization_id': ORGANIZATION,
-                            'permissions': USER_PERMISSIONS,
-                        }
-                    )
-                self.respond({'access_token': make_token('dispatcher', ['transportations.create'])})
+                self.respond({'organization_id': ORGANIZATION, 'permissions': USER_PERMISSIONS})
 
             def respond(self, value):
                 data = json.dumps(value).encode()
@@ -135,7 +128,7 @@ def run(build):
                 claims={
                     'iss': issuer,
                     'aud': 'broker-logistics',
-                    'azp': 'shipments-dispatcher' if subject == 'dispatcher' else 'broker-web',
+                    'azp': 'broker-web',
                     'resource_access': {'broker-logistics': {'roles': roles}},
                 },
             )
@@ -143,18 +136,16 @@ def run(build):
         admin = psycopg2.connect(host='127.0.0.1', port=pgport, user='smoke', dbname='postgres')
         admin.autocommit = True
         stack.callback(admin.close)
-        for service in ['shipments', 'transportations']:
-            with admin.cursor() as cursor:
-                cursor.execute('CREATE DATABASE ' + service)
-            db = psycopg2.connect(host='127.0.0.1', port=pgport, user='smoke', dbname=service)
-            stack.callback(db.close)
-            with db.cursor() as cursor:
-                migrations = sorted(
-                    (ROOT / f'services/{service}/postgresql/schemas/db_1').glob('V*.sql')
-                )
-                for migration in migrations:
-                    cursor.execute(migration.read_text())
-            db.commit()
+        with admin.cursor() as cursor:
+            cursor.execute('CREATE DATABASE logistics')
+        db = psycopg2.connect(host='127.0.0.1', port=pgport, user='smoke', dbname='logistics')
+        stack.callback(db.close)
+        with db.cursor() as cursor:
+            for migration in sorted(
+                (ROOT / 'services/logistics/postgresql/schemas/db_1').glob('V*.sql')
+            ):
+                cursor.execute(migration.read_text())
+        db.commit()
 
         reservations = {}
 
@@ -166,17 +157,13 @@ def run(build):
             reservations[port] = listener
             return port
 
-        ports = {
-            service: [reserve_port(), reserve_port()]
-            for service in ['shipments', 'transportations']
-        }
-
-        def start(service, index, receiver=None):
+        def start(index):
+            service = 'logistics'
             source = ROOT / 'services' / service
             # Полный static_config собирается вместе с сервисом.
             config = yaml.safe_load((build / 'services' / service / 'generated/static_config.yaml').read_text())
             variables = yaml.safe_load((source / 'configs/config_vars.yaml').read_text())
-            port, monitor = ports[service][index], reserve_port()
+            port, monitor = reserve_port(), reserve_port()
             variables.update(
                 {
                     'server-port': port,
@@ -189,20 +176,6 @@ def run(build):
                     'logger-level': 'warning',
                 }
             )
-            if service == 'transportations':
-                variables['client-shipments-base-url'] = (
-                    f'http://127.0.0.1:{ports["shipments"][index]}'
-                )
-            if receiver:
-                variables.update(
-                    {
-                        'dispatcher-enabled': True,
-                        'dispatcher-token-url': issuer + '/token',
-                        'dispatcher-client-id': 'smoke-dispatcher',
-                        'dispatcher-client-secret': 'smoke-only',
-                        'client-transportations-base-url': f'http://127.0.0.1:{receiver}',
-                    }
-                )
             config_path = work / f'{service}-{index}.yaml'
             vars_path = work / f'{service}-{index}-vars.yaml'
             config_path.write_text(yaml.safe_dump(config))
@@ -246,12 +219,11 @@ def run(build):
                     time.sleep(0.1)
             raise RuntimeError(f'{service} не готов')
 
-        receivers = [start('transportations', index) for index in range(2)]
-        senders = [start('shipments', index, receivers[index]) for index in range(2)]
+        replicas = [start(index) for index in range(2)]
         token = make_token('author', USER_PERMISSIONS)
         stages = [{'id': str(uuid4()), 'type': kind} for kind in ['sea', 'pickup']]
         shipment = post(
-            senders[0],
+            replicas[0],
             '/api/v1/shipments/create',
             {
                 'customer_id': CUSTOMER,
@@ -264,7 +236,7 @@ def run(build):
             201,
         )['shipment']
         item = post(
-            senders[1],
+            replicas[1],
             '/api/v1/shipment-items/add',
             {
                 'shipment_id': shipment['id'],
@@ -277,53 +249,42 @@ def run(build):
             token,
             201,
         )['item']
-        operations = []
+        # Перевозки создаются в одной транзакции с позицией; редакция защищает от гонки реплик.
+        created = []
         for index, quantity in enumerate([3, 2]):
-            operations.append(
-                post(
-                    senders[index],
-                    '/api/v1/transportation-operations/create',
-                    {
-                        'item_id': item['id'],
-                        'expected_revision': 1,
-                        'quantity': quantity,
-                        'idempotency_key': 'operation-' + str(index),
-                    },
-                    token,
-                    202,
-                )['operation']
-            )
-        for operation in operations:
-            for attempt in range(100):
-                state = post(
-                    senders[attempt % 2],
-                    '/api/v1/transportation-operations/get',
-                    {'operation_id': operation['id']},
-                    token,
-                )['operation']
-                if state['status'] == 'succeeded':
-                    assert len(state['transportation_ids']) == operation['quantity']
-                    break
-                time.sleep(0.1)
-            else:
-                raise RuntimeError('Не завершилась доставка операции')
-        for receiver in receivers:
+            request = {
+                'item_id': item['id'],
+                'expected_revision': item['revision'],
+                'quantity': quantity,
+                'idempotency_key': 'create-' + str(index),
+            }
             result = post(
-                receiver, '/api/v1/transportations/list',
+                replicas[index], '/api/v1/shipment-items/create-transportations', request, token, 201
+            )
+            assert len(result['transportation_ids']) == quantity
+            # Повтор на другой реплике возвращает тот же результат.
+            assert post(
+                replicas[1 - index],
+                '/api/v1/shipment-items/create-transportations',
+                request,
+                token,
+                201,
+            ) == result
+            created += result['transportation_ids']
+            item = result['item']
+        assert len(set(created)) == 5
+        for replica in replicas:
+            result = post(
+                replica, '/api/v1/transportations/list',
                 {'filters': [{'field': 'shipment_id', 'values': [shipment['id']]}]}, token
             )
-            assert len(result['items']) == 5
-            assert len({value['id'] for value in result['items']}) == 5
+            assert {value['id'] for value in result['items']} == set(created)
         counter = post(
-            senders[0], '/api/v1/shipment-items/list', {'shipment_id': shipment['id']}, token
+            replicas[0], '/api/v1/shipment-items/list', {'shipment_id': shipment['id']}, token
         )['items'][0]
-        assert (
-            counter['created_quantity'],
-            counter['pending_quantity'],
-            counter['available_quantity'],
-        ) == (5, 0, 0)
+        assert (counter['created_quantity'], counter['available_quantity']) == (5, 0)
         manual = post(
-            receivers[0],
+            replicas[0],
             '/api/v1/transportations/create',
             {
                 'id': str(uuid4()),
@@ -341,7 +302,7 @@ def run(build):
         assert manual['container_number'] == 'CSQU3054383'
         assert 'number' not in manual
         manual = post(
-            receivers[1],
+            replicas[1],
             '/api/v1/transportation-actuals/record',
             {
                 'transportation_id': manual['id'],
@@ -353,22 +314,22 @@ def run(build):
             token,
         )['transportation']
         # Ручная перевозка сначала без контейнерных данных, затем меняет группу плана.
-        unclassified = post(senders[0], '/api/v1/shipment-items/list',
+        unclassified = post(replicas[0], '/api/v1/shipment-items/list',
             {'shipment_id': shipment['id']}, token)
         assert unclassified['unplanned_items'] == [{'quantity': 1}]
         for ownership, created, excess in [('COC', 6, 1), ('SOC', 5, 0)]:
-            manual = post(receivers[0], '/api/v1/transportations/update', {
+            manual = post(replicas[0], '/api/v1/transportations/update', {
                 'transportation_id': manual['id'], 'expected_revision': manual['revision'],
                 'type': 'container', 'hazardous': False, 'container_type_code': '40HC',
                 'container_ownership': ownership, 'container_number': 'CSQU3054383',
             }, token)['transportation']
-            counts = post(senders[1], '/api/v1/shipment-items/list',
+            counts = post(replicas[1], '/api/v1/shipment-items/list',
                 {'shipment_id': shipment['id']}, token)
             assert counts['items'][0]['created_quantity'] == created
             assert counts['items'][0]['excess_quantity'] == excess
         assert counts['unplanned_items'] == [
             {'container_type_code': '40HC', 'container_ownership': 'SOC', 'quantity': 1}]
-        current = post(senders[0], '/api/v1/shipments/get', {'shipment_id': shipment['id']}, token)[
+        current = post(replicas[0], '/api/v1/shipments/get', {'shipment_id': shipment['id']}, token)[
             'shipment'
         ]
         update = {
@@ -377,7 +338,7 @@ def run(build):
             'reference': '',
         }
         denied = post(
-            senders[1],
+            replicas[1],
             '/api/v1/shipments/update',
             {**update, 'route_segments': [stages[0]]},
             token,
@@ -385,7 +346,7 @@ def run(build):
         )
         assert denied['error'] == 'route_segment_in_use'
         post(
-            senders[0],
+            replicas[0],
             '/api/v1/shipments/update',
             {
                 **update,
@@ -395,7 +356,7 @@ def run(build):
             token,
         )
         inherited = post(
-            receivers[0], '/api/v1/transportations/get', {'transportation_id': manual['id']}, token
+            replicas[0], '/api/v1/transportations/get', {'transportation_id': manual['id']}, token
         )['transportation']
         assert inherited['incoterms'] == 'CIF'
         actual_departure = datetime.fromisoformat(
@@ -404,7 +365,7 @@ def run(build):
         assert actual_departure == datetime(2026, 10, 20, 9, tzinfo=timezone.utc)
         assert inherited['route_segments'][0]['id'] == stages[1]['id']
         print(
-            'OK: 2 shipments + 2 transportations; inbox/outbox без дублей, ручное создание, наследование и защита маршрута'
+            'OK: 2 реплики Logistics; перевозки по позиции без дублей, ручное создание, наследование и защита маршрута'
         )
 
 

@@ -237,13 +237,27 @@ class NamedModel:
     type: Type
     body: Body | None = None
     alias: str | None = None
+    # Полное имя C++-типа клиента: модель объявляется как using на него.
+    external: str | None = None
+
+
+EXTERNAL = 'x-cpp-external'
 
 
 class SchemaRegistry:
     def __init__(self, schemas):
         if not isinstance(schemas, dict):
             raise ValueError('components.schemas must be an object')
-        self.schemas = schemas
+        self.external = {}
+        self.schemas = {}
+        for name, schema in schemas.items():
+            if isinstance(schema, dict) and EXTERNAL in schema:
+                external = schema[EXTERNAL]
+                if not isinstance(external, str) or not external.startswith('::'):
+                    raise ValueError(f'{EXTERNAL} must be a fully qualified C++ type')
+                self.external[name] = external
+                schema = {key: value for key, value in schema.items() if key != EXTERNAL}
+            self.schemas[name] = schema
         self.models = {}
         self.visiting = []
 
@@ -271,7 +285,9 @@ class SchemaRegistry:
         if enum_name in self.schemas or enum_name in self.models:
             raise ValueError(f'Conflicting model enum name: {enum_name}')
         enum_type = replace(typ, enum_name=enum_name, nullable=False)
-        self.models[enum_name] = NamedModel(enum_name, enum_type)
+        # Встроенное перечисление модели клиента — тоже тип клиента с тем же суффиксом.
+        external = self.external[owner] + '_' + typ.enum_name if owner in self.external else None
+        self.models[enum_name] = NamedModel(enum_name, enum_type, external=external)
         return replace(enum_type, model_name=enum_name, nullable=typ.nullable)
 
     def compose_object(self, schema, visiting=()):
@@ -395,6 +411,8 @@ class SchemaRegistry:
                 raise ValueError('Nullable components are unsupported; put nullable on a property schema')
             typ = parse_type(schema, name, self)
             model = NamedModel(name, typ)
+        if name in self.external:
+            model = replace(model, external=self.external[name])
         self.visiting.pop()
         self.models[name] = model
         return model
@@ -422,6 +440,8 @@ def collect_models(operations):
         elif typ.item:
             validation_functions(typ.item, name + '_item')
     for model in models.values():
+        if model.external:
+            continue
         if model.type.kind == 'union' and not model.alias:
             for index, alternative in enumerate(model.type.alternatives):
                 validation_functions(alternative, model.name + '_alternative_' + str(index))
@@ -489,6 +509,7 @@ def parse_spec(spec):
     authentication(spec.get('security', []))
     schemas = spec.get('components', {}).get('schemas', {})
     registry = SchemaRegistry(schemas)
+    schemas = registry.schemas
     # Проверяем также неиспользуемые модели и строим порядок зависимостей.
     for name in sorted(schemas):
         registry.get(name)

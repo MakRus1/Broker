@@ -1,14 +1,8 @@
 #pragma once
 #include <clients/organizations/client.hpp>
-#include <clients/user_preferences/client.hpp>
 #include <openapi/models.hpp>
 
 namespace web_bff::converters {
-inline models::preferences::Preference Convert(
-    const clients::user_preferences::models::Preference& value) {
-    return {.key = value.key, .revision = value.revision, .value = value.value};
-}
-
 inline models::RegistryDefault Convert(
     const clients::organizations::models::RegistryDefault& value) {
     return {.registry = value.registry,

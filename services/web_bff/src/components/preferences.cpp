@@ -19,8 +19,7 @@ models::preferences::ListPreferencesResult PreferencesComponent::GetWorkspacePre
     const auto role = organizations_.ApiOrganizationsRegistryDefaultsGet(
         {.body = {.organization_id = organization}}, token);
     models::preferences::ListPreferencesResult result;
-    for (const auto& item : personal.preferences)
-        result.preferences.push_back(Convert(item));
+    result.preferences = personal.preferences;
     for (const auto& item : role.items)
         result.role_defaults.push_back(Convert(item));
     return result;
@@ -28,14 +27,13 @@ models::preferences::ListPreferencesResult PreferencesComponent::GetWorkspacePre
 
 models::preferences::Preference PreferencesComponent::SavePersonalPreference(
     const models::preferences::SavePreferenceRequest& request, const std::string& token) const {
-    return Convert(
-        preferences_
-            .ApiV1PreferencesSave({.body = {.expected_revision = request.expected_revision,
-                                       .key = request.key,
-                                       .organization_id = request.organization_id,
-                                       .value = request.value}},
-                token)
-            .preference);
+    return preferences_
+        .ApiV1PreferencesSave({.body = {.expected_revision = request.expected_revision,
+                                   .key = request.key,
+                                   .organization_id = request.organization_id,
+                                   .value = request.value}},
+            token)
+        .preference;
 }
 
 models::RegistryDefaultsResult PreferencesComponent::ListRoleRegistryDefaults(

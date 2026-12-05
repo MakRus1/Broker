@@ -7,8 +7,8 @@ Response View::Handle(
     auto& body = request.body;
     auto result = deps.logistics.ApiAdminShipmentsSettingsUpdate(
         {.body = {.expected_revision = body.expected_revision,
-            .organization_id = body.organization_id,
-            .rules = std::move(body.rules)}},
+             .organization_id = body.organization_id,
+             .rules = std::move(body.rules)}},
         session.Access);
     return Response200{.allowed_route_types = std::move(result.allowed_route_types),
         .planned_containers_allowed = result.planned_containers_allowed,

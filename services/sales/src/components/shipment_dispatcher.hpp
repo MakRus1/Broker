@@ -1,7 +1,7 @@
 #pragma once
 #include <clients/finance/client.hpp>
-#include <clients/notifications/client.hpp>
 #include <clients/logistics/client.hpp>
+#include <clients/notifications/client.hpp>
 #include <events/shipment_command.hpp>
 #include <models/shipment_delivery.hpp>
 #include <platform/auth/service_token.hpp>

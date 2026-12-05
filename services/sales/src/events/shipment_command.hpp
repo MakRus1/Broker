@@ -1,6 +1,6 @@
 #pragma once
-#include <clients/notifications/client.hpp>
 #include <clients/logistics/client.hpp>
+#include <clients/notifications/client.hpp>
 #include <platform/outbox/component.hpp>
 
 namespace sales {

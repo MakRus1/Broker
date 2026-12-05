@@ -1,9 +1,26 @@
-"""Море и авиа наследуются из поставки и не копируются в локальные поля перевозки."""
+"""Море, авиа и план берутся из участка поставки; у перевозки только свои данные по участку."""
 
-import json
 from uuid import uuid4
 import pytest
 from test_transportations import route_segment
+
+
+async def create_transportation(api, shipment):
+    return (
+        await api.post(
+            '/api/v1/transportations/create',
+            {'id': str(uuid4()), 'shipment_id': shipment, 'type': 'container', 'hazardous': False},
+        )
+    )['transportation']
+
+
+def stored_executions(pgsql, transportation_id):
+    with pgsql['db_1'].cursor() as cursor:
+        cursor.execute(
+            'SELECT data FROM route_segment_executions WHERE transportation_id = %s',
+            (transportation_id,),
+        )
+        return [row[0] for row in cursor.fetchall()]
 
 
 @pytest.mark.parametrize('mode', ['sea', 'air'])
@@ -24,17 +41,7 @@ async def test_live_shared_details(api, shipments, route_locations, pgsql, mode)
     shipment = (await shipments.create([stage]))['id']
     ids = []
     for _ in range(2):
-        result = (
-            await api.post(
-                '/api/v1/transportations/create',
-                {
-                    'id': str(uuid4()),
-                    'shipment_id': shipment,
-                    'type': 'container',
-                    'hazardous': False,
-                },
-            )
-        )['transportation']
+        result = await create_transportation(api, shipment)
         ids.append(result['id'])
         assert result['route_segments'][0][date_field] == stage[date_field]
     stage[date_field]['eta'] = '2030-01-02'
@@ -46,7 +53,7 @@ async def test_live_shared_details(api, shipments, route_locations, pgsql, mode)
         ]
         assert value['route_segments'][0][date_field] == stage[date_field]
         assert value['revision'] == 1
-    await api.post(
+    owned = await api.post(
         '/api/v1/transportation-actuals/record',
         {
             'transportation_id': ids[0],
@@ -57,80 +64,51 @@ async def test_live_shared_details(api, shipments, route_locations, pgsql, mode)
         },
         expected=400,
     )
-    result = (
-        await api.post(
-            '/api/v1/transportation-routes/set',
-            {
-                'transportation_id': ids[0],
-                'expected_revision': 1,
-                'route_segments': [{'id': stage['id'], 'mode': mode}],
-            },
-        )
-    )['transportation']
+    assert owned['error'] == 'shipment_route_owned'
+    contractor = str(uuid4())
+    result = await shipments.save_segment(ids[0], stage['id'], contractor_id=contractor)
     assert result['route_segments'][0][date_field] == stage[date_field]
-    cursor = pgsql['db_1'].cursor()
-    cursor.execute('SELECT jsonb_array_elements(route_segments) FROM transportations WHERE id=%s', (ids[0],))
-    assert date_field not in cursor.fetchone()[0]
+    assert stored_executions(pgsql, ids[0]) == [{'contractor_id': contractor}]
 
-    old_segment = {
-        'id': stage['id'], 'mode': mode, date_field: stage[date_field],
-        'plan': {'origin_name': 'Прежний пункт'},
-    }
-    cursor.execute('UPDATE transportations SET route_segments=%s::jsonb WHERE id=%s',
-                   (json.dumps([old_segment]), ids[0]))
     del stage[date_field]
     await shipments.set_route(shipment, [stage])
     fetched = (await api.post('/api/v1/transportations/get', {'transportation_id': ids[0]}))[
         'transportation'
     ]['route_segments'][0]
-    assert date_field not in fetched
-    assert 'plan' not in fetched
+    assert fetched == {'id': stage['id'], 'mode': mode, 'contractor_id': contractor}
 
 
 @pytest.mark.parametrize('mode', ['international_road', 'road', 'rail', 'pickup'])
-async def test_inherited_plan_is_live_and_not_overwritten_by_execution(api, shipments, pgsql, mode):
+async def test_plan_is_live_and_not_stored_in_execution(api, shipments, pgsql, mode):
     stage = route_segment(mode)
     stage['plan'] = {'origin_name': 'Роттердам', 'destination_name': 'Москва',
                      'departure_date': '2030-01-10', 'arrival_date': '2030-01-15'}
     shipment = (await shipments.create([stage]))['id']
-    created = (await api.post('/api/v1/transportations/create', {
-        'id': str(uuid4()), 'shipment_id': shipment, 'type': 'container', 'hazardous': False,
-    }))['transportation']
+    created = await create_transportation(api, shipment)
     assert created['route_segments'][0]['plan'] == stage['plan']
-    changed = (await api.post('/api/v1/transportation-routes/set', {
-        'transportation_id': created['id'], 'expected_revision': 1,
-        'route_segments': [{'id': stage['id'], 'mode': mode}],
-    }))['transportation']
+    contractor = str(uuid4())
+    changed = await shipments.save_segment(created['id'], stage['id'], contractor_id=contractor)
     assert changed['route_segments'][0]['plan'] == stage['plan']
-    with pgsql['db_1'].cursor() as cursor:
-        cursor.execute('SELECT jsonb_array_elements(route_segments) FROM transportations WHERE id=%s', (created['id'],))
-        assert 'plan' not in cursor.fetchone()[0]
+    assert stored_executions(pgsql, created['id']) == [{'contractor_id': contractor}]
     stage['plan']['destination_name'] = 'Казань'
     await shipments.set_route(shipment, [stage])
     fetched = (await api.post('/api/v1/transportations/get', {'transportation_id': created['id']}))['transportation']
     assert fetched['route_segments'][0]['plan'] == stage['plan']
+    assert fetched['route_segments'][0]['contractor_id'] == contractor
 
 
 async def test_sea_unloading_is_a_fact_of_each_transportation(api, shipments):
     stage = route_segment('sea')
     stage['sea'] = {'vessel': 'Shared vessel', 'voyage': '42', 'eta': '2020-01-01'}
     shipment = (await shipments.create([stage]))['id']
-    request_stage = {'id': stage['id'], 'mode': 'sea'}
     dates = {}
     for date in ('2020-01-02', '2020-01-03'):
-        created = (await api.post('/api/v1/transportations/create', {
-            'id': str(uuid4()), 'shipment_id': shipment, 'type': 'container', 'hazardous': False,
-        }))['transportation']
-        body = {
-            'transportation_id': created['id'], 'expected_revision': created['revision'],
-            'type': 'container', 'hazardous': False,
-        }
-        await api.post('/api/v1/transportations/update', {
-            **body, 'route_segments': [{**request_stage, 'sea_unloading_date': '9999-01-01'}],
-        }, expected=400)
-        saved = (await api.post('/api/v1/transportations/update', {
-            **body, 'route_segments': [{**request_stage, 'sea_unloading_date': date}],
-        }))['transportation']
+        created = await create_transportation(api, shipment)
+        future = await shipments.save_segment(
+            created['id'], stage['id'], sea_unloading_date='9999-01-01', expected=400
+        )
+        assert future['error'] == 'invalid_sea_unloading_date'
+        saved = await shipments.save_segment(created['id'], stage['id'], sea_unloading_date=date)
         assert saved['route_segments'][0]['sea_unloading_date'] == date
         assert saved['route_segments'][0]['sea'] == stage['sea']
         dates[created['id']] = date
@@ -144,16 +122,7 @@ async def test_sea_unloading_is_a_fact_of_each_transportation(api, shipments):
     assert all(item['route_segments'][0]['sea'] == stage['sea'] for item in listed)
 
     first, second = listed
-    retained = (await api.post('/api/v1/transportation-routes/set', {
-        'transportation_id': first['id'], 'expected_revision': first['revision'],
-        'route_segments': [request_stage],
-    }))['transportation']
-    assert retained['route_segments'][0]['sea_unloading_date'] == dates[first['id']]
-    cleared = (await api.post('/api/v1/transportations/update', {
-        'transportation_id': first['id'], 'expected_revision': retained['revision'],
-        'type': 'container', 'hazardous': False,
-        'route_segments': [{**request_stage, 'sea_unloading_date': None}],
-    }))['transportation']
+    cleared = await shipments.save_segment(first['id'], stage['id'])
     assert 'sea_unloading_date' not in cleared['route_segments'][0]
     other = (await api.post('/api/v1/transportations/get', {
         'transportation_id': second['id'],

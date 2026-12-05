@@ -3,16 +3,16 @@ info:
   title: Маршруты перевозок
   version: '1'
 paths:
-  /api/v1/transportation-routes/set:
+  /api/v1/transportation-routes/save:
     post:
       x-permission: transportations.write
-      summary: Задать маршрут перевозки
+      summary: Сохранить данные перевозки по участку маршрута поставки
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: ../components/schemas/models.yaml#/SetRouteRequest
+              $ref: ../components/schemas/models.yaml#/SaveRouteSegmentRequest
       responses:
         '200':
           description: Успех
@@ -40,14 +40,14 @@ paths:
               schema:
                 $ref: ../components/schemas/models.yaml#/ApiError
         '404':
-          description: Объект не найден в доступном клиенте
+          description: Перевозка или участок маршрута поставки не найдены
           content:
             application/json:
               schema:
                 $ref: ../components/schemas/models.yaml#/ApiError
         '409':
-          description: 'Объект изменен: expected_revision не совпадает с текущей редакцией;
-            маршрут с записанными фактами пока не заменяется'
+          description: 'Перевозка изменена: expected_revision не совпадает с текущей
+            редакцией; или участок одновременно удалён или изменён в поставке'
           content:
             application/json:
               schema:

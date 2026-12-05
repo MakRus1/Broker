@@ -16,5 +16,4 @@ SET type = $3,
     container_iso_code = $8,
     revision = revision + 1
 WHERE organization_id = $1::UUID AND id = $2::UUID AND revision = $9
-RETURNING ROW(id, revision, shipment_id, item_id, container_type_code,
-    container_ownership, container_number, type, hazardous, route_segments, container_iso_code)::public.transportation_v1;
+RETURNING id;

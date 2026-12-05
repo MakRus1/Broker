@@ -973,109 +973,34 @@ Transportation:
 RouteSegment:
   type: object
   additionalProperties: false
+  description: Участок маршрута поставки и его исполнение перевозкой. План, море и авиа
+    берутся из поставки; остальные поля — данные этой перевозки.
   properties:
-    plan:
-      $ref: '#/RoutePlan'
     id:
       type: string
       format: uuid
       x-cpp-type: uuid
     mode:
       $ref: '#/TransportMode'
-    origin:
-      $ref: '#/RouteSegmentOrigin'
-    destination:
-      $ref: '#/RouteSegmentDestination'
+    plan:
+      $ref: '#/RoutePlan'
+    sea:
+      $ref: '#/SeaDetails'
+    air:
+      $ref: '#/AirDetails'
     contractor_id:
       type: string
       format: uuid
       x-cpp-type: uuid
-    planned_departure_at:
-      type: string
-      format: date-time
-    planned_arrival_at:
-      type: string
-      format: date-time
     actual_departure_at:
       type: string
       format: date-time
     actual_arrival_at:
       type: string
       format: date-time
-    inherited:
-      type: boolean
-      description: Участок присутствует в текущем маршруте поставки. Отсутствующие
-        старые участки доступны только для просмотра.
     sea_unloading_date:
       type: string
       format: date
-    rail:
-      $ref: '#/RailDetails'
-    sea:
-      $ref: '#/SeaDetails'
-    air:
-      $ref: '#/AirDetails'
-    international_road:
-      $ref: '#/InternationalRoadDetails'
-    pickup:
-      $ref: '#/PickupDetails'
-  required:
-  - id
-  - mode
-RouteSegmentOrigin:
-  type: object
-  additionalProperties: false
-  properties:
-    name:
-      type: string
-      maxLength: 256
-    country_code:
-      type: string
-      pattern: ^(|[A-Z]{2})$
-  required:
-  - name
-  - country_code
-RouteSegmentDestination:
-  type: object
-  additionalProperties: false
-  properties:
-    name:
-      type: string
-      maxLength: 256
-    country_code:
-      type: string
-      pattern: ^(|[A-Z]{2})$
-  required:
-  - name
-  - country_code
-SetRouteSegmentsItem:
-  type: object
-  additionalProperties: false
-  properties:
-    id:
-      type: string
-      format: uuid
-      x-cpp-type: uuid
-    mode:
-      $ref: '#/TransportMode'
-    origin:
-      $ref: '#/SetRouteSegmentsItemOrigin'
-    destination:
-      $ref: '#/SetRouteSegmentsItemDestination'
-    contractor_id:
-      type: string
-      format: uuid
-      x-cpp-type: uuid
-    planned_departure_at:
-      type: string
-      format: date-time
-    planned_arrival_at:
-      type: string
-      format: date-time
-    sea_unloading_date:
-      type: string
-      format: date
-      nullable: true
     rail:
       $ref: '#/RailDetails'
     international_road:
@@ -1085,32 +1010,6 @@ SetRouteSegmentsItem:
   required:
   - id
   - mode
-SetRouteSegmentsItemOrigin:
-  type: object
-  additionalProperties: false
-  properties:
-    name:
-      type: string
-      maxLength: 256
-    country_code:
-      type: string
-      pattern: ^(|[A-Z]{2})$
-  required:
-  - name
-  - country_code
-SetRouteSegmentsItemDestination:
-  type: object
-  additionalProperties: false
-  properties:
-    name:
-      type: string
-      maxLength: 256
-    country_code:
-      type: string
-      pattern: ^(|[A-Z]{2})$
-  required:
-  - name
-  - country_code
 TransportMode:
   type: string
   enum:
@@ -1170,11 +1069,18 @@ ListTransportationsRequest:
       items:
         $ref: '#/RouteFilterGroup'
   required: []
-SetRouteRequest:
+SaveRouteSegmentRequest:
   type: object
   additionalProperties: false
+  description: Данные перевозки по одному участку маршрута поставки. Заменяют прежние
+    целиком; факты выезда и прибытия меняются командами фактов. Пустые данные удаляют
+    исполнение участка.
   properties:
     transportation_id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+    route_segment_id:
       type: string
       format: uuid
       x-cpp-type: uuid
@@ -1182,16 +1088,23 @@ SetRouteRequest:
       type: integer
       minimum: 1
       maximum: 2147483647
-    route_segments:
-      type: array
-      minItems: 1
-      maxItems: 32
-      items:
-        $ref: '#/SetRouteSegmentsItem'
+    contractor_id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+    sea_unloading_date:
+      type: string
+      format: date
+    rail:
+      $ref: '#/RailDetails'
+    international_road:
+      $ref: '#/InternationalRoadDetails'
+    pickup:
+      $ref: '#/PickupDetails'
   required:
   - transportation_id
+  - route_segment_id
   - expected_revision
-  - route_segments
 RecordActualRequest:
   type: object
   additionalProperties: false
@@ -1354,13 +1267,6 @@ CreateTransportationRequest:
       maxLength: 64
       description: Фактический номер контейнера. Необязателен; нестандартный формат
         не запрещает сохранение.
-    route_segments:
-      type: array
-      minItems: 1
-      maxItems: 32
-      description: Данные участков маршрута, сохраняемые вместе с перевозкой.
-      items:
-        $ref: '#/SetRouteSegmentsItem'
   required:
   - id
   - shipment_id
@@ -1397,13 +1303,6 @@ UpdateTransportationRequest:
       maxLength: 64
       description: Фактический номер контейнера. Необязателен; нестандартный формат
         не запрещает сохранение.
-    route_segments:
-      type: array
-      minItems: 1
-      maxItems: 32
-      description: Изменения участков маршрута вместе с данными перевозки в одной редакции.
-      items:
-        $ref: '#/SetRouteSegmentsItem'
   required:
   - transportation_id
   - expected_revision

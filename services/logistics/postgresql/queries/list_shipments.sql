@@ -16,7 +16,7 @@ SELECT
         delivery_city,
         delivery_country,
         delivery_address,
-        route_segments
+        public.shipment_route(organization_id, id)
     )::public.shipment_v1,
     {sort_key} AS text_key,
     {date_key} AS date_key

@@ -5,20 +5,13 @@ broker_openapi_generate("${CMAKE_CURRENT_SOURCE_DIR}")
 
 add_library(
     ${PROJECT_NAME}_objs OBJECT
-    src/components/actual_changes.cpp
-    src/components/actuals.cpp
     src/components/cargo_suggestions.cpp
     src/components/cargo_suggestions_cleanup.cpp
     src/components/container_plan.cpp
     src/components/container_plan_calculation.cpp
     src/components/dictionaries_cache.cpp
-    src/components/inherited_route.cpp
-    src/components/rail_route.cpp
-    src/components/road_route.cpp
     src/components/route_dates.cpp
     src/components/route_details.cpp
-    src/components/route_integrations.cpp
-    src/components/route_validation.cpp
     src/components/routes.cpp
     src/components/settings.cpp
     src/components/shipment_registry.cpp
@@ -26,6 +19,7 @@ add_library(
     src/components/shipments.cpp
     src/components/transportation_registry.cpp
     src/components/transportations.cpp
+    src/domain/route_execution.cpp
     src/domain/shipment_card.cpp
     ${OPENAPI_GEN_SRCS}
 )

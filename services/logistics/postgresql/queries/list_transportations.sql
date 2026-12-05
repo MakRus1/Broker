@@ -9,8 +9,11 @@ SELECT
         transportations.container_number,
         transportations.type,
         transportations.hazardous,
-        transportations.route_segments,
-        transportations.container_iso_code
+        transportations.container_iso_code,
+        shipment.incoterms,
+        shipment.carriage_terms,
+        shipment.loading,
+        public.transportation_route(transportations.organization_id, transportations.shipment_id, transportations.id)
     )::public.transportation_v1 AS transportation,
     {sort_key} AS sort_key
 FROM transportations

@@ -24,8 +24,6 @@ components_manager:
         transportations: {}
         transportation-registry: {}
         transportation-routes: {}
-        transportation-actuals: {}
-        transportation-route-integrations: {}
         platform-http-telemetry:
             service-name: logistics
             environment: $environment

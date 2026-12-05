@@ -40,13 +40,20 @@ def routes(pgsql):
                         'name': 'Аэропорт', 'country_code': 'RU', 'code': 'AIR',
                     }},
                 })
+            organization = OTHER_ORGANIZATION if index == 2 else ORGANIZATION
             cursor.execute(
-                '''INSERT INTO shipments (organization_id,id,number,customer_id,route_segments)
-                VALUES (%s,%s,%s,%s,ARRAY(SELECT json_populate_record(
-                    NULL::public.shipment_route_segment_v1, value)
-                    FROM json_array_elements(%s::json)))''',
-                (OTHER_ORGANIZATION if index == 2 else ORGANIZATION,
-                 ids[index], f'Route-{index}', str(uuid4()), json.dumps(route)),
+                'INSERT INTO shipments (organization_id,id,number,customer_id) VALUES (%s,%s,%s,%s)',
+                (organization, ids[index], f'Route-{index}', str(uuid4())),
+            )
+            cursor.execute(
+                '''INSERT INTO route_segments
+                    (organization_id, shipment_id, id, position, type, plan, sea, air)
+                SELECT %s, %s, segment.id, (input.ordinal - 1)::INTEGER, segment.type,
+                    segment.plan, segment.sea, segment.air
+                FROM json_array_elements(%s::json) WITH ORDINALITY AS input(value, ordinal)
+                CROSS JOIN LATERAL json_populate_record(
+                    NULL::public.shipment_route_segment_v1, input.value) AS segment''',
+                (organization, ids[index], json.dumps(route)),
             )
     return ids, port, airport
 

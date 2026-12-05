@@ -1,92 +1,95 @@
-"""Маршрут, факты и данные перевозки с реальными транзакциями PostgreSQL."""
+"""Данные перевозки по участкам, факты и карточка перевозки с реальными транзакциями PostgreSQL."""
 
-import json
 from uuid import uuid4
 import pytest
-from conftest import ORGANIZATION
+from conftest import ORGANIZATION, insert_execution
+
+RECORD = '/api/v1/transportation-actuals/record'
+CORRECT = '/api/v1/transportation-actuals/correct'
+
 
 def route_segment(mode='road'):
-    return {
-        'id': str(uuid4()),
-        'mode': mode,
-        'origin': {'name': 'Начало', 'country_code': 'RU'},
-        'destination': {'name': 'Конец', 'country_code': 'RU'},
-    }
+    return {'id': str(uuid4()), 'mode': mode}
 
 
 async def test_route_actual_and_correction(api, shipments):
     route_segments = [route_segment(), route_segment('rail'), route_segment()]
     _, _, (tid,) = await shipments.planned_transportations(1, route_segments)
-    body = {'transportation_id': tid, 'expected_revision': 1, 'route_segments': route_segments}
-    result = await api.post('/api/v1/transportation-routes/set', body)
-    assert len(result['transportation']['route_segments']) == 3
+    current = await api.post('/api/v1/transportations/get', {'transportation_id': tid})
+    assert [segment['id'] for segment in current['transportation']['route_segments']] == [
+        segment['id'] for segment in route_segments
+    ]
     actual = {
         'transportation_id': tid,
         'route_segment_id': route_segments[0]['id'],
-        'expected_revision': 2,
+        'expected_revision': 1,
         'event_kind': 'departure',
         'occurred_at': '2026-10-20T09:00:00+00:00',
     }
-    await api.post('/api/v1/transportation-actuals/record', actual)
-    await api.post(
-        '/api/v1/transportation-actuals/record', {**actual, 'expected_revision': 3}, expected=409
+    recorded = await api.post(RECORD, actual)
+    assert recorded['transportation']['revision'] == 2
+    assert (
+        recorded['transportation']['route_segments'][0]['actual_departure_at']
+        == '2026-10-20T09:00:00+00:00'
     )
+    conflict = await api.post(RECORD, {**actual, 'expected_revision': 2}, expected=409)
+    assert conflict['error'] == 'actual_conflict'
     corrected = await api.post(
-        '/api/v1/transportation-actuals/correct',
+        CORRECT,
         {
             **actual,
-            'expected_revision': 3,
+            'expected_revision': 2,
             'reason': 'Уточнение времени',
             'occurred_at': '2026-10-20T10:00:00+00:00',
         },
     )
-    assert corrected['transportation']['revision'] == 4
-
-
-@pytest.mark.parametrize('mode', ['unknown', 'space'])
-async def test_unsupported_transport(api, shipments, mode):
-    _, _, (tid,) = await shipments.planned_transportations(1)
-    await api.post(
-        '/api/v1/transportation-routes/set',
-        {
-            'transportation_id': tid,
-            'expected_revision': 1,
-            'route_segments': [route_segment(mode)],
-        },
-        expected=400,
+    assert corrected['transportation']['revision'] == 3
+    assert (
+        corrected['transportation']['route_segments'][0]['actual_departure_at']
+        == '2026-10-20T10:00:00+00:00'
     )
 
 
-async def test_duplicate_legs_and_invalid_time(api, shipments):
-    _, _, (tid,) = await shipments.planned_transportations(1)
-    first = route_segment()
+async def test_segment_must_belong_to_shipment_route(api, shipments):
+    road = route_segment()
+    _, _, (tid,) = await shipments.planned_transportations(1, [road])
+    missing = await shipments.save_segment(tid, str(uuid4()), expected=404)
+    assert missing['error'] == 'route_segment_not_found'
+    wrong = await shipments.save_segment(
+        tid, road['id'], rail={'etd': '2026-10-01'}, expected=400
+    )
+    assert wrong['error'] == 'unexpected_rail_details'
+    unchanged = await api.post('/api/v1/transportations/get', {'transportation_id': tid})
+    assert unchanged['transportation']['revision'] == 1
+    assert unchanged['transportation']['route_segments'] == [{'id': road['id'], 'mode': 'road'}]
+
+
+async def test_arrival_before_departure_is_rejected(api, shipments):
+    road = route_segment()
+    _, _, (tid,) = await shipments.planned_transportations(1, [road])
+    base = {'transportation_id': tid, 'route_segment_id': road['id']}
     await api.post(
-        '/api/v1/transportation-routes/set',
+        RECORD,
         {
-            'transportation_id': tid,
+            **base,
             'expected_revision': 1,
-            'route_segments': [first, {**first, 'id': first['id'].upper()}],
+            'event_kind': 'departure',
+            'occurred_at': '2026-10-21T10:00:00+00:00',
         },
-        expected=400,
     )
     await api.post(
-        '/api/v1/transportation-routes/set',
+        RECORD,
         {
-            'transportation_id': tid,
-            'expected_revision': 1,
-            'route_segments': [
-                {
-                    **first,
-                    'planned_departure_at': '2026-10-21T10:00:00+00:00',
-                    'planned_arrival_at': '2026-10-21T09:00:00+00:00',
-                }
-            ],
+            **base,
+            'expected_revision': 2,
+            'event_kind': 'arrival',
+            'occurred_at': '2026-10-21T09:00:00+00:00',
         },
         expected=400,
     )
     unchanged = await api.post('/api/v1/transportations/get', {'transportation_id': tid})
-    assert unchanged['transportation']['revision'] == 1
-    assert unchanged['transportation']['route_segments'] == []
+    assert unchanged['transportation']['revision'] == 2
+    assert 'actual_arrival_at' not in unchanged['transportation']['route_segments'][0]
 
 
 @pytest.mark.parametrize(
@@ -100,15 +103,13 @@ async def test_duplicate_legs_and_invalid_time(api, shipments):
 async def test_route_timezones_and_fractions(api, shipments, departure, arrival, status):
     stage = route_segment()
     _, _, (tid,) = await shipments.planned_transportations(1, [stage])
+    base = {'transportation_id': tid, 'route_segment_id': stage['id']}
     await api.post(
-        '/api/v1/transportation-routes/set',
-        {
-            'transportation_id': tid,
-            'expected_revision': 1,
-            'route_segments': [
-                {**stage, 'planned_departure_at': departure, 'planned_arrival_at': arrival}
-            ],
-        },
+        RECORD, {**base, 'expected_revision': 1, 'event_kind': 'departure', 'occurred_at': departure}
+    )
+    await api.post(
+        RECORD,
+        {**base, 'expected_revision': 2, 'event_kind': 'arrival', 'occurred_at': arrival},
         expected=status,
     )
 
@@ -116,14 +117,7 @@ async def test_route_timezones_and_fractions(api, shipments, departure, arrival,
 async def test_filtered_pagination_loads_all_route_segments(api, shipments):
     stage = route_segment('sea')
     shipment, item, (tid, *_) = await shipments.planned_transportations(5, [stage])
-    await api.post(
-        '/api/v1/transportation-routes/set',
-        {
-            'transportation_id': tid,
-            'expected_revision': 1,
-            'route_segments': [stage],
-        },
-    )
+    await shipments.save_segment(tid, stage['id'], sea_unloading_date='2026-10-01')
     listed = await api.post(
         '/api/v1/transportations/list',
         {
@@ -140,8 +134,11 @@ async def test_filtered_pagination_loads_all_route_segments(api, shipments):
     )
     selected = next(value for value in listed['items'] if value['id'] == tid)
     assert selected['revision'] == 2
-    assert len(selected['route_segments']) == 1
-    assert selected['route_segments'][0]['mode'] == 'sea'
+    assert selected['route_segments'] == [
+        {'id': stage['id'], 'mode': 'sea', 'sea_unloading_date': '2026-10-01'}
+    ]
+    others = [value for value in listed['items'] if value['id'] != tid]
+    assert all(value['route_segments'] == [{'id': stage['id'], 'mode': 'sea'}] for value in others)
     last = listed['items'][-1]['id']
     assert (await api.post('/api/v1/transportations/list', {'after': last}))['items'] == []
 
@@ -150,10 +147,7 @@ async def test_history_snapshots_pagination_and_access(api, shipments):
     route = route_segment('pickup')
     _, _, (identifier,) = await shipments.planned_transportations(1, [route])
     history_request = {'transportation_id': identifier}
-    await api.post(
-        '/api/v1/transportation-routes/set',
-        {'transportation_id': identifier, 'expected_revision': 1, 'route_segments': [route]},
-    )
+    await shipments.save_segment(identifier, route['id'])
     actual = {
         'transportation_id': identifier,
         'route_segment_id': route['id'],
@@ -161,9 +155,9 @@ async def test_history_snapshots_pagination_and_access(api, shipments):
         'event_kind': 'departure',
         'occurred_at': '2026-10-21T10:00:00+00:00',
     }
-    await api.post('/api/v1/transportation-actuals/record', actual)
+    await api.post(RECORD, actual)
     await api.post(
-        '/api/v1/transportation-actuals/correct',
+        CORRECT,
         {
             **actual,
             'expected_revision': 3,
@@ -186,7 +180,8 @@ async def test_history_snapshots_pagination_and_access(api, shipments):
             '/api/v1/transportations/history', {**history_request, 'before': latest[-1]['id']}
         )
     )['items']
-    assert [item['action'] for item in earlier] == ['set_route', 'create_transportation']
+    assert [item['action'] for item in earlier] == ['save_route_segment', 'create_transportation']
+    assert earlier[0]['route_segment_id'] == route['id']
     await api.post('/api/v1/transportations/history', history_request, user='other', expected=404)
     await api.post(
         '/api/v1/transportations/history',
@@ -200,7 +195,8 @@ async def test_history_snapshots_pagination_and_access(api, shipments):
 
 
 async def test_history_read_permission_does_not_grant_writes(api, shipments):
-    _, _, (identifier,) = await shipments.planned_transportations(1)
+    route = route_segment()
+    _, _, (identifier,) = await shipments.planned_transportations(1, [route])
     result = await api.post(
         '/api/v1/transportations/history',
         {'transportation_id': identifier},
@@ -208,12 +204,8 @@ async def test_history_read_permission_does_not_grant_writes(api, shipments):
     )
     assert [item['action'] for item in result['items']] == ['create_transportation']
     await api.post(
-        '/api/v1/transportation-routes/set',
-        {
-            'transportation_id': identifier,
-            'expected_revision': 1,
-            'route_segments': [route_segment()],
-        },
+        '/api/v1/transportation-routes/save',
+        {'transportation_id': identifier, 'expected_revision': 1, 'route_segment_id': route['id']},
         roles=['transportations.read', 'transport_locations.read'],
         expected=403,
     )
@@ -271,26 +263,21 @@ async def test_existing_plan_group_outside_catalog_can_be_kept(api, shipments, p
 
 
 async def test_shipment_route_progress_counts_only_current_legs(api, shipments, pgsql):
-    shipment, _, (first, second, third) = await shipments.planned_transportations(3)
-    road, sea = str(uuid4()), str(uuid4())
+    road, sea = route_segment('international_road'), route_segment('sea')
+    shipment, _, (first, second, third) = await shipments.planned_transportations(3, [road, sea])
     with pgsql['db_1'].cursor() as cursor:
-        for transportation, stages in [
-            (first, [{'id': road, 'mode': 'international_road',
-                      'actual_departure_at': '2026-11-25T08:00:00Z',
-                      'international_road': {'unloading_date': '2026-11-26'}}]),
-            (second, [{'id': road, 'mode': 'international_road',
-                       'actual_departure_at': '2026-11-25T08:00:00Z'},
-                      {'id': sea, 'mode': 'sea', 'actual_arrival_at': '2026-11-26T08:00:00Z'}]),
-            (third, [{'id': road, 'mode': 'international_road',
-                      'international_road': {'departure_date': '2026-11-25'}}]),
+        for transportation, segment, data in [
+            (first, road, {'actual_departure_at': '2026-11-25T08:00:00Z',
+                           'international_road': {'unloading_date': '2026-11-26'}}),
+            (second, road, {'actual_departure_at': '2026-11-25T08:00:00Z'}),
+            (second, sea, {'actual_arrival_at': '2026-11-26T08:00:00Z'}),
+            (third, road, {'international_road': {'departure_date': '2026-11-25'}}),
         ]:
-            cursor.execute('UPDATE transportations SET route_segments = %s::jsonb WHERE id = %s',
-                           (json.dumps(stages), transportation))
+            insert_execution(cursor, ORGANIZATION, transportation, segment['id'], data)
     path = '/api/v1/transportations/shipment-route-progress'
     query = {'shipment_id': shipment['id']}
-    result = await api.post(path, query, roles=['transportations.read', 'transport_locations.read'])
-    assert result == {'total': 3, 'current': [{'route_segment_id': road, 'quantity': 1}]}
-    assert await api.post(path, query, user='other', roles=['transportations.read', 'transport_locations.read']) == {
-        'total': 0, 'current': [],
-    }
+    roles = ['transportations.read', 'transport_locations.read']
+    result = await api.post(path, query, roles=roles)
+    assert result == {'total': 3, 'current': [{'route_segment_id': road['id'], 'quantity': 1}]}
+    assert await api.post(path, query, user='other', roles=roles) == {'total': 0, 'current': []}
     await api.post(path, query, roles=['shipments.read'], expected=403)

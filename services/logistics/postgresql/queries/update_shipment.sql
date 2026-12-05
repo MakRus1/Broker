@@ -18,7 +18,6 @@ SET
     delivery_city = card.delivery_city,
     delivery_country = card.delivery_country,
     delivery_address = card.delivery_address,
-    route_segments = card.route_segments,
     revision = s.revision + 1
 FROM (SELECT ($4::public.shipment_data_v1).*) AS card
 WHERE s.organization_id = $1::UUID AND s.id = $2::UUID AND s.revision = $3
@@ -39,5 +38,5 @@ RETURNING ROW(
     s.delivery_city,
     s.delivery_country,
     s.delivery_address,
-    s.route_segments
+    public.shipment_route(s.organization_id, s.id)
 )::public.shipment_v1;

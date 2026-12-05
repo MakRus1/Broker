@@ -1,9 +1,8 @@
 """Группы проверяются на одном участке до LIMIT; море/авиа берутся из маршрута поставки."""
 
-import json
 from uuid import uuid4
 import pytest
-from conftest import ORGANIZATION
+from conftest import ORGANIZATION, insert_execution
 
 LIST = "/api/v1/transportations/list"
 VALUES = "/api/v1/transportations/filter-values"
@@ -33,21 +32,18 @@ async def routes(pgsql, shipments, route_locations):
     created = [await shipments.create(structure) for structure in structures]
     # Собственные ЖД-данные перевозок пишутся напрямую: станции в них нарочно общие по ЕСР.
     with pgsql["db_1"].cursor() as cursor:
-        for shipment, identifier, structure in zip(created, ids, structures):
-            rail = next(stage for stage in structure if stage["id"] == rail_id)
-            local = {
-                "id": rail_id,
-                "mode": rail["type"],
+        for shipment, identifier in zip(created, ids):
+            cursor.execute(
+                "INSERT INTO transportations (organization_id, id, shipment_id, type) "
+                "VALUES (%s, %s, %s, 'rail')",
+                (ORGANIZATION, identifier, shipment["id"]),
+            )
+            insert_execution(cursor, ORGANIZATION, identifier, rail_id, {
                 "rail": {
                     "origin_station": point(station_a, "Альфа"),
                     "destination_station": point(station_b, "Бета"),
                 },
-            }
-            cursor.execute(
-                "INSERT INTO transportations (organization_id, id, shipment_id, type, route_segments) "
-                "VALUES (%s, %s, %s, 'rail', jsonb_build_array(%s::jsonb))",
-                (ORGANIZATION, identifier, shipment["id"], json.dumps(local)),
-            )
+            })
     return {
         "ids": ids,
         "shipments": created,

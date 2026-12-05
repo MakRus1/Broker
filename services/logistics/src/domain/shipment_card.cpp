@@ -122,19 +122,4 @@ void ValidateCard(const models::pg::ShipmentData& row, const configs::ShipmentSe
     validate(row.Loading, ShipmentDictionary::kLoading, "Выберите загрузку из справочника",
         previous != nullptr ? previous->Loading : std::nullopt);
 }
-
-std::vector<boost::uuids::uuid> ChangedRouteSegments(
-    const std::vector<models::ShipmentRouteSegment>& previous,
-    const std::vector<models::ShipmentRouteSegment>& next) {
-    std::vector<boost::uuids::uuid> changed;
-    for (const auto& stage : previous) {
-        const auto& id = stage.id;
-        const auto found =
-            std::find_if(next.begin(), next.end(), [&](const auto& item) { return item.id == id; });
-        if (found == next.end() || found->type != stage.type)
-            changed.push_back(id);
-    }
-    return changed;
-}
-
 }  // namespace logistics::domain

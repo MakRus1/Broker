@@ -14,7 +14,7 @@ def records(pgsql):
             ("S-999", "Новая", "2026-01-12", OTHER_ORGANIZATION),
         ]:
             cursor.execute(
-                "INSERT INTO shipments (organization_id,number,customer_id,shipment_date,status,route_segments) VALUES (%s,%s,%s,%s,%s,'{}')",
+                "INSERT INTO shipments (organization_id,number,customer_id,shipment_date,status) VALUES (%s,%s,%s,%s,%s)",
                 (organization, number, str(uuid4()), day, status),
             )
 

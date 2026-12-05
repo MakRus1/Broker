@@ -146,6 +146,9 @@ def render(release, directory, *, root=ROOT, environment='staging'):
 
 def render_services(release, directory, *, root=ROOT, environment='staging'):
     services = discover_services(root)
+    from permission_catalog import load as load_permissions, sync_body
+
+    permissions = load_permissions(root)
     platform = read_yaml(root / 'platform.yaml')
     if set(platform) != {'version', 'environments'} or platform['version'] != 1:
         raise ValueError('platform.yaml: ожидаются version: 1/environments')
@@ -549,7 +552,13 @@ def render_services(release, directory, *, root=ROOT, environment='staging'):
                     {'name': 'tmp', 'emptyDir': {}},
                     *extra_volumes,
                 ],
-                annotations={'broker/revision': release['revision']},
+                annotations={
+                    'broker/revision': release['revision'],
+                    # Каталог прав релиза сервиса: деплой и откат отправляют его в Organizations.
+                    'broker/permissions': json.dumps(
+                        sync_body(name, permissions), ensure_ascii=False, sort_keys=True
+                    ),
+                },
             ),
             service(
                 name,
@@ -667,11 +676,6 @@ def render_services(release, directory, *, root=ROOT, environment='staging'):
 
     if {'web_bff', 'admin_bff'} & set(release['images']):
         private_write(directory / 'localization.json', json.dumps(load_localization(root), ensure_ascii=False))
-    from permission_catalog import load as load_permissions
-
-    private_write(
-        directory / 'permissions.json', json.dumps(load_permissions(root), ensure_ascii=False)
-    )
     # apply читает этот снимок, а не входной файл из истории деплоев.
     private_write(directory / 'release.json', json.dumps(release, indent=2) + '\n')
     return phases

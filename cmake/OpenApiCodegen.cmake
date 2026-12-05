@@ -4,7 +4,7 @@ function(broker_openapi_generate SERVICE_DIR)
     file(GLOB_RECURSE specs CONFIGURE_DEPENDS "${SERVICE_DIR}/docs/api/*.yaml" "${SERVICE_DIR}/docs/api/*.json" "${SERVICE_DIR}/docs/api/*.yml" "${SERVICE_DIR}/docs/components/*.yaml" "${SERVICE_DIR}/docs/components/*.yml" "${SERVICE_DIR}/docs/components/*.json" "${CMAKE_SOURCE_DIR}/schemas/openapi/*.yaml")
     file(GLOB_RECURSE config_schemas CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/schemas/configs/*.yaml" "${CMAKE_SOURCE_DIR}/schemas/config_contexts/*.yaml")
     list(APPEND specs ${config_schemas})
-    file(GLOB permission_schemas CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/schemas/permissions/*.yaml")
+    file(GLOB permission_schemas CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/services/*/permissions.yaml")
     file(GLOB generator_files CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/scripts/openapi_gen/*.py")
     # Генератор проверяет только наличие view-файлов, их содержимое не читает. Появление и
     # удаление view отслеживает glob view_sources ниже, поэтому правка view.cpp не запускает

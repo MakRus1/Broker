@@ -300,28 +300,26 @@ AccessEmployeesResult:
         $ref: ../schemas/organizations.yaml#/OrganizationEmployee
   required:
   - items
-PermissionReleasesUpsertRequest:
+PermissionCatalogSyncRequest:
   type: object
   additionalProperties: false
+  description: Каталог прав одного сервиса из его релиза. Права этого сервиса, которых нет
+    в каталоге, помечаются удалёнными; права других сервисов не меняются.
   required:
   - owner
-  - version
-  - entries
+  - permissions
   properties:
     owner:
       type: string
-      minLength: 1
+      description: Сервис, который объявляет эти права.
+      pattern: ^[a-z][a-z0-9_]*$
       maxLength: 100
-    version:
-      type: string
-      minLength: 1
-      maxLength: 1000
-    entries:
+    permissions:
       type: array
       maxItems: 1000
       items:
-        $ref: '#/ReleasePermission'
-PermissionReleaseResult:
+        $ref: '#/CatalogPermission'
+PermissionCatalogResult:
   type: object
   additionalProperties: false
   required:
@@ -329,41 +327,7 @@ PermissionReleaseResult:
   properties:
     success:
       type: boolean
-PermissionReleasesActivateRequest:
-  type: object
-  additionalProperties: false
-  required:
-  - owner
-  - version
-  properties:
-    owner:
-      type: string
-      minLength: 1
-      maxLength: 100
-    version:
-      type: string
-      minLength: 1
-      maxLength: 1000
-PermissionReleasesReconcileRequest:
-  type: object
-  additionalProperties: false
-  required:
-  - owner
-  - versions
-  properties:
-    owner:
-      type: string
-      minLength: 1
-      maxLength: 100
-    versions:
-      type: array
-      minItems: 1
-      maxItems: 100
-      items:
-        type: string
-        minLength: 1
-        maxLength: 1000
-ReleasePermission:
+CatalogPermission:
   type: object
   additionalProperties: false
   required:

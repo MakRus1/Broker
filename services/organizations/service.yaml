@@ -2,6 +2,7 @@ version: 1
 libraries:
 - common
 - audit
+- configs
 postgresql:
   enabled: true
   cluster: organizations
@@ -40,3 +41,5 @@ service_accounts:
       client_id: users-client-id
       client_secret: users-client-secret
       token_url: users-token-url
+configs:
+- PERMISSION_CLEANUP

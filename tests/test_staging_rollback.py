@@ -30,7 +30,14 @@ def objects(service, revision):
         'spec': {
             'replicas': 1,
             'template': {
-                'metadata': {'annotations': {'broker/revision': revision * 40}},
+                'metadata': {
+                    'annotations': {
+                        'broker/revision': revision * 40,
+                        'broker/permissions': json.dumps(
+                            {'owner': service, 'permissions': [], 'revision': revision}
+                        ),
+                    }
+                },
                 'spec': {
                     'containers': [
                         {
@@ -106,6 +113,12 @@ class HistoryTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             service_history.validate_target(value, 'broker', 'ns')
 
+    def test_snapshot_without_permission_catalog_cannot_be_restored(self):
+        value = snapshot('broker', 'a')
+        del value['objects'][0]['spec']['template']['metadata']['annotations']['broker/permissions']
+        with self.assertRaisesRegex(ValueError, 'каталога прав'):
+            staging_rollback.permission_catalog(value)
+
     def test_incomplete_rollout_is_not_a_healthy_snapshot(self):
         raw = objects('broker', 'a')
         raw[0]['status']['updatedReplicas'] = 0
@@ -179,7 +192,7 @@ class RollbackTest(unittest.TestCase):
             lock_path.parent.mkdir(parents=True)
             with lock_path.open('a') as held, patch.dict(
                 os.environ, {'GITHUB_STEP_SUMMARY': ''}
-            ), patch('permission_catalog.restore') as restore_permissions, patch('permission_catalog.finish') as finish_permissions, patch('staging_rollback.Path.home', return_value=root), patch(
+            ), patch('permission_catalog.sync') as sync_permissions, patch('staging_rollback.Path.home', return_value=root), patch(
                 'staging_rollback.subprocess.run', side_effect=run
             ), patch(
                 'sys.stdout', new_callable=io.StringIO
@@ -192,9 +205,9 @@ class RollbackTest(unittest.TestCase):
                 else:
                     staging_rollback.execute(root, 'ctx', 'ns', 'broker', apply=not preview)
             if not (preview or missing_config or lock_busy):
-                restore_permissions.assert_called_once()
-                if not fail:
-                    finish_permissions.assert_called_once()
+                # Откат отправляет каталог прав из снимка целевой версии.
+                sync_permissions.assert_called_once()
+                self.assertEqual(sync_permissions.call_args.args[1]['revision'], 'a')
             self.assertEqual(cluster[2:], neighbor)
             self.assertFalse(
                 any(

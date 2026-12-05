@@ -61,11 +61,12 @@ class ServiceAccountsTest(unittest.TestCase):
         ]:
             with self.subTest(patch=patch), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
-                shutil.copytree(ROOT / 'schemas/permissions', root / 'schemas/permissions')
                 for source in (ROOT / 'services').glob('*/service.yaml'):
                     target = root / 'services' / source.parent.name
                     (target / 'configs').mkdir(parents=True)
                     shutil.copy(source, target / 'service.yaml')
+                    if (source.parent / 'permissions.yaml').exists():
+                        shutil.copy(source.parent / 'permissions.yaml', target / 'permissions.yaml')
                     shutil.copy(
                         source.parent / 'configs/config_vars.yaml',
                         target / 'configs/config_vars.yaml',

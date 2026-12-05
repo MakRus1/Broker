@@ -9,7 +9,8 @@ add_library(
     src/components/access.cpp
     src/components/members.cpp
     src/components/organizations.cpp
-    src/components/permission_releases.cpp
+    src/components/permission_catalog.cpp
+    src/components/permission_cleanup.cpp
     src/components/registry_defaults.cpp
     src/components/roles.cpp
 

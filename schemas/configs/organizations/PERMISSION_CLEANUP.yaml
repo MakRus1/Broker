@@ -1,0 +1,15 @@
+name: PERMISSION_CLEANUP
+mode: plain
+schema:
+  type: object
+  additionalProperties: false
+  properties:
+    retention_days:
+      description: Через сколько дней после удаления права из каталога убрать его из назначений. 0 отключает очистку.
+      type: integer
+      minimum: 0
+      maximum: 3650
+  required:
+  - retention_days
+default:
+  retention_days: 7

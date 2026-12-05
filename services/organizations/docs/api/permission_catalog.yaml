@@ -1,0 +1,47 @@
+openapi: 3.0.3
+info:
+  title: Каталог прав платформы
+  version: '1'
+paths:
+  /api/internal/permissions/catalog/sync:
+    post:
+      x-permission: organizations.register_permissions
+      summary: Заменить каталог прав сервиса каталогом его релиза
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/operations.yaml#/PermissionCatalogSyncRequest
+      responses:
+        '200':
+          description: Каталог сохранён
+          content:
+            application/json:
+              schema:
+                $ref: ../components/schemas/operations.yaml#/PermissionCatalogResult
+        '400':
+          description: Некорректный каталог, зависимости или цикл зависимостей
+          content:
+            application/json:
+              schema:
+                $ref: ../components/schemas/organizations.yaml#/ApiError
+        '401':
+          description: Требуется авторизация
+          content:
+            application/json:
+              schema:
+                $ref: ../components/schemas/organizations.yaml#/ApiError
+        '403':
+          description: Нет доступа к каталогу прав
+          content:
+            application/json:
+              schema:
+                $ref: ../components/schemas/organizations.yaml#/ApiError
+      security:
+      - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer

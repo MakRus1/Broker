@@ -123,7 +123,7 @@ def select(paths, available):
             groups |= {'test_local_clients', 'test_permission_catalog', 'test_deployment'}
         if path.startswith(('schemas/configs/', 'schemas/config_contexts/')):
             groups.add('test_configs')
-        if path.startswith('schemas/permissions/'):
+        if matches(path, ('services/*/permissions.yaml',)):
             groups.add('test_permission_catalog')
         if matches(path, GENERATOR):
             groups |= GENERATOR_TESTS

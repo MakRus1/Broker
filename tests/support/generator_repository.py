@@ -18,7 +18,6 @@ def copy_generator_repository(destination):
         'services/configs',
         'schemas/configs/shipment',
         'schemas/config_contexts/shipment',
-        'schemas/permissions',
     ]
     ignore = shutil.ignore_patterns('__pycache__', '*.pyc', '.DS_Store')
     for directory in directories:

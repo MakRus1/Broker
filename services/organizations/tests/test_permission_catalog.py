@@ -1,0 +1,158 @@
+"""Каталог прав сервиса: синхронизация при деплое, откат и фоновая очистка назначений."""
+
+from pathlib import Path
+import sys
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'scripts'))
+from permission_catalog import load, sync_body
+from conftest import ORGANIZATION
+
+SYNC = '/api/internal/permissions/catalog/sync'
+CATALOG = load(Path(__file__).resolve().parents[3])
+
+
+def entry(code='example.read', dependencies=None, scope='organization'):
+    return dict(code=code, name='Чтение', group='Пример', scope=scope,
+                dependencies=dependencies or [])
+
+
+async def sync(api, body, expected=200):
+    return await api.call(SYNC, body, user='publisher',
+                          roles=['organizations.register_permissions'],
+                          client='permission-publisher', expected=expected)
+
+
+def without(service, *codes):
+    body = sync_body(service, CATALOG)
+    body['permissions'] = [item for item in body['permissions'] if item['code'] not in codes]
+    return body
+
+
+async def access(api, permission, expected=200):
+    await api.call('/api/organizations/access',
+                   {'organization_id': ORGANIZATION, 'permission': permission},
+                   user='org-admin', expected=expected)
+
+
+async def test_sync_requires_trusted_service_client(api):
+    body = dict(owner='example', permissions=[entry()])
+    await api.call(SYNC, body, expected=403)
+    await api.call(SYNC, body, user='viewer',
+                   roles=['organizations.register_permissions'], expected=403)
+    await api.call(SYNC, body, user='publisher', client='permission-publisher', expected=403)
+    await sync(api, body)
+
+
+async def test_removed_permission_is_denied_and_redeploy_restores_grant(api):
+    owner = CATALOG['shipments.read']['owner']
+    await access(api, 'shipments.write')
+    await sync(api, without(owner, 'shipments.write'))
+    await access(api, 'shipments.write', expected=403)
+    # Остальные права сервиса и права других сервисов продолжают действовать.
+    await access(api, 'shipments.read')
+    await access(api, 'counterparties.write')
+    await sync(api, sync_body(owner, CATALOG))
+    await access(api, 'shipments.write')
+
+
+async def test_sync_does_not_touch_other_services(api, pgsql):
+    await sync(api, dict(owner='example', permissions=[entry()]))
+    await sync(api, dict(owner='other', permissions=[]))
+    with pgsql['db_1'].cursor() as cursor:
+        cursor.execute("SELECT owner, removed_at IS NULL FROM permissions WHERE code='example.read'")
+        assert cursor.fetchone() == ('example', True)
+    await sync(api, dict(owner='example', permissions=[]))
+    with pgsql['db_1'].cursor() as cursor:
+        cursor.execute("SELECT removed_at IS NOT NULL FROM permissions WHERE code='example.read'")
+        assert cursor.fetchone() == (True,)
+
+
+async def test_permission_moves_to_new_service(api, pgsql):
+    await sync(api, dict(owner='example', permissions=[entry()]))
+    await sync(api, dict(owner='successor', permissions=[entry()]))
+    # Прежний владелец больше не может пометить переехавшее право удалённым.
+    await sync(api, dict(owner='example', permissions=[]))
+    with pgsql['db_1'].cursor() as cursor:
+        cursor.execute("SELECT owner, removed_at FROM permissions WHERE code='example.read'")
+        assert cursor.fetchone() == ('successor', None)
+
+
+async def test_removal_mark_is_not_extended_by_repeated_sync(api, pgsql):
+    await sync(api, dict(owner='example', permissions=[entry()]))
+    await sync(api, dict(owner='example', permissions=[]))
+    with pgsql['db_1'].cursor() as cursor:
+        cursor.execute("UPDATE permissions SET removed_at = removed_at - INTERVAL '3 days' "
+                       "WHERE code='example.read' RETURNING removed_at")
+        removed_at = cursor.fetchone()[0]
+    await sync(api, dict(owner='example', permissions=[]))
+    with pgsql['db_1'].cursor() as cursor:
+        cursor.execute("SELECT removed_at FROM permissions WHERE code='example.read'")
+        assert cursor.fetchone()[0] == removed_at
+
+
+async def test_invalid_catalog_is_rejected(api):
+    for permissions in [
+        [entry(), entry()],
+        [entry(dependencies=['example.read'])],
+        [entry('bad code')],
+        [entry(dependencies=['bad dependency'])],
+        [entry(dependencies=['example.write']), entry('example.write', ['example.read'])],
+        [entry(), entry('example.write', ['example.read'], scope='platform')],
+    ]:
+        await sync(api, dict(owner='example', permissions=permissions), expected=400)
+
+
+async def test_dependency_on_other_service_is_accepted(api):
+    await sync(api, dict(owner='example', permissions=[entry(dependencies=['shipments.read'])]))
+
+
+def expire(pgsql, code, days):
+    with pgsql['db_1'].cursor() as cursor:
+        cursor.execute("UPDATE permissions SET removed_at = now() - %s * INTERVAL '1 day' "
+                       'WHERE code = %s', (days, code))
+
+
+async def test_cleanup_keeps_grants_within_retention(api, pgsql, service_client):
+    owner = CATALOG['shipments.write']['owner']
+    await sync(api, without(owner, 'shipments.write'))
+    expire(pgsql, 'shipments.write', 6)
+    await service_client.run_periodic_task('permission-cleanup')
+    await sync(api, sync_body(owner, CATALOG))
+    await access(api, 'shipments.write')
+
+
+async def test_cleanup_removes_expired_grants_and_records_history(api, pgsql, service_client):
+    owner = CATALOG['shipments.write']['owner']
+    with pgsql['db_1'].cursor() as cursor:
+        cursor.execute("INSERT INTO platform_access(issuer, subject, permissions, revision) "
+                       "VALUES ('issuer', 'subject', ARRAY['shipments.write', 'configs.read'], 1)")
+    await sync(api, without(owner, 'shipments.write'))
+    expire(pgsql, 'shipments.write', 8)
+    await service_client.run_periodic_task('permission-cleanup')
+    with pgsql['db_1'].cursor() as cursor:
+        cursor.execute("SELECT count(*) FROM permissions WHERE code = 'shipments.write'")
+        assert cursor.fetchone() == (0,)
+        cursor.execute("SELECT count(*) FROM organization_roles "
+                       "WHERE 'shipments.write' = ANY(permissions)")
+        assert cursor.fetchone() == (0,)
+        cursor.execute("SELECT permissions, revision FROM platform_access WHERE subject='subject'")
+        assert cursor.fetchone() == (['configs.read'], 2)
+        cursor.execute("SELECT actor FROM platform_access_audit WHERE subject='subject'")
+        assert cursor.fetchone() == ('broker#permission-cleanup',)
+        cursor.execute("SELECT count(*) FROM change_log WHERE action='remove_deleted_permissions'")
+        assert cursor.fetchone()[0] > 0
+    # Право вернулось после очистки: назначения не восстанавливаются сами.
+    await sync(api, sync_body(owner, CATALOG))
+    await access(api, 'shipments.write', expected=403)
+
+
+@pytest.mark.config(PERMISSION_CLEANUP={'retention_days': 0})
+async def test_zero_retention_disables_cleanup(api, pgsql, service_client):
+    owner = CATALOG['shipments.write']['owner']
+    await sync(api, without(owner, 'shipments.write'))
+    expire(pgsql, 'shipments.write', 100)
+    await service_client.run_periodic_task('permission-cleanup')
+    await sync(api, sync_body(owner, CATALOG))
+    await access(api, 'shipments.write')

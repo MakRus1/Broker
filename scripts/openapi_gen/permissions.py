@@ -1,4 +1,4 @@
-"""Каталог прав по модулям и типизированные имена для C++."""
+"""Каталоги прав сервисов (services/<name>/permissions.yaml) и типизированные имена для C++."""
 
 import json
 import re
@@ -11,7 +11,8 @@ def catalog(root, loader):
     import yaml
 
     result = {}
-    for path in sorted((root / 'schemas/permissions').glob('*.yaml')):
+    for path in sorted((root / 'services').glob('*/permissions.yaml')):
+        owner = path.parent.name
         document = yaml.load(path.read_text(), Loader=loader)
         if not isinstance(document, dict):
             raise ValueError(f'{path}: ожидается таблица прав')
@@ -20,8 +21,10 @@ def catalog(root, loader):
                 r'[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*', code
             ):
                 raise ValueError(f'{path}: неверный код права {code}')
-            if code in result or not code.startswith(path.stem + '.'):
-                raise ValueError(f'{path}: повтор или неверный владелец права {code}')
+            if code in result:
+                raise ValueError(
+                    f'{path}: право {code} уже объявлено в сервисе {result[code]["owner"]}'
+                )
             if not isinstance(value, dict) or set(value) != {'name', 'group', 'scope', 'requires'}:
                 raise ValueError(f'{path}: право требует name, group, scope, requires')
             if (
@@ -33,7 +36,7 @@ def catalog(root, loader):
                 or not isinstance(value['requires'], list)
             ):
                 raise ValueError(f'{path}: неверное описание {code}')
-            result[code] = {**value, 'owner': path.stem}
+            result[code] = {**value, 'owner': owner}
 
     def visit(code, stack):
         if code in stack:
@@ -65,7 +68,7 @@ def selected(service, loader, root=None):
     while pending:
         code = pending.pop()
         if code not in values:
-            raise ValueError(f'{service.name}: право {code} не объявлено в schemas/permissions')
+            raise ValueError(f'{service.name}: право {code} не объявлено ни в одном services/*/permissions.yaml')
         for dependency in values[code]['requires']:
             if dependency not in codes:
                 codes.add(dependency)

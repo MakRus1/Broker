@@ -1,5 +1,4 @@
 #pragma once
-#include <components/actuals.hpp>
 #include <components/cargo_suggestions.hpp>
 #include <components/container_plan.hpp>
 #include <components/routes.hpp>
@@ -26,7 +25,6 @@ struct Components {
     TransportationsComponent* transportations;
     TransportationRegistry* transportation_registry;
     RoutesComponent* routes;
-    ActualsComponent* actuals;
 };
 
 using Deps = manifest::Deps<Components>;
@@ -43,7 +41,6 @@ inline Deps ResolveDeps(const userver::components::ComponentContext& component_c
             .transportations = &component_context.FindComponent<TransportationsComponent>(),
             .transportation_registry = &component_context.FindComponent<TransportationRegistry>(),
             .routes = &component_context.FindComponent<RoutesComponent>(),
-            .actuals = &component_context.FindComponent<ActualsComponent>(),
         });
 }
 

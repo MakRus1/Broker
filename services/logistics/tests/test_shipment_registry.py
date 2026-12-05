@@ -25,7 +25,7 @@ def records(pgsql):
         for organization in [ORGANIZATION, OTHER_ORGANIZATION]:
             cursor.executemany(
                 """INSERT INTO shipments (organization_id,id,number,customer_id,
-                shipment_date,status,cargo_description,route_segments) VALUES (%s,%s,%s,%s,%s,%s,%s,'{}')""",
+                shipment_date,status,cargo_description) VALUES (%s,%s,%s,%s,%s,%s,%s)""",
                 [
                     (
                         organization,
@@ -213,9 +213,8 @@ async def test_number_natural_order_across_pages(api, pgsql, descending, limit):
                 number,
                 customer_id,
                 shipment_date,
-                status,
-                route_segments
-            ) VALUES (%s, %s, %s, %s, '2026-01-01', 'Новая', '{}')
+                status
+            ) VALUES (%s, %s, %s, %s, '2026-01-01', 'Новая')
             """,
             [(ORGANIZATION, row_id, number, str(UUID(int=1000)))
              for row_id, number in reversed(rows)],

@@ -1,5 +1,4 @@
 #pragma once
-#include <algorithm>
 #include <logistics/sql_queries.hpp>
 #include <openapi/models.hpp>
 #include <platform/registry_filters.hpp>
@@ -20,16 +19,16 @@ inline constexpr std::array<registry::RegistryField, 7> kFields{
          .Sortable = false},
         {.Name = "origin_station",
             .Kind = registry::FieldKind::Ref,
-            .Column = "(local.document #>> '{rail,origin_station,id}')::UUID",
-            .Label = "concat_ws(' · ', local.document #>> '{rail,origin_station,name}', "
-                     "local.document #>> '{rail,origin_station,esr_code}')",
+            .Column = "(local.data #>> '{rail,origin_station,id}')::UUID",
+            .Label = "concat_ws(' · ', local.data #>> '{rail,origin_station,name}', "
+                     "local.data #>> '{rail,origin_station,esr_code}')",
             .Lookup = "route_locations",
             .Sortable = false},
         {.Name = "destination_station",
             .Kind = registry::FieldKind::Ref,
-            .Column = "(local.document #>> '{rail,destination_station,id}')::UUID",
-            .Label = "concat_ws(' · ', local.document #>> '{rail,destination_station,name}', "
-                     "local.document #>> '{rail,destination_station,esr_code}')",
+            .Column = "(local.data #>> '{rail,destination_station,id}')::UUID",
+            .Label = "concat_ws(' · ', local.data #>> '{rail,destination_station,name}', "
+                     "local.data #>> '{rail,destination_station,esr_code}')",
             .Lookup = "route_locations",
             .Sortable = false},
         {.Name = "pol",
@@ -69,24 +68,6 @@ inline const pg::Query& Relation() {
     return relation;
 }
 
-// Индекс отбирает кандидатов; EXISTS ниже сохраняет условия на один и тот же участок.
-template <typename Filters>
-void ApplyStationCandidates(registry::QueryBuilder& query, const Filters& filters,
-    const std::optional<std::string>& exclude = std::nullopt) {
-    for (const auto& filter : filters) {
-        if ((filter.field != "origin_station" && filter.field != "destination_station") ||
-            (exclude && filter.field == *exclude) || !filter.values || filter.values->empty() ||
-            std::any_of(filter.values->begin(), filter.values->end(),
-                [](const auto& value) { return value.empty(); }))
-            continue;
-        const auto expression =
-            "public.transportation_route_station_ids(transportations.route_segments, '" +
-            filter.field + "')";
-        query.WhereValues(registry::Field<boost::uuids::uuid>{filter.field, expression},
-            *filter.values, false, true);
-    }
-}
-
 template <typename Groups>
 void ApplyGroups(registry::QueryBuilder& query, const Groups& groups,
     const std::optional<int>& skip_group = std::nullopt) {
@@ -98,7 +79,6 @@ void ApplyGroups(registry::QueryBuilder& query, const Groups& groups,
         query.WhereExists(Relation(), [&](auto& nested) {
             registry::ApplyFilters(nested, kFields, std::optional{groups.value()[index].filters});
         });
-        ApplyStationCandidates(query, groups.value()[index].filters);
     }
 }
 

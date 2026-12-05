@@ -1,4 +1,4 @@
-"""Автомобильные этапы принадлежат перевозке; даты календарные, контрагенты проверяются."""
+"""Детали авто — данные перевозки по участку; даты календарные, контрагенты проверяются."""
 
 from uuid import uuid4
 import pytest
@@ -18,6 +18,16 @@ async def create(api, shipments, mode):
         )
     )['transportation']
     return result, stage
+
+
+async def save(api, created, stage, revision=1, expected=200, **data):
+    body = {
+        'transportation_id': created['id'],
+        'expected_revision': revision,
+        'route_segment_id': stage['id'],
+        **data,
+    }
+    return await api.post('/api/v1/transportation-routes/save', body, expected=expected)
 
 
 def road():
@@ -67,16 +77,11 @@ def pickup():
 async def test_roundtrip(api, shipments, mode, field, details):
     created, stage = await create(api, shipments, mode)
     data = details()
-    saved = (
-        await api.post(
-            '/api/v1/transportation-routes/set',
-            {
-                'transportation_id': created['id'],
-                'expected_revision': 1,
-                'route_segments': [{**stage, field: data, 'contractor_id': str(uuid4())}],
-            },
-        )
-    )['transportation']
+    contractor = str(uuid4())
+    saved = (await save(api, created, stage, contractor_id=contractor, **{field: data}))[
+        'transportation'
+    ]
+    assert saved['route_segments'][0]['contractor_id'] == contractor
     assert saved['route_segments'][0][field] == data
     assert (await api.post('/api/v1/transportations/get', {'transportation_id': created['id']}))[
         'transportation'
@@ -145,15 +150,7 @@ async def test_roundtrip(api, shipments, mode, field, details):
 )
 async def test_invalid_details_leave_revision(api, shipments, mode, field, data):
     created, stage = await create(api, shipments, mode)
-    await api.post(
-        '/api/v1/transportation-routes/set',
-        {
-            'transportation_id': created['id'],
-            'expected_revision': 1,
-            'route_segments': [{**stage, field: data}],
-        },
-        expected=400,
-    )
+    await save(api, created, stage, expected=400, **{field: data})
     assert (await api.post('/api/v1/transportations/get', {'transportation_id': created['id']}))[
         'transportation'
     ]['revision'] == 1
@@ -171,15 +168,10 @@ async def test_terminal_must_belong_to_organization(api, shipments, mockserver, 
             status=404, json={'error': 'not_found', 'message': 'Не найден'}
         )
 
-    await api.post(
-        '/api/v1/transportation-routes/set',
-        {
-            'transportation_id': created['id'],
-            'expected_revision': 1,
-            'route_segments': [{**stage, 'international_road': {field: str(uuid4())}}],
-        },
-        expected=400,
+    rejected = await save(
+        api, created, stage, international_road={field: str(uuid4())}, expected=400
     )
+    assert rejected['error'] == 'invalid_route_counterparty'
 
 
 @pytest.mark.parametrize(
@@ -212,11 +204,7 @@ async def test_shared_plan_update_preserves_each_vehicles_details(
             details['customs_terminal_id'] = str(uuid4())
             details['customs_departure_date'] = customs_departure
             details['planned_border_crossings'] = [f'Переход {vehicle}', 'Следующий переход']
-        saved = (await api.post('/api/v1/transportations/update', {
-            'transportation_id': created['id'], 'expected_revision': created['revision'],
-            'type': 'container', 'hazardous': False,
-            'route_segments': [{'id': stage['id'], 'mode': mode, field: details}],
-        }))['transportation']
+        saved = (await save(api, created, stage, **{field: details}))['transportation']
         assert saved['route_segments'][0][field] == details
         details_by_id[created['id']] = details
 
@@ -228,34 +216,3 @@ async def test_shared_plan_update_preserves_each_vehicles_details(
         }))['transportation']['route_segments'][0]
         assert fetched['plan'] == stage['plan']
         assert fetched[field] == details
-
-
-async def test_create_with_route_saves_details_and_route_atomically(api, shipments):
-    stage = route_segment('international_road')
-    shipment_id = (await shipments.create([stage]))['id']
-    transportation_id = str(uuid4())
-    create_path = '/api/v1/transportations/create'
-    body = {
-        'id': transportation_id,
-        'shipment_id': shipment_id,
-        'type': 'container',
-        'hazardous': False,
-        'route_segments': [
-            {**stage, 'international_road': {'cmr_received_date': '9999-01-01'}}
-        ],
-    }
-    await api.post(create_path, body, expected=400)
-    await api.post(
-        '/api/v1/transportations/get',
-        {'transportation_id': transportation_id},
-        expected=404,
-    )
-    road_details = {'cmr_number': 'QA-CMR', 'cmr_received_date': '2020-01-01'}
-    body['route_segments'][0]['international_road'] = road_details
-    created = (await api.post(create_path, body))['transportation']
-    assert created['revision'] == 1
-    assert created['route_segments'][0]['international_road'] == road_details
-    assert (await api.post(create_path, body))['transportation'] == created
-    assert (await api.post(
-        '/api/v1/transportations/get', {'transportation_id': transportation_id}
-    ))['transportation'] == created

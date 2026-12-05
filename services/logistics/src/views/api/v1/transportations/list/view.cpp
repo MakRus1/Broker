@@ -1,26 +1,12 @@
-#include <components/inherited_route.hpp>
-#include <components/shipments.hpp>
 #include <components/transportation_registry.hpp>
-#include <components/transportations.hpp>
 #include <platform/auth/identity.hpp>
-#include <set>
 #include <utility>
 #include <views/api/v1/transportations/list/view.hpp>
 
 namespace logistics::views::api::v1::transportations::list {
 Response View::Handle(Request&& request, const platform::auth::Caller& caller, Deps deps) {
-    const auto organization = caller.Organization();
-    auto result = deps.transportation_registry->ListTransportations(organization, request.body);
-    std::set<boost::uuids::uuid> shipment_ids;
-    for (const auto& item : result.items)
-        shipment_ids.insert(item.shipment_id);
-
-    const auto sources = deps.shipments->FindShipmentContexts(
-        organization, {shipment_ids.begin(), shipment_ids.end()});
-    for (auto& item : result.items)
-        route_rules::InheritRoute(
-            item, route_rules::FindShipmentContext(sources, item.shipment_id));
-
+    auto result =
+        deps.transportation_registry->ListTransportations(caller.Organization(), request.body);
     return Response200{
         .items = std::move(result.items), .next_cursor = std::move(result.next_cursor)};
 }

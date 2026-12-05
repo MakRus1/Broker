@@ -117,15 +117,30 @@ def api(service_client, auth_key):
     return Client()
 
 
-def insert_shipment(cursor, organization, shipment_id=None, route_segments='{}'):
+def insert_shipment(cursor, organization, shipment_id=None):
     """Поставка напрямую в БД: для реестров, где важны строки, а не сценарий создания."""
     shipment_id = shipment_id or str(uuid.uuid4())
     cursor.execute(
-        'INSERT INTO shipments (organization_id, id, number, customer_id, route_segments) '
-        'VALUES (%s, %s, %s, %s, %s)',
-        (organization, shipment_id, shipment_id, str(uuid.uuid4()), route_segments),
+        'INSERT INTO shipments (organization_id, id, number, customer_id) VALUES (%s, %s, %s, %s)',
+        (organization, shipment_id, shipment_id, str(uuid.uuid4())),
     )
     return shipment_id
+
+
+def insert_execution(cursor, organization, transportation_id, segment_id, data):
+    """Исполнение участка напрямую в БД: участок поставки и перевозка уже есть."""
+    cursor.execute(
+        'INSERT INTO route_segment_executions '
+        '(organization_id, shipment_id, transportation_id, segment_id, type, data) '
+        'SELECT segment.organization_id, segment.shipment_id, transportation.id, segment.id, '
+        'segment.type, %s::jsonb '
+        'FROM transportations AS transportation '
+        'JOIN route_segments AS segment ON segment.organization_id = transportation.organization_id '
+        'AND segment.shipment_id = transportation.shipment_id AND segment.id = %s '
+        'WHERE transportation.organization_id = %s AND transportation.id = %s',
+        (json.dumps(data), segment_id, organization, transportation_id),
+    )
+    assert cursor.rowcount == 1
 
 
 def shipment_segment(segment):
@@ -160,6 +175,20 @@ def shipments(api):
             }
             response = await api.post('/api/v1/shipments/update', body, expected=expected)
             return response['shipment'] if expected == 200 else response
+
+        async def save_segment(self, transportation_id, segment_id, expected=200, **data):
+            """Данные перевозки по участку поставки поверх её текущей редакции."""
+            current = await api.post(
+                '/api/v1/transportations/get', {'transportation_id': transportation_id}
+            )
+            body = {
+                'transportation_id': transportation_id,
+                'route_segment_id': segment_id,
+                'expected_revision': current['transportation']['revision'],
+                **data,
+            }
+            response = await api.post('/api/v1/transportation-routes/save', body, expected=expected)
+            return response['transportation'] if expected == 200 else response
 
         async def add_item(self, shipment, quantity=5, container='40HC', ownership='COC'):
             current = await api.post('/api/v1/shipment-items/list', {'shipment_id': shipment['id']})

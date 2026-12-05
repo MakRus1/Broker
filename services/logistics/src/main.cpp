@@ -17,11 +17,9 @@
 #include <userver/ugrpc/client/client_factory_component.hpp>
 #include <userver/ugrpc/client/component_list.hpp>
 
-#include <components/actuals.hpp>
 #include <components/cargo_suggestions.hpp>
 #include <components/cargo_suggestions_cleanup.hpp>
 #include <components/container_plan.hpp>
-#include <components/route_integrations.hpp>
 #include <components/routes.hpp>
 #include <components/settings.hpp>
 #include <components/shipment_registry.hpp>
@@ -73,8 +71,6 @@ int main(int argc, char* argv[]) {
     component_list.Append<logistics::TransportationsComponent>();
     component_list.Append<logistics::TransportationRegistry>();
     component_list.Append<logistics::RoutesComponent>();
-    component_list.Append<logistics::ActualsComponent>();
-    component_list.Append<logistics::RouteIntegrations>();
     component_list = logistics::openapi::AppendGeneratedHandlers(component_list);
 
     return userver::utils::DaemonMain(argc, argv, component_list);

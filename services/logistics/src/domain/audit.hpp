@@ -22,7 +22,7 @@ inline constexpr auto kCreateTransportations = kShipmentItem.Action("create_tran
 inline constexpr Entity<models::Transportation> kTransportation{"transportation"};
 inline constexpr auto kCreateTransportation = kTransportation.Action("create_transportation");
 inline constexpr auto kUpdateTransportation = kTransportation.Action("update_transportation");
-inline constexpr auto kSetRoute = kTransportation.Action("set_route");
+inline constexpr auto kSaveRouteSegment = kTransportation.Action("save_route_segment");
 inline constexpr auto kRecordActual = kTransportation.Action("record_actual");
 inline constexpr auto kCorrectActual = kTransportation.Action("correct_actual");
 
@@ -107,14 +107,15 @@ inline constexpr auto kShipmentHistory =
         .PreviousIsBefore();
 
 // Поля карточки перевозки; маршрут и фактические даты событие несёт отдельно.
-inline constexpr auto kTransportationHistory = kTransportation.History(
-    {kCreateTransportation, kUpdateTransportation, kSetRoute, kRecordActual, kCorrectActual},
-    {
-        {.Name = "type", .Kind = Kind::Code},
-        {.Name = "hazardous", .Kind = Kind::Flag},
-        {.Name = "container_type_code", .Kind = Kind::Code},
-        {.Name = "container_iso_code", .Kind = Kind::Code},
-        {.Name = "container_ownership", .Kind = Kind::Code},
-        {.Name = "container_number"},
-    });
+inline constexpr auto kTransportationHistory =
+    kTransportation.History({kCreateTransportation, kUpdateTransportation, kSaveRouteSegment,
+                                kRecordActual, kCorrectActual},
+        {
+            {.Name = "type", .Kind = Kind::Code},
+            {.Name = "hazardous", .Kind = Kind::Flag},
+            {.Name = "container_type_code", .Kind = Kind::Code},
+            {.Name = "container_iso_code", .Kind = Kind::Code},
+            {.Name = "container_ownership", .Kind = Kind::Code},
+            {.Name = "container_number"},
+        });
 }  // namespace logistics::audit

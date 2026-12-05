@@ -2,13 +2,16 @@
 #include <boost/uuid/uuid.hpp>
 #include <boost/uuid/uuid_io.hpp>
 #include <cstdint>
+#include <models/pg/transportation_route_segment.hpp>
 #include <optional>
 #include <string>
+#include <userver/storages/postgres/io/array_types.hpp>
 #include <userver/storages/postgres/io/composite_types.hpp>
-#include <userver/storages/postgres/io/json_types.hpp>
 #include <userver/storages/postgres/io/uuid.hpp>
+#include <vector>
 
 namespace logistics::models::pg {
+// Перевозка с маршрутом и условиями перевозки поставки.
 struct TransportationRaw {
     boost::uuids::uuid Id{};
     std::int64_t Revision{};
@@ -19,8 +22,11 @@ struct TransportationRaw {
     std::optional<std::string> ContainerNumber{};
     std::string Type{};
     bool Hazardous{};
-    userver::formats::json::Value RouteSegments;
     std::optional<std::string> ContainerIsoCode{};
+    std::optional<std::string> Incoterms{};
+    std::optional<std::string> CarriageTerms{};
+    std::optional<std::string> Loading{};
+    std::vector<TransportationRouteSegment> RouteSegments{};
 };
 }  // namespace logistics::models::pg
 

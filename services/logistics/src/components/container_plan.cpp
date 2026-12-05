@@ -1,7 +1,5 @@
 #include <algorithm>
 #include <components/container_plan.hpp>
-#include <components/inherited_route.hpp>
-#include <converters/shipment_context.hpp>
 #include <converters/shipments.hpp>
 #include <converters/transportations.hpp>
 #include <domain/audit.hpp>
@@ -11,12 +9,12 @@
 #include <models/pg/container_fact.hpp>
 #include <models/pg/shipment_item.hpp>
 #include <models/pg/shipment_raw.hpp>
-#include <models/pg/transportation_raw.hpp>
 #include <models/shipment_plan_lock.hpp>
 #include <platform/auth/identity.hpp>
 #include <platform/db.hpp>
 #include <platform/handler_error.hpp>
 #include <storage/idempotency.hpp>
+#include <storage/transportations.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/storages/postgres/component.hpp>
 #include <userver/storages/postgres/io/json_types.hpp>
@@ -144,14 +142,12 @@ models::ContainerPlanCreateTransportationsResult ContainerPlanComponent::CreateT
         return replay.value();
     }
 
-    // Порядок блокировок как у правки позиции: поставка, затем позиция. Блокировка поставки
-    // фиксирует и маршрут, который наследуют новые перевозки.
+    // Порядок блокировок как у правки позиции: поставка, затем позиция.
     const auto owner = transaction.Execute(sql::kItemShipment, organization, request.item_id);
     if (owner.IsEmpty())
         throw platform::ApiError<404>{"not_found", "Позиция не найдена"};
     const auto shipment_id = owner.AsSingleRow<boost::uuids::uuid>();
-    const auto shipment = transaction.Execute(sql::kLockShipment, organization, shipment_id)
-                              .AsSingleRow<models::pg::ShipmentRaw>();
+    transaction.Execute(sql::kLockShipment, organization, shipment_id);
     const auto rows = transaction.Execute(sql::kLockItem, organization, request.item_id);
     if (rows.IsEmpty())
         throw platform::ApiError<404>{"not_found", "Позиция не найдена"};
@@ -162,21 +158,17 @@ models::ContainerPlanCreateTransportationsResult ContainerPlanComponent::CreateT
         transaction
             .Execute(sql::kCreateTransportations, organization, shipment_id, item.Id,
                 static_cast<std::int64_t>(request.quantity), item.ContainerType, item.Ownership)
-            .AsContainer<std::vector<models::pg::TransportationRaw>>();
+            .AsContainer<std::vector<boost::uuids::uuid>>();
     const auto updated =
         converters::Convert(transaction.Execute(sql::kBumpItemRevision, organization, item.Id)
                                 .AsSingleRow<models::pg::ShipmentItem>());
 
     models::ContainerPlanCreateTransportationsResult result{
-        .item = updated, .transportation_ids = {}};
-    const auto source = converters::ToShipmentContext(shipment);
-    for (const auto& row : created) {
-        auto transportation = converters::Convert(row);
-        route_rules::InheritRoute(transportation, source);
+        .item = updated, .transportation_ids = created};
+    for (const auto& transportation :
+        storage::transportations::Load(transaction, organization, created))
         platform::audit::Record(transaction, organization, actor, audit::kCreateTransportation,
             request, transportation);
-        result.transportation_ids.push_back(transportation.id);
-    }
     storage::idempotency::SaveReplay(
         transaction, organization, kCreateTransportationsReplay, request, result);
 

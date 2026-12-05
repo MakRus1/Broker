@@ -15,8 +15,7 @@ INSERT INTO shipments (
     loading,
     delivery_city,
     delivery_country,
-    delivery_address,
-    route_segments
+    delivery_address
 )
 SELECT
     $1::UUID,
@@ -33,8 +32,7 @@ SELECT
     card.loading,
     card.delivery_city,
     card.delivery_country,
-    card.delivery_address,
-    card.route_segments
+    card.delivery_address
 FROM (SELECT ($2::public.shipment_data_v1).*) AS card
 RETURNING ROW(
     id,
@@ -53,5 +51,5 @@ RETURNING ROW(
     delivery_city,
     delivery_country,
     delivery_address,
-    route_segments
+    public.shipment_route(organization_id, id)
 )::public.shipment_v1;

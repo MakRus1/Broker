@@ -1,4 +1,3 @@
-#include <components/shipments.hpp>
 #include <components/transportations.hpp>
 #include <domain/revision.hpp>
 #include <platform/auth/identity.hpp>
@@ -7,20 +6,12 @@
 
 namespace logistics::views::api::v1::transportations::update {
 Response View::Handle(Request&& request, const platform::auth::Caller& caller, Deps deps) {
-    const auto& actor = caller.User();
     const auto organization = caller.Organization();
-
-    auto transportation =
+    const auto current =
         deps.transportations->FindTransportation(organization, request.body.transportation_id);
-    domain::CheckRevision(transportation.revision, request.body.expected_revision);
-
-    const auto& access_token = caller.AccessToken();
-    const auto source =
-        deps.shipments->GetShipmentContext(organization, transportation.shipment_id);
-
+    domain::CheckRevision(current.revision, request.body.expected_revision);
     auto result = deps.transportations->UpdateTransportation(
-        organization, actor, request.body, source, access_token, std::move(transportation));
-
+        organization, caller.User(), request.body, current);
     return Response200{.transportation = std::move(result)};
 }
 }  // namespace logistics::views::api::v1::transportations::update

@@ -1,4 +1,4 @@
-"""ЖД-детали принадлежат перевозке, справочник канонизирует станции."""
+"""ЖД-детали — данные перевозки по участку, справочник канонизирует станции."""
 
 from uuid import uuid4
 import pytest
@@ -28,6 +28,16 @@ async def create_rail(api, shipments, mode='rail'):
     return created['transportation'], stage
 
 
+async def save(api, transportation, stage, revision=1, expected=200, **data):
+    body = {
+        'transportation_id': transportation['id'],
+        'expected_revision': revision,
+        'route_segment_id': stage['id'],
+        **data,
+    }
+    return await api.post('/api/v1/transportation-routes/save', body, expected=expected)
+
+
 def details():
     return {
         'origin_station': {'id': '34996a7f-8d2d-1d6c-d1ec-75950190cc6d', 'esr_code': '000001', 'name': 'Чужое название', 'country_code': 'CN'},
@@ -47,16 +57,7 @@ def details():
 @pytest.mark.parametrize('mode', ['rail', 'international_rail'])
 async def test_rail_roundtrip_and_directory(api, shipments, stations, pgsql, mode):
     transportation, stage = await create_rail(api, shipments, mode)
-    saved = (
-        await api.post(
-            '/api/v1/transportation-routes/set',
-            {
-                'transportation_id': transportation['id'],
-                'expected_revision': 1,
-                'route_segments': [{**stage, 'rail': details()}],
-            },
-        )
-    )['transportation']
+    saved = (await save(api, transportation, stage, rail=details()))['transportation']
     rail = saved['route_segments'][0]['rail']
     assert rail['origin_station'] == {
         'id': '34996a7f-8d2d-1d6c-d1ec-75950190cc6d', 'esr_code': '000001',
@@ -64,14 +65,12 @@ async def test_rail_roundtrip_and_directory(api, shipments, stations, pgsql, mod
         'country_code': 'RU',
     }
     assert rail['unloading_date'] == '2020-01-04'
-    assert 'origin' not in saved['route_segments'][0]
-    assert 'destination' not in saved['route_segments'][0]
     cursor = pgsql['db_1'].cursor()
     cursor.execute(
-        'SELECT jsonb_array_elements(route_segments) FROM transportations WHERE id = %s', (transportation['id'],)
+        'SELECT type, data FROM route_segment_executions WHERE transportation_id = %s',
+        (transportation['id'],),
     )
-    stored = cursor.fetchone()[0]
-    assert 'origin' not in stored and 'destination' not in stored
+    assert cursor.fetchall() == [(mode, {'rail': rail})]
     fetched = (
         await api.post('/api/v1/transportations/get', {'transportation_id': transportation['id']})
     )['transportation']
@@ -98,15 +97,7 @@ async def test_rail_roundtrip_and_directory(api, shipments, stations, pgsql, mod
 )
 async def test_rejected_details_do_not_change_revision(api, shipments, stations, change):
     transportation, stage = await create_rail(api, shipments)
-    await api.post(
-        '/api/v1/transportation-routes/set',
-        {
-            'transportation_id': transportation['id'],
-            'expected_revision': 1,
-            'route_segments': [{**stage, 'rail': {**details(), **change}}],
-        },
-        expected=400,
-    )
+    await save(api, transportation, stage, rail={**details(), **change}, expected=400)
     fetched = (
         await api.post('/api/v1/transportations/get', {'transportation_id': transportation['id']})
     )['transportation']
@@ -116,38 +107,17 @@ async def test_rejected_details_do_not_change_revision(api, shipments, stations,
 
 async def test_rail_details_reject_non_rail_stage(api, shipments, stations):
     transportation, stage = await create_rail(api, shipments, 'sea')
-    await api.post(
-        '/api/v1/transportation-routes/set',
-        {
-            'transportation_id': transportation['id'],
-            'expected_revision': 1,
-            'route_segments': [{**stage, 'rail': details()}],
-        },
-        expected=400,
-    )
+    rejected = await save(api, transportation, stage, rail=details(), expected=400)
+    assert rejected['error'] == 'unexpected_rail_details'
 
 
 async def test_archiving_keeps_existing_rail_details(api, shipments, stations):
     transportation, stage = await create_rail(api, shipments)
-    saved = (
-        await api.post(
-            '/api/v1/transportation-routes/set',
-            {
-                'transportation_id': transportation['id'],
-                'expected_revision': 1,
-                'route_segments': [{**stage, 'rail': details()}],
-            },
-        )
-    )['transportation']
+    saved = (await save(api, transportation, stage, rail=details()))['transportation']
     stations.archive(railway_station_id('000001'))
     unchanged = (
-        await api.post(
-            '/api/v1/transportation-routes/set',
-            {
-                'transportation_id': transportation['id'],
-                'expected_revision': saved['revision'],
-                'route_segments': [{**stage, 'rail': saved['route_segments'][0]['rail']}],
-            },
+        await save(
+            api, transportation, stage, saved['revision'], rail=saved['route_segments'][0]['rail']
         )
     )['transportation']
     assert unchanged['route_segments'][0]['rail'] == saved['route_segments'][0]['rail']
@@ -158,10 +128,7 @@ async def test_station_dependency_failure_does_not_change_route(api, shipments, 
     @mockserver.handler('/api/v1/railway-stations/get-batch')
     def unavailable(request):
         return mockserver.make_response(status=503)
-    result = await api.post('/api/v1/transportation-routes/set', {
-        'transportation_id': transportation['id'], 'expected_revision': 1,
-        'route_segments': [{**stage, 'rail': details()}],
-    }, expected=503)
+    result = await save(api, transportation, stage, rail=details(), expected=503)
     assert result['error'] == 'dependency_unavailable'
     current = await api.post('/api/v1/transportations/get', {'transportation_id': transportation['id']})
     assert current['transportation']['revision'] == 1

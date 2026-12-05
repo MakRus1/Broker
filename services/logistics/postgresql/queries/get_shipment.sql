@@ -17,7 +17,7 @@ SELECT ROW(
     delivery_city,
     delivery_country,
     delivery_address,
-    route_segments
+    public.shipment_route(organization_id, id)
 )::public.shipment_v1
 FROM shipments
 WHERE organization_id = $1::UUID AND id = $2::UUID;

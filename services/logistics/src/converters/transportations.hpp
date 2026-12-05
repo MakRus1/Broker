@@ -1,8 +1,8 @@
 #pragma once
-#include <components/rail_route.hpp>
+#include <converters/route_details.hpp>
+#include <domain/route_execution.hpp>
 #include <models/pg/transportation_raw.hpp>
 #include <openapi/models.hpp>
-#include <userver/storages/postgres/result_set.hpp>
 #include <vector>
 
 namespace logistics::converters {
@@ -11,12 +11,6 @@ inline std::optional<std::string> ConvertOwnership(
     if (!value.has_value())
         return std::nullopt;
     return std::string{models::EnumValue(value.value())};
-}
-
-inline models::RouteSegment Convert(const userver::formats::json::Value& document) {
-    auto result = models::ParseModelJson(document, std::type_identity<models::RouteSegment>{});
-    route_rules::NormalizeRailLocations(result);
-    return result;
 }
 
 inline models::Transportation Convert(const models::pg::TransportationRaw& row) {
@@ -34,17 +28,13 @@ inline models::Transportation Convert(const models::pg::TransportationRaw& row) 
             models::ParseEnumScalar(row.Ownership.value(), models::ContainerOwnership{});
     result.type = models::ParseEnumScalar(row.Type, models::TransportationType{});
     result.hazardous = row.Hazardous;
-    for (const auto& document : row.RouteSegments)
-        result.route_segments.push_back(Convert(document));
-    return result;
-}
-
-inline std::vector<models::RouteSegment> Convert(
-    const std::vector<userver::formats::json::Value>& documents) {
-    std::vector<models::RouteSegment> result;
-    result.reserve(documents.size());
-    for (const auto& document : documents)
-        result.push_back(Convert(document));
+    result.incoterms = row.Incoterms;
+    result.carriage_terms = row.CarriageTerms;
+    result.loading = row.Loading;
+    result.route_segments.reserve(row.RouteSegments.size());
+    for (const auto& segment : row.RouteSegments)
+        result.route_segments.push_back(
+            domain::route_execution::FromStored(Convert(segment.Segment), segment.Execution));
     return result;
 }
 

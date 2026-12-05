@@ -3,7 +3,6 @@
 #include <clients/organizations/client.hpp>
 #include <components/dictionaries_cache.hpp>
 #include <components/settings.hpp>
-#include <models/shipment_context.hpp>
 #include <models/shipment_route_snapshot.hpp>
 #include <models/shipment_source.hpp>
 #include <openapi/models.hpp>
@@ -28,12 +27,6 @@ class ShipmentsComponent final : public userver::components::ComponentBase {
         const boost::uuids::uuid& organization, const boost::uuids::uuid& shipment_id) const;
     std::vector<models::HistoryEvent> GetHistory(
         const boost::uuids::uuid& organization, const models::ShipmentHistoryRequest&) const;
-    // Маршрут и условия поставок, которые наследуют их перевозки.
-    std::vector<models::ShipmentContext> FindShipmentContexts(
-        const boost::uuids::uuid& organization,
-        const std::vector<boost::uuids::uuid>& shipment_ids) const;
-    models::ShipmentContext GetShipmentContext(
-        const boost::uuids::uuid& organization, const boost::uuids::uuid& shipment_id) const;
     models::Shipment UpdateShipment(const boost::uuids::uuid& organization,
         const platform::auth::Identity&, const models::UpdateShipmentRequest&) const;
     models::ShipmentRouteSnapshot GetShipmentRouteSnapshot(

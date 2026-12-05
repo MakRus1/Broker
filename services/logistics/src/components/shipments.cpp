@@ -3,7 +3,6 @@
 #include <components/shipments.hpp>
 #include <configs/keys.hpp>
 #include <converters/route_details.hpp>
-#include <converters/shipment_context.hpp>
 #include <converters/shipments.hpp>
 #include <domain/audit.hpp>
 #include <domain/revision.hpp>
@@ -23,10 +22,10 @@
 #include <set>
 #include <storage/idempotency.hpp>
 #include <storage/outbox.hpp>
-#include <storage/route_usage.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/storages/postgres/component.hpp>
 #include <userver/storages/postgres/exceptions.hpp>
+#include <userver/storages/postgres/io/array_types.hpp>
 #include <userver/storages/postgres/io/json_types.hpp>
 #include <userver/storages/postgres/io/uuid.hpp>
 #include <userver/storages/postgres/transaction.hpp>
@@ -71,8 +70,12 @@ models::Shipment InsertShipment(pg::Transaction& transaction,
     if (card.Number.empty())
         throw platform::ApiError<400>{"invalid_number", "Укажите номер поставки"};
 
-    const auto row = transaction.Execute(sql::kCreateShipment, organization, card)
-                         .AsSingleRow<models::pg::ShipmentRaw>();
+    auto row = transaction.Execute(sql::kCreateShipment, organization, card)
+                   .AsSingleRow<models::pg::ShipmentRaw>();
+    if (!card.RouteSegments.empty()) {
+        transaction.Execute(sql::kSaveShipmentRoute, organization, row.Id, card.RouteSegments);
+        row.RouteSegments = card.RouteSegments;
+    }
     if (settings.PlannedContainers && body.planned_containers.has_value()) {
         std::set<std::pair<std::string, models::ContainerOwnership>> positions;
         for (const auto& item : body.planned_containers.value()) {
@@ -264,22 +267,20 @@ models::Shipment ShipmentsComponent::UpdateShipment(const boost::uuids::uuid& or
         const auto card = domain::UpdateShipmentCard(request, previous);
         const auto dictionaries = dictionaries_.Get();
 
-        if (request.route_segments.has_value()) {
-            // Строка поставки заблокирована: перевозки не запишут данные по участкам, пока
-            // транзакция не завершится, и увидят новую редакцию поставки.
-            const auto changed = domain::ChangedRouteSegments(
-                converters::Convert(previous).route_segments, request.route_segments.value());
-            const auto used = storage::route_usage::FindUsedSegments(
-                transaction, organization, request.shipment_id);
-            for (const auto& id : changed)
-                if (used.contains(id))
-                    throw platform::ApiError<409>{"route_segment_in_use",
-                        "Нельзя удалить или изменить тип участка с данными перевозок"};
-        }
-
         domain::ValidateCard(card, settings_.Resolve(organization, card.CustomerId, rules),
             *dictionaries, &previous);
 
+        if (request.route_segments.has_value()) {
+            // Участок с исполнением перевозки не удаляется и не меняет тип: это держит
+            // внешний ключ исполнения.
+            try {
+                transaction.Execute(
+                    sql::kSaveShipmentRoute, organization, request.shipment_id, card.RouteSegments);
+            } catch (const userver::storages::postgres::ForeignKeyViolation&) {
+                throw platform::ApiError<409>{"route_segment_in_use",
+                    "Нельзя удалить или изменить тип участка с данными перевозок"};
+            }
+        }
         const auto result =
             converters::Convert(transaction
                                     .Execute(sql::kUpdateShipment, organization,
@@ -299,25 +300,4 @@ models::Shipment ShipmentsComponent::UpdateShipment(const boost::uuids::uuid& or
     }
 }
 
-std::vector<models::ShipmentContext> ShipmentsComponent::FindShipmentContexts(
-    const boost::uuids::uuid& organization,
-    const std::vector<boost::uuids::uuid>& shipment_ids) const {
-    if (shipment_ids.empty())
-        return {};
-    const auto rows = cluster_->Execute(
-        pg::ClusterHostType::kMaster, sql::kShipmentContexts, organization, shipment_ids);
-    std::vector<models::ShipmentContext> result;
-    result.reserve(rows.Size());
-    for (const auto& shipment : rows.AsSetOf<models::pg::ShipmentRaw>())
-        result.push_back(converters::ToShipmentContext(shipment));
-    return result;
-}
-
-models::ShipmentContext ShipmentsComponent::GetShipmentContext(
-    const boost::uuids::uuid& organization, const boost::uuids::uuid& shipment_id) const {
-    auto contexts = FindShipmentContexts(organization, {shipment_id});
-    if (contexts.empty())
-        throw platform::ApiError<404>{"shipment_not_found", "Поставка не найдена"};
-    return std::move(contexts.front());
-}
 }  // namespace logistics

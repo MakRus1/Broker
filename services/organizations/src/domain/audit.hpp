@@ -19,6 +19,8 @@ inline constexpr auto kUpdateMemberProfile = kMember.Action("update_member_profi
 inline constexpr Entity<models::OrganizationRole> kRole{"role"};
 inline constexpr auto kCreateRole = kRole.Action("create_role");
 inline constexpr auto kUpdateRole = kRole.Action("update_role");
+// Фоновая очистка убрала из роли права, удалённые из каталога.
+inline constexpr auto kRemoveDeletedPermissions = kRole.Action("remove_deleted_permissions");
 
 inline constexpr Entity<models::RegistryDefault> kRegistryDefault{"registry_default"};
 inline constexpr auto kUpdateRegistryDefault = kRegistryDefault.Action("update_registry_default");

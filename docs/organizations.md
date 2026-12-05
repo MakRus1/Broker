@@ -113,8 +113,8 @@ export KUBECONFIG="$HOME/.kube/config"
 обновление файлов темы выполняется `scripts/local-env.py prepare`/`make local-up`.
 Тема принудительно использует светлые цвета Broker, включая случай системной тёмной темы.
 
-Каталог прав описан в `schemas/permissions/`, синхронизируется при деплое и читается
-из БД. Процесс добавления, удаления и отката описан в [permissions.md](permissions.md).
+Каждый сервис описывает свои права в `services/<сервис>/permissions.yaml`; деплой
+сервиса синхронизирует его каталог, Organizations читает объединённый каталог из БД. Процесс добавления, удаления и отката описан в [permissions.md](permissions.md).
 
 `auth.service-clients` в `service.yaml` связывает служебное разрешение с OAuth client ID.
 Например, `transportations.create: shipments-dispatcher` разрешает внутреннее создание

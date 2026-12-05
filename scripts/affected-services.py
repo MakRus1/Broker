@@ -150,6 +150,9 @@ def select(paths, services, dependencies, consumers, shared_paths, schema_consum
             add(schema_consumers[path], 'Схема конфигурации: ' + path)
         elif parts[0] == 'schemas':
             add(services, 'Общая схема: ' + path)
+        elif len(parts) == 3 and parts[0] == 'services' and parts[2] == 'permissions.yaml':
+            # Заголовки прав потребителей и сид Organizations читают полный каталог.
+            add(services, 'Каталог прав: ' + path)
         elif parts[0] == 'services' and len(parts) > 1 and parts[1] in services:
             if path.endswith('.md') or '/monitoring/' in path:
                 continue

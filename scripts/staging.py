@@ -186,16 +186,16 @@ def _apply(directory, context, services, infrastructure, paths, jobs):
         from transport_location_transfer import configure_cluster
 
         configure_cluster(kubectl, plan['namespace'], services)
-    from permission_catalog import prepare as prepare_permissions, finish as finish_permissions
+    from permission_catalog import sync as sync_permissions
 
-    permission_entries = json.loads((directory / 'permissions.json').read_text())
     deployments = (
         list(yaml.safe_load_all(paths['services'].read_text())) if paths['services'] else []
     )
-    permission_images = {
-        obj['metadata']['name'].replace('-', '_'): obj['spec']['template']['spec'][
-            'containers'
-        ][0]['image']
+    # Каталог прав сервиса лежит в аннотации его Deployment; откат берёт его из снимка.
+    permission_catalogs = {
+        obj['metadata']['name'].replace('-', '_'): json.loads(
+            obj['spec']['template']['metadata']['annotations']['broker/permissions']
+        )
         for obj in deployments
         if obj and obj['kind'] == 'Deployment'
     }
@@ -205,10 +205,9 @@ def _apply(directory, context, services, infrastructure, paths, jobs):
         subprocess.run([*kubectl, *ns, 'apply', '--server-side', '--field-manager=broker-staging', '--force-conflicts', '-f', '-'], input=yaml.safe_dump_all(organization_objects, sort_keys=False), text=True, check=True)
         run(*ns, 'rollout', 'status', 'deployment/organizations', '--timeout=300s')
     permission_secret = (directory / 'permission-publisher-secret').read_text().strip()
-    for owner in sorted(services):
-        prepare_permissions(
-            [*kubectl, *ns], owner, permission_images[owner], permission_entries, permission_secret
-        )
+    # Новые права появляются до раскатки сервиса; права других сервисов не меняются.
+    for service in sorted(services):
+        sync_permissions([*kubectl, *ns], permission_catalogs[service], permission_secret)
     if {'web_bff', 'admin_bff'} & set(services):
         from localization_catalog import configure_cluster as register_localization
 
@@ -229,8 +228,6 @@ def _apply(directory, context, services, infrastructure, paths, jobs):
         )
     for name in services:
         run(*ns, 'rollout', 'status', f'deployment/{name.replace("_", "-")}', '--timeout=300s')
-    for owner in sorted(services):
-        finish_permissions([*kubectl, *ns], owner, permission_secret)
     if plan.get('lan'):
         if not infrastructure:
             from staging_monitoring import refresh

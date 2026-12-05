@@ -16,9 +16,9 @@ inline std::vector<models::Permission> Convert(const std::vector<models::Permiss
     return result;
 }
 
-// Имена полей документа хранения сохранены для совместимости каталогов релизов.
+// Права каталога релиза в JSON для пакетной записи одним запросом.
 inline userver::formats::json::Value Convert(
-    const std::vector<models::ReleasePermission>& entries) {
+    const std::vector<models::CatalogPermission>& entries) {
     namespace json = userver::formats::json;
     json::ValueBuilder rows{json::Type::kArray};
     for (const auto& entry : entries) {

@@ -1,24 +1,29 @@
-"""Каталоги для изолированной БД testsuite, не для деплоя."""
-import json
+"""Каталог прав для изолированной БД testsuite, не для деплоя."""
+
 
 def literal(value):
     return "'" + value.replace("'", "''") + "'"
 
 
-def register_sql(owner, version, entries):
-    document = [
-        {'code': code, **value} for code, value in entries.items() if value['owner'] == owner
-    ]
-    return (
-        'BEGIN; SELECT pg_advisory_xact_lock(824193); '
-        'INSERT INTO permission_releases(owner,version,entries,active) VALUES ('
+def catalog_sql(entries):
+    """Вставляет каталог всех сервисов, как после их деплоя."""
+    rows = [
+        '('
         + ','.join(
             [
-                literal(owner),
-                literal(version),
-                literal(json.dumps(document, ensure_ascii=False)),
-                'true',
+                literal(code),
+                literal(value['owner']),
+                literal(value['name']),
+                literal(value['group']),
+                literal(value['scope']),
+                'ARRAY[' + ','.join(literal(item) for item in value['requires']) + ']::TEXT[]',
             ]
         )
-        + ') ON CONFLICT(owner,version) DO UPDATE SET active=true; COMMIT;'
+        + ')'
+        for code, value in sorted(entries.items())
+    ]
+    return (
+        'INSERT INTO permissions(code,owner,name,group_name,scope,requires) VALUES '
+        + ','.join(rows)
+        + ';'
     )

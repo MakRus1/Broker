@@ -36,6 +36,18 @@ def describe(snapshot):
     }
 
 
+def permission_catalog(snapshot):
+    deployment = next(obj for obj in snapshot['objects'] if obj['kind'] == 'Deployment')
+    catalog = deployment['spec']['template']['metadata'].get('annotations', {}).get(
+        'broker/permissions'
+    )
+    if catalog is None:
+        raise ValueError(
+            'В снимке нет каталога прав сервиса; откат к нему невозможен, нужен новый деплой'
+        )
+    return json.loads(catalog)
+
+
 def execute(root, context, namespace, service, *, target='', apply=False, history_only=False):
     services = discover(root)
     if service not in services:
@@ -67,6 +79,7 @@ def execute(root, context, namespace, service, *, target='', apply=False, histor
             return result
         identifier, snapshot = choose(history, service, current[service], target)
         validate_target(snapshot, service, namespace)
+        permissions = permission_catalog(snapshot)
         old_service = next(obj for obj in snapshot['objects'] if obj['kind'] == 'Service')
         current_service = next(
             obj for obj in current[service]['objects'] if obj['kind'] == 'Service'
@@ -101,14 +114,11 @@ def execute(root, context, namespace, service, *, target='', apply=False, histor
         write_json(record / 'selection.json', {'services': [service], 'infrastructure': False})
         write_json(record / 'before-services.json', current)
         try:
-            from permission_catalog import (
-                restore as restore_permissions,
-                finish as finish_permissions,
-            )
+            from permission_catalog import sync as sync_permissions
 
-            # Каталоги сохраняются по digest образа, исходники старого релиза не нужны.
+            # Права откатываются вместе с сервисом: каталог берётся из его снимка.
             permission_secret = (root / '.staging/permission-publisher-secret').read_text().strip()
-            restore_permissions(kubectl, service, describe(snapshot)['image'], permission_secret)
+            sync_permissions(kubectl, permissions, permission_secret)
             # В apply передаются только два объекта одного сервиса, без Job/SQL/инфраструктуры.
             run(
                 [
@@ -136,7 +146,6 @@ def execute(root, context, namespace, service, *, target='', apply=False, histor
                 ],
                 check=True,
             )
-            finish_permissions(kubectl, service, permission_secret)
             run(
                 [
                     str(root / '.venv-gen/bin/python'),

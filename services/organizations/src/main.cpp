@@ -14,7 +14,8 @@
 #include <components/keycloak_users.hpp>
 #include <components/members.hpp>
 #include <components/organizations.hpp>
-#include <components/permission_releases.hpp>
+#include <components/permission_catalog.hpp>
+#include <components/permission_cleanup.hpp>
 #include <components/registry_defaults.hpp>
 #include <components/roles.hpp>
 
@@ -52,7 +53,8 @@ int main(int argc, char* argv[]) {
     component_list.Append<organizations::AccessComponent>();
     component_list.Append<organizations::MembersComponent>();
     component_list.Append<organizations::OrganizationsComponent>();
-    component_list.Append<organizations::PermissionReleasesComponent>();
+    component_list.Append<organizations::PermissionCatalogComponent>();
+    component_list.Append<organizations::PermissionCleanup>();
     component_list.Append<organizations::RegistryDefaultsComponent>();
     component_list.Append<organizations::RolesComponent>();
     component_list = organizations::openapi::AppendGeneratedHandlers(component_list);

@@ -252,7 +252,6 @@ class DeploymentTest(unittest.TestCase):
             shutil.copytree(ROOT / 'tools/local', root / 'tools/local')
             shutil.copytree(ROOT / 'tools/keycloak', root / 'tools/keycloak')
             shutil.copytree(ROOT / 'tools/deploy', root / 'tools/deploy')
-            shutil.copytree(ROOT / 'schemas/permissions', root / 'schemas/permissions')
             # Полный static_config собирается из service.yaml и схем конфигов.
             shutil.copytree(ROOT / 'schemas/configs', root / 'schemas/configs')
             shutil.copytree(ROOT / 'schemas/config_contexts', root / 'schemas/config_contexts')

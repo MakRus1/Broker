@@ -20,22 +20,23 @@ inline std::vector<models::RegistryFilter> IdFilter(const std::set<boost::uuids:
 
 // Записи для подписей в строках реестра. Без права чтения или при сбое Logistics
 // список пуст: строки останутся без подписей, сбой пишется в лог.
-template <typename Load> auto LoadForLabels(std::string_view entity, Load load) try {
+template <typename T, typename Load>
+std::vector<T> LoadForLabels(std::string_view entity, Load load) try {
     return load();
 } catch (const ::platform::http::CancelledError&) {
 
     throw;
 } catch (const ::platform::http::ErrorByStatus<403>&) {
-    return decltype(load()){};
+    return {};
 } catch (const ::platform::http::ServerError& error) {
     LOG_WARNING() << entity << " unavailable for registry, HTTP " << error.GetStatus();
-    return decltype(load()){};
+    return {};
 } catch (const ::platform::http::TransportError& error) {
     LOG_WARNING() << entity << " unavailable for registry: " << error.what();
-    return decltype(load()){};
+    return {};
 } catch (const ::platform::http::ContractError& error) {
     LOG_WARNING() << entity << " invalid response for registry: " << error.what();
-    return decltype(load()){};
+    return {};
 }
 }  // namespace detail
 
@@ -43,7 +44,7 @@ inline std::vector<models::Shipment> ShipmentsByIds(
     const Client& client, const std::set<boost::uuids::uuid>& ids, std::string_view access_token) {
     if (ids.empty())
         return {};
-    return detail::LoadForLabels("shipments", [&] {
+    return detail::LoadForLabels<models::Shipment>("shipments", [&] {
         return client
             .ApiV1ShipmentsList({.body = {.filters = detail::IdFilter(ids),
                                      .limit = static_cast<std::int64_t>(ids.size())}},
@@ -56,7 +57,7 @@ inline std::vector<models::Transportation> TransportationsByIds(
     const Client& client, const std::set<boost::uuids::uuid>& ids, std::string_view access_token) {
     if (ids.empty())
         return {};
-    return detail::LoadForLabels("transportations", [&] {
+    return detail::LoadForLabels<models::Transportation>("transportations", [&] {
         return client
             .ApiV1TransportationsList({.body = {.filters = detail::IdFilter(ids),
                                            .limit = static_cast<std::int64_t>(ids.size())}},

@@ -1,0 +1,54 @@
+openapi: 3.0.3
+info:
+  title: Фильтры реестра
+  version: '1'
+paths:
+  /api/v1/shipments/filter-values:
+    post:
+      x-permission: shipments.read
+      summary: Поля реестра и значения фильтра с учётом остальных условий
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/operations.yaml#/ShipmentsFilterValuesRequest
+      responses:
+        '200':
+          description: Каталог полей и очередная страница значений
+          content:
+            application/json:
+              schema:
+                $ref: ../../../../schemas/openapi/registry.yaml#/RegistryFilterValues
+        '400':
+          description: Некорректные фильтры или неизвестное поле
+          content:
+            application/json:
+              schema:
+                $ref: ../components/schemas/models.yaml#/ApiError
+        '401':
+          description: Требуется вход в систему
+          content:
+            application/json:
+              schema:
+                $ref: ../components/schemas/models.yaml#/ApiError
+        '403':
+          description: Недостаточно прав для чтения реестра
+          content:
+            application/json:
+              schema:
+                $ref: ../components/schemas/models.yaml#/ApiError
+        '503':
+          description: Сервис авторизации временно недоступен
+          content:
+            application/json:
+              schema:
+                $ref: ../components/schemas/models.yaml#/ApiError
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+security:
+- BearerAuth: []

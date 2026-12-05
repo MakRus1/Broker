@@ -12,7 +12,7 @@ Shipments пишет `notifications.publish` в стандартный outbox в
 с изменением поставки. Существующий `TransportationDispatcher` регистрирует ещё
 один обработчик в общей библиотеке outbox. Дополнительного периодика нет.
 
-Служебные клиенты `shipments-dispatcher` и `sales-dispatcher` передают типизированные события в
+Служебные клиенты `shipments-dispatcher`, `logistics-dispatcher` и `sales-dispatcher` передают типизированные события в
 `POST /api/internal/v1/events/publish`. Пользовательский токен
 не подходит даже при наличии одноимённого права: middleware проверяет право и client ID
 по декларации `auth` в `service.yaml`. Обработчик события эти проверки не дублирует.

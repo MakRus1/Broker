@@ -1,0 +1,323 @@
+#include <algorithm>
+#include <boost/uuid/string_generator.hpp>
+#include <components/shipments.hpp>
+#include <configs/keys.hpp>
+#include <converters/route_details.hpp>
+#include <converters/shipment_context.hpp>
+#include <converters/shipments.hpp>
+#include <domain/audit.hpp>
+#include <domain/revision.hpp>
+#include <domain/shipment_card.hpp>
+#include <logistics/sql_queries.hpp>
+#include <models/pg/shipment_data.hpp>
+#include <models/pg/shipment_dictionary_value.hpp>
+#include <models/pg/shipment_raw.hpp>
+#include <models/shipment_route_snapshot_row.hpp>
+#include <models/shipment_source_record.hpp>
+#include <openapi/models.hpp>
+#include <platform/auth/identity.hpp>
+#include <platform/db.hpp>
+#include <platform/document_number.hpp>
+#include <platform/handler_error.hpp>
+#include <platform/http_client.hpp>
+#include <set>
+#include <storage/idempotency.hpp>
+#include <storage/outbox.hpp>
+#include <storage/route_usage.hpp>
+#include <userver/components/component_context.hpp>
+#include <userver/storages/postgres/component.hpp>
+#include <userver/storages/postgres/exceptions.hpp>
+#include <userver/storages/postgres/io/json_types.hpp>
+#include <userver/storages/postgres/io/uuid.hpp>
+#include <userver/storages/postgres/transaction.hpp>
+#include <userver/utils/text.hpp>
+
+namespace {
+namespace models = logistics::models;
+namespace sql = logistics::sql;
+namespace pg = userver::storages::postgres;
+namespace json = userver::formats::json;
+using platform::ApiError;
+
+std::string GenerateShipmentNumber(pg::Transaction& transaction,
+    const boost::uuids::uuid& organization, userver::utils::datetime::Date date,
+    const auto& settings) {
+    const auto period = platform::DocumentNumberPeriod(date, settings.ResetNumberYearly);
+    const auto sequence = transaction.Execute(sql::kNextShipmentNumber, organization, period)
+                              .template AsSingleRow<std::int64_t>();
+    const auto result = platform::FormatDocumentNumber(settings.NumberTemplate, date, sequence);
+    if (result.size() > 128)
+        throw platform::ApiError<400>{"invalid_number_template", "Слишком длинный номер поставки"};
+    return result;
+}
+
+void RememberCargo(pg::Transaction& transaction, const boost::uuids::uuid& organization,
+    const boost::uuids::uuid& customer, const std::optional<std::string>& description) {
+    if (description.has_value())
+        transaction.Execute(sql::kRememberCargo, organization, customer, description.value(),
+            userver::utils::text::ToLower(description.value()));
+}
+
+models::Shipment InsertShipment(pg::Transaction& transaction,
+    const boost::uuids::uuid& organization, const models::CreateShipmentRequest& body,
+    const configs::ShipmentSettings& settings, const std::vector<std::string>& container_types,
+    const logistics::ShipmentDictionaryValues& dictionaries) {
+    auto card = logistics::domain::CreateShipmentCard(body, settings);
+    logistics::domain::ValidateCard(card, settings, dictionaries);
+
+    card.Number = body.number.has_value()
+        ? userver::utils::text::Trim(body.number.value())
+        : GenerateShipmentNumber(transaction, organization, card.ShipmentDate, settings);
+    if (card.Number.empty())
+        throw platform::ApiError<400>{"invalid_number", "Укажите номер поставки"};
+
+    const auto row = transaction.Execute(sql::kCreateShipment, organization, card)
+                         .AsSingleRow<models::pg::ShipmentRaw>();
+    if (settings.PlannedContainers && body.planned_containers.has_value()) {
+        std::set<std::pair<std::string, models::ContainerOwnership>> positions;
+        for (const auto& item : body.planned_containers.value()) {
+            if (!positions.emplace(item.container_type_code, item.container_ownership).second)
+                throw platform::ApiError<400>{"duplicate_container_position",
+                    "Укажите одну позицию для каждого типа контейнера и принадлежности"};
+            if (std::ranges::find(container_types, item.container_type_code) ==
+                container_types.end())
+                throw platform::ApiError<400>{
+                    "invalid_container_type", "Тип контейнера отсутствует в справочнике"};
+        }
+        transaction.Execute(sql::kAddPlannedItems, organization, row.Id,
+            userver::formats::json::ValueBuilder(body.planned_containers.value()).ExtractValue());
+    }
+    RememberCargo(transaction, organization, row.CustomerId, row.CargoDescription);
+    return logistics::converters::Convert(row);
+}
+
+std::optional<boost::uuids::uuid> ValidateShipmentReplay(
+    const pg::ResultSet& saved, const json::Value& document) {
+    if (saved.IsEmpty())
+        return std::nullopt;
+    const auto stored = saved.AsSingleRow<models::ShipmentSourceRecord>(pg::kRowTag);
+    const auto normalized = [&] {
+        if (stored.Payload.HasMember("shipment"))
+            return logistics::converters::Document(models::ParseModelJson(
+                stored.Payload, std::type_identity<models::EnsureShipmentRequest>{}));
+        return logistics::converters::Document(models::ParseModelJson(
+            stored.Payload, std::type_identity<models::CreateShipmentRequest>{}));
+    };
+    if (stored.Payload != document && normalized() != document)
+        throw platform::ApiError<409>{
+            "idempotency_conflict", "Ключ уже использован с другими данными"};
+    return stored.ShipmentId;
+}
+
+}  // namespace
+
+namespace logistics {
+namespace pg = userver::storages::postgres;
+namespace json = userver::formats::json;
+
+ShipmentsComponent::ShipmentsComponent(const userver::components::ComponentConfig& config,
+    const userver::components::ComponentContext& context)
+    : ComponentBase(config, context),
+      cluster_(
+          context.FindComponent<userver::components::Postgres>("postgres-logistics").GetCluster()),
+      settings_(context.FindComponent<SettingsComponent>()),
+      dictionaries_(context.FindComponent<DictionariesCache>()),
+      counterparties_(context.FindComponent<clients::counterparties::Component>().GetClient()),
+      organizations_(context.FindComponent<clients::organizations::Component>().GetClient()) {}
+
+std::optional<std::string> ShipmentsComponent::GetCustomerLogist(
+    std::string_view access_token, const boost::uuids::uuid& customer) const try {
+    namespace api = clients::counterparties::ApiV1CounterpartiesGet;
+    const auto result = counterparties_.ApiV1CounterpartiesGet(
+        api::Request{.body = {.id = customer}}, access_token);
+
+    return result.counterparty.logist.value_or(std::nullopt);
+} catch (const platform::http::ErrorByStatus<404>&) {
+
+    throw platform::ApiError<400>{"invalid_customer", "Клиент не найден в организации"};
+}
+
+void ShipmentsComponent::ValidateLogist(const boost::uuids::uuid& organization,
+    std::string_view access_token, const std::optional<std::string>& subject) const {
+    if (!subject)
+        return;
+
+    const auto employees = organizations_.ApiOrganizationsEmployeesList(
+        {.body = {.limit = 1, .organization_id = organization, .subject = subject}}, access_token);
+    if (employees.items.empty())
+        throw platform::ApiError<400>{
+            "invalid_logist", "Выберите действующего сотрудника организации"};
+}
+
+std::optional<models::Shipment> ShipmentsComponent::FindCreatedShipment(
+    const boost::uuids::uuid& organization, const ShipmentSource& source,
+    const json::Value& document) const {
+    const auto saved = cluster_->Execute(pg::ClusterHostType::kMaster, sql::kFindSourceShipment,
+        organization, source.Producer, source.Type, source.Id, source.ManualIdempotencyKey);
+    const auto shipment_id = ValidateShipmentReplay(saved, document);
+    if (!shipment_id.has_value())
+        return std::nullopt;
+    return converters::Convert(cluster_
+                                   ->Execute(pg::ClusterHostType::kMaster, sql::kGetShipment,
+                                       organization, shipment_id.value())
+                                   .AsSingleRow<models::pg::ShipmentRaw>());
+}
+
+// Один сценарий для ручного создания и команд доверенных сервисов.
+// Источник участвует только в дедупликации и связи, не выбирает бизнес-ветку.
+models::Shipment ShipmentsComponent::CreateShipmentFromSource(
+    const boost::uuids::uuid& organization, const platform::auth::Identity& actor,
+    const models::CreateShipmentRequest& body, const ShipmentSource& source,
+    const json::Value& document) const {
+    const auto settings = settings_.Effective(organization, std::optional{body.customer_id});
+
+    auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
+    // Источник занимается одной вставкой; повтор того же источника ждёт фиксации первой
+    // транзакции и читает уже привязанную поставку.
+    const auto claimed = transaction.Execute(sql::kClaimSourceShipment, organization,
+        source.Producer, source.Type, source.Id, source.ManualIdempotencyKey, document);
+    if (claimed.IsEmpty()) {
+        const auto saved = transaction.Execute(sql::kFindSourceShipment, organization,
+            source.Producer, source.Type, source.Id, source.ManualIdempotencyKey);
+        const auto shipment_id = ValidateShipmentReplay(saved, document);
+        if (!shipment_id.has_value())
+            throw std::logic_error{"Занятый источник поставки не найден"};
+        const auto shipment = converters::Convert(
+            transaction.Execute(sql::kGetShipment, organization, shipment_id.value())
+                .AsSingleRow<models::pg::ShipmentRaw>());
+        transaction.Commit();
+        return shipment;
+    }
+
+    const auto dictionaries = dictionaries_.Get();
+    const auto result = InsertShipment(transaction, organization, body, settings,
+        settings_.GetContainerTypes(/* include_inactive = */ true), *dictionaries);
+    transaction.Execute(sql::kLinkSourceShipment, organization, source.Producer, source.Type,
+        source.Id, source.ManualIdempotencyKey, result.id);
+
+    platform::audit::Record(transaction, organization, actor, audit::kCreateShipment, result.id,
+        result.revision, body, result);
+    storage::outbox::QueueShipmentCreated(transaction, organization, actor, result);
+    transaction.Commit();
+    return result;
+}
+
+std::optional<models::Shipment> ShipmentsComponent::FindManualShipmentReplay(
+    const boost::uuids::uuid& organization, const models::CreateShipmentRequest& request,
+    const ShipmentSource& source, const json::Value& document) const {
+    if (const auto saved = storage::idempotency::FindSavedReplay(
+            cluster_, organization, audit::kCreateShipment, request);
+        saved.has_value())
+        return saved;
+    return FindCreatedShipment(organization, source, document);
+}
+
+models::Shipment ShipmentsComponent::GetShipment(
+    const boost::uuids::uuid& organization, const boost::uuids::uuid& shipment_id) const {
+    const auto rows = cluster_->Execute(
+        pg::ClusterHostType::kMaster, sql::kGetShipment, organization, shipment_id);
+    if (rows.IsEmpty())
+        throw platform::ApiError<404>{"not_found", "Поставка не найдена"};
+    return converters::Convert(rows.AsSingleRow<models::pg::ShipmentRaw>());
+}
+
+std::vector<models::HistoryEvent> ShipmentsComponent::GetHistory(
+    const boost::uuids::uuid& organization, const models::ShipmentHistoryRequest& request) const {
+    // Поставки не удаляются, поэтому наличие и история читаются в одном снимке.
+    auto transaction =
+        cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
+    if (transaction.Execute(sql::kGetShipment, organization, request.shipment_id).IsEmpty())
+        throw platform::ApiError<404>{"not_found", "Поставка не найдена"};
+    auto events = audit::kShipmentHistory.Read<models::HistoryEvent>(
+        transaction, organization, request.shipment_id, request.before, request.limit);
+    transaction.Commit();
+    return events;
+}
+
+models::ShipmentRouteSnapshot ShipmentsComponent::GetShipmentRouteSnapshot(
+    const boost::uuids::uuid& organization, const boost::uuids::uuid& shipment_id) const {
+    const auto rows = cluster_->Execute(
+        pg::ClusterHostType::kMaster, sql::kGetShipmentRouteSnapshot, organization, shipment_id);
+    if (rows.IsEmpty())
+        throw platform::ApiError<404>{"not_found", "Поставка не найдена"};
+
+    const auto row = rows.AsSingleRow<models::ShipmentRouteSnapshotRow>(pg::kRowTag);
+    models::ShipmentRouteSnapshot result{.Revision = row.Revision, .RouteSegments = {}};
+    result.RouteSegments.reserve(row.RouteSegments.size());
+    for (const auto& segment : row.RouteSegments)
+        result.RouteSegments.push_back(converters::Convert(segment));
+    return result;
+}
+
+models::Shipment ShipmentsComponent::UpdateShipment(const boost::uuids::uuid& organization,
+    const platform::auth::Identity& actor, const models::UpdateShipmentRequest& request) const {
+    const auto rules = settings_.LoadRules(organization);
+    try {
+        auto transaction = cluster_->Begin(pg::ClusterHostType::kMaster, pg::TransactionOptions{});
+        const auto current =
+            transaction.Execute(sql::kLockShipment, organization, request.shipment_id);
+        if (current.IsEmpty())
+            throw platform::ApiError<404>{"not_found", "Поставка не найдена"};
+
+        const auto previous = current.AsSingleRow<models::pg::ShipmentRaw>();
+        domain::CheckRevision(previous.Revision, request.expected_revision);
+        const auto card = domain::UpdateShipmentCard(request, previous);
+        const auto dictionaries = dictionaries_.Get();
+
+        if (request.route_segments.has_value()) {
+            // Строка поставки заблокирована: перевозки не запишут данные по участкам, пока
+            // транзакция не завершится, и увидят новую редакцию поставки.
+            const auto changed = domain::ChangedRouteSegments(
+                converters::Convert(previous).route_segments, request.route_segments.value());
+            const auto used = storage::route_usage::FindUsedSegments(
+                transaction, organization, request.shipment_id);
+            for (const auto& id : changed)
+                if (used.contains(id))
+                    throw platform::ApiError<409>{"route_segment_in_use",
+                        "Нельзя удалить или изменить тип участка с данными перевозок"};
+        }
+
+        domain::ValidateCard(card, settings_.Resolve(organization, card.CustomerId, rules),
+            *dictionaries, &previous);
+
+        const auto result =
+            converters::Convert(transaction
+                                    .Execute(sql::kUpdateShipment, organization,
+                                        request.shipment_id, request.expected_revision, card)
+                                    .AsSingleRow<models::pg::ShipmentRaw>());
+        if (card.CargoDescription != previous.CargoDescription ||
+            card.CustomerId != previous.CustomerId)
+            RememberCargo(transaction, organization, card.CustomerId, card.CargoDescription);
+        platform::audit::Record(transaction, organization, actor, audit::kUpdateShipment, result.id,
+            result.revision, request, result);
+        storage::outbox::QueueRouteChanged(
+            transaction, organization, actor, converters::Convert(previous), result);
+        transaction.Commit();
+        return result;
+    } catch (const userver::storages::postgres::UniqueViolation&) {
+        throw platform::ApiError<409>{"number_exists", "Номер поставки уже занят"};
+    }
+}
+
+std::vector<models::ShipmentContext> ShipmentsComponent::FindShipmentContexts(
+    const boost::uuids::uuid& organization,
+    const std::vector<boost::uuids::uuid>& shipment_ids) const {
+    if (shipment_ids.empty())
+        return {};
+    const auto rows = cluster_->Execute(
+        pg::ClusterHostType::kMaster, sql::kShipmentContexts, organization, shipment_ids);
+    std::vector<models::ShipmentContext> result;
+    result.reserve(rows.Size());
+    for (const auto& shipment : rows.AsSetOf<models::pg::ShipmentRaw>())
+        result.push_back(converters::ToShipmentContext(shipment));
+    return result;
+}
+
+models::ShipmentContext ShipmentsComponent::GetShipmentContext(
+    const boost::uuids::uuid& organization, const boost::uuids::uuid& shipment_id) const {
+    auto contexts = FindShipmentContexts(organization, {shipment_id});
+    if (contexts.empty())
+        throw platform::ApiError<404>{"shipment_not_found", "Поставка не найдена"};
+    return std::move(contexts.front());
+}
+}  // namespace logistics

@@ -16,6 +16,7 @@ auth:
   service-clients:
     notifications.publish:
     - shipments-dispatcher
+    - logistics-dispatcher
     - sales-dispatcher
 http_logging:
   exclude_paths:

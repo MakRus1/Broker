@@ -52,7 +52,17 @@ def type_models(typ):
     return names
 
 
+def external_header(model):
+    """Заголовок клиента, в котором объявлен тип ::<сервис>::clients::<псевдоним>::models::..."""
+    parts = model.external.lstrip(':').split('::')
+    if len(parts) < 5 or parts[1] != 'clients' or parts[3] != 'models':
+        raise ValueError(f'Unsupported external model type: {model.external}')
+    return f'clients/{parts[2]}/client.hpp'
+
+
 def model_dependencies(model):
+    if model.external:
+        return set()
     if model.alias:
         return {model.alias}
     if model.body:
@@ -83,7 +93,9 @@ def render_model(model, namespace):
     *parts, name = model.name.split('::')
     nested = '::'.join(parts)
     code = f'namespace {nested} {{\n' if nested else ''
-    if model.alias:
+    if model.external:
+        code += f'using {name} = {model.external};\n'
+    elif model.alias:
         code += f'using {name} = ::{namespace}::{model.alias};\n'
     elif model.type.kind == 'union':
         code += render_union(name, bind_type(model.type, namespace))
@@ -152,6 +164,8 @@ def render_model_headers(models, namespace):
     result = {}
     for model in models:
         code = '#pragma once\n' + MODEL_INCLUDES + model_includes(model_dependencies(model))
+        if model.external:
+            code += f'#include <{external_header(model)}>\n'
         code += f'namespace {namespace} {{\n' + render_model(model, namespace) + f'}}  // namespace {namespace}\n'
         result['include/' + model_header(model.name)] = code
     result['include/openapi/models.hpp'] = '#pragma once\n' + model_includes(model.name for model in models)

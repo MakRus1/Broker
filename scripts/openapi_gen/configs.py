@@ -12,7 +12,7 @@ from jsonschema.exceptions import SchemaError, ValidationError
 from model import keys, parse_body, parse_spec, enum_types, Operation
 from cpp_types import declarations, enums, quoted, type_cpp
 from render import fields, format_cpp
-from documents import Documents, read_files
+from documents import Documents, provider_files, read_files
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -66,7 +66,9 @@ def automatic_from_disk(root, loader):
         shared = root / 'schemas/openapi'
         if shared.is_dir():
             files.update(read_files([shared], shared))
-        documents = Documents(files, docs, docs / 'components', loader, shared)
+        providers, provided = provider_files(service, loader)
+        files.update(provided)
+        documents = Documents(files, docs, docs / 'components', loader, shared, providers)
         paths.extend(op.path for op in documents.operations(docs / 'api'))
         if paths:
             name = http_name(service.name)

@@ -1,22 +1,6 @@
+# Модель сервиса как есть: в C++ это тип клиента user_preferences, без копии и конвертера.
 Preference:
-  type: object
-  additionalProperties: false
-  required:
-  - key
-  - value
-  - revision
-  properties:
-    key:
-      type: string
-      minLength: 1
-      maxLength: 200
-      pattern: ^[a-zA-Z0-9_.:/-]+$
-    value:
-      type: object
-      additionalProperties: true
-    revision:
-      type: integer
-      minimum: 1
+  $ref: ../../../../../user_preferences/docs/components/schemas/preferences.yaml#/Preference
 ApiError:
   type: object
   additionalProperties: false

@@ -42,9 +42,26 @@ function pointer(document, path) {
   if (value === undefined) throw new Error(`нет ${path}`);
   return value;
 }
+// Схема-псевдоним ({$ref} без своих полей, например ссылка BFF на схему сервиса)
+// не получает своего имени: ссылка ведёт сразу в итоговую схему.
 function target(ref, from) {
-  const [file, path = ""] = ref.split("#");
-  return { file: file ? resolve(dirname(from), file) : from, path };
+  const seen = new Set();
+  for (;;) {
+    const [file, path = ""] = ref.split("#");
+    const result = { file: file ? resolve(dirname(from), file) : from, path };
+    const value = path ? pointer(load(result.file), path) : undefined;
+    const alias =
+      value &&
+      typeof value === "object" &&
+      Object.keys(value).length === 1 &&
+      typeof value.$ref === "string";
+    if (!alias) return result;
+    const key = `${result.file}#${result.path}`;
+    if (seen.has(key)) throw new Error(`Циклическая ссылка ${key}`);
+    seen.add(key);
+    ref = value.$ref;
+    from = result.file;
+  }
 }
 
 // Именованные схемы: ключ — файл и путь внутри него.

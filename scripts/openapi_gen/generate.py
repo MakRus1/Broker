@@ -7,11 +7,11 @@ from pathlib import Path
 import sys
 import yaml
 from model import identifier
-from documents import Documents, read_files, EXTENSIONS
+from documents import Documents, provider_files, read_files, EXTENSIONS
 from render import config_block, outputs, view
 import features
 from features import prepare
-from clients import client_outputs
+from clients import client_outputs, client_specs
 import configs
 import audit
 import permissions
@@ -55,13 +55,40 @@ def specification_files(service, additions=None):
     return files
 
 
-def load(service, additions=None):
+def load(service, additions=None, external=True):
+    """Операции сервиса. Схема поставщика из clients: становится моделью <псевдоним>::<имя>;
+    при external=True это using на тип клиента, иначе (сборка самого клиента) — своя копия."""
     # Клиенты строятся по тем же docs/api поставщика: все ручки сервиса клиентские.
     identifier(service.name)
     files = specification_files(service, additions)
+    providers, provided = provider_files(service, UniqueLoader)
+    files.update(provided)
     root = service / 'docs'
-    ops = Documents(files, root, root / 'components', UniqueLoader, shared_schemas(service)).operations(root / 'api')
+    documents = Documents(files, root, root / 'components', UniqueLoader, shared_schemas(service),
+                          providers, f'{service.name}::clients' if external else None)
+    ops = documents.operations(root / 'api')
+    if external:
+        check_external_models(service, ops)
     return ops
+
+
+def check_external_models(service, ops):
+    """Тип клиента существует, только если схему использует API поставщика."""
+    from model import collect_models
+    used = {}
+    for model in collect_models(ops):
+        if model.external:
+            alias = model.external.lstrip(':').split('::')[2]
+            used.setdefault(alias, set()).add(model.external)
+    for alias, provider in client_specs(service, UniqueLoader):
+        if alias not in used:
+            continue
+        prefix = f'::{service.name}::clients::{alias}::models::'
+        available = {prefix + model.name for model in collect_models(load(provider, external=False))}
+        missing = sorted(used[alias] - available)
+        if missing:
+            raise ValueError(f'Схемы поставщика {alias} не входят в его API, клиент их не содержит: '
+                             + ', '.join(missing))
 
 
 def static_config(service, ops=None, manifest=None):
@@ -123,7 +150,7 @@ def run(service, check=False, output=None):
             raise StaleGeneration('\n'.join(errors))
         return
     if output is not None:
-        generated_clients = client_outputs(service, UniqueLoader, load)
+        generated_clients = client_outputs(service, UniqueLoader, lambda provider: load(provider, external=False))
         generated_clients.update(configs.outputs(service, UniqueLoader))
         generated_clients.update(permissions.outputs(service, UniqueLoader))
         generated = outputs(service.name, ops, dependencies, logging_policy(spec))
@@ -189,7 +216,7 @@ def main():
             manifest = service / 'service.yaml'
             spec = yaml.load(manifest.read_text(), Loader=UniqueLoader) if manifest.exists() else {}
             generated = outputs(service.name, ops, deps, logging_policy(spec))
-            generated.update(client_outputs(service, UniqueLoader, load))
+            generated.update(client_outputs(service, UniqueLoader, lambda provider: load(provider, external=False)))
             generated.update(configs.outputs(service, UniqueLoader))
             generated.update(permissions.outputs(service, UniqueLoader))
             generated.update(features.build_outputs(service, UniqueLoader))

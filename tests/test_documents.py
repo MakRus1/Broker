@@ -3,6 +3,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import yaml
 
@@ -181,3 +182,79 @@ class DocumentsTest(unittest.TestCase):
                 self.source.write_text(content)
                 with self.assertRaises(ValueError):
                     load(self.service)
+
+
+class ProviderSchemasTest(unittest.TestCase):
+    """BFF ссылается на схемы поставщика из clients: модель — using на тип клиента."""
+
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.root = Path(self.temporary.name)
+        import clients
+        patcher = patch.object(clients, 'ROOT', self.root)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        shared = self.root / 'schemas/openapi'
+        shared.mkdir(parents=True)
+        self.write(shared / 'common.yaml', {'Money': {
+            'type': 'object', 'additionalProperties': False,
+            'required': ['amount'], 'properties': {'amount': {'type': 'integer'}}}})
+        provider = self.root / 'services/logistics'
+        self.write(provider / 'docs/components/schemas/models.yaml', {
+            'Shipment': {'type': 'object', 'additionalProperties': False,
+                         'required': ['status', 'segment'],
+                         'properties': {
+                             'status': {'type': 'string', 'enum': ['new', 'done']},
+                             'segment': {'$ref': '#/Segment'},
+                             'cost': {'$ref': '../../../../../schemas/openapi/common.yaml#/Money'}}},
+            'Segment': {'type': 'object', 'additionalProperties': False,
+                        'properties': {'name': {'type': 'string'}}},
+            'Unused': {'type': 'object', 'properties': {'name': {'type': 'string'}}}})
+        self.write(provider / 'docs/api/shipments.yaml', {'openapi': '3.0.3', 'paths': {
+            '/shipments/get': response('../components/schemas/models.yaml#/Shipment')}})
+        self.service = self.root / 'services/example'
+        self.write(self.service / 'service.yaml', {'version': 1, 'clients': {
+            'logistics': {'service': 'logistics', 'transport': 'http'}}})
+        self.schemas = self.service / 'docs/components/schemas/shipments/models.yaml'
+        self.provider_ref = '../../../../../logistics/docs/components/schemas/models.yaml#/'
+        self.write(self.schemas, {'Shipment': {'$ref': self.provider_ref + 'Shipment'}})
+        self.write(self.service / 'docs/api/shipments.yaml', {'openapi': '3.0.3', 'paths': {
+            '/shipments/get': response('../components/schemas/shipments/models.yaml#/Shipment')}})
+
+    def write(self, path, data):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(yaml.safe_dump(data, allow_unicode=True, sort_keys=False))
+
+    def test_provider_schema_becomes_client_type(self):
+        from render import outputs
+        operations = load(self.service)
+        generated = outputs('example', operations, set())
+        header = generated['include/openapi/models/logistics/Shipment.hpp']
+        self.assertIn('using Shipment = ::example::clients::logistics::models::Shipment;', header)
+        self.assertIn('#include <clients/logistics/client.hpp>', header)
+        self.assertNotIn('struct Shipment', header)
+        # Вложенные схемы, встроенные перечисления и общие схемы поставщика — тоже типы клиента.
+        self.assertIn('using Segment = ::example::clients::logistics::models::Segment;',
+                      generated['include/openapi/models/logistics/Segment.hpp'])
+        self.assertIn('using Shipment_status = ::example::clients::logistics::models::Shipment_status;',
+                      generated['include/openapi/models/logistics/Shipment_status.hpp'])
+        self.assertIn('using Money = ::example::clients::logistics::models::Money;',
+                      generated['include/openapi/models/logistics/Money.hpp'])
+        self.assertIn('using Shipment = ::example::models::logistics::Shipment;',
+                      generated['include/openapi/models/shipments/Shipment.hpp'])
+        # Сам клиент по-прежнему объявляет полные типы поставщика.
+        from clients import client_outputs
+        from generate import UniqueLoader
+        client = client_outputs(self.service, UniqueLoader, lambda provider: load(provider, external=False))
+        self.assertIn('struct Shipment : ', client['include/clients/logistics/client.hpp'])
+
+    def test_schema_outside_provider_api_is_rejected(self):
+        self.write(self.schemas, {'Shipment': {'$ref': self.provider_ref + 'Unused'}})
+        with self.assertRaisesRegex(ValueError, 'не входят в его API'):
+            load(self.service)
+
+    def test_only_client_providers_are_reachable(self):
+        self.write(self.service / 'service.yaml', {'version': 1})
+        with self.assertRaisesRegex(ValueError, 'выходит за каталог'):
+            load(self.service)

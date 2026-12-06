@@ -48,7 +48,7 @@ HistoryEvent:
       type: integer
       format: int64
       minimum: 1
-      description: Редакция сущности после изменения; нет — у сущности нет редакций.
+      description: Редакция сущности после изменения.
     changes:
       type: array
       items:
@@ -58,6 +58,7 @@ HistoryEvent:
   - action
   - actor
   - occurred_at
+  - revision
   - changes
 HistoryValueKind:
   type: string

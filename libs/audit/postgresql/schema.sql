@@ -5,7 +5,7 @@ CREATE TABLE change_log (
     organization_id UUID NOT NULL,
     entity TEXT NOT NULL,
     entity_id UUID NOT NULL,
-    revision BIGINT,
+    revision BIGINT NOT NULL,
     action TEXT NOT NULL,
     actor TEXT NOT NULL,
     actor_name TEXT NOT NULL,

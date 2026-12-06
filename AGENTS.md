@@ -32,8 +32,9 @@ Broker — модульная платформа для логистически
 `schemas/` — общие OpenAPI-схемы и схемы конфигов; `scripts/` — кодогенерация, CI, стенды
 и деплой; `tools/` — образы, версии, локальный стенд и staging; `docs/` — техническая документация.
 
-**Перед изменением сервиса прочитай его `services/<service>/AGENTS.md`, если он есть,
-и `README.md` сервиса.** Перед изменением фронтенда — `frontend/README.md`.
+**Перед изменением сервиса прочитай его `services/<service>/AGENTS.md` и `README.md`.**
+Перед изменением фронтенда — `frontend/AGENTS.md`. Claude Code подгружает эти файлы сам,
+когда открывает код в каталоге; другие агенты должны прочитать их явно.
 
 ## Обязательные правила
 
@@ -56,7 +57,9 @@ Broker — модульная платформа для логистически
   или `.value_or(...)`. Без неявного приведения к bool, `*` и `->`.
 - **Миграции** — `postgresql/schemas/db_1/V000N__name.sql`, одно связное изменение
   хранения, схема expand/contract: старые и новые реплики должны работать одновременно.
-  Изменение прикладного правила само по себе миграции не требует.
+  Изменение прикладного правила само по себе миграции не требует. Опубликованный составной
+  тип (`..._v1`) не меняется через `ALTER TYPE` — новая версия `_v2`
+  ([docs/architecture/postgresql-types.md](docs/architecture/postgresql-types.md)).
 - **Контракт сервиса — его `docs/api/*.yaml`.** DTO, обработчики, клиенты и SQL-обёртки
   генерируются в каталог сборки и руками не правятся. После изменения OpenAPI —
   `make gen SERVICE=<service>`.
@@ -104,6 +107,21 @@ Broker — модульная платформа для логистически
   Меняешь границы сервиса, команды или структуру — обнови соответствующий `AGENTS.md`.
 - Тесты не отключаются и не пропускаются ради зелёного CI.
 
+## Скиллы
+
+Пошаговые инструкции для повторяющихся задач лежат в `.agents/skills/<имя>/SKILL.md`
+(Codex читает их оттуда, для Claude Code `.claude/skills` — ссылка на эту папку).
+Агент подключает скилл сам по описанию задачи; вызвать явно — `/имя` в Claude Code, `$имя` в Codex.
+
+| Скилл | Когда |
+| --- | --- |
+| `add-field` | Добавить поле в сущность и довести до интерфейса |
+| `db-migration` | Любое изменение схемы базы сервиса |
+| `api-contract-change` | Изменение ручки или схемы в `docs/api` сервиса или BFF |
+
+Новый скилл — отдельная папка с `SKILL.md` (`name`, `description` во front matter), строку
+в эту таблицу. Скилл ссылается на документы в `docs/`, а не копирует их.
+
 ## Без явной просьбы человека не делай
 
 - Деплой и откат staging (`scripts/staging*.py`, `tools/staging`, `tools/deploy`).
@@ -121,6 +139,7 @@ Broker — модульная платформа для логистически
 | Компоненты конкретного сервиса | `docs/architecture/<service>-components.md` |
 | Реестры, фильтры, настройки | `docs/registry-lists.md`, `docs/registry-column-filters.md`, `docs/registry-preferences.md` |
 | Права и аутентификация | `docs/permissions.md`, `docs/auth.md` |
+| Составные типы PostgreSQL: `_v2` вместо `ALTER TYPE` | `docs/architecture/postgresql-types.md` |
 | История изменений и outbox | `docs/audit.md`, `docs/outbox.md` |
 | Интерфейс | `docs/web-ui.md`, `docs/interface-style-guide.md`, `frontend/README.md` |
 | Локальный стенд и staging | `docs/local-environment.md`, `docs/staging.md` |

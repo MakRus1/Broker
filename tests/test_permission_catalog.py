@@ -144,9 +144,9 @@ class ServicePermissionsTest(unittest.TestCase):
             service.mkdir()
             manifest = service / 'service.yaml'
             manifest.write_text(yaml.safe_dump({'service_accounts': {'worker': {
-                'permissions': ['transportations.create']
+                'permissions': ['shipments.ensure_created']
             }}}))
-            self.assertIn('transportations.create', selected(service, yaml.SafeLoader))
+            self.assertIn('shipments.ensure_created', selected(service, yaml.SafeLoader))
             (service / 'docs/api').mkdir(parents=True)
             (service / 'docs/api/a.yaml').write_text(yaml.safe_dump(
                 {'paths': {'/read': {'post': {'x-permission': 'missing.read'}}}}))

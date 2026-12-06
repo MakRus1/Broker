@@ -75,7 +75,6 @@ def api(service_client, auth_key):
                     'shipments.read',
                     'transportations.read',
                     'shipments.write',
-                    'transportations.create',
                 ]
             )
             token = auth_key.token(

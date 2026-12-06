@@ -152,7 +152,7 @@ struct Entry {
     // Сущность записи: сама сущность истории или связанная с ней.
     std::string Entity;
     boost::uuids::uuid EntityId;
-    std::optional<std::int64_t> Revision;
+    std::int64_t Revision{};
     std::string Action;
     std::string Actor;
     std::string ActorName;
@@ -166,10 +166,10 @@ struct Entry {
 
 namespace detail {
 void Record(pg::Transaction& transaction, const boost::uuids::uuid& organization,
-    std::string_view entity, const boost::uuids::uuid& entity_id,
-    std::optional<std::int64_t> revision, std::string_view action,
-    const platform::auth::Identity& actor, userver::formats::json::Value request,
-    userver::formats::json::Value snapshot, const std::vector<boost::uuids::uuid>& related);
+    std::string_view entity, const boost::uuids::uuid& entity_id, std::int64_t revision,
+    std::string_view action, const platform::auth::Identity& actor,
+    userver::formats::json::Value request, userver::formats::json::Value snapshot,
+    const std::vector<boost::uuids::uuid>& related);
 
 std::vector<Entry> List(pg::Transaction& transaction, const boost::uuids::uuid& organization,
     std::string_view entity, const boost::uuids::uuid& entity_id,
@@ -178,15 +178,14 @@ std::vector<Entry> List(pg::Transaction& transaction, const boost::uuids::uuid& 
 }  // namespace detail
 
 // Записывает изменение сущности entity_id в транзакции, которая его делает. revision —
-// редакция сущности после изменения (std::nullopt, если у сущности нет редакций). related —
+// редакция сущности после изменения. related —
 // другие сущности, в историю которых попадает изменение (например, счета, которые оплатил
 // платёж).
 template <typename Snapshot, typename Request>
 void Record(pg::Transaction& transaction, const boost::uuids::uuid& organization,
     const platform::auth::Identity& actor, const Action<Snapshot>& action,
-    const boost::uuids::uuid& entity_id, std::optional<std::int64_t> revision,
-    const Request& request, const Snapshot& snapshot,
-    const std::vector<boost::uuids::uuid>& related = {}) {
+    const boost::uuids::uuid& entity_id, std::int64_t revision, const Request& request,
+    const Snapshot& snapshot, const std::vector<boost::uuids::uuid>& related = {}) {
     detail::Record(transaction, organization, action.Entity, entity_id, revision, action.Name,
         actor, userver::formats::json::ValueBuilder(request).ExtractValue(),
         userver::formats::json::ValueBuilder(snapshot).ExtractValue(), related);
@@ -201,8 +200,8 @@ template <typename Snapshot, typename Request>
 void Record(pg::Transaction& transaction, const boost::uuids::uuid& organization,
     const platform::auth::Identity& actor, const Action<Snapshot>& action, const Request& request,
     const Snapshot& snapshot, const std::vector<boost::uuids::uuid>& related = {}) {
-    Record(transaction, organization, actor, action, snapshot.id,
-        std::optional<std::int64_t>{snapshot.revision}, request, snapshot, related);
+    Record(transaction, organization, actor, action, snapshot.id, snapshot.revision, request,
+        snapshot, related);
 }
 
 // История сущности (с записями связанных сущностей), новые записи первыми.

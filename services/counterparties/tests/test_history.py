@@ -176,10 +176,11 @@ async def test_failed_update_and_replayed_create_do_not_add_history(api):
 
 async def test_legacy_history_preserves_unknown_fields_and_infers_adjacent_snapshot(api, pgsql):
     created = await create_card(api)
-    # Имитируем перенесённые записи: исходный снимок только с названием и редакции с пропуском.
+    # Имитируем перенесённые записи: исходный снимок только с названием, без редакции в снимке,
+    # и редакции с пропуском.
     with pgsql['db_1'].cursor() as cursor:
         cursor.execute(
-            "UPDATE change_log SET snapshot=%s::jsonb, revision=NULL, actor_name='' "
+            "UPDATE change_log SET snapshot=%s::jsonb, revision=1, actor_name='' "
             "WHERE entity_id=%s",
             (json.dumps({'id': created['id'], 'name': 'Старое имя'}), created['id']),
         )
@@ -197,10 +198,10 @@ async def test_legacy_history_preserves_unknown_fields_and_infers_adjacent_snaps
     assert changes(events[0])['name'] == (None, ['Редакция 5'])
     assert changes(events[1]) == {'name': (['Редакция 2'], ['Редакция 3'])}
     assert 'actor_name' not in events[1]
-    # У исходного снимка неизвестна редакция.
+    # В исходном снимке нет редакции: «до» следующей записи не известно.
     assert changes(events[2])['name'] == (None, ['Редакция 2'])
     assert changes(events[3]) == {'name': (None, ['Старое имя'])}
-    assert 'revision' not in events[3]
+    assert events[3]['revision'] == 1
     # Даже при лимите 1 предыдущий снимок берётся из более раннего события.
     page = (
         await api.post(

@@ -277,10 +277,7 @@ void FillEvent(Event& event, const Entry& entry, const std::vector<Change>& chan
     if (!entry.ActorName.empty())
         event.actor_name = entry.ActorName;
     event.occurred_at = entry.OccurredAt.GetUnderlying();
-    if constexpr (requires { event.revision = entry.Revision; })
-        event.revision = entry.Revision;
-    else
-        event.revision = entry.Revision.value_or(0);
+    event.revision = entry.Revision;
     if constexpr (requires { event.entity = entry.Entity; })
         event.entity = entry.Entity;
     if constexpr (requires { event.entity_id = entry.EntityId; })

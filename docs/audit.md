@@ -47,8 +47,8 @@ platform::audit::Record(transaction, organization, identity, audit::kSetRoute, r
 
 Идентификатор и редакция берутся из полей `id` и `revision` снимка. Если их там
 нет (у настроек организации идентификатор — сама организация, у счёта редакция
-лежит в `result.invoice.revision`, у сущностей без редакций — `std::nullopt`),
-их передают явно:
+лежит в `result.invoice.revision`), их передают явно. Редакция обязательна: у каждой
+сущности с историей есть редакция, а `change_log.revision` — `NOT NULL`.
 
 ```cpp
 platform::audit::Record(transaction, organization, identity, audit::kUpdateInvoice,

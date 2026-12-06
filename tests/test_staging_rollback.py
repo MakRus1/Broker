@@ -205,9 +205,13 @@ class RollbackTest(unittest.TestCase):
                 else:
                     staging_rollback.execute(root, 'ctx', 'ns', 'broker', apply=not preview)
             if not (preview or missing_config or lock_busy):
-                # Откат отправляет каталог прав из снимка целевой версии.
-                sync_permissions.assert_called_once()
-                self.assertEqual(sync_permissions.call_args.args[1]['revision'], 'a')
+                # Откат отправляет каталог прав из снимка целевой версии: до раскатки только
+                # добавляет права, после успешной раскатки помечает отсутствующие удалёнными.
+                modes = [call.kwargs['remove_missing'] for call in sync_permissions.call_args_list]
+                self.assertEqual(modes, [False] if fail else [False, True])
+                self.assertTrue(all(
+                    call.args[1]['revision'] == 'a' for call in sync_permissions.call_args_list
+                ))
             self.assertEqual(cluster[2:], neighbor)
             self.assertFalse(
                 any(

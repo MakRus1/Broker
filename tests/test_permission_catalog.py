@@ -56,6 +56,24 @@ class PermissionCatalogTest(unittest.TestCase):
         self.assertEqual(request.call_args.args[1], body)
         self.assertEqual(request.call_args.args[2], 'token')
 
+    def test_sync_passes_removal_mode(self):
+        from contextlib import contextmanager
+        from permission_catalog import sync
+
+        @contextmanager
+        def forward(kubectl, name):
+            yield 'http://' + name
+
+        body = dict(owner='logistics', permissions=[])
+        for mode in (False, True):
+            with patch('release_catalog_api.forward_service', forward), patch(
+                'permission_catalog.register', return_value={'success': True}
+            ) as register_call:
+                sync(['kubectl'], body, 'secret', remove_missing=mode)
+            self.assertEqual(register_call.call_args.args[0], 'http://organizations')
+            self.assertEqual(register_call.call_args.args[3], {**body, 'remove_missing': mode})
+        self.assertNotIn('remove_missing', body)
+
     def test_code_prefix_does_not_have_to_match_the_service(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

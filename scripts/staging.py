@@ -201,9 +201,11 @@ def _apply(directory, context, services, infrastructure, paths, jobs):
         subprocess.run([*kubectl, *ns, 'apply', '--server-side', '--field-manager=broker-staging', '--force-conflicts', '-f', '-'], input=yaml.safe_dump_all(organization_objects, sort_keys=False), text=True, check=True)
         run(*ns, 'rollout', 'status', 'deployment/organizations', '--timeout=300s')
     permission_secret = (directory / 'permission-publisher-secret').read_text().strip()
-    # Новые права появляются до раскатки сервиса; права других сервисов не меняются.
+    # Новые права появляются до раскатки сервиса; удаляемые продолжают действовать, пока
+    # раскатываются старые поды. Права других сервисов не меняются.
     for service in sorted(services):
-        sync_permissions([*kubectl, *ns], permission_catalogs[service], permission_secret)
+        sync_permissions([*kubectl, *ns], permission_catalogs[service], permission_secret,
+                         remove_missing=False)
     if {'web_bff', 'admin_bff'} & set(services):
         from localization_catalog import configure_cluster as register_localization
 
@@ -224,6 +226,11 @@ def _apply(directory, context, services, infrastructure, paths, jobs):
         )
     for name in services:
         run(*ns, 'rollout', 'status', f'deployment/{name.replace("_", "-")}', '--timeout=300s')
+    # Раскатка прошла: права, которых нет в новых каталогах, перестают действовать.
+    # Если раскатка упала, сюда не доходим и старые поды продолжают работать с прежними правами.
+    for service in sorted(services):
+        sync_permissions([*kubectl, *ns], permission_catalogs[service], permission_secret,
+                         remove_missing=True)
     if plan.get('lan'):
         if not infrastructure:
             from staging_monitoring import refresh

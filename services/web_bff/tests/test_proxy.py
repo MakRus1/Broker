@@ -585,6 +585,7 @@ async def test_counterparty_history_proxy_preserves_changes(browser, mockserver,
         'action': 'update_counterparty',
         'actor': 'issuer#subject',
         'occurred_at': '2026-10-21T12:00:00+00:00',
+        'revision': 1,
         'changes': [{'field': 'name', 'kind': 'text', 'after': ['Старое имя']}],
     }
     if not legacy:

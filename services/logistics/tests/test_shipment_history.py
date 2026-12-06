@@ -50,6 +50,16 @@ async def test_history_includes_items_with_shipment_changes(api, shipments):
     assert [event['action'] for event in older['items']] == ['add_item']
 
 
+async def test_history_shows_customer_booking_number(api):
+    shipment = (await api.post('/api/v1/shipments/create', creation(), expected=201))['shipment']
+    await api.post('/api/v1/shipments/update', {
+        'shipment_id': shipment['id'], 'expected_revision': shipment['revision'],
+        'customer_booking_number': 'BKG-9',
+    })
+    history = (await api.post('/api/v1/shipments/history', {'shipment_id': shipment['id']}))['items']
+    assert changes(history[0]) == {'customer_booking_number': ([], ['BKG-9'])}
+
+
 async def test_history_checks_access(api, shipments):
     shipment, _ = await setup_item(shipments)
     body = {'shipment_id': shipment['id']}

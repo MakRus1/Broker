@@ -6,6 +6,7 @@ SELECT ROW(
     number,
     customer_id,
     reference,
+    customer_booking_number,
     shipment_date,
     recipient_id,
     logist,
@@ -18,6 +19,6 @@ SELECT ROW(
     delivery_country,
     delivery_address,
     public.shipment_route(organization_id, id)
-)::public.shipment_v1
+)::public.shipment_v2
 FROM shipments
 WHERE organization_id = $1::UUID AND id = $2::UUID;

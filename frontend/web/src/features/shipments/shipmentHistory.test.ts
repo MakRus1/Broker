@@ -4,8 +4,8 @@ import { routeSegmentName, shipmentHistoryFields, shipmentHistoryFormat } from '
 
 describe('История поставки', () => {
   it('подписывает поля поставки, плановых позиций и участков, которые отдаёт сервер', () => {
-    // 14 полей поставки, 3 — позиции, включение и номер участка, 33 поля участка.
-    expect(Object.keys(shipmentHistoryFields)).toHaveLength(14 + 3 + 2 + 33);
+    // 15 полей поставки, 3 — позиции, включение и номер участка, 33 поля участка.
+    expect(Object.keys(shipmentHistoryFields)).toHaveLength(15 + 3 + 2 + 33);
   });
   it('показывает тип участка, статус букинга и плечо коносамента словами', () => {
     const segment = { entity: 'route_segment', id: 'a' };

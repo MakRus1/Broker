@@ -76,6 +76,60 @@ async def test_card_roundtrip_and_patch_preserves_fields(api):
     assert cleared['cargo_description'] is None
 
 
+async def test_customer_booking_number_is_optional_trimmed_and_clearable(api):
+    plain = (await api.post('/api/v1/shipments/create', creation(), expected=201))['shipment']
+    assert plain['customer_booking_number'] is None
+
+    created = (
+        await api.post(
+            '/api/v1/shipments/create',
+            creation(customer_booking_number='  BKG-2026/77  '),
+            expected=201,
+        )
+    )['shipment']
+    assert created['customer_booking_number'] == 'BKG-2026/77'
+    assert (await api.post('/api/v1/shipments/get', {'shipment_id': created['id']}))[
+        'shipment'
+    ]['customer_booking_number'] == 'BKG-2026/77'
+
+    untouched = (
+        await api.post(
+            '/api/v1/shipments/update',
+            {'shipment_id': created['id'], 'expected_revision': 1, 'reference': 'Другое'},
+        )
+    )['shipment']
+    assert untouched['customer_booking_number'] == 'BKG-2026/77'
+
+    blank = (
+        await api.post(
+            '/api/v1/shipments/update',
+            {'shipment_id': created['id'], 'expected_revision': 2, 'customer_booking_number': '   '},
+        )
+    )['shipment']
+    assert blank['customer_booking_number'] is None
+
+    restored = (
+        await api.post(
+            '/api/v1/shipments/update',
+            {'shipment_id': created['id'], 'expected_revision': 3, 'customer_booking_number': 'BKG-1'},
+        )
+    )['shipment']
+    assert restored['customer_booking_number'] == 'BKG-1'
+    cleared = (
+        await api.post(
+            '/api/v1/shipments/update',
+            {'shipment_id': created['id'], 'expected_revision': 4, 'customer_booking_number': None},
+        )
+    )['shipment']
+    assert cleared['customer_booking_number'] is None
+
+    await api.post(
+        '/api/v1/shipments/create',
+        creation(customer_booking_number='X' * 129),
+        expected=400,
+    )
+
+
 @pytest.mark.parametrize(
     'date', ['1111-11-11', '2025-02-29', '2026-04-31', '2026-13-01', 'not-a-date']
 )

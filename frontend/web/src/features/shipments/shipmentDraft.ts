@@ -16,6 +16,7 @@ export type CardDraft = {
   delivery_country: string;
   delivery_address: string;
   reference: string;
+  customer_booking_number: string;
   route_segments: LogisticsShipmentRouteSegment[];
 };
 
@@ -35,6 +36,7 @@ export function draftOf(initial?: Shipment): CardDraft {
     delivery_country: initial?.delivery_country ?? '',
     delivery_address: initial?.delivery_address ?? '',
     reference: initial?.reference ?? '',
+    customer_booking_number: initial?.customer_booking_number ?? '',
     route_segments: initial?.route_segments ?? [],
   };
 }
@@ -52,6 +54,7 @@ export function createPayload(draft: CardDraft, manualNumber: boolean) {
     delivery_city: draft.delivery_city.trim() || null,
     delivery_country: draft.delivery_country || null,
     delivery_address: draft.delivery_address.trim() || null,
+    customer_booking_number: draft.customer_booking_number.trim() || null,
   };
 }
 

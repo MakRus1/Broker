@@ -15,6 +15,7 @@ inline models::pg::ShipmentData ConvertData(const models::pg::ShipmentRaw& row) 
     return {.Number = row.Number,
         .CustomerId = row.CustomerId,
         .Reference = row.Reference,
+        .CustomerBookingNumber = row.CustomerBookingNumber,
         .ShipmentDate = row.ShipmentDate,
         .RecipientId = row.RecipientId,
         .Logist = row.Logist,
@@ -36,6 +37,7 @@ inline models::Shipment Convert(const models::pg::ShipmentRaw& row) {
     result.number = row.Number;
     result.customer_id = row.CustomerId;
     result.reference = row.Reference;
+    result.customer_booking_number.emplace(row.CustomerBookingNumber);
     result.shipment_date = row.ShipmentDate;
     result.logist.emplace(row.Logist);
     result.cargo_description.emplace(row.CargoDescription);

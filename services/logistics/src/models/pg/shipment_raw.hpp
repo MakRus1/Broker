@@ -18,6 +18,7 @@ struct ShipmentRaw {
     std::string Number{};
     boost::uuids::uuid CustomerId{};
     std::string Reference{};
+    std::optional<std::string> CustomerBookingNumber{};
     userver::utils::datetime::Date ShipmentDate{};
     std::optional<boost::uuids::uuid> RecipientId{};
     std::optional<std::string> Logist{};
@@ -36,7 +37,7 @@ struct ShipmentRaw {
 namespace userver::storages::postgres::io {
 
 template <> struct CppToUserPg<::logistics::models::pg::ShipmentRaw> {
-    static constexpr DBTypeName postgres_name = "public.shipment_v1";
+    static constexpr DBTypeName postgres_name = "public.shipment_v2";
 };
 
 }  // namespace userver::storages::postgres::io

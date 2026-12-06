@@ -5,6 +5,7 @@ SELECT
         number,
         customer_id,
         reference,
+        customer_booking_number,
         shipment_date,
         recipient_id,
         logist,
@@ -17,7 +18,7 @@ SELECT
         delivery_country,
         delivery_address,
         public.shipment_route(organization_id, id)
-    )::public.shipment_v1,
+    )::public.shipment_v2,
     {sort_key} AS text_key,
     {date_key} AS date_key
 FROM shipments

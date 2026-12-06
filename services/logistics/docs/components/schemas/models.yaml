@@ -45,6 +45,12 @@ Shipment:
       type: string
       maxLength: 200
       nullable: true
+    customer_booking_number:
+      description: Номер букинга клиента — номер, под которым клиент ведёт эту перевозку
+        у себя. Не путать с букингом линии в морском участке маршрута.
+      type: string
+      maxLength: 128
+      nullable: true
     cargo_description:
       type: string
       maxLength: 2000
@@ -177,6 +183,12 @@ CreateShipmentRequest:
       type: string
       maxLength: 200
       nullable: true
+    customer_booking_number:
+      description: Номер букинга клиента — номер, под которым клиент ведёт эту перевозку
+        у себя. Не путать с букингом линии в морском участке маршрута.
+      type: string
+      maxLength: 128
+      nullable: true
     cargo_description:
       type: string
       maxLength: 2000
@@ -291,6 +303,12 @@ UpdateShipmentRequest:
       description: Идентификатор сотрудника организации (subject), не ФИО
       type: string
       maxLength: 200
+      nullable: true
+    customer_booking_number:
+      description: Номер букинга клиента — номер, под которым клиент ведёт эту перевозку
+        у себя. Не путать с букингом линии в морском участке маршрута.
+      type: string
+      maxLength: 128
       nullable: true
     cargo_description:
       type: string

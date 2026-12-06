@@ -633,6 +633,15 @@ function ShipmentCard({
                     .filter(Boolean)
                     .map((value) => ({ value, label: value }))}
                 />
+                <label>
+                  {translate('shipment.customerBookingNumber')}
+                  <input
+                    name="customer_booking_number"
+                    maxLength={128}
+                    value={draft.customer_booking_number}
+                    onChange={(e) => set('customer_booking_number', e.target.value)}
+                  />
+                </label>
               </div>
             </RecordSection>
           </div>
@@ -1229,6 +1238,7 @@ function ShipmentSummary({
               : '—',
           ],
           [translate('registryField.status'), shipment.status],
+          [translate('shipment.customerBookingNumber'), shipment.customer_booking_number],
         ])}
         {group(translate('shipment.participants'), [
           [

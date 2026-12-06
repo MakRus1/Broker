@@ -5,6 +5,7 @@ INSERT INTO shipments (
     number,
     customer_id,
     reference,
+    customer_booking_number,
     shipment_date,
     recipient_id,
     logist,
@@ -22,6 +23,7 @@ SELECT
     card.number,
     card.customer_id,
     card.reference,
+    card.customer_booking_number,
     card.shipment_date,
     card.recipient_id,
     card.logist,
@@ -33,5 +35,5 @@ SELECT
     card.delivery_city,
     card.delivery_country,
     card.delivery_address
-FROM (SELECT ($2::public.shipment_data_v1).*) AS card
+FROM (SELECT ($2::public.shipment_data_v2).*) AS card
 RETURNING id;

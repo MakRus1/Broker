@@ -35,3 +35,11 @@ it('omits unchanged route and logist and sends explicit clears', () => {
   });
   expect(baseline).toMatchObject({ route_segments: shipment.route_segments, logist: 'logist' });
 });
+
+it('trims the customer booking number and sends an empty one as a clear', () => {
+  const draft = { ...draftOf(), customer_booking_number: '  BKG-7  ' };
+  expect(createPayload(draft, false).customer_booking_number).toBe('BKG-7');
+  expect(createPayload({ ...draft, customer_booking_number: ' ' }, false)).toMatchObject({
+    customer_booking_number: null,
+  });
+});

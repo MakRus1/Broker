@@ -18,6 +18,7 @@ export const shipmentHistoryFields: Readonly<Record<string, MessageKey>> = {
   delivery_country: 'sales.delivery_country',
   delivery_address: 'shipment.deliveryAddress',
   reference: 'shipment.note',
+  customer_booking_number: 'shipment.customerBookingNumber',
   container_type_code: 'registryField.container_type',
   container_ownership: 'registryField.container_ownership',
   planned_quantity: 'shipment.plannedQuantity',

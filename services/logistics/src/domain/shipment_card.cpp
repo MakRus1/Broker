@@ -18,6 +18,9 @@ void ApplyCard(const Request& request, logistics::models::pg::ShipmentData& row)
     }
     if (request.logist.has_value())
         row.Logist = platform::TrimToOptional(request.logist.value());
+    if (request.customer_booking_number.has_value())
+        row.CustomerBookingNumber =
+            platform::TrimToOptional(request.customer_booking_number.value());
     if (request.cargo_description.has_value())
         row.CargoDescription = platform::TrimToOptional(request.cargo_description.value());
     if (request.status.has_value())

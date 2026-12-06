@@ -505,6 +505,7 @@
   "shipment.countryCode": "Country code",
   "shipment.deliveryAddress": "Delivery address",
   "shipment.note": "Note",
+  "shipment.customerBookingNumber": "Customer booking number",
   "shipment.unsaved": "Unsaved changes",
   "shipment.required": "Required: shipment date and customer",
   "shipment.cancel": "Cancel",

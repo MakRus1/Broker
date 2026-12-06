@@ -45,6 +45,7 @@ inline constexpr Field kShipmentFields[]{
     {.Name = "delivery_country", .Kind = Kind::Code},
     {.Name = "delivery_address"},
     {.Name = "reference"},
+    {.Name = "customer_booking_number"},
 };
 inline constexpr Field kItemFields[]{
     {.Name = "container_type_code", .Kind = Kind::Code},

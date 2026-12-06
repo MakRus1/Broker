@@ -505,6 +505,7 @@
   "shipment.countryCode": "Код страны",
   "shipment.deliveryAddress": "Адрес доставки",
   "shipment.note": "Примечание",
+  "shipment.customerBookingNumber": "Номер букинга клиента",
   "shipment.unsaved": "Есть несохранённые изменения",
   "shipment.required": "Обязательно: дата поставки и клиент",
   "shipment.cancel": "Отмена",

@@ -19,9 +19,9 @@ class ServiceAccountsTest(unittest.TestCase):
         accounts = load(ROOT)
         credentials = {secret_key(account): 'private' for account in accounts.values()}
         for base in ['http://keycloak:8080', 'https://keycloak.example:8443']:
-            value = variables(accounts, 'shipments', credentials, base + '/token')
+            value = variables(accounts, 'logistics', credentials, base + '/token')
             self.assertTrue(value['dispatcher-enabled'])
-            self.assertEqual(value['dispatcher-client-id'], 'shipments-dispatcher')
+            self.assertEqual(value['dispatcher-client-id'], 'logistics-dispatcher')
             self.assertEqual(value['dispatcher-client-secret'], 'private')
             self.assertEqual(value['dispatcher-token-url'], base + '/token')
             manager = variables(accounts, 'organizations', credentials, base + '/token')
@@ -30,7 +30,7 @@ class ServiceAccountsTest(unittest.TestCase):
         self.assertEqual(variables(accounts, 'configs', credentials, 'unused'), {})
 
     def test_invalid_account_is_rejected(self):
-        original = load(ROOT)['shipments-dispatcher']
+        original = load(ROOT)['logistics-dispatcher']
         for patch in [
             {'client_id': '../escape'},
             {'permissions': 'transportations.create'},
@@ -71,7 +71,7 @@ class ServiceAccountsTest(unittest.TestCase):
                         source.parent / 'configs/config_vars.yaml',
                         target / 'configs/config_vars.yaml',
                     )
-                path = root / 'services/shipments/service.yaml'
+                path = root / 'services/logistics/service.yaml'
                 spec = yaml.safe_load(path.read_text())
                 spec['service_accounts']['dispatcher'].update(patch)
                 path.write_text(yaml.safe_dump(spec))
@@ -79,7 +79,7 @@ class ServiceAccountsTest(unittest.TestCase):
                     load(root)
 
     def test_provision_creates_missing_role_and_grants_only_declared_access(self):
-        account = load(ROOT)['shipments-dispatcher']
+        account = load(ROOT)['logistics-dispatcher']
         for existing in [False, True]:
             with self.subTest(existing=existing):
                 lookups = iter([([{'id': 'worker'}] if existing else []), [{'id': 'worker'}]])
@@ -87,7 +87,7 @@ class ServiceAccountsTest(unittest.TestCase):
                 def call(path, value=None, method=None):
                     if value is not None:
                         return None
-                    if path == 'clients?clientId=shipments-dispatcher':
+                    if path == 'clients?clientId=logistics-dispatcher':
                         return next(lookups)
                     return {
                         'clients/worker/service-account-user': {'id': 'subject'},
@@ -101,9 +101,9 @@ class ServiceAccountsTest(unittest.TestCase):
 
                 api = Mock(side_effect=call)
                 subjects = provision(
-                    api, {'worker': account}, {'shipments-dispatcher-secret': 'private'}
+                    api, {'worker': account}, {'logistics-dispatcher-secret': 'private'}
                 )
-                self.assertEqual(subjects, {'shipments-dispatcher': 'subject'})
+                self.assertEqual(subjects, {'logistics-dispatcher': 'subject'})
                 for code in account['permissions']:
                     api.assert_any_call('clients/resource/roles', {'name': code})
                 api.assert_any_call(

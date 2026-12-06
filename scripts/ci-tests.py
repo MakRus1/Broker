@@ -86,10 +86,10 @@ def select_checks(paths, services):
     ]
     smoke = (
         paths is None
-        or bool({'shipments', 'transportations'} & set(services))
+        or bool('logistics' in services)
         or any(path.startswith('tests/integration/') for path in paths)
     )
-    build_services = sorted(set(services) | ({'shipments', 'transportations'} if smoke else set()))
+    build_services = sorted(set(services) | ({'logistics'} if smoke else set()))
     shared_contracts = (
         scaffolds
         or paths is None

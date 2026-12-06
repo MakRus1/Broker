@@ -1,0 +1,42 @@
+shipments.read:
+  name: Просмотр поставок
+  group: Поставки
+  scope: organization
+  requires:
+  - organizations.read_employees
+  - counterparties.read
+  - transport_locations.read
+shipments.write:
+  name: Изменение поставок
+  group: Поставки
+  scope: organization
+  requires:
+  - shipments.read
+shipments.create:
+  name: Создание поставок
+  group: Поставки
+  scope: organization
+  requires:
+  - shipments.read
+shipments.ensure_created:
+  name: Создание поставок служебной командой
+  group: Служебные операции
+  scope: service
+  requires: []
+transportations.read:
+  name: Просмотр перевозок
+  group: Перевозки
+  scope: organization
+  requires:
+  - transport_locations.read
+transportations.write:
+  name: Изменение перевозок
+  group: Перевозки
+  scope: organization
+  requires:
+  - transportations.read
+transportations.create:
+  name: Создание перевозок сервисом
+  group: Перевозки
+  scope: service
+  requires: []

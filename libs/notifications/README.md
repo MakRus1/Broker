@@ -7,12 +7,12 @@
 
 В `service.yaml` подключите библиотеку `notifications` и HTTP-клиент Notifications.
 В списке компонентов сервиса зарегистрируйте клиент, `platform::outbox::Component`,
-`platform::auth::ServiceTokenProvider` и диспетчер. Например, для Shipments:
+`platform::auth::ServiceTokenProvider` и диспетчер. Например, для Logistics:
 
 ```cpp
 using NotificationDispatcher = platform::notifications::Dispatcher<
-    shipments::clients::notifications::Component,
-    shipments::clients::notifications::ApiInternalV1EventsPublish::Request>;
+    logistics::clients::notifications::Component,
+    logistics::clients::notifications::ApiInternalV1EventsPublish::Request>;
 
 component_list.Append<NotificationDispatcher>();
 ```

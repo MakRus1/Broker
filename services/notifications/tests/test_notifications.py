@@ -23,7 +23,7 @@ def event(**changes):
 
 @pytest.fixture
 def publish(service_client, auth_key):
-    async def call(body, *, client='shipments-dispatcher', roles=None, envelope_changes=None):
+    async def call(body, *, client='logistics-dispatcher', roles=None, envelope_changes=None):
         token = auth_key.token('service-account-' + client,
             roles=['notifications.publish'] if roles is None else roles,
             claims={'azp': client})

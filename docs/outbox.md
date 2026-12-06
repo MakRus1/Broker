@@ -126,9 +126,9 @@ platform-outbox:
 
 ## 5. Проверить отказные сценарии
 
-Тест сервиса должен проверить доставку после Commit, повтор после ошибки получателя и идемпотентность. Для нескольких типов — что заблокированный обработчик не мешает другому типу и не превышается лимит. Гарантии общего SQL (lease, устаревшее подтверждение, замена состояния, ограничение повторов) уже проверяются в тестах библиотеки через Shipments.
+Тест сервиса должен проверить доставку после Commit, повтор после ошибки получателя и идемпотентность. Для нескольких типов — что заблокированный обработчик не мешает другому типу и не превышается лимит. Гарантии общего SQL (lease, устаревшее подтверждение, замена состояния, ограничение повторов) уже проверяются в тестах библиотеки через Logistics.
 
-Рабочий пример двух обработчиков: `services/shipments/src/components/transportation_dispatcher.cpp`. Постановка операции — `services/shipments/src/components/transportation_operations.cpp`; замена состояния маршрута — `QueueRouteProjection` в `services/shipments/src/storage/outbox.hpp`.
+Рабочий пример: постановка событий поставки — `QueueRouteChanged` и `QueueShipmentCreated` в `services/logistics/src/storage/outbox.hpp`, доставка — `platform::notifications::Dispatcher` в `services/logistics/src/main.cpp`.
 
 
 ## Индекс очереди и измерения

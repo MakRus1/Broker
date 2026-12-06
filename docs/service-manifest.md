@@ -173,15 +173,15 @@ Bearer security и публичные ручки внутри защищаемо
 ## Служебные OAuth-клиенты
 
 Секция `service_accounts` описывает, под какой технической учётной записью сервис
-обращается к другому сервису. Например, в Shipments:
+обращается к другому сервису. Например, в Sales:
 
 ```yaml
 service_accounts:
   dispatcher:
-    client_id: shipments-dispatcher
+    client_id: sales-dispatcher
     audience: broker-logistics
     permissions:
-    - transportations.create
+    - shipments.ensure_created
     config:
       client_id: dispatcher-client-id
       client_secret: dispatcher-client-secret

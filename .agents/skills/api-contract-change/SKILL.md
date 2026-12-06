@@ -32,8 +32,8 @@ grep -l "service: <service>$" services/*/service.yaml
 - Ответы с ошибками объясняют причину конкретного статуса (`'409': ... факт уже записан`).
 - Необязательное поле без default станет `std::optional<T>`; поле с default — обычным `T`.
 - BFF может сослаться на схему сервиса из своих `clients:` без копии и конвертера
-  (пример — `services/web_bff/docs/components/schemas/preferences/models.yaml`). Многие
-  схемы BFF пока копии: при изменении поля в сервисе проверь копию в
+  (пример — `services/web_bff/docs/components/schemas/preferences/models.yaml`). Так подключены
+  почти все схемы Logistics; схемы Sales, Finance и остальных пока копии: при изменении поля в сервисе проверь копию в
   `services/<bff>/docs/components/schemas/<service>/` и конвертер в `src/converters/`.
 
 ## 3. Совместимость

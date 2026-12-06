@@ -57,7 +57,9 @@ Broker — модульная платформа для логистически
   или `.value_or(...)`. Без неявного приведения к bool, `*` и `->`.
 - **Миграции** — `postgresql/schemas/db_1/V000N__name.sql`, одно связное изменение
   хранения, схема expand/contract: старые и новые реплики должны работать одновременно.
-  Изменение прикладного правила само по себе миграции не требует.
+  Изменение прикладного правила само по себе миграции не требует. Опубликованный составной
+  тип (`..._v1`) не меняется через `ALTER TYPE` — новая версия `_v2`
+  ([docs/architecture/postgresql-types.md](docs/architecture/postgresql-types.md)).
 - **Контракт сервиса — его `docs/api/*.yaml`.** DTO, обработчики, клиенты и SQL-обёртки
   генерируются в каталог сборки и руками не правятся. После изменения OpenAPI —
   `make gen SERVICE=<service>`.
@@ -137,6 +139,7 @@ Broker — модульная платформа для логистически
 | Компоненты конкретного сервиса | `docs/architecture/<service>-components.md` |
 | Реестры, фильтры, настройки | `docs/registry-lists.md`, `docs/registry-column-filters.md`, `docs/registry-preferences.md` |
 | Права и аутентификация | `docs/permissions.md`, `docs/auth.md` |
+| Составные типы PostgreSQL: `_v2` вместо `ALTER TYPE` | `docs/architecture/postgresql-types.md` |
 | История изменений и outbox | `docs/audit.md`, `docs/outbox.md` |
 | Интерфейс | `docs/web-ui.md`, `docs/interface-style-guide.md`, `frontend/README.md` |
 | Локальный стенд и staging | `docs/local-environment.md`, `docs/staging.md` |

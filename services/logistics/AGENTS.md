@@ -84,6 +84,15 @@ make check-gen-all check-format
 
 ## Ловушки
 
+- **`V0004__create_route_segments.sql` — не образец.** Она удаляет колонки `route_segments` в той же
+  миграции, где переносит данные (так сделано при слиянии сервисов). Для новых миграций
+  удаление — отдельный поздний этап (скилл `db-migration`).
+- **Строки поставки и перевозки читаются составными типами** (`public.shipment_v1`,
+  `public.transportation_v1`). Новое поле в карточке — новая версия типа `_v2`, а не `ALTER TYPE`:
+  `docs/architecture/postgresql-types.md`.
+- **Web BFF ссылается на схемы Logistics через `$ref`** (`services/web_bff/docs/components/schemas/logistics/models.yaml`).
+  Новое поле в `Shipment` или `Transportation` доходит до фронта без правок BFF — нужен только `make gen`.
+
 - Документы до слияния (#417) и заметки с именами `shipments`/`transportations` как
   сервисов описывают старое устройство. Сверяйся с кодом.
 - Вызов соседнего сервиса внутри открытой транзакции записи держит блокировку строки

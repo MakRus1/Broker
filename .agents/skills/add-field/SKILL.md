@@ -40,7 +40,8 @@ description: Добавить новое поле в сущность Broker и 
 
 ## 3. BFF
 
-- Если схема BFF — `$ref` на схему сервиса, поле появится само после `make gen`.
+- Если схема BFF — `$ref` на схему сервиса, поле появится само после `make gen`. Так подключены
+  почти все схемы Logistics; схемы Sales, Finance, Counterparties, Contracts — пока копии.
 - Если копия (`services/web_bff/docs/components/schemas/<service>/models.yaml`) — добавь поле
   туда и в конвертер `services/web_bff/src/converters/<service>.hpp`. То же для `admin_bff`,
   если сущность есть в админке.
@@ -53,7 +54,10 @@ description: Добавить новое поле в сущность Broker и 
   с `name`, равным пути в запросе, чтобы ошибки проверки встали на него.
 - Подпись: ключ в `frontend/shared/i18n/ru.json` и `en.json` (оба каталога).
 - Реестр: подпись колонки в `features/registry/registryLabels.ts` (`registryField.<field>`).
-- История: подпись поля в `features/<раздел>/…History.ts`.
+- История: подпись поля в `features/<раздел>/…History.ts` (`shipmentHistory.ts`, `salesHistory.ts`,
+  `contractHistory.ts`). **Рядом лежит тест, который сверяет число подписей с числом полей,
+  которые отдаёт сервер** (`expect(Object.keys(shipmentHistoryFields)).toHaveLength(14 + 3 + 2 + 33)`).
+  Добавил поле в `src/domain/audit.hpp` — добавь подпись и увеличь число в тесте с пояснением.
 
 ## 5. Тесты
 

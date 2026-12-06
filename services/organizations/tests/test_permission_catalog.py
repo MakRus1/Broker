@@ -57,6 +57,21 @@ async def test_removed_permission_is_denied_and_redeploy_restores_grant(api):
     await access(api, 'shipments.write')
 
 
+async def test_sync_before_rollout_keeps_removed_permission_active(api, pgsql):
+    owner = CATALOG['shipments.read']['owner']
+    # До раскатки старые поды ещё проверяют удаляемое право: оно продолжает действовать.
+    await sync(api, {**without(owner, 'shipments.write'), 'remove_missing': False})
+    await access(api, 'shipments.write')
+    await sync(api, dict(owner='example', permissions=[entry()], remove_missing=False))
+    await access(api, 'shipments.write')
+    with pgsql['db_1'].cursor() as cursor:
+        cursor.execute("SELECT removed_at IS NULL FROM permissions WHERE code='example.read'")
+        assert cursor.fetchone() == (True,)
+    # После успешной раскатки право перестаёт действовать.
+    await sync(api, {**without(owner, 'shipments.write'), 'remove_missing': True})
+    await access(api, 'shipments.write', expected=403)
+
+
 async def test_sync_does_not_touch_other_services(api, pgsql):
     await sync(api, dict(owner='example', permissions=[entry()]))
     await sync(api, dict(owner='other', permissions=[]))

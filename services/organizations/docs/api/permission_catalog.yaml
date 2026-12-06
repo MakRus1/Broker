@@ -6,7 +6,7 @@ paths:
   /api/internal/permissions/catalog/sync:
     post:
       x-permission: organizations.register_permissions
-      summary: Заменить каталог прав сервиса каталогом его релиза
+      summary: Добавить права из каталога релиза сервиса и при необходимости пометить удалёнными отсутствующие
       requestBody:
         required: true
         content:

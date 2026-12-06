@@ -87,7 +87,9 @@ models::PermissionCatalogResult PermissionCatalogComponent::Sync(
     transaction.Execute(sql::kLockPermissionCatalog);
     transaction.Execute(
         sql::kUpsertPermissions, request.owner, converters::Convert(request.permissions));
-    transaction.Execute(sql::kMarkRemovedPermissions, request.owner, codes);
+    // До раскатки права только добавляются: старые поды ещё проверяют удаляемые права.
+    if (request.remove_missing)
+        transaction.Execute(sql::kMarkRemovedPermissions, request.owner, codes);
     transaction.Commit();
     return models::PermissionCatalogResult{.success = true};
 }

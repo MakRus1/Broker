@@ -118,7 +118,7 @@ def execute(root, context, namespace, service, *, target='', apply=False, histor
 
             # Права откатываются вместе с сервисом: каталог берётся из его снимка.
             permission_secret = (root / '.staging/permission-publisher-secret').read_text().strip()
-            sync_permissions(kubectl, permissions, permission_secret)
+            sync_permissions(kubectl, permissions, permission_secret, remove_missing=False)
             # В apply передаются только два объекта одного сервиса, без Job/SQL/инфраструктуры.
             run(
                 [
@@ -146,6 +146,8 @@ def execute(root, context, namespace, service, *, target='', apply=False, histor
                 ],
                 check=True,
             )
+            # Откат раскатился: права, которых нет в снимке, перестают действовать.
+            sync_permissions(kubectl, permissions, permission_secret, remove_missing=True)
             run(
                 [
                     str(root / '.venv-gen/bin/python'),

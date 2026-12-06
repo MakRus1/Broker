@@ -47,9 +47,13 @@ def register(base_url, token_url, secret, body):
                         body, access['access_token'])
 
 
-def sync(kubectl, body, secret):
-    """Заменяет каталог одного сервиса; права других сервисов не меняются."""
+def sync(kubectl, body, secret, *, remove_missing):
+    """Отправляет каталог одного сервиса; права других сервисов не меняются.
+
+    remove_missing=False только добавляет права: так делают до раскатки, пока старые поды
+    ещё проверяют удаляемые права. После успешной раскатки — True: отсутствующие права
+    сервиса помечаются удалёнными."""
     from release_catalog_api import forward_service
     with forward_service(kubectl, 'keycloak') as keycloak, forward_service(kubectl, 'organizations') as organizations:
         return register(organizations, keycloak + '/realms/broker/protocol/openid-connect/token',
-                        secret, body)
+                        secret, {**body, 'remove_missing': remove_missing})

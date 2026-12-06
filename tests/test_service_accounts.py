@@ -33,7 +33,7 @@ class ServiceAccountsTest(unittest.TestCase):
         original = load(ROOT)['logistics-dispatcher']
         for patch in [
             {'client_id': '../escape'},
-            {'permissions': 'transportations.create'},
+            {'permissions': 'notifications.publish'},
             {'permissions': ['same', 'same']},
             {'audience': ''},
             {'config': {}},

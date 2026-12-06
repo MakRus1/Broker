@@ -35,8 +35,3 @@ transportations.write:
   scope: organization
   requires:
   - transportations.read
-transportations.create:
-  name: Создание перевозок сервисом
-  group: Перевозки
-  scope: service
-  requires: []

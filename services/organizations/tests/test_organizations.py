@@ -340,7 +340,7 @@ async def test_custom_role_updates_permissions_for_all_assigned_members(api, ide
         'configs.write',
         'configs.approve',
         'platform.admin',
-        'transportations.create',
+        'shipments.ensure_created',
     ],
 )
 async def test_organization_roles_cannot_grant_platform_permissions(api, permission):

@@ -10,8 +10,6 @@ auth:
   audience: broker-logistics
   roles-client: broker-logistics
   protected-prefix: /api/
-  service-clients:
-    organizations.register_permissions: permission-publisher
 http_logging:
   redact_fields:
     "/api/admin/organizations/members/*": [display_name, last_name, first_name, middle_name]

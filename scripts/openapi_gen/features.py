@@ -1,7 +1,8 @@
 """Декларативное подключение инфраструктуры без перезаписи ручного кода."""
 from pathlib import Path
 from auth import api_permissions, policy as auth_policy
-from service_accounts import policy as service_accounts_policy, load as load_service_accounts
+from service_accounts import policy as service_accounts_policy, load as load_service_accounts, trusted_clients
+from permissions import catalog as permission_catalog
 import json
 import re
 import yaml
@@ -264,17 +265,24 @@ def components(service, loader, manual, m=None):
         if not isinstance(extras, list) or any(not isinstance(item, str) for item in extras):
             raise ValueError('platform-http-pipeline.extra-middlewares должен быть списком')
         result['platform-http-pipeline'] = {'extra-middlewares': [item for item in extras if item != 'platform-auth'] + ['platform-auth']}
+        handler_permissions = api_permissions(service, loader)
         result['platform-auth'] = {
             'issuer': '$auth-issuer', 'audience': auth['audience'],
             'roles-client': auth['roles-client'], 'jwks-url': '$auth-jwks-url',
             'protected-prefix': auth['protected-prefix'], 'allow-http': '$auth-allow-http',
-            'permissions': api_permissions(service, loader),
+            'permissions': handler_permissions,
         }
-        if auth.get('service-clients'):
-            result['platform-auth']['service-clients'] = {
-                code: [names] if isinstance(names, str) else names
-                for code, names in auth['service-clients'].items()
-            }
+        # Служебное право ручки принимается только от клиентов, которые запрашивают его
+        # в service_accounts своего сервиса.
+        rights = permission_catalog(ROOT, loader)
+        service_codes = sorted({code for code in handler_permissions.values()
+                                if rights.get(code, {}).get('scope') == 'service'})
+        if service_codes:
+            clients = trusted_clients(ROOT, service_codes, loader)
+            if missing := [code for code, names in clients.items() if not names]:
+                raise ValueError('Служебное право ручки не запрашивает ни один service_accounts: '
+                                 + ', '.join(missing))
+            result['platform-auth']['service-clients'] = clients
         if auth.get('platform-access'):
             result['platform-auth']['platform-url'] = '$platform-access-url'
         if auth.get('organization-access'):

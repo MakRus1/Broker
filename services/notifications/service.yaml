@@ -13,10 +13,6 @@ auth:
   audience: broker-logistics
   roles-client: broker-logistics
   protected-prefix: /api/
-  service-clients:
-    notifications.publish:
-    - logistics-dispatcher
-    - sales-dispatcher
 http_logging:
   exclude_paths:
   - /api/**

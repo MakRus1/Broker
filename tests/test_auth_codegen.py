@@ -133,11 +133,8 @@ class ServiceAuthPolicyTest(unittest.TestCase):
             {},
             {**valid, 'enabled': True},
             {**valid, 'organization-access': 'yes'},
-            {**valid, 'service-clients': {'unknown': 'worker'}},
-            {**valid, 'service-clients': {'example.read': ''}},
-            {**valid, 'service-clients': {'example.read': []}},
-            {**valid, 'service-clients': {'example.read': ['worker', 'worker']}},
-            {**valid, 'service-clients': {'example.read': ['']}},
+            # Доверенных клиентов задаёт service_accounts вызывающего сервиса.
+            {**valid, 'service-clients': {'example.read': 'worker'}},
             {**valid, 'audience': ''},
             {**valid, 'roles-client': 10},
             {**valid, 'protected-prefix': '/api'},
@@ -170,7 +167,12 @@ class ServiceAuthPolicyTest(unittest.TestCase):
         service = yaml.safe_load((ROOT / 'services/logistics/service.yaml').read_text())
         result = policy(service)
         self.assertTrue(result['organization-access'])
-        self.assertEqual(result['service-clients'], {'shipments.ensure_created': 'sales-dispatcher'})
+        from features import components
+
+        auth = components(ROOT / 'services/logistics', UniqueLoader, {
+            'server': {'middleware-pipeline-builder': 'platform-http-pipeline'}})['platform-auth']
+        # Клиент берётся из service_accounts Sales, который запрашивает право.
+        self.assertEqual(auth['service-clients'], {'shipments.ensure_created': ['sales-dispatcher']})
 
     def test_existing_bearer_services_are_managed(self):
         from auth import validate

@@ -41,7 +41,10 @@ def policy(spec, permissions=None):
     if isinstance(section, dict) and 'permissions' in section:
         raise ValueError('service.yaml: auth.permissions больше не используется; '
                          'укажите право в описании ручки: x-permission')
-    if not isinstance(section, dict) or (set(section) - {'organization-access', 'platform-access', 'service-clients'}) != required:
+    if isinstance(section, dict) and 'service-clients' in section:
+        raise ValueError('service.yaml: auth.service-clients больше не используется; '
+                         'доверенных клиентов задаёт service_accounts вызывающего сервиса')
+    if not isinstance(section, dict) or (set(section) - {'organization-access', 'platform-access'}) != required:
         raise ValueError(
             'service.yaml: auth требует audience, roles-client, protected-prefix'
         )
@@ -68,15 +71,6 @@ def policy(spec, permissions=None):
     for path in (permissions or {}):
         if not path.startswith(prefix):
             raise ValueError(f'{path}: x-permission задано для ручки вне auth.protected-prefix')
-    clients = section.get('service-clients', {})
-    if not isinstance(clients, dict):
-        raise ValueError('auth.service-clients: ожидается таблица разрешение: доверенные OAuth клиенты')
-    for permission, value in clients.items():
-        names = [value] if isinstance(value, str) else value
-        if (permissions is not None and permission not in permissions.values()) or (not isinstance(names, list) or not names
-            or any(not isinstance(name, str) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.:-]*', name) for name in names)
-            or len(set(names)) != len(names)):
-            raise ValueError('auth.service-clients: неверный список доверенных OAuth клиентов')
     return section
 
 

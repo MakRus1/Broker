@@ -105,21 +105,23 @@ def load(root, loader=Loader):
                 provider = yaml.load(
                     (root / f'services/{owner}/service.yaml').read_text(), Loader=loader
                 )
-                auth = provider.get('auth', {})
-                if (
-                    auth.get('roles-client') != account['audience']
-                    or client_id not in ([auth.get('service-clients', {}).get(code)]
-                        if isinstance(auth.get('service-clients', {}).get(code), str)
-                        else auth.get('service-clients', {}).get(code, []))
-                ):
-                    raise ValueError(f'{path}: {owner} не доверяет клиенту {client_id} для {code}')
+                if provider.get('auth', {}).get('roles-client') != account['audience']:
+                    raise ValueError(f'{path}: audience {client_id} не совпадает с {owner} для {code}')
             result[client_id] = {**account, 'service': path.parent.name, 'alias': alias}
-    for service, spec in manifests.items():
-        for code, names in spec.get('auth', {}).get('service-clients', {}).items():
-            for client_id in [names] if isinstance(names, str) else names:
-                if client_id not in result or code not in result[client_id].get('permissions', []):
-                    raise ValueError(f'{service}: нет объявления служебного клиента {client_id} для {code}')
     return result
+
+
+def trusted_clients(root, codes, loader=Loader):
+    """Служебные клиенты, которым поставщик доверяет право: те, что запрашивают его
+    в service_accounts своего сервиса. Единственное место, где описан вызывающий клиент."""
+    result = {code: [] for code in codes}
+    for path in sorted((Path(root) / 'services').glob('*/service.yaml')):
+        spec = yaml.load(path.read_text(), Loader=loader) or {}
+        for account in policy(spec).values():
+            for code in account.get('permissions', []):
+                if code in result:
+                    result[code].append(account['client_id'])
+    return {code: sorted(clients) for code, clients in result.items()}
 
 
 def secret_key(account):

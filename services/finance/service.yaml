@@ -10,9 +10,6 @@ auth:
   roles-client: broker-logistics
   protected-prefix: /api/
   organization-access: true
-  service-clients:
-    finance.import_service_charges:
-    - sales-dispatcher
 clients:
   logistics:
     service: logistics

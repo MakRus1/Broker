@@ -26,8 +26,6 @@ auth:
   roles-client: broker-logistics
   protected-prefix: /api/
   organization-access: true
-  service-clients:
-    shipments.ensure_created: sales-dispatcher
 service_accounts:
   dispatcher:
     client_id: logistics-dispatcher

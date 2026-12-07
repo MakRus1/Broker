@@ -116,9 +116,10 @@ export KUBECONFIG="$HOME/.kube/config"
 Каждый сервис описывает свои права в `services/<сервис>/permissions.yaml`; деплой
 сервиса синхронизирует его каталог, Organizations читает объединённый каталог из БД. Процесс добавления, удаления и отката описан в [permissions.md](permissions.md).
 
-`auth.service-clients` в `service.yaml` связывает служебное разрешение с OAuth client ID.
-Например, `shipments.ensure_created: sales-dispatcher` разрешает внутреннее создание
-поставок только токену с этим разрешением и `azp=sales-dispatcher`. Проверка
+Служебное разрешение связывается с OAuth client ID через `service_accounts` вызывающего
+сервиса. Например, `sales-dispatcher` запрашивает `shipments.ensure_created`, и Logistics
+принимает внутреннее создание поставок только от токена с этим разрешением и
+`azp=sales-dispatcher`. Проверка
 подписи, issuer и audience сохраняется; проверка членства сотрудника в организации
 для такого вызова не выполняется. Это отдельный механизм от пользовательских ролей.
 

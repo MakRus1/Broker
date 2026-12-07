@@ -330,9 +330,39 @@ PermissionCatalogResult:
   additionalProperties: false
   required:
   - success
+  - incomplete_roles
   properties:
     success:
       type: boolean
+    incomplete_roles:
+      type: array
+      maxItems: 200
+      description: Роли, у которых право этого сервиса не действует, потому что роли не выдана
+        или не действует его зависимость. Деплой печатает список; права автоматически не
+        выдаются. Не больше 200 строк.
+      items:
+        $ref: '#/IncompleteRole'
+IncompleteRole:
+  type: object
+  additionalProperties: false
+  required:
+  - organization_id
+  - role_id
+  - permission
+  - missing
+  properties:
+    organization_id:
+      type: string
+      format: uuid
+    role_id:
+      type: string
+    permission:
+      type: string
+    missing:
+      type: array
+      description: Невыполненные прямые и транзитивные зависимости права.
+      items:
+        type: string
 CatalogPermission:
   type: object
   additionalProperties: false
@@ -364,6 +394,16 @@ CatalogPermission:
     dependencies:
       type: array
       maxItems: 100
+      items:
+        type: string
+        minLength: 3
+        maxLength: 200
+    replaces:
+      type: array
+      maxItems: 100
+      default: []
+      description: Прежние коды переименованного права. Роли и платформенные назначения
+        с прежним кодом один раз получают это право.
       items:
         type: string
         minLength: 3

@@ -74,6 +74,20 @@ class PermissionCatalogTest(unittest.TestCase):
             self.assertEqual(register_call.call_args.args[3], {**body, 'remove_missing': mode})
         self.assertNotIn('remove_missing', body)
 
+    def test_incomplete_roles_are_reported(self):
+        import io
+        from permission_catalog import report_incomplete_roles
+
+        output = io.StringIO()
+        with patch('sys.stdout', output):
+            report_incomplete_roles('logistics', {'success': True, 'incomplete_roles': []})
+            report_incomplete_roles('logistics', {'success': True, 'incomplete_roles': [{
+                'organization_id': 'org', 'role_id': 'operator',
+                'permission': 'shipments.write', 'missing': ['shipments.read'],
+            }]})
+        self.assertIn('роль operator: shipments.write требует shipments.read', output.getvalue())
+        self.assertEqual(output.getvalue().count('Права logistics'), 1)
+
     def test_code_prefix_does_not_have_to_match_the_service(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -120,6 +134,41 @@ class PermissionCatalogTest(unittest.TestCase):
                 }))
             with self.assertRaisesRegex(ValueError, 'уже объявлено'):
                 catalog(root, yaml.SafeLoader)
+
+    def test_replaces_renamed_permission(self):
+        def right(**extra):
+            return dict(name='Право', group='Группа', scope='organization', requires=[], **extra)
+
+        def build(services):
+            temporary = tempfile.TemporaryDirectory()
+            self.addCleanup(temporary.cleanup)
+            root = Path(temporary.name)
+            for name, entries in services.items():
+                (root / 'services' / name).mkdir(parents=True)
+                (root / 'services' / name / 'permissions.yaml').write_text(yaml.safe_dump(entries))
+            return root
+
+        root = build({'logistics': {
+            'shipments.export_pdf': right(replaces=['shipments.export']),
+            'shipments.export_xlsx': right(replaces=['shipments.export']),
+            'shipments.read': right(),
+        }})
+        values = catalog(root, yaml.SafeLoader)
+        self.assertEqual(values['shipments.read']['replaces'], [])
+        body = sync_body('logistics', values)
+        by_code = {entry['code']: entry for entry in body['permissions']}
+        self.assertEqual(by_code['shipments.export_pdf']['replaces'], ['shipments.export'])
+        # Без переименования поле не передаётся: аннотация прежних каталогов не меняется.
+        self.assertNotIn('replaces', by_code['shipments.read'])
+        for services, message in [
+            ({'logistics': {'a.new': right(replaces=['a.old']), 'a.old': right()}}, 'всё ещё объявлено'),
+            ({'first': {'a.new': right(replaces=['a.old'])},
+              'second': {'b.new': right(replaces=['a.old'])}}, 'разных сервисов'),
+            ({'logistics': {'a.new': right(replaces=['a.new'])}}, 'replaces'),
+            ({'logistics': {'a.new': right(replaces='a.old')}}, 'replaces'),
+        ]:
+            with self.subTest(services=services), self.assertRaisesRegex(ValueError, message):
+                catalog(build(services), yaml.SafeLoader)
 
 
 class ServicePermissionsTest(unittest.TestCase):

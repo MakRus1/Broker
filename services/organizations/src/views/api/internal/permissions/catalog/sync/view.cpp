@@ -3,7 +3,10 @@
 
 namespace organizations::views::api::internal::permissions::catalog::sync {
 Response View::Handle(Request&& request, const ::platform::auth::Caller&, Deps deps) {
-    const auto result = deps.permission_catalog->Sync(request.body);
-    return Response200{.success = result.success};
+    auto result = deps.permission_catalog->Sync(request.body);
+    Response200 response;
+    response.incomplete_roles = std::move(result.incomplete_roles);
+    response.success = result.success;
+    return response;
 }
 }  // namespace organizations::views::api::internal::permissions::catalog::sync

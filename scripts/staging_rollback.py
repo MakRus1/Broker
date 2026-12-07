@@ -147,7 +147,10 @@ def execute(root, context, namespace, service, *, target='', apply=False, histor
                 check=True,
             )
             # Откат раскатился: права, которых нет в снимке, перестают действовать.
-            sync_permissions(kubectl, permissions, permission_secret, remove_missing=True)
+            from permission_catalog import report_incomplete_roles
+
+            report_incomplete_roles(service, sync_permissions(
+                kubectl, permissions, permission_secret, remove_missing=True))
             run(
                 [
                     str(root / '.venv-gen/bin/python'),

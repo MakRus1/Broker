@@ -205,3 +205,54 @@ async def test_platform_permission_with_removed_dependency_is_not_effective(api)
     assert result['permissions'] == []
     await api.call('/api/platform/access', {'permission': 'configs.write'}, user='viewer',
                    expected=403)
+
+
+def renamed(owner, old, new, **extra):
+    body = without(owner, old)
+    source = next(item for item in sync_body(owner, CATALOG)['permissions'] if item['code'] == old)
+    body['permissions'].append({**source, 'code': new, 'replaces': [old], **extra})
+    return body
+
+
+async def test_renamed_permission_is_granted_once_to_roles_with_old_code(api, pgsql):
+    owner = CATALOG['shipments.write']['owner']
+    body = renamed(owner, 'shipments.write', 'shipments.update')
+    # До раскатки действуют оба кода: старые поды проверяют прежний, новые — новый.
+    await sync(api, {**body, 'remove_missing': False})
+    await access(api, 'shipments.write')
+    await access(api, 'shipments.update')
+    await sync(api, {**body, 'remove_missing': True})
+    await access(api, 'shipments.write', expected=403)
+    await access(api, 'shipments.update')
+    with pgsql['db_1'].cursor() as cursor:
+        cursor.execute("SELECT count(*) > 0 FROM change_log WHERE action='replace_permissions'")
+        assert cursor.fetchone() == (True,)
+        # Администратор снял новое право; повторный деплой его не возвращает.
+        cursor.execute(
+            "UPDATE organization_roles SET permissions = array_remove(permissions, 'shipments.update')"
+        )
+    await sync(api, body)
+    await access(api, 'shipments.update', expected=403)
+
+
+async def test_renamed_permission_keeps_scope(api):
+    owner = CATALOG['shipments.write']['owner']
+    body = renamed(owner, 'shipments.write', 'shipments.update', scope='platform', dependencies=[])
+    await sync(api, body, expected=400)
+
+
+async def test_sync_reports_roles_with_missing_dependencies(api, pgsql):
+    owner = CATALOG['shipments.write']['owner']
+    result = await sync(api, sync_body(owner, CATALOG))
+    assert result['incomplete_roles'] == []
+    with pgsql['db_1'].cursor() as cursor:
+        cursor.execute(
+            "UPDATE organization_roles SET permissions = array_remove(permissions, 'shipments.read')"
+            " WHERE organization_id = %s AND id = 'administrator'",
+            (ORGANIZATION,),
+        )
+    result = await sync(api, sync_body(owner, CATALOG))
+    assert {
+        'organization_id': ORGANIZATION, 'role_id': 'administrator',
+        'permission': 'shipments.write', 'missing': ['shipments.read'],
+    } in result['incomplete_roles']

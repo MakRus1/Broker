@@ -25,8 +25,22 @@ def catalog(root, loader):
                 raise ValueError(
                     f'{path}: право {code} уже объявлено в сервисе {result[code]["owner"]}'
                 )
-            if not isinstance(value, dict) or set(value) != {'name', 'group', 'scope', 'requires'}:
-                raise ValueError(f'{path}: право требует name, group, scope, requires')
+            if (
+                not isinstance(value, dict)
+                or not {'name', 'group', 'scope', 'requires'} <= set(value)
+                or set(value) - {'name', 'group', 'scope', 'requires', 'replaces'}
+            ):
+                raise ValueError(f'{path}: право требует name, group, scope, requires; '
+                                 'необязательно replaces')
+            replaces = value.get('replaces', [])
+            if (
+                not isinstance(replaces, list)
+                or len(set(replaces)) != len(replaces)
+                or any(not isinstance(old, str) or not re.fullmatch(
+                    r'[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*', old) or old == code
+                    for old in replaces)
+            ):
+                raise ValueError(f'{path}: replaces у {code} — список прежних кодов права')
             if (
                 value['scope'] not in {'organization', 'platform', 'service'}
                 or any(
@@ -36,7 +50,16 @@ def catalog(root, loader):
                 or not isinstance(value['requires'], list)
             ):
                 raise ValueError(f'{path}: неверное описание {code}')
-            result[code] = {**value, 'owner': owner}
+            result[code] = {**value, 'replaces': replaces, 'owner': owner}
+
+    # Переименование: прежний код больше никто не объявляет, и его переносит один сервис.
+    replaced = {}
+    for code, value in result.items():
+        for old in value['replaces']:
+            if old in result:
+                raise ValueError(f'{code}: заменяемое право {old} всё ещё объявлено')
+            if replaced.setdefault(old, value['owner']) != value['owner']:
+                raise ValueError(f'{old}: заменяют права разных сервисов')
 
     def visit(code, stack):
         if code in stack:

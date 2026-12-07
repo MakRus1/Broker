@@ -30,8 +30,10 @@ def load(root):
 
 def service_entries(service, entries):
     """Права, которые объявляет сервис, в формате API Organizations."""
+    # replaces передаётся только при переименовании: каталоги без него не меняют аннотацию.
     return [dict(code=code, name=value['name'], group=value['group'], scope=value['scope'],
-                 dependencies=value['requires'])
+                 dependencies=value['requires'],
+                 **({'replaces': value['replaces']} if value['replaces'] else {}))
             for code, value in sorted(entries.items()) if value['owner'] == service]
 
 
@@ -45,6 +47,18 @@ def register(base_url, token_url, secret, body):
         'client_id': 'permission-publisher', 'client_secret': secret}, form=True)
     return request_json(base_url + '/api/internal/permissions/catalog/sync',
                         body, access['access_token'])
+
+
+def report_incomplete_roles(service, result):
+    """Печатает роли, у которых право сервиса не действует из-за невыполненной зависимости."""
+    rows = (result or {}).get('incomplete_roles') or []
+    if not rows:
+        return
+    print(f'Права {service}: у ролей не выданы зависимости, право не действует '
+          f'(показано не больше 200):')
+    for row in rows:
+        print(f"  организация {row['organization_id']}, роль {row['role_id']}: "
+              f"{row['permission']} требует {', '.join(row['missing'])}")
 
 
 def sync(kubectl, body, secret, *, remove_missing):

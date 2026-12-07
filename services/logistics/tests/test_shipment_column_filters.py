@@ -6,7 +6,7 @@ from conftest import ORGANIZATION, OTHER_ORGANIZATION
 
 @pytest.fixture
 def records(pgsql):
-    with pgsql["db_1"].cursor() as cursor:
+    with pgsql["logistics"].cursor() as cursor:
         for number, status, day, organization in [
             ("S-2", "Новая", "2026-01-02", ORGANIZATION),
             ("S-10", "В работе", "2026-01-10", ORGANIZATION),

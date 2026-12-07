@@ -22,7 +22,7 @@ services/<service>/
 │   └── components/schemas/        # Общие HTTP-схемы, ссылки из API
 ├── proto/                         # gRPC-контракты
 ├── postgresql/
-│   ├── schemas/db_1/              # V0001__migration_name.sql для БД
+│   ├── schemas/<service>/         # Миграции БД; каталог и база называются именем сервиса
 │   ├── data/                      # Тестовые данные
 │   └── queries/                   # Именованные SQL-запросы
 ├── src/

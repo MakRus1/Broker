@@ -142,7 +142,7 @@ def run(build):
         stack.callback(db.close)
         with db.cursor() as cursor:
             for migration in sorted(
-                (ROOT / 'services/logistics/postgresql/schemas/db_1').glob('V*.sql')
+                (ROOT / 'services/logistics/postgresql/schemas/logistics').glob('V*.sql')
             ):
                 cursor.execute(migration.read_text())
         db.commit()

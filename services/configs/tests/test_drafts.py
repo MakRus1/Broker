@@ -251,7 +251,7 @@ async def test_unicode_description_limits(admin_client):
     assert draft['description'] == 'я' * 4096
 
 
-@pytest.mark.pgsql('db_1', files=['corrupt_draft.sql'])
+@pytest.mark.pgsql('configs', files=['corrupt_draft.sql'])
 @pytest.mark.parametrize('operation,body', [('get', {'id': 900000}), ('list', {})])
 async def test_corrupt_stored_draft_is_server_error(admin_client, operation, body):
     response = await admin_client.post(PREFIX + operation, json=body)

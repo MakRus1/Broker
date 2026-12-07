@@ -64,7 +64,7 @@ async def test_sync_before_rollout_keeps_removed_permission_active(api, pgsql):
     await access(api, 'shipments.write')
     await sync(api, dict(owner='example', permissions=[entry()], remove_missing=False))
     await access(api, 'shipments.write')
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['organizations'].cursor() as cursor:
         cursor.execute("SELECT removed_at IS NULL FROM permissions WHERE code='example.read'")
         assert cursor.fetchone() == (True,)
     # После успешной раскатки право перестаёт действовать.
@@ -75,11 +75,11 @@ async def test_sync_before_rollout_keeps_removed_permission_active(api, pgsql):
 async def test_sync_does_not_touch_other_services(api, pgsql):
     await sync(api, dict(owner='example', permissions=[entry()]))
     await sync(api, dict(owner='other', permissions=[]))
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['organizations'].cursor() as cursor:
         cursor.execute("SELECT owner, removed_at IS NULL FROM permissions WHERE code='example.read'")
         assert cursor.fetchone() == ('example', True)
     await sync(api, dict(owner='example', permissions=[]))
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['organizations'].cursor() as cursor:
         cursor.execute("SELECT removed_at IS NOT NULL FROM permissions WHERE code='example.read'")
         assert cursor.fetchone() == (True,)
 
@@ -89,7 +89,7 @@ async def test_permission_moves_to_new_service(api, pgsql):
     await sync(api, dict(owner='successor', permissions=[entry()]))
     # Прежний владелец больше не может пометить переехавшее право удалённым.
     await sync(api, dict(owner='example', permissions=[]))
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['organizations'].cursor() as cursor:
         cursor.execute("SELECT owner, removed_at FROM permissions WHERE code='example.read'")
         assert cursor.fetchone() == ('successor', None)
 
@@ -97,12 +97,12 @@ async def test_permission_moves_to_new_service(api, pgsql):
 async def test_removal_mark_is_not_extended_by_repeated_sync(api, pgsql):
     await sync(api, dict(owner='example', permissions=[entry()]))
     await sync(api, dict(owner='example', permissions=[]))
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['organizations'].cursor() as cursor:
         cursor.execute("UPDATE permissions SET removed_at = removed_at - INTERVAL '3 days' "
                        "WHERE code='example.read' RETURNING removed_at")
         removed_at = cursor.fetchone()[0]
     await sync(api, dict(owner='example', permissions=[]))
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['organizations'].cursor() as cursor:
         cursor.execute("SELECT removed_at FROM permissions WHERE code='example.read'")
         assert cursor.fetchone()[0] == removed_at
 
@@ -124,7 +124,7 @@ async def test_dependency_on_other_service_is_accepted(api):
 
 
 def expire(pgsql, code, days):
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['organizations'].cursor() as cursor:
         cursor.execute("UPDATE permissions SET removed_at = now() - %s * INTERVAL '1 day' "
                        'WHERE code = %s', (days, code))
 
@@ -140,13 +140,13 @@ async def test_cleanup_keeps_grants_within_retention(api, pgsql, service_client)
 
 async def test_cleanup_removes_expired_grants_and_records_history(api, pgsql, service_client):
     owner = CATALOG['shipments.write']['owner']
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['organizations'].cursor() as cursor:
         cursor.execute("INSERT INTO platform_access(issuer, subject, permissions, revision) "
                        "VALUES ('issuer', 'subject', ARRAY['shipments.write', 'configs.read'], 1)")
     await sync(api, without(owner, 'shipments.write'))
     expire(pgsql, 'shipments.write', 8)
     await service_client.run_periodic_task('permission-cleanup')
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['organizations'].cursor() as cursor:
         cursor.execute("SELECT count(*) FROM permissions WHERE code = 'shipments.write'")
         assert cursor.fetchone() == (0,)
         cursor.execute("SELECT count(*) FROM organization_roles "
@@ -176,7 +176,7 @@ async def test_zero_retention_disables_cleanup(api, pgsql, service_client):
 async def test_permission_without_granted_dependency_is_not_effective(api, pgsql):
     await access(api, 'shipments.write')
     # Зависимость добавили или убрали из роли в обход проверки: составное право не действует.
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['organizations'].cursor() as cursor:
         cursor.execute(
             "UPDATE organization_roles SET permissions = array_remove(permissions, 'shipments.read')"
             ' WHERE organization_id = %s',
@@ -224,7 +224,7 @@ async def test_renamed_permission_is_granted_once_to_roles_with_old_code(api, pg
     await sync(api, {**body, 'remove_missing': True})
     await access(api, 'shipments.write', expected=403)
     await access(api, 'shipments.update')
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['organizations'].cursor() as cursor:
         cursor.execute("SELECT count(*) > 0 FROM change_log WHERE action='replace_permissions'")
         assert cursor.fetchone() == (True,)
         # Администратор снял новое право; повторный деплой его не возвращает.
@@ -245,7 +245,7 @@ async def test_sync_reports_roles_with_missing_dependencies(api, pgsql):
     owner = CATALOG['shipments.write']['owner']
     result = await sync(api, sync_body(owner, CATALOG))
     assert result['incomplete_roles'] == []
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['organizations'].cursor() as cursor:
         cursor.execute(
             "UPDATE organization_roles SET permissions = array_remove(permissions, 'shipments.read')"
             " WHERE organization_id = %s AND id = 'administrator'",

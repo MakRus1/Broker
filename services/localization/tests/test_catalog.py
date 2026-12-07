@@ -18,7 +18,7 @@ async def test_empty_catalog_and_access(api, service_client):
 
 
 async def test_organization_overrides_and_locale(api, pgsql):
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['localization'].cursor() as cursor:
         cursor.execute(
             "INSERT INTO localization_catalogs (locale, messages, revision) VALUES ('ru', %s::JSONB, 1)",
             (json.dumps({'nav.shipments': 'Поставки', 'action.refresh': 'Обновить'}),),
@@ -41,7 +41,7 @@ async def test_organization_overrides_and_locale(api, pgsql):
 
 
 async def test_public_catalog_excludes_organization_and_private_keys(service_client, pgsql):
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['localization'].cursor() as cursor:
         cursor.execute(
             "INSERT INTO localization_catalogs (locale, messages, revision) VALUES ('ru', %s::JSONB, 1)",
             (json.dumps({'login.title': 'Общий вход', 'keycloak.doLogIn': 'Войти',

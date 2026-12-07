@@ -19,7 +19,7 @@ PostgreSQL из compose доступен на 15434, публичный HTTP —
 В контейнерном окружении доступны `make docker-test-debug SERVICE=configs`
 и аналогичные команды release/sanitize.
 
-Миграции: `postgresql/schemas/db_1/V0001__create_config_revisions.sql`.
+Миграции: `postgresql/schemas/configs/V0001__baseline.sql`.
 Следующие файлы именуются `V0002__migration_name.sql`. `make check-gen-all` проверяет
 формат и уникальность версии внутри БД. Testsuite и Docker init применяют SQL к новой
 БД по порядку имен. Это не production migration runner: существующий volume не

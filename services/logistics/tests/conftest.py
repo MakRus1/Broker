@@ -6,7 +6,7 @@ def initial_data_path(service_source_dir):
     return [service_source_dir / 'postgresql/data']
 @pytest.fixture(scope='session')
 def pgsql_local(service_source_dir, pgsql_local_create):
-    databases = discover.find_schemas('logistics', [service_source_dir / 'postgresql/schemas'])
+    databases = discover.find_schemas(None, [service_source_dir / 'postgresql/schemas'])
     return pgsql_local_create(list(databases.values()))
 pytest_plugins = ['pytest_userver.plugins.core', 'pytest_userver.plugins.postgresql']
 # SERVICE_TESTS_END
@@ -227,10 +227,10 @@ def shipments(api):
 @pytest.fixture(autouse=True)
 def shipment_dictionaries(pgsql, service_source_dir):
     # Testsuite очищает таблицы между тестами; справочник берётся из той же миграции.
-    migration = service_source_dir / 'postgresql/schemas/db_1/V0001__create_logistics.sql'
+    migration = service_source_dir / 'postgresql/schemas/logistics/V0001__baseline.sql'
     statement = 'INSERT INTO shipment_dictionary_values'
     seed = migration.read_text().split(statement, 1)[1].split(';', 1)[0]
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['logistics'].cursor() as cursor:
         cursor.execute(statement + seed)
 
 

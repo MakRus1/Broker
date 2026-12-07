@@ -5,7 +5,7 @@ from test_airport_sync import feed, due
 
 @pytest.fixture
 def slow_claim(pgsql):
-    cursor = pgsql['db_1'].cursor()
+    cursor = pgsql['transport_locations'].cursor()
     cursor.execute("""
         CREATE FUNCTION slow_directory_claim() RETURNS trigger LANGUAGE plpgsql AS $$
         BEGIN
@@ -41,7 +41,7 @@ async def test_live_default_and_query_timeouts(service_client, dynamic_config, f
 
 
 async def test_live_named_transaction_timeout_covers_commit(service_client, dynamic_config, feed, pgsql):
-    cursor = pgsql['db_1'].cursor()
+    cursor = pgsql['transport_locations'].cursor()
     cursor.execute("""
         CREATE FUNCTION slow_airport_commit() RETURNS trigger LANGUAGE plpgsql AS $$
         BEGIN
@@ -72,7 +72,7 @@ async def test_live_named_transaction_timeout_covers_commit(service_client, dyna
 
 
 async def test_live_handler_sql_timeout(service_client, dynamic_config, pgsql, auth_key):
-    cursor = pgsql['db_1'].cursor()
+    cursor = pgsql['transport_locations'].cursor()
     cursor.execute("""
         CREATE FUNCTION slow_manual_station() RETURNS trigger LANGUAGE plpgsql AS $$
         BEGIN

@@ -24,7 +24,7 @@ def airport(source=1, name='Heathrow', iata='LHR', icao='EGLL'):
 @pytest.fixture
 def feed(mockserver, pgsql):
     # Testsuite очищает таблицы между тестами, включая начальную строку миграции.
-    pgsql['db_1'].cursor().execute(
+    pgsql['transport_locations'].cursor().execute(
         "INSERT INTO directory_sync(name, next_attempt_at) VALUES ('ourairports', now())"
     )
     state = {'body': dataset(airport()), 'status': 200, 'calls': 0}
@@ -38,11 +38,11 @@ def feed(mockserver, pgsql):
 
 
 def due(pgsql):
-    pgsql['db_1'].cursor().execute("UPDATE directory_sync SET next_attempt_at = now() - INTERVAL '1 second', updated_at = now() - INTERVAL '40 days', last_attempt_at = now() - INTERVAL '40 days', lease_until = now() - INTERVAL '1 second' WHERE name = 'ourairports'")
+    pgsql['transport_locations'].cursor().execute("UPDATE directory_sync SET next_attempt_at = now() - INTERVAL '1 second', updated_at = now() - INTERVAL '40 days', last_attempt_at = now() - INTERVAL '40 days', lease_until = now() - INTERVAL '1 second' WHERE name = 'ourairports'")
 
 
 def locations(pgsql):
-    cursor = pgsql['db_1'].cursor()
+    cursor = pgsql['transport_locations'].cursor()
     cursor.execute('SELECT id::text, name, code, archived FROM route_locations ORDER BY id')
     return cursor.fetchall()
 
@@ -62,7 +62,7 @@ async def test_import_updates_same_uuid_and_searches_both_codes(service_client, 
     due(pgsql)
     await service_client.run_periodic('airport-sync')
     assert locations(pgsql) == [(original[0][0], 'New name', 'NEW', False)]
-    cursor = pgsql['db_1'].cursor()
+    cursor = pgsql['transport_locations'].cursor()
     cursor.execute('SELECT source_hash, record_count, updated_at IS NOT NULL FROM directory_sync')
     digest, count, updated = cursor.fetchone()
     assert len(digest) == 64 and count == 1 and updated
@@ -96,7 +96,7 @@ async def test_invalid_snapshot_keeps_previous_data(service_client, feed, pgsql,
     with pytest.raises(TaskFailed):
         await service_client.run_periodic('airport-sync')
     assert locations(pgsql) == previous
-    cursor = pgsql['db_1'].cursor()
+    cursor = pgsql['transport_locations'].cursor()
     cursor.execute('SELECT record_count FROM directory_sync')
     assert cursor.fetchone() == (1,)
 
@@ -136,7 +136,7 @@ async def test_publish_conflict_rolls_back_source_and_projection(service_client,
     with pytest.raises(TaskFailed):
         await service_client.run_periodic('airport-sync')
     assert locations(pgsql) == previous
-    cursor = pgsql['db_1'].cursor()
+    cursor = pgsql['transport_locations'].cursor()
     cursor.execute('SELECT iata_code FROM airport_sources')
     assert cursor.fetchone() == ('LHR',)
 
@@ -146,7 +146,7 @@ async def test_successful_sync_is_not_repeated_before_tomorrow(service_client, f
     calls = feed['calls']
     await service_client.run_periodic('airport-sync')
     assert feed['calls'] == calls
-    cursor = pgsql['db_1'].cursor()
+    cursor = pgsql['transport_locations'].cursor()
     cursor.execute("SELECT next_attempt_at > now() + INTERVAL '23 hours', lease FROM directory_sync")
     assert cursor.fetchone() == (True, None)
 

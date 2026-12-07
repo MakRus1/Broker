@@ -56,7 +56,7 @@ async def test_account_lifecycle_and_separate_permissions(api, pgsql):
     await save(api, changed, expected=409)
     restored = (await save(api, {**changed, 'expected_revision':2, 'archived':False}))['account']
     assert restored['id'] == saved['id'] and restored['revision'] == 3
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['counterparties'].cursor() as cursor:
         cursor.execute('SELECT count(*) FROM change_log WHERE entity_id=%s', (saved['id'],))
         assert cursor.fetchone()[0] == 3
 
@@ -122,7 +122,7 @@ async def test_account_limit_counts_archived_accounts_and_allows_edit(api, pgsql
     party = await owner(api)
     body = account(party)
     created = (await save(api, body))['account']
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['counterparties'].cursor() as cursor:
         cursor.execute("""
             INSERT INTO bank_accounts (
                 organization_id, id, counterparty_id, name, number, currency,

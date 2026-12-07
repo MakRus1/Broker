@@ -128,7 +128,7 @@ async def test_snapshot_archive_and_history(api, charge, scope, pgsql):
     result = await listing(api, scope)
     assert result['items'] == [] and result['summary']['combined'] == []
     assert len((await listing(api, scope, include_archived=True))['items']) == 1
-    history = pgsql['db_1'].cursor()
+    history = pgsql['finance'].cursor()
     history.execute('SELECT revision FROM change_log WHERE entity=%s AND entity_id=%s ORDER BY id', ('service_charge', value['id']))
     assert history.fetchall() == [(1,), (2,)]
 

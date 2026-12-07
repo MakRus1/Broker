@@ -238,7 +238,7 @@ async def test_contact_history_updates_next_action_once_and_checks_access(api, p
     assert result['card']['revision'] == 2
     assert result['card']['next_action'] == contact['next_action']
     assert result['item']['author_subject'] == 'author'
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['sales'].cursor() as cursor:
         cursor.execute(
             "UPDATE sales_contacts SET request = jsonb_set(request, '{card_id}', to_jsonb(%s::text)) WHERE id = %s",
             (contact['card_id'].upper(), contact['id']),

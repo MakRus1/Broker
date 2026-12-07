@@ -6,7 +6,7 @@ def initial_data_path(service_source_dir):
     return [service_source_dir / 'postgresql/data']
 @pytest.fixture(scope='session')
 def pgsql_local(service_source_dir, pgsql_local_create):
-    databases = discover.find_schemas('configs', [service_source_dir / 'postgresql/schemas'])
+    databases = discover.find_schemas(None, [service_source_dir / 'postgresql/schemas'])
     return pgsql_local_create(list(databases.values()))
 pytest_plugins = ['pytest_userver.plugins.core', 'pytest_userver.plugins.postgresql']
 # SERVICE_TESTS_END
@@ -78,12 +78,12 @@ def platform_access(mockserver):
 
 
 @pytest.fixture(autouse=True)
-def initial_revision(pgsql, service_source_dir):
+def initial_revision(pgsql):
     # Testsuite очищает таблицы между тестами, включая созданную миграцией ревизию 0.
-    migration = (service_source_dir / 'postgresql/schemas/db_1'
-                 / 'V0003__initialize_config_revision.sql')
-    with pgsql['db_1'].cursor() as cursor:
-        cursor.execute(migration.read_text())
+    with pgsql['configs'].cursor() as cursor:
+        cursor.execute(
+            "INSERT INTO config_revisions (revision, configs) OVERRIDING SYSTEM VALUE "
+            "SELECT 0, '{}'::JSONB WHERE NOT EXISTS (SELECT 1 FROM config_revisions)")
 
 
 @pytest.fixture(autouse=True)
@@ -96,6 +96,6 @@ def published_configs(pgsql, request, initial_revision):
         'SHIPMENT_TERMS_CONFIG': {'clauses': [], 'default': {'is_enabled': False, 'max_days': 30}},
         'BROKER_HTTP_CLIENT_CONFIG': {'**default**': {'timeout': 1000, 'max_retries': 0}},
     }
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['configs'].cursor() as cursor:
         cursor.execute('UPDATE config_revisions SET configs = %s WHERE revision = 0',
                        (json.dumps(values),))

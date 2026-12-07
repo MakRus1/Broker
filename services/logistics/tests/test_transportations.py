@@ -245,7 +245,7 @@ async def test_actual_container_iso_code_roundtrip_and_validation(api, shipments
 async def test_existing_plan_group_outside_catalog_can_be_kept(api, shipments, pgsql):
     # Тип контейнера мог уйти из справочника после того, как позицию запланировали.
     shipment = await shipments.create()
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['logistics'].cursor() as cursor:
         cursor.execute(
             "INSERT INTO shipment_items (organization_id, shipment_id, container_type_code, "
             "container_ownership, planned_quantity) VALUES (%s, %s, 'LEGACY', 'COC', 1) "
@@ -265,7 +265,7 @@ async def test_existing_plan_group_outside_catalog_can_be_kept(api, shipments, p
 async def test_shipment_route_progress_counts_only_current_legs(api, shipments, pgsql):
     road, sea = route_segment('international_road'), route_segment('sea')
     shipment, _, (first, second, third) = await shipments.planned_transportations(3, [road, sea])
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['logistics'].cursor() as cursor:
         for transportation, segment, data in [
             (first, road, {'actual_departure_at': '2026-11-25T08:00:00Z',
                            'international_road': {'unloading_date': '2026-11-26'}}),

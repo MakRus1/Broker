@@ -16,7 +16,7 @@ import pytest
 )
 async def test_retention(service_client, pgsql, removed, age_days, survives):
     value = f'Срок хранения {uuid4()}'
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['logistics'].cursor() as cursor:
         cursor.execute(
             '''
             INSERT INTO customer_cargo_suggestions (organization_id, customer_id, value, search_value, removed, used_at, removed_at)
@@ -27,7 +27,7 @@ async def test_retention(service_client, pgsql, removed, age_days, survives):
             (value, value, removed, 400 if removed else age_days, removed, age_days),
         )
     await service_client.run_periodic_task('cargo-suggestions-cleanup')
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['logistics'].cursor() as cursor:
         cursor.execute('SELECT COUNT(*) FROM customer_cargo_suggestions WHERE value = %s', (value,))
         assert cursor.fetchone()[0] == int(survives)
 
@@ -41,7 +41,7 @@ async def test_retention(service_client, pgsql, removed, age_days, survives):
     }
 )
 async def test_custom_retention_drains_multiple_batches(service_client, pgsql):
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['logistics'].cursor() as cursor:
         cursor.execute('''
             INSERT INTO customer_cargo_suggestions (organization_id, customer_id, value, search_value, used_at)
             SELECT '11111111-1111-4111-8111-111111111111', '33333333-3333-4333-8333-333333333333', 'Просрочено ' || n, 'просрочено ' || n,
@@ -49,7 +49,7 @@ async def test_custom_retention_drains_multiple_batches(service_client, pgsql):
             FROM generate_series(1, 5) AS n
         ''')
     await service_client.run_periodic_task('cargo-suggestions-cleanup')
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['logistics'].cursor() as cursor:
         cursor.execute('SELECT COUNT(*) FROM customer_cargo_suggestions')
         assert cursor.fetchone()[0] == 0
 
@@ -72,7 +72,7 @@ async def test_removal_time_and_old_shipment_updates(api, pgsql, service_client)
         '/api/v1/shipments/cargo-suggestions/remove',
         {'customer_id': customer, 'value': description},
     )
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['logistics'].cursor() as cursor:
         cursor.execute(
             'SELECT removed_at IS NOT NULL FROM customer_cargo_suggestions WHERE value = %s',
             (description,),
@@ -90,7 +90,7 @@ async def test_removal_time_and_old_shipment_updates(api, pgsql, service_client)
             'reference': 'Уточнение',
         },
     )
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['logistics'].cursor() as cursor:
         cursor.execute(
             'SELECT COUNT(*) FROM customer_cargo_suggestions WHERE value = %s', (description,)
         )
@@ -108,14 +108,14 @@ async def test_removal_time_and_old_shipment_updates(api, pgsql, service_client)
     }
 )
 async def test_cleanup_can_be_disabled(service_client, pgsql):
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['logistics'].cursor() as cursor:
         cursor.execute("""
             INSERT INTO customer_cargo_suggestions (organization_id, customer_id, value, search_value, used_at)
             VALUES ('11111111-1111-4111-8111-111111111111', '33333333-3333-4333-8333-333333333333', 'Сохранить', 'сохранить',
                 NOW() - INTERVAL '400 days')
         """)
     await service_client.run_periodic_task('cargo-suggestions-cleanup')
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['logistics'].cursor() as cursor:
         cursor.execute('SELECT COUNT(*) FROM customer_cargo_suggestions')
         assert cursor.fetchone()[0] == 1
 
@@ -130,7 +130,7 @@ async def test_cleanup_can_be_disabled(service_client, pgsql):
 )
 async def test_backlog_continues_in_bounded_passes(service_client, pgsql):
     await service_client.run_periodic_task('cargo-suggestions-cleanup')
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['logistics'].cursor() as cursor:
         cursor.execute('''
             INSERT INTO customer_cargo_suggestions (organization_id, customer_id, value, search_value, used_at)
             SELECT '11111111-1111-4111-8111-111111111111', '33333333-3333-4333-8333-333333333333', 'Очередь ' || n, 'очередь ' || n,
@@ -138,18 +138,18 @@ async def test_backlog_continues_in_bounded_passes(service_client, pgsql):
             FROM generate_series(1, 25) AS n
         ''')
     await service_client.run_periodic_task('cargo-suggestions-cleanup')
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['logistics'].cursor() as cursor:
         cursor.execute('SELECT COUNT(*) FROM customer_cargo_suggestions')
         assert cursor.fetchone()[0] == 5
     await service_client.run_periodic_task('cargo-suggestions-cleanup-backlog')
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['logistics'].cursor() as cursor:
         cursor.execute('SELECT COUNT(*) FROM customer_cargo_suggestions')
         assert cursor.fetchone()[0] == 0
 
 
 async def test_cleanup_of_same_description_does_not_delete_another_customer(pgsql, service_client):
     expired_customer, active_customer = str(uuid4()), str(uuid4())
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['logistics'].cursor() as cursor:
         cursor.execute(
             '''
             INSERT INTO customer_cargo_suggestions (organization_id, customer_id, value, search_value, used_at)
@@ -159,7 +159,7 @@ async def test_cleanup_of_same_description_does_not_delete_another_customer(pgsq
             (expired_customer, active_customer),
         )
     await service_client.run_periodic_task('cargo-suggestions-cleanup')
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['logistics'].cursor() as cursor:
         cursor.execute(
             'SELECT customer_id::TEXT FROM customer_cargo_suggestions WHERE value = %s',
             ('Оборудование',),

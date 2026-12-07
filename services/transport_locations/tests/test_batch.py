@@ -4,7 +4,7 @@ import pytest
 
 @pytest.fixture
 def records(pgsql):
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['transport_locations'].cursor() as cursor:
         cursor.execute(
             """
             INSERT INTO railway_stations(id, esr_code, name, country_code, archived)

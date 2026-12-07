@@ -31,7 +31,7 @@ async def routes(pgsql, shipments, route_locations):
     ]
     created = [await shipments.create(structure) for structure in structures]
     # Собственные ЖД-данные перевозок пишутся напрямую: станции в них нарочно общие по ЕСР.
-    with pgsql["db_1"].cursor() as cursor:
+    with pgsql["logistics"].cursor() as cursor:
         for shipment, identifier in zip(created, ids):
             cursor.execute(
                 "INSERT INTO transportations (organization_id, id, shipment_id, type) "

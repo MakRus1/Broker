@@ -71,11 +71,11 @@ async def test_register_new_key_without_service_rebuild(api, pgsql, source_catal
     state = await api.post(ROOT + 'save', {'version': 0, 'catalog': changes}, user='translator')
     await source_catalog({'ru': {'another.key': 'Другой'}, 'en': {'another.key': 'Another'}})
     await source_catalog(source)
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['localization'].cursor() as cursor:
         cursor.execute("SELECT updated_at FROM localization_source WHERE key = 'new.release.key'")
         original_time = cursor.fetchone()[0]
     await source_catalog(source)
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['localization'].cursor() as cursor:
         cursor.execute("SELECT updated_at FROM localization_source WHERE key = 'new.release.key'")
         assert cursor.fetchone()[0] == original_time
     current = await api.post(ROOT + 'get', {}, user='translator')
@@ -122,13 +122,13 @@ async def test_existing_editor_scope_keeps_draft_after_uuid_normalization(api, p
     organization = 'abcdefab-1234-4234-8234-abcdefabcdef'
     scope = {'organization_id': organization}
     saved = await api.post(ROOT + 'save', scope | {'version': 0, 'catalog': CATALOG}, user='translator')
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['localization'].cursor() as cursor:
         cursor.execute('UPDATE localization_editor SET scope = upper(scope) WHERE scope = %s', (organization,))
     assert await api.post(ROOT + 'get', scope, user='translator') == saved
     updated = await api.post(ROOT + 'save', scope | {'version': saved['version'], 'catalog': EMPTY}, user='translator')
     assert updated['version'] == saved['version'] + 1
     published = await api.post(ROOT + 'publish', scope | {'version': updated['version']}, user='translator')
     assert published['revision'] == 1
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['localization'].cursor() as cursor:
         cursor.execute('SELECT count(*) FROM localization_editor WHERE lower(scope) = %s', (organization,))
         assert cursor.fetchone()[0] == 1

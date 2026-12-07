@@ -117,7 +117,7 @@ async def test_author_does_not_receive_own_route_change(api, publish, pgsql):
     assert (await publish(own_event)).status == 200
     assert (await publish(own_event)).status == 200
     assert (await api.post(LIST_PATH, {'organization_id': ORGANIZATION}))['items'] == []
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['notifications'].cursor() as cursor:
         cursor.execute('SELECT count(*) FROM notification_events')
         assert cursor.fetchone()[0] == 1
     # Другой автор по-прежнему уведомляет назначенного логиста.
@@ -137,7 +137,7 @@ async def test_author_does_not_receive_own_route_change(api, publish, pgsql):
 ])
 async def test_event_envelope_rejects_invalid_payload_and_unknown_types(publish, changes, pgsql):
     assert (await publish(event(), envelope_changes=changes)).status == 400
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['notifications'].cursor() as cursor:
         cursor.execute('SELECT count(*) FROM notification_events')
         assert cursor.fetchone()[0] == 0
 
@@ -150,7 +150,7 @@ async def test_event_identity_cannot_be_reused_with_different_payload(publish):
 async def test_retry_matches_legacy_uppercase_uuid(publish, pgsql):
     event_key = {'id': 'legacy-event'}
     assert (await publish(event(), envelope_changes=event_key)).status == 200
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['notifications'].cursor() as cursor:
         cursor.execute(
             "UPDATE notification_events SET payload = jsonb_set("
             "payload, '{payload,shipment_id}', to_jsonb(%s::text)) WHERE event_id = %s",
@@ -159,14 +159,14 @@ async def test_retry_matches_legacy_uppercase_uuid(publish, pgsql):
 
     assert (await publish(event(), envelope_changes=event_key)).status == 200
     assert (await publish(event(shipment_number='different'), envelope_changes=event_key)).status == 409
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['notifications'].cursor() as cursor:
         cursor.execute('SELECT count(*) FROM notifications')
         assert cursor.fetchone()[0] == 1
 
 
 async def test_typed_envelope_is_stored_without_duplicate_organization(publish, pgsql):
     assert (await publish(event())).status == 200
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['notifications'].cursor() as cursor:
         cursor.execute('SELECT event_type, event_version, payload FROM notification_events')
         event_type, version, document = cursor.fetchone()
     assert event_type == 'shipment.route_changed' and version == 1
@@ -179,21 +179,21 @@ async def test_recipient_issuer_is_checked_before_transaction(publish, pgsql):
     response = await publish(event(recipient_issuer='https://other-issuer.invalid'))
     assert response.status == 400
     assert response.json()['error'] == 'invalid_recipient_issuer'
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['notifications'].cursor() as cursor:
         cursor.execute('SELECT count(*) FROM notification_events')
         assert cursor.fetchone()[0] == 0
 
 
 async def test_notification_write_failure_rolls_back_event(publish, api, pgsql):
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['notifications'].cursor() as cursor:
         cursor.execute('ALTER TABLE notifications ADD CONSTRAINT test_reject_write CHECK (false) NOT VALID')
     try:
         assert (await publish(event())).status == 500
-        with pgsql['db_1'].cursor() as cursor:
+        with pgsql['notifications'].cursor() as cursor:
             cursor.execute('SELECT count(*) FROM notification_events')
             assert cursor.fetchone()[0] == 0
     finally:
-        with pgsql['db_1'].cursor() as cursor:
+        with pgsql['notifications'].cursor() as cursor:
             cursor.execute('ALTER TABLE notifications DROP CONSTRAINT test_reject_write')
     # Повтор того же ID после устранения ошибки должен создать уведомление.
     assert (await publish(event())).status == 200
@@ -268,6 +268,6 @@ async def test_inbox_access_failure_does_not_change_notifications(
         body.update({'ids': [item['id']], 'dismiss': operation == 'dismiss'})
     result = await api.post(LIST_PATH if operation == 'list' else READ_PATH, body, expected=expected)
     assert result['error'] == ('organization_access_denied' if expected == 403 else 'dependency_unavailable')
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['notifications'].cursor() as cursor:
         cursor.execute('SELECT read_at, dismissed_at FROM notifications WHERE id=%s', (item['id'],))
         assert cursor.fetchone() == (None, None)

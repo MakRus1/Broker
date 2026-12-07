@@ -21,7 +21,7 @@ def records(pgsql):
         }
         for i in range(21)
     ]
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['counterparties'].cursor() as cursor:
         for organization in [ORGANIZATION, OTHER_ORGANIZATION]:
             cursor.executemany(
                 """INSERT INTO counterparties (organization_id,id,name,legal_name,

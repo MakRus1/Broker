@@ -111,14 +111,16 @@ def prepare(service, loader, m=None):
             if value and not m.enabled[key]:
                 raise ValueError(f'Отключение {key} требует ручного удаления использующего его кода; автоматическое удаление запрещено')
     files = {}
-    directory = service / 'postgresql/schemas/db_1'
+    # Каталог миграций называется именем базы, а база — именем сервиса.
+    directory = service / 'postgresql/schemas' / m.name
     for library, table in (('outbox', 'outbox'), ('audit', 'change_log')):
-        if library in m.libraries and not list(directory.glob(f'V*__create_{table}.sql')):
+        created = re.compile(rf'CREATE TABLE (?:IF NOT EXISTS )?(?:public\.)?{table} \(')
+        if library in m.libraries and not any(created.search(path.read_text()) for path in directory.glob('V*.sql')):
             versions = [int(path.name[1:5]) for path in directory.glob('V[0-9][0-9][0-9][0-9]__*.sql')]
             version = max(versions, default=0) + 1
             files[directory / f'V{version:04d}__create_{table}.sql'] = (ROOT / f'libs/{library}/postgresql/schema.sql').read_text()
     if m.pg:
-        for directory in ('postgresql/schemas/db_1', 'postgresql/queries'):
+        for directory in (f'postgresql/schemas/{m.name}', 'postgresql/queries'):
             if not any((service / directory).glob('*.sql')):
                 files[service / directory / '.gitkeep'] = ''
     if m.grpc and not any((service / 'proto').rglob('*.proto')):
@@ -133,7 +135,7 @@ def initial_data_path(service_source_dir):
     return [service_source_dir / 'postgresql/data']
 @pytest.fixture(scope='session')
 def pgsql_local(service_source_dir, pgsql_local_create):
-    databases = discover.find_schemas('{m.name}', [service_source_dir / 'postgresql/schemas'])
+    databases = discover.find_schemas(None, [service_source_dir / 'postgresql/schemas'])
     return pgsql_local_create(list(databases.values()))
 '''
     if m.grpc:
@@ -161,7 +163,7 @@ def pgsql_local(service_source_dir, pgsql_local_create):
             if key not in values:
                 additions[key] = 'http://localhost:8080'
         if m.pg and 'pg-connection' not in values:
-            additions['pg-connection'] = f'postgresql://testsuite:testsuite@127.0.0.1:15433/{m.name}_db_1'
+            additions['pg-connection'] = f'postgresql://testsuite:testsuite@127.0.0.1:15433/{m.name}'
         if m.grpc and 'grpc-server-port' not in values:
             additions['grpc-server-port'] = 8081
         if additions:

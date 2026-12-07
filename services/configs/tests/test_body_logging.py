@@ -47,7 +47,7 @@ async def test_legacy_draft_name_is_omitted_from_response_and_logs(admin_client,
     })
     assert response.status == 201
     draft_id = response.json()['id']
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['configs'].cursor() as cursor:
         cursor.execute(
             """UPDATE config_drafts SET document = (document - 'author_login')
                || jsonb_build_object('author_name', %s::TEXT) WHERE id = %s""",

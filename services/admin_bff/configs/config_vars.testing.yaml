@@ -7,7 +7,7 @@ is-testing: true
 server-port: 8180
 grpc-server-port: 8081
 
-pg-connection: postgresql://testsuite:testsuite@127.0.0.1:15433/admin_bff_db_1
+pg-connection: postgresql://testsuite:testsuite@127.0.0.1:15433/admin_bff
 
 monitor-port: 8182
 otlp-enabled: false

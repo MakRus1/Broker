@@ -159,7 +159,7 @@ async def test_inquiry_changed_during_calculation_does_not_save_proposal(api, mo
 
     @mockserver.json_handler('/api/v1/exchange-rates/get')
     def rate(request):
-        cursor = pgsql['db_1'].cursor()
+        cursor = pgsql['sales'].cursor()
         cursor.execute(
             'UPDATE sales_inquiries SET revision = revision + 1 WHERE id = %s',
             (incoming['id'],),

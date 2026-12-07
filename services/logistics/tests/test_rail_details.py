@@ -65,7 +65,7 @@ async def test_rail_roundtrip_and_directory(api, shipments, stations, pgsql, mod
         'country_code': 'RU',
     }
     assert rail['unloading_date'] == '2020-01-04'
-    cursor = pgsql['db_1'].cursor()
+    cursor = pgsql['logistics'].cursor()
     cursor.execute(
         'SELECT type, data FROM route_segment_executions WHERE transportation_id = %s',
         (transportation['id'],),

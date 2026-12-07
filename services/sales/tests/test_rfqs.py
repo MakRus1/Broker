@@ -197,7 +197,7 @@ async def test_inquiry_variant_limit_allows_last_variant_and_existing_edits(api,
     if kind == 'proposals':
         columns += ', status'
         projection += ', status'
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['sales'].cursor() as cursor:
         cursor.execute(f"""
             INSERT INTO {table} ({columns})
             SELECT {projection}

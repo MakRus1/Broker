@@ -18,7 +18,7 @@ async def test_create_replay_and_organization_isolation(api, pgsql):
     assert created['counterparty']['archived'] is False
     assert await api.post('/api/v1/counterparties/create', body, expected=201) == created
     await api.post('/api/v1/counterparties/create', {**body, 'name': 'Другой'}, expected=409)
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['counterparties'].cursor() as cursor:
         cursor.execute('SELECT count(*) FROM change_log WHERE entity_id = %s', (identifier,))
         assert cursor.fetchone()[0] == 1
     listed = await api.post('/api/v1/counterparties/list', {})
@@ -52,7 +52,7 @@ async def test_concurrent_replay(api, pgsql):
         api.post('/api/v1/counterparties/create', body, expected=201),
     )
     assert first == second
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['counterparties'].cursor() as cursor:
         cursor.execute('SELECT count(*) FROM change_log WHERE entity_id = %s', (body['id'],))
         assert cursor.fetchone()[0] == 1
 
@@ -132,7 +132,7 @@ async def test_card_edit_archive_and_links(api, pgsql):
     )['counterparty']
     assert restored['revision'] == 4
     assert restored['archived'] is False
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['counterparties'].cursor() as cursor:
         cursor.execute(
             'SELECT action FROM change_log WHERE entity_id=%s ORDER BY id', (identifier,)
         )
@@ -293,7 +293,7 @@ async def test_nullable_requisites_and_partial_update(api, pgsql):
         assert cleared[field] is None
     assert cleared['roles'] == []
     assert cleared['contacts'] == []
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['counterparties'].cursor() as cursor:
         cursor.execute(
             'SELECT legal_name, tax_id, country_code, registration_id, legal_address FROM counterparties WHERE id=%s',
             (created['id'],),
@@ -338,7 +338,7 @@ async def test_absent_requisites_are_null(api, pgsql, empty):
         'id': created['contacts'][0]['id'],
         'name': 'Анна', 'email': None, 'phone': None, 'position': None,
     }]
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['counterparties'].cursor() as cursor:
         cursor.execute(
             'SELECT legal_name, tax_id, contacts FROM counterparties WHERE id=%s', (created['id'],)
         )
@@ -403,7 +403,7 @@ async def test_central_access_failure_never_creates_counterparty(
         },
         expected=503,
     )
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['counterparties'].cursor() as cursor:
         cursor.execute('SELECT count(*) FROM counterparties')
         assert cursor.fetchone()[0] == 0
 
@@ -472,6 +472,6 @@ async def test_logist_is_part_of_counterparty_revision(api):
 async def test_logist_must_be_active_employee_of_current_organization(api, pgsql, logist):
     body = {'id': str(uuid4()), 'name': 'Клиент', 'logist': logist}
     await api.post('/api/v1/counterparties/create', body, expected=400)
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['counterparties'].cursor() as cursor:
         cursor.execute('SELECT count(*) FROM counterparties WHERE id = %s', (body['id'],))
         assert cursor.fetchone()[0] == 0

@@ -121,7 +121,7 @@ async def test_settings_access_is_checked_before_reading_storage(api, finance_ad
     await api.post(SETTINGS + 'get', query)
     finance_admin['allowed'] = False
 
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['finance'].cursor() as cursor:
         cursor.execute('BEGIN')
         cursor.execute('LOCK TABLE finance_settings IN ACCESS EXCLUSIVE MODE')
         try:

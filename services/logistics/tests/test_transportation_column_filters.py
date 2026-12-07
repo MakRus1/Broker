@@ -7,7 +7,7 @@ from conftest import ORGANIZATION, OTHER_ORGANIZATION, insert_shipment
 @pytest.fixture
 def records(pgsql):
     shipment = str(uuid4())
-    with pgsql["db_1"].cursor() as cursor:
+    with pgsql["logistics"].cursor() as cursor:
         for organization in (ORGANIZATION, OTHER_ORGANIZATION):
             insert_shipment(cursor, organization, shipment)
         for number, kind, container, owner, hazard, organization in [

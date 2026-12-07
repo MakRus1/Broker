@@ -21,6 +21,8 @@ inline constexpr auto kCreateRole = kRole.Action("create_role");
 inline constexpr auto kUpdateRole = kRole.Action("update_role");
 // Фоновая очистка убрала из роли права, удалённые из каталога.
 inline constexpr auto kRemoveDeletedPermissions = kRole.Action("remove_deleted_permissions");
+// Синхронизация каталога выдала роли новое право вместо переименованного.
+inline constexpr auto kReplacePermissions = kRole.Action("replace_permissions");
 
 inline constexpr Entity<models::RegistryDefault> kRegistryDefault{"registry_default"};
 inline constexpr auto kUpdateRegistryDefault = kRegistryDefault.Action("update_registry_default");

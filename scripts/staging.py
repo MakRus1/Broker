@@ -228,9 +228,12 @@ def _apply(directory, context, services, infrastructure, paths, jobs):
         run(*ns, 'rollout', 'status', f'deployment/{name.replace("_", "-")}', '--timeout=300s')
     # Раскатка прошла: права, которых нет в новых каталогах, перестают действовать.
     # Если раскатка упала, сюда не доходим и старые поды продолжают работать с прежними правами.
+    from permission_catalog import report_incomplete_roles
+
     for service in sorted(services):
-        sync_permissions([*kubectl, *ns], permission_catalogs[service], permission_secret,
-                         remove_missing=True)
+        report_incomplete_roles(service, sync_permissions(
+            [*kubectl, *ns], permission_catalogs[service], permission_secret,
+            remove_missing=True))
     if plan.get('lan'):
         if not infrastructure:
             from staging_monitoring import refresh

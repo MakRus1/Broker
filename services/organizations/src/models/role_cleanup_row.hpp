@@ -3,7 +3,7 @@
 #include <models/pg/organization_role_raw.hpp>
 
 namespace organizations::models {
-// Роль, из которой очистка убрала удалённые права.
+// Роль, которую изменил каталог прав: очистка удалённых прав или перенос переименованных.
 struct RoleCleanupRow {
     boost::uuids::uuid Organization;
     pg::OrganizationRoleRaw Role;

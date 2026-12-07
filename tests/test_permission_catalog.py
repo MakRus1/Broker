@@ -49,7 +49,9 @@ class PermissionCatalogTest(unittest.TestCase):
         rights = load(ROOT)
         query = (ROOT / 'services/organizations/postgresql/queries/create_default_roles.sql').read_text()
         roles = re.findall(r"'([a-z_]+)', '[^']*', '[^']*',\s*ARRAY\[([^\]]*)\]", query)
-        self.assertEqual([role for role, _ in roles], ['administrator', 'operator', 'viewer'])
+        # Администратор получает все права организации из каталога при её создании.
+        self.assertIn("ARRAY(SELECT code FROM permission_catalog WHERE scope = 'organization'", query)
+        self.assertEqual([role for role, _ in roles], ['operator', 'viewer'])
         for role, values in roles:
             codes = re.findall(r"'([^']+)'", values)
             for code in codes:

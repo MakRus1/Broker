@@ -9,10 +9,23 @@ from conftest import ORGANIZATION, OTHER_ORGANIZATION, insert_member
 ADMIN = '/api/admin/organizations'
 
 
-async def test_platform_creates_and_updates_organization(api):
+async def test_platform_creates_and_updates_organization(api, pgsql):
     body = {'id': str(uuid4()), 'name': '  Новая компания  '}
     organization = (await api.call(ADMIN + '/create', body, expected=201))['organization']
     assert organization == {**body, 'name': 'Новая компания', 'enabled': True, 'revision': 1}
+    with pgsql['db_1'].cursor() as cursor:
+        cursor.execute(
+            "SELECT permissions FROM organization_roles WHERE organization_id = %s"
+            " AND id = 'administrator'",
+            (body['id'],),
+        )
+        administrator = cursor.fetchone()[0]
+        cursor.execute(
+            "SELECT array_agg(code ORDER BY code) FROM permission_catalog"
+            " WHERE scope = 'organization'"
+        )
+        assert administrator == cursor.fetchone()[0]
+    assert {'sales.write', 'finance.read_invoices', 'contracts.write'} <= set(administrator)
     changed = await api.call(
         ADMIN + '/update',
         {

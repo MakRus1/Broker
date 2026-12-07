@@ -94,7 +94,7 @@ class ConfigSchemasTest(unittest.TestCase):
         spec = importlib.util.spec_from_file_location('migration_check', ROOT / 'scripts/check-migrations.py')
         module = importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
         module.check(self.root)
-        database = self.root / 'services/broker/postgresql/schemas/db_1'
+        database = self.root / 'services/broker/postgresql/schemas/broker'
         for name in ['001_old.sql', 'V0000__zero.sql', 'V0001__duplicate.sql']:
             target = database / name;target.write_text('SELECT 1;')
             with self.subTest(name=name), self.assertRaises(ValueError):

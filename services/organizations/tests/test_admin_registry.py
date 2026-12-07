@@ -10,7 +10,7 @@ MEMBERS = '/api/admin/organizations/members/list'
 
 @pytest.fixture
 def registry_records(pgsql):
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['organizations'].cursor() as cursor:
         cursor.executemany(
             'INSERT INTO organizations(id,name,enabled) VALUES(%s,%s,%s)',
             [(str(UUID(int=100 + i)), f'Alpha-{i%3}', i % 2 == 0) for i in range(18)],
@@ -93,7 +93,7 @@ async def test_literal_search(api, registry_records, query):
 
 
 async def test_roles_are_sorted_by_display_name(api, registry_records, pgsql):
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['organizations'].cursor() as cursor:
         cursor.execute(
             "UPDATE organization_roles SET name='AAA' WHERE organization_id=%s AND id='viewer'",
             (ORGANIZATION,),

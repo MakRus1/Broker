@@ -95,7 +95,7 @@ ASan/UBSan и Debug на arm64. Отдельный тестовый сервис
 
 Динамические конфиги: [схемы, контексты и C++ API](docs/dynamic-configs.md),
 [сервис configs](services/configs/README.md). Миграции БД именуются
-`postgresql/schemas/<db>/V0001__migration_name.sql`; автоматического применения
+`postgresql/schemas/<service>/V0001__migration_name.sql`; автоматического применения
 к уже существующей БД пока нет.
 
 Административный API Configs защищен OIDC/Keycloak: [настройка и локальный стенд](docs/auth.md).

@@ -10,7 +10,7 @@ from test_service_charges import charge, references, scope
 
 @pytest.mark.parametrize('direction', ['outgoing', 'incoming'])
 async def test_debt_status_overdue_filters_and_numeric_sort(api, charge, invoice_references, pgsql, direction):
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['finance'].cursor() as cursor:
         cursor.execute('SELECT CURRENT_DATE')
         today = cursor.fetchone()[0]
 

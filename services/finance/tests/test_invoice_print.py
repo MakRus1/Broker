@@ -75,7 +75,7 @@ async def test_revision_change_during_reference_lookup_does_not_save_snapshot(ap
 
     @mockserver.json_handler('/api/v1/counterparties/get')
     def changed_during_lookup(request):
-        with pgsql['db_1'].cursor() as cursor:
+        with pgsql['finance'].cursor() as cursor:
             cursor.execute('UPDATE invoices SET revision = revision + 1 WHERE id = %s::UUID', (body['id'],))
         return {'counterparty': {
             'id': request.json['id'], 'name': 'Компания', 'revision': 1, 'own_company': True,
@@ -85,7 +85,7 @@ async def test_revision_change_during_reference_lookup_does_not_save_snapshot(ap
         }}
 
     await api.post(BASE + 'print-data', dict(id=body['id'], revision=1), expected=409)
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['finance'].cursor() as cursor:
         cursor.execute('SELECT COUNT(*) FROM invoice_print_snapshots WHERE invoice_id = %s::UUID', (body['id'],))
         assert cursor.fetchone()[0] == 0
 
@@ -124,7 +124,7 @@ async def test_print_reference_error_does_not_cache_snapshot(
 
     response = await api.post(BASE + 'print-data', dict(id=body['id'], revision=1), expected=status)
     assert response['error'] == code
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['finance'].cursor() as cursor:
         cursor.execute('SELECT COUNT(*) FROM invoice_print_snapshots WHERE invoice_id = %s::UUID',
                        (body['id'],))
         assert cursor.fetchone()[0] == 0

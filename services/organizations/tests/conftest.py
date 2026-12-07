@@ -6,7 +6,7 @@ def initial_data_path(service_source_dir):
     return [service_source_dir / 'postgresql/data']
 @pytest.fixture(scope='session')
 def pgsql_local(service_source_dir, pgsql_local_create):
-    databases = discover.find_schemas('organizations', [service_source_dir / 'postgresql/schemas'])
+    databases = discover.find_schemas(None, [service_source_dir / 'postgresql/schemas'])
     return pgsql_local_create(list(databases.values()))
 pytest_plugins = ['pytest_userver.plugins.core', 'pytest_userver.plugins.postgresql']
 # SERVICE_TESTS_END
@@ -116,7 +116,7 @@ def memberships(pgsql):
     from permission_catalog import load
     from tests.support.permission_fixtures import catalog_sql
     catalog = load(Path(__file__).resolve().parents[3])
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['organizations'].cursor() as cursor:
         cursor.execute(catalog_sql(catalog))
         cursor.execute('INSERT INTO organizations (id, name) VALUES (%s,%s),(%s,%s)',
                        (ORGANIZATION, 'Первая организация', OTHER_ORGANIZATION, 'Другая организация'))

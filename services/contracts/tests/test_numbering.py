@@ -36,7 +36,7 @@ async def test_numbering_update_checks_administrator_before_writing(api, adminis
         'organization_id': ORGANIZATION, 'number_template': 'X-{sequence}',
         'reset_number_yearly': False, 'expected_revision': 0,
     }, expected=403)
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['contracts'].cursor() as cursor:
         cursor.execute('SELECT COUNT(*) FROM contract_numbering WHERE organization_id = %s::UUID',
                        (ORGANIZATION,))
         assert cursor.fetchone()[0] == 0

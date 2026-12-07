@@ -29,7 +29,7 @@ async def test_create_transportations_replay_and_revision(api, shipments, pgsql)
     assert first['item']['revision'] == item['revision'] + 1
     plan = await api.post('/api/v1/shipment-items/list', {'shipment_id': item['shipment_id']})
     assert plan['items'][0]['created_quantity'] == 3
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['logistics'].cursor() as cursor:
         cursor.execute(
             "UPDATE idempotent_results SET request = jsonb_set("
             "request, '{item_id}', to_jsonb(%s::text)) WHERE key = %s",
@@ -160,13 +160,13 @@ async def test_list_pagination_and_counters(api, shipments):
 async def test_idempotent_replay_has_one_audit_entry(api, pgsql):
     body = {'customer_id': str(uuid4()), 'idempotency_key': 'manual:' + str(uuid4())}
     first = await api.post('/api/v1/shipments/create', body, expected=201)
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['logistics'].cursor() as cursor:
         cursor.execute(
             "UPDATE shipment_sources SET payload = jsonb_set(payload, '{customer_id}', to_jsonb(%s::text)) WHERE shipment_id = %s",
             (body['customer_id'].upper(), first['shipment']['id']),
         )
     assert await api.post('/api/v1/shipments/create', body, expected=201) == first
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['logistics'].cursor() as cursor:
         cursor.execute(
             'SELECT count(*) FROM change_log WHERE entity_id = %s', (first['shipment']['id'],)
         )
@@ -176,7 +176,7 @@ async def test_idempotent_replay_has_one_audit_entry(api, pgsql):
 async def test_audit_failure_rolls_back_creation(api, shipments, pgsql):
     _, item = await setup_item(shipments)
     body = creation(item)
-    database = pgsql['db_1']
+    database = pgsql['logistics']
     # Ошибка последнего INSERT откатывает перевозки, редакцию позиции и ключ повтора.
     with database.cursor() as cursor:
         cursor.execute("""

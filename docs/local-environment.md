@@ -77,7 +77,7 @@ labels Loki и наличие метрик всех трех сервисов в
 
 ## Данные, миграции и стартовые конфиги
 
-SQL из `services/<service>/postgresql/schemas/db_1/V0001__migration_name.sql` выполняется
+SQL из `services/<service>/postgresql/schemas/<service>/V0001__migration_name.sql` выполняется
 транзакционно под PostgreSQL advisory lock. Таблица `public.broker_schema_migrations`
 хранит версию, имя, SHA-256 и время применения. Повторный запуск пропускает уже примененные
 миграции, изменение или удаление примененной миграции вызывает ошибку. Добавляйте новые

@@ -19,7 +19,7 @@ def routes(pgsql):
         [('rail', 'Альфа', 'Бета')],
         [('sea', 'Чужой порт', 'Чужой город')],
     ]
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['logistics'].cursor() as cursor:
         for index, structure in enumerate(structures):
             route = [
                 {

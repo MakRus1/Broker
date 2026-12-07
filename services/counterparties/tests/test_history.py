@@ -178,7 +178,7 @@ async def test_legacy_history_preserves_unknown_fields_and_infers_adjacent_snaps
     created = await create_card(api)
     # Имитируем перенесённые записи: исходный снимок только с названием, без редакции в снимке,
     # и редакции с пропуском.
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['counterparties'].cursor() as cursor:
         cursor.execute(
             "UPDATE change_log SET snapshot=%s::jsonb, revision=1, actor_name='' "
             "WHERE entity_id=%s",

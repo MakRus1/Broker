@@ -147,7 +147,7 @@ def prepare():
         variables = yaml.safe_load((ROOT / f"services/{name}/configs/config_vars.yaml").read_text())
         variables.update(
             {
-                "pg-connection": f"postgresql://testsuite:testsuite@postgres-{name.replace('_', '-')}:5432/{name}_db_1",
+                "pg-connection": f"postgresql://testsuite:testsuite@postgres-{name.replace('_', '-')}:5432/{name}",
                 "otlp-enabled": True,
                 "otlp-endpoint": "collector:4317",
                 "config-server-url": "http://configs:8090",
@@ -172,7 +172,7 @@ def prepare():
         components["otlp-logger"]["sinks"] = {"logs": "default", "tracing": "both"}
         (STATE / f"{name}.yaml").write_text(yaml.safe_dump(config, sort_keys=False))
         (STATE / f"{name}.sql").write_text(
-            render(discover(ROOT / f"services/{name}/postgresql/schemas/db_1"))
+            render(discover(ROOT / f"services/{name}/postgresql/schemas/{name}"))
         )
         volumes[f"postgres-{name}"] = {}
         # Временный сервер initdb принимает Unix-сокет, но еще не готов для миграций по TCP.
@@ -182,11 +182,11 @@ def prepare():
             "environment": {
                 "POSTGRES_USER": "testsuite",
                 "POSTGRES_PASSWORD": "testsuite",
-                "POSTGRES_DB": f"{name}_db_1",
+                "POSTGRES_DB": name,
             },
             "volumes": [f"postgres-{name}:/var/lib/postgresql/data"],
             "healthcheck": {
-                "test": ["CMD-SHELL", f"pg_isready -h 127.0.0.1 -U testsuite -d {name}_db_1"],
+                "test": ["CMD-SHELL", f"pg_isready -h 127.0.0.1 -U testsuite -d {name}"],
                 "interval": "2s",
                 "timeout": "3s",
                 "retries": 30,
@@ -203,7 +203,7 @@ def prepare():
                 "-U",
                 "testsuite",
                 "-d",
-                f"{name}_db_1",
+                name,
                 "-f",
                 f"/local/{name}.sql",
             ],

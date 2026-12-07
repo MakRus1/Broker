@@ -22,7 +22,7 @@ async def test_pause_and_resume_without_restart(service_client, dynamic_config, 
     await apply(service_client, dynamic_config, enabled=False)
     await service_client.run_periodic('airport-sync')
     assert feed['calls'] == 0
-    cursor = pgsql['db_1'].cursor()
+    cursor = pgsql['transport_locations'].cursor()
     cursor.execute("SELECT failure_count, lease FROM directory_sync WHERE name = 'ourairports'")
     assert cursor.fetchone() == (0, None)
     await apply(service_client, dynamic_config, enabled=True)
@@ -32,7 +32,7 @@ async def test_pause_and_resume_without_restart(service_client, dynamic_config, 
 
 async def test_period_changes_apply_to_already_scheduled_source(service_client, dynamic_config, feed, pgsql):
     await service_client.run_periodic('airport-sync')
-    cursor = pgsql['db_1'].cursor()
+    cursor = pgsql['transport_locations'].cursor()
     cursor.execute("UPDATE directory_sync SET updated_at = now() - INTERVAL '2 hours' WHERE name = 'ourairports'")
     await service_client.run_periodic('airport-sync')
     assert feed['calls'] == 1
@@ -48,7 +48,7 @@ async def test_period_changes_apply_to_already_scheduled_source(service_client, 
 async def test_retry_backoff_cap_and_live_changes(service_client, dynamic_config, feed, pgsql):
     await apply(service_client, dynamic_config, retry_initial_seconds=10, retry_max_seconds=15)
     feed['status'] = 503
-    cursor = pgsql['db_1'].cursor()
+    cursor = pgsql['transport_locations'].cursor()
     for attempt, delay in [(1, 10), (2, 15)]:
         with pytest.raises(TaskFailed):
             await service_client.run_periodic('airport-sync')
@@ -66,7 +66,7 @@ async def test_retry_backoff_cap_and_live_changes(service_client, dynamic_config
 
 
 async def test_active_lease_is_not_taken_over_after_policy_change(service_client, dynamic_config, feed, pgsql):
-    cursor = pgsql['db_1'].cursor()
+    cursor = pgsql['transport_locations'].cursor()
     cursor.execute("UPDATE directory_sync SET lease = '00000000-0000-0000-0000-000000000001', lease_until = now() + INTERVAL '1 minute' WHERE name = 'ourairports'")
     await apply(service_client, dynamic_config, period_seconds=60)
     await service_client.run_periodic('airport-sync')
@@ -105,6 +105,6 @@ async def test_http_timeout_changes_without_restart(service_client, dynamic_conf
     due(pgsql)
     await apply(service_client, dynamic_config, http_timeout_ms=1000)
     await service_client.run_periodic('airport-sync')
-    cursor = pgsql['db_1'].cursor()
+    cursor = pgsql['transport_locations'].cursor()
     cursor.execute('SELECT count(*) FROM route_locations')
     assert cursor.fetchone()[0] == 1

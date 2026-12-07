@@ -105,7 +105,7 @@ async def test_document_reference_failure_does_not_create_document(
 
     result = await api.post(f'/api/v1/{kind}/save', body, expected=expected)
     assert result['error'] == code
-    cursor = pgsql['db_1'].cursor()
+    cursor = pgsql['finance'].cursor()
     # Имя таблицы выбирается только из параметров теста выше.
     cursor.execute(f'SELECT COUNT(*) FROM {kind} WHERE id = %s::UUID', (body['id'],))
     assert cursor.fetchone()[0] == 0
@@ -160,7 +160,7 @@ async def test_document_bank_account_validation_before_save(
 
     result = await api.post(f'/api/v1/{kind}/save', body, expected=400)
     assert result['error'] == 'invalid_account'
-    cursor = pgsql['db_1'].cursor()
+    cursor = pgsql['finance'].cursor()
     cursor.execute(f'SELECT COUNT(*) FROM {kind} WHERE id = %s::UUID', (body['id'],))
     assert cursor.fetchone()[0] == 0
 

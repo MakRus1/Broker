@@ -89,6 +89,6 @@ async def test_platform_grant_revision_and_audit(api, pgsql):
     }
     assert {permission['id'] for permission in result['catalog']} == expected_permissions
     assert set(result['access']['permissions']) == {'configs.read', 'configs.approve'}
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['organizations'].cursor() as cursor:
         cursor.execute('SELECT subject,revision FROM platform_access_audit')
         assert cursor.fetchall() == [('viewer', 1)]

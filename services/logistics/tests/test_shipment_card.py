@@ -139,7 +139,7 @@ async def test_unknown_catalog_values(api, field, value):
 
 
 async def test_catalog_is_source_for_validation(api, pgsql, service_client):
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['logistics'].cursor() as cursor:
         cursor.execute(
             "INSERT INTO shipment_dictionary_values VALUES ('loading','TEST','Тестовая загрузка',99,TRUE)"
         )
@@ -314,7 +314,7 @@ async def test_cargo_suggestions_limit_and_server_filter(api, pgsql):
 
     body = creation()
 
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['logistics'].cursor() as cursor:
         cursor.execute(
             '''
             INSERT INTO customer_cargo_suggestions (organization_id, customer_id, value, search_value)
@@ -411,7 +411,7 @@ async def test_employee_directory_outage_is_explicit_and_does_not_create_shipmen
         '/api/v1/shipments/create', creation(logist='logist-author'), expected=503
     )
     assert result['error'] == 'dependency_unavailable'
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['logistics'].cursor() as cursor:
         cursor.execute('SELECT COUNT(*) FROM shipments')
         assert cursor.fetchone()[0] == 0
 

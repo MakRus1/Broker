@@ -9,7 +9,7 @@ BASE = {}
 
 @pytest.fixture
 def directory_records(pgsql):
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['transport_locations'].cursor() as cursor:
         cursor.executemany(
             "INSERT INTO railway_stations(id,esr_code,name,country_code,archived) VALUES(%s,%s,%s,%s,%s)",
             [(str(UUID(int=i+100)), f'{i+100:06}', f'Alpha-{i%3}', 'RU' if i % 2 else 'KZ', i == 19) for i in range(20)],

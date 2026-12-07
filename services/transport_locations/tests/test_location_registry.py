@@ -9,7 +9,7 @@ BASE = {'kind': 'sea_port'}
 
 @pytest.fixture
 def directory_records(pgsql):
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['transport_locations'].cursor() as cursor:
         cursor.executemany(
             "INSERT INTO route_locations(id,kind,name,country_code,code,archived) VALUES(%s,%s,%s,%s,%s,%s)",
             [

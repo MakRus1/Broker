@@ -59,7 +59,7 @@ async def test_absent_number_is_not_generated(api, shipments, pgsql, fields):
     ]
     assert 'container_number' not in created
     assert 'number' not in created
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['logistics'].cursor() as cursor:
         cursor.execute(
             'SELECT container_number FROM transportations WHERE id = %s', (created['id'],)
         )

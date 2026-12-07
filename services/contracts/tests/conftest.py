@@ -6,7 +6,7 @@ def initial_data_path(service_source_dir):
     return [service_source_dir / 'postgresql/data']
 @pytest.fixture(scope='session')
 def pgsql_local(service_source_dir, pgsql_local_create):
-    databases = discover.find_schemas('contracts', [service_source_dir / 'postgresql/schemas'])
+    databases = discover.find_schemas(None, [service_source_dir / 'postgresql/schemas'])
     return pgsql_local_create(list(databases.values()))
 pytest_plugins = ['pytest_userver.plugins.core', 'pytest_userver.plugins.postgresql']
 # SERVICE_TESTS_END

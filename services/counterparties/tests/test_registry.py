@@ -48,7 +48,7 @@ async def test_lookup_without_saving(api, registry, pgsql):
             'status': 'ACTIVE',
         }
     ]
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['counterparties'].cursor() as cursor:
         cursor.execute('SELECT count(*) FROM counterparties')
         assert cursor.fetchone()[0] == 0
         cursor.execute('SELECT count(*) FROM change_log')

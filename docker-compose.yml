@@ -4,15 +4,15 @@ services:
     environment:
       POSTGRES_USER: testsuite
       POSTGRES_PASSWORD: testsuite
-      POSTGRES_DB: broker_db_1
+      POSTGRES_DB: broker
     ports:
     - 127.0.0.1:15433:5432
     volumes:
-    - ./services/broker/postgresql/schemas/db_1:/docker-entrypoint-initdb.d:ro
+    - ./services/broker/postgresql/schemas/broker:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test:
       - CMD-SHELL
-      - pg_isready -U testsuite -d broker_db_1
+      - pg_isready -U testsuite -d broker
       interval: 2s
       timeout: 5s
       retries: 10
@@ -21,15 +21,15 @@ services:
     environment:
       POSTGRES_USER: testsuite
       POSTGRES_PASSWORD: testsuite
-      POSTGRES_DB: configs_db_1
+      POSTGRES_DB: configs
     ports:
     - 127.0.0.1:15434:5432
     volumes:
-    - ./services/configs/postgresql/schemas/db_1:/docker-entrypoint-initdb.d:ro
+    - ./services/configs/postgresql/schemas/configs:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test:
       - CMD-SHELL
-      - pg_isready -U testsuite -d configs_db_1
+      - pg_isready -U testsuite -d configs
       interval: 2s
       timeout: 5s
       retries: 10
@@ -38,15 +38,15 @@ services:
     environment:
       POSTGRES_USER: testsuite
       POSTGRES_PASSWORD: testsuite
-      POSTGRES_DB: counterparties_db_1
+      POSTGRES_DB: counterparties
     ports:
     - 127.0.0.1:15437:5432
     volumes:
-    - ./services/counterparties/postgresql/schemas/db_1:/docker-entrypoint-initdb.d:ro
+    - ./services/counterparties/postgresql/schemas/counterparties:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test:
       - CMD-SHELL
-      - pg_isready -U testsuite -d counterparties_db_1
+      - pg_isready -U testsuite -d counterparties
       interval: 2s
       timeout: 5s
       retries: 10
@@ -55,15 +55,15 @@ services:
     environment:
       POSTGRES_USER: testsuite
       POSTGRES_PASSWORD: testsuite
-      POSTGRES_DB: organizations_db_1
+      POSTGRES_DB: organizations
     ports:
     - 127.0.0.1:15438:5432
     volumes:
-    - ./services/organizations/postgresql/schemas/db_1:/docker-entrypoint-initdb.d:ro
+    - ./services/organizations/postgresql/schemas/organizations:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test:
       - CMD-SHELL
-      - pg_isready -U testsuite -d organizations_db_1
+      - pg_isready -U testsuite -d organizations
       interval: 2s
       timeout: 5s
       retries: 10
@@ -72,15 +72,15 @@ services:
     environment:
       POSTGRES_USER: testsuite
       POSTGRES_PASSWORD: testsuite
-      POSTGRES_DB: transport_locations_db_1
+      POSTGRES_DB: transport_locations
     ports:
     - 127.0.0.1:15439:5432
     volumes:
-    - ./services/transport_locations/postgresql/schemas/db_1:/docker-entrypoint-initdb.d:ro
+    - ./services/transport_locations/postgresql/schemas/transport_locations:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test:
       - CMD-SHELL
-      - pg_isready -U testsuite -d transport_locations_db_1
+      - pg_isready -U testsuite -d transport_locations
       interval: 2s
       timeout: 5s
       retries: 10
@@ -89,15 +89,15 @@ services:
     environment:
       POSTGRES_USER: testsuite
       POSTGRES_PASSWORD: testsuite
-      POSTGRES_DB: contracts_db_1
+      POSTGRES_DB: contracts
     ports:
     - 127.0.0.1:15440:5432
     volumes:
-    - ./services/contracts/postgresql/schemas/db_1:/docker-entrypoint-initdb.d:ro
+    - ./services/contracts/postgresql/schemas/contracts:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test:
       - CMD-SHELL
-      - pg_isready -U testsuite -d contracts_db_1
+      - pg_isready -U testsuite -d contracts
       interval: 2s
       timeout: 5s
       retries: 10
@@ -106,15 +106,15 @@ services:
     environment:
       POSTGRES_USER: testsuite
       POSTGRES_PASSWORD: testsuite
-      POSTGRES_DB: finance_db_1
+      POSTGRES_DB: finance
     ports:
     - 127.0.0.1:15441:5432
     volumes:
-    - ./services/finance/postgresql/schemas/db_1:/docker-entrypoint-initdb.d:ro
+    - ./services/finance/postgresql/schemas/finance:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test:
       - CMD-SHELL
-      - pg_isready -U testsuite -d finance_db_1
+      - pg_isready -U testsuite -d finance
       interval: 2s
       timeout: 5s
       retries: 10
@@ -123,15 +123,15 @@ services:
     environment:
       POSTGRES_USER: testsuite
       POSTGRES_PASSWORD: testsuite
-      POSTGRES_DB: user_preferences_db_1
+      POSTGRES_DB: user_preferences
     ports:
     - 127.0.0.1:15442:5432
     volumes:
-    - ./services/user_preferences/postgresql/schemas/db_1:/docker-entrypoint-initdb.d:ro
+    - ./services/user_preferences/postgresql/schemas/user_preferences:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test:
       - CMD-SHELL
-      - pg_isready -U testsuite -d user_preferences_db_1
+      - pg_isready -U testsuite -d user_preferences
       interval: 2s
       timeout: 5s
       retries: 10
@@ -140,15 +140,15 @@ services:
     environment:
       POSTGRES_USER: testsuite
       POSTGRES_PASSWORD: testsuite
-      POSTGRES_DB: localization_db_1
+      POSTGRES_DB: localization
     ports:
     - 127.0.0.1:15443:5432
     volumes:
-    - ./services/localization/postgresql/schemas/db_1:/docker-entrypoint-initdb.d:ro
+    - ./services/localization/postgresql/schemas/localization:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test:
       - CMD-SHELL
-      - pg_isready -U testsuite -d localization_db_1
+      - pg_isready -U testsuite -d localization
       interval: 2s
       timeout: 5s
       retries: 10
@@ -157,15 +157,15 @@ services:
     environment:
       POSTGRES_USER: testsuite
       POSTGRES_PASSWORD: testsuite
-      POSTGRES_DB: notifications_db_1
+      POSTGRES_DB: notifications
     ports:
     - 127.0.0.1:15444:5432
     volumes:
-    - ./services/notifications/postgresql/schemas/db_1:/docker-entrypoint-initdb.d:ro
+    - ./services/notifications/postgresql/schemas/notifications:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test:
       - CMD-SHELL
-      - pg_isready -U testsuite -d notifications_db_1
+      - pg_isready -U testsuite -d notifications
       interval: 2s
       timeout: 5s
       retries: 10
@@ -174,15 +174,15 @@ services:
     environment:
       POSTGRES_USER: testsuite
       POSTGRES_PASSWORD: testsuite
-      POSTGRES_DB: sales_db_1
+      POSTGRES_DB: sales
     ports:
     - 127.0.0.1:15445:5432
     volumes:
-    - ./services/sales/postgresql/schemas/db_1:/docker-entrypoint-initdb.d:ro
+    - ./services/sales/postgresql/schemas/sales:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test:
       - CMD-SHELL
-      - pg_isready -U testsuite -d sales_db_1
+      - pg_isready -U testsuite -d sales
       interval: 2s
       timeout: 5s
       retries: 10
@@ -191,15 +191,15 @@ services:
     environment:
       POSTGRES_USER: testsuite
       POSTGRES_PASSWORD: testsuite
-      POSTGRES_DB: logistics_db_1
+      POSTGRES_DB: logistics
     ports:
     - 127.0.0.1:15446:5432
     volumes:
-    - ./services/logistics/postgresql/schemas/db_1:/docker-entrypoint-initdb.d:ro
+    - ./services/logistics/postgresql/schemas/logistics:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test:
       - CMD-SHELL
-      - pg_isready -U testsuite -d logistics_db_1
+      - pg_isready -U testsuite -d logistics
       interval: 2s
       timeout: 5s
       retries: 10

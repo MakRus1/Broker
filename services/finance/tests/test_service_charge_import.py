@@ -21,7 +21,7 @@ async def test_import_is_atomic_idempotent_and_service_only(api,service_client,a
         return await service_client.post(PATH,json=body,headers={'Authorization':'Bearer '+access})
     responses=await asyncio.gather(*(send(batch) for _ in range(4)))
     assert [r.status for r in responses]==[200]*4,[r.text for r in responses]
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['finance'].cursor() as cursor:
         cursor.execute('SELECT count(*) FROM service_charge_imports')
         assert cursor.fetchone()[0]==1
         cursor.execute('SELECT net_minor, vat_minor, total_minor FROM service_charges')
@@ -48,7 +48,7 @@ async def test_import_is_atomic_idempotent_and_service_only(api,service_client,a
     invalid['items'].append(copy.deepcopy(invalid['items'][0]))
     invalid['items'][1]['id']=str(uuid4());invalid['items'][1]['label_id']=str(uuid4())
     assert (await send(invalid)).status==404
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['finance'].cursor() as cursor:
         cursor.execute('SELECT count(*) FROM service_charge_imports')
         assert cursor.fetchone()[0]==1
         cursor.execute('SELECT note, revision FROM service_charges')

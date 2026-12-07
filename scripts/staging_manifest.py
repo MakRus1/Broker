@@ -569,7 +569,7 @@ def render_services(release, directory, *, root=ROOT, environment='staging'):
                 ],
             ),
         ]
-        schema = root / f'services/{name}/postgresql/schemas/db_1'
+        schema = root / f'services/{name}/postgresql/schemas/{name}'
         if name in databases:
             sql = migration_sql(discover(schema)) if schema.exists() else ''
             migration_name = hashed(

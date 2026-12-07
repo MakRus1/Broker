@@ -13,7 +13,7 @@ async def test_platform_creates_and_updates_organization(api, pgsql):
     body = {'id': str(uuid4()), 'name': '  Новая компания  '}
     organization = (await api.call(ADMIN + '/create', body, expected=201))['organization']
     assert organization == {**body, 'name': 'Новая компания', 'enabled': True, 'revision': 1}
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['organizations'].cursor() as cursor:
         cursor.execute(
             "SELECT permissions FROM organization_roles WHERE organization_id = %s"
             " AND id = 'administrator'",
@@ -126,7 +126,7 @@ async def test_last_administrator_cannot_be_disabled_or_demoted(api):
 
 async def test_parallel_demotions_keep_one_administrator(api, pgsql):
     # Проверка «последнего администратора» держится только на блокировке организации.
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['organizations'].cursor() as cursor:
         insert_member(cursor, ORGANIZATION, 'second-admin', 'administrator')
 
     async def demote(subject, revision):
@@ -137,7 +137,7 @@ async def test_parallel_demotions_keep_one_administrator(api, pgsql):
         return status if status == 200 else (status, body['error'])
 
     for _ in range(10):
-        with pgsql['db_1'].cursor() as cursor:
+        with pgsql['organizations'].cursor() as cursor:
             cursor.execute(
                 "UPDATE memberships SET role = 'administrator' "
                 "WHERE organization_id = %s AND subject IN ('org-admin', 'second-admin') "
@@ -147,7 +147,7 @@ async def test_parallel_demotions_keep_one_administrator(api, pgsql):
             revisions = dict(cursor.fetchall())
         results = await asyncio.gather(*(demote(subject, revision) for subject, revision in revisions.items()))
         assert sorted(results, key=str) == [(409, 'last_administrator'), 200]
-        with pgsql['db_1'].cursor() as cursor:
+        with pgsql['organizations'].cursor() as cursor:
             cursor.execute(
                 "SELECT count(*) FROM memberships WHERE organization_id = %s AND role = 'administrator'",
                 (ORGANIZATION,),
@@ -157,7 +157,7 @@ async def test_parallel_demotions_keep_one_administrator(api, pgsql):
 
 async def test_read_and_check_do_not_wait_for_organization_lock(api, pgsql):
     # Списки и межсервисная проверка прав не должны ждать изменений состава администраторов.
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['organizations'].cursor() as cursor:
         cursor.execute('BEGIN')
         cursor.execute('SELECT 1 FROM organizations WHERE id = %s FOR UPDATE', (ORGANIZATION,))
         try:
@@ -225,7 +225,7 @@ async def test_create_user_and_membership_replay_keeps_password_out_of_database(
     assert stored['attributes']['middle_name'] == ['Иванович']
     assert identity_provider['calls'] == ['POST', 'GET']
     assert identity_provider['users']['new-employee']['credentials'][0]['temporary'] is True
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['organizations'].cursor() as cursor:
         cursor.execute('SELECT payload::TEXT FROM user_provisioning')
         assert body['temporary_password'] not in str(cursor.fetchall())
         cursor.execute('SELECT request::TEXT, snapshot::TEXT FROM change_log')
@@ -485,7 +485,7 @@ async def test_manual_profile_update_changes_all_memberships(api, mockserver, pg
     def unavailable(request):
         return mockserver.make_response(status=503)
 
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['organizations'].cursor() as cursor:
         insert_member(cursor, OTHER_ORGANIZATION, 'viewer', 'viewer', name='Устаревшее ФИО')
     employees = await api.call('/api/organizations/employees/list',
                                {'organization_id': OTHER_ORGANIZATION, 'subject': 'viewer'}, user='other-admin')
@@ -511,7 +511,7 @@ async def test_manual_profile_update_changes_all_memberships(api, mockserver, pg
         employees = await api.call('/api/organizations/employees/list',
                                    {'organization_id': organization, 'subject': 'viewer'}, user=admin)
         assert employees['items'] == [{'subject': 'viewer', 'display_name': 'Иванов Иван Иванович', 'username': 'viewer'}]
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['organizations'].cursor() as cursor:
         cursor.execute(
             """SELECT p.display_name, p.last_name, p.first_name, p.middle_name
                FROM user_profiles p JOIN user_identities i ON i.profile_id = p.id
@@ -549,7 +549,7 @@ async def test_employee_lookup_is_scoped_and_excludes_private_fields(
 
 
 async def test_disabled_employee_is_not_available_for_assignment(api, pgsql):
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['organizations'].cursor() as cursor:
         cursor.execute("UPDATE memberships SET enabled = FALSE WHERE subject = 'org-admin'")
     result = await api.call(
         '/api/organizations/employees/list',
@@ -560,7 +560,7 @@ async def test_disabled_employee_is_not_available_for_assignment(api, pgsql):
 
 
 async def test_employee_lookup_returns_login_separately_from_name(api, pgsql):
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['organizations'].cursor() as cursor:
         cursor.execute("UPDATE memberships SET username = 'ivanov' WHERE subject = 'viewer'")
         cursor.execute("""UPDATE user_profiles SET display_name = 'Иванов Иван Иванович'
                           WHERE id IN (SELECT profile_id FROM user_identities WHERE subject = 'viewer')""")
@@ -688,7 +688,7 @@ async def test_missing_member_has_no_profile_update(api, pgsql):
         user='org-admin', expected=404,
     )
     assert result['error'] == 'member_not_found'
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['organizations'].cursor() as cursor:
         cursor.execute("SELECT count(*) FROM change_log WHERE action='update_member_profile'")
         assert cursor.fetchone()[0] == 0
 
@@ -734,7 +734,7 @@ async def test_sales_role_can_read_references_without_operational_data(api, pgsq
         'organization_id': ORGANIZATION, 'id': 'sales-reference-reader',
         'name': 'Менеджер продаж', 'description': '', 'permissions': permissions,
     }, user='org-admin', expected=201))['role']
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['organizations'].cursor() as cursor:
         insert_member(cursor, ORGANIZATION, 'sales-manager', role['id'])
     for permission in permissions:
         await api.call('/api/organizations/access', {

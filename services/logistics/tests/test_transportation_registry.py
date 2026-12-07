@@ -19,7 +19,7 @@ def records(pgsql):
             'container_type_code': ['20DC', '40HC'][index % 2],
             'hazardous': index % 5 == 0,
         })
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['logistics'].cursor() as cursor:
         for organization in [ORGANIZATION, OTHER_ORGANIZATION]:
             insert_shipment(cursor, organization, SHIPMENT)
             cursor.executemany("""
@@ -146,7 +146,7 @@ async def test_natural_container_numbers_with_empty_and_duplicate_values(api, pg
         'X999999999999999999999999999999', 'X1000000000000000000000000000000',
     ]
     rows = [(str(UUID(int=500 + i)), number) for i, number in enumerate(numbers)]
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['logistics'].cursor() as cursor:
         insert_shipment(cursor, ORGANIZATION, SHIPMENT)
         cursor.executemany(
             """

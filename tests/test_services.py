@@ -176,7 +176,7 @@ class ServicesTest(unittest.TestCase):
             run(directory, check=True)
         self.assertEqual(before, {p: p.read_bytes() for p in directory.rglob('*') if p.is_file()})
         run(directory)
-        self.assertTrue((directory / 'postgresql/schemas/db_1/.gitkeep').exists())
+        self.assertTrue((directory / 'postgresql/schemas' / directory.name / '.gitkeep').exists())
         manifest.write_text(manifest.read_text().replace('grpc: {enabled: false}', 'grpc: {enabled: true}'))
         run(directory)
         run(directory, check=True)
@@ -195,7 +195,7 @@ class ServicesTest(unittest.TestCase):
         manifest = directory / 'service.yaml'
         manifest.write_text('version: 1\nlibraries: [common, outbox]\npostgresql: {enabled: true, cluster: queued}\n')
         run(directory)
-        migrations = list((directory / 'postgresql/schemas/db_1').glob('V*__create_outbox.sql'))
+        migrations = list((directory / 'postgresql/schemas' / directory.name).glob('V*__create_outbox.sql'))
         self.assertEqual(len(migrations), 1)
         migration = migrations[0]
         original = migration.read_bytes()
@@ -224,11 +224,21 @@ class ServicesTest(unittest.TestCase):
         (directory / 'service.yaml').write_text(
             'version: 1\nlibraries: [common, audit]\npostgresql: {enabled: true}\n')
         run(directory)
-        migrations = list((directory / 'postgresql/schemas/db_1').glob('V*__create_change_log.sql'))
+        migrations = list((directory / 'postgresql/schemas' / directory.name).glob('V*__create_change_log.sql'))
         self.assertEqual(len(migrations), 1)
         self.assertEqual(migrations[0].read_bytes(), (self.root / 'libs/audit/postgresql/schema.sql').read_bytes())
         self.assertIn('broker_audit', self.cmake(directory))
         run(directory, check=True)
+
+    def test_baseline_with_change_log_needs_no_library_migration(self):
+        directory = create_service.create('baselined', postgres=True)
+        (directory / 'service.yaml').write_text(
+            'version: 1\nlibraries: [common, audit]\npostgresql: {enabled: true}\n')
+        database = directory / 'postgresql/schemas' / directory.name
+        database.mkdir(parents=True, exist_ok=True)
+        (database / 'V0001__baseline.sql').write_text('CREATE TABLE change_log (\n    id bigint NOT NULL\n);\n')
+        run(directory)
+        self.assertEqual([path.name for path in database.glob('V*.sql')], ['V0001__baseline.sql'])
 
     def test_audit_actions_in_cpp_are_unique(self):
         directory = create_service.create('journaled', postgres=True)

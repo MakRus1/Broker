@@ -25,7 +25,7 @@ for index, subject in enumerate(users[:2]):
     username = ('author', 'reviewer')[index]
     role = ('administrator', 'viewer')[index]
     subprocess.run(
-        ['psql', '-h', 'postgres-organizations', '-U', 'testsuite', '-d', 'organizations_db_1',
+        ['psql', '-h', 'postgres-organizations', '-U', 'testsuite', '-d', 'organizations',
          '-v', 'ON_ERROR_STOP=1', '-v', 'subject=' + subject,
          '-v', 'username=' + username, '-v', 'role=' + role],
         env={**os.environ, 'PGPASSWORD': 'testsuite'}, text=True, check=True,
@@ -45,7 +45,7 @@ subprocess.run(
         '-U',
         'testsuite',
         '-d',
-        'counterparties_db_1',
+        'counterparties',
         '-v',
         'ON_ERROR_STOP=1',
     ],
@@ -84,7 +84,7 @@ print('Каталоги прав сервисов синхронизирован
 for client, subject in json.loads(Path('/cache/platform-users.json').read_text()).items():
     permissions = ['configs.read', 'configs.write' if client == 'local-author' else 'configs.approve']
     subprocess.run(
-        ['psql', '-h', 'postgres-organizations', '-U', 'testsuite', '-d', 'organizations_db_1',
+        ['psql', '-h', 'postgres-organizations', '-U', 'testsuite', '-d', 'organizations',
          '-v', 'ON_ERROR_STOP=1', '-v', 'subject=' + subject],
         env={**os.environ, 'PGPASSWORD': 'testsuite'}, text=True, check=True,
         input="INSERT INTO platform_access(issuer,subject,permissions,revision) VALUES "

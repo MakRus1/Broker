@@ -15,7 +15,7 @@ async def create_transportation(api, shipment):
 
 
 def stored_executions(pgsql, transportation_id):
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['logistics'].cursor() as cursor:
         cursor.execute(
             'SELECT data FROM route_segment_executions WHERE transportation_id = %s',
             (transportation_id,),

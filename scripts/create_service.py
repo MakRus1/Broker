@@ -58,7 +58,7 @@ def _create(name, postgres=False, grpc=False):
         if postgres:
             for p in (stage / 'configs').glob('config_vars*.yaml'):
                 values = yaml.safe_load(p.read_text())
-                values['pg-connection'] = f'postgresql://testsuite:testsuite@127.0.0.1:{port}/{name}_db_1'
+                values['pg-connection'] = f'postgresql://testsuite:testsuite@127.0.0.1:{port}/{name}'
                 p.write_text(yaml.safe_dump(values, sort_keys=False))
         subprocess.run([sys.executable, str(ROOT / 'scripts/openapi_gen/generate.py'), '--service-dir', str(stage)], check=True)
         subprocess.run([sys.executable, str(ROOT / 'scripts/openapi_gen/generate.py'), '--service-dir', str(stage), '--check'], check=True)
@@ -71,10 +71,10 @@ def _create(name, postgres=False, grpc=False):
             if postgres:
                 compose['services'][f'postgres-{name}'] = {
                     'image': 'postgres:16.8-alpine',
-                    'environment': {'POSTGRES_USER': 'testsuite', 'POSTGRES_PASSWORD': 'testsuite', 'POSTGRES_DB': f'{name}_db_1'},
+                    'environment': {'POSTGRES_USER': 'testsuite', 'POSTGRES_PASSWORD': 'testsuite', 'POSTGRES_DB': name},
                     'ports': [f'127.0.0.1:{port}:5432'],
-                    'volumes': [f'./services/{name}/postgresql/schemas/db_1:/docker-entrypoint-initdb.d:ro'],
-                    'healthcheck': {'test': ['CMD-SHELL', f'pg_isready -U testsuite -d {name}_db_1'], 'interval': '2s', 'timeout': '5s', 'retries': 10},
+                    'volumes': [f'./services/{name}/postgresql/schemas/{name}:/docker-entrypoint-initdb.d:ro'],
+                    'healthcheck': {'test': ['CMD-SHELL', f'pg_isready -U testsuite -d {name}'], 'interval': '2s', 'timeout': '5s', 'retries': 10},
                 }
                 (ROOT / 'docker-compose.yml').write_text(yaml.safe_dump(compose, sort_keys=False))
         except BaseException:

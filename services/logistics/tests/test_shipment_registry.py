@@ -21,7 +21,7 @@ def records(pgsql):
         }
         for i in range(21)
     ]
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['logistics'].cursor() as cursor:
         for organization in [ORGANIZATION, OTHER_ORGANIZATION]:
             cursor.executemany(
                 """INSERT INTO shipments (organization_id,id,number,customer_id,
@@ -204,7 +204,7 @@ async def test_number_natural_order_across_pages(api, pgsql, descending, limit):
     ]
     rows = [(str(UUID(int=500 + i)), number) for i, number in enumerate(numbers)]
     # Физический порядок вставки не определяет порядок выдачи.
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['logistics'].cursor() as cursor:
         cursor.executemany(
             """
             INSERT INTO shipments (

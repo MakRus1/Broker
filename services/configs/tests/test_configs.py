@@ -40,7 +40,7 @@ async def test_values_and_history(service_client, admin_client, pgsql):
     history = await admin_client.get('/admin/configs/history')
     assert [item['revision'] for item in history.json()['items']] == [1, 0]
     assert values['updated_at'] == history.json()['items'][0]['created_at']
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['configs'].cursor() as cursor:
         cursor.execute('SELECT created_at FROM config_revisions WHERE revision = %s',
                        (values['revision'],))
         published_at = cursor.fetchone()[0]
@@ -126,7 +126,7 @@ async def test_initial_revision_has_persisted_publication_time(service_client, p
     assert initial['revision'] == 0
     actual = datetime.fromisoformat(initial['updated_at'].replace('Z', '+00:00'))
     assert actual > datetime(2020, 1, 1, tzinfo=timezone.utc)
-    with pgsql['db_1'].cursor() as cursor:
+    with pgsql['configs'].cursor() as cursor:
         cursor.execute('SELECT revision, created_at FROM config_revisions')
         rows = cursor.fetchall()
     assert len(rows) == 1

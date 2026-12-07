@@ -5,7 +5,7 @@ from conftest import ORGANIZATION, OTHER_ORGANIZATION
 
 @pytest.fixture
 def records(pgsql):
-    with pgsql["db_1"].cursor() as cursor:
+    with pgsql["counterparties"].cursor() as cursor:
         for name, country, roles, organization in [
             ("Альфа", "RU", ["customer"], ORGANIZATION),
             ("Бета", "CN", ["carrier"], ORGANIZATION),

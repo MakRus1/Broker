@@ -6,7 +6,7 @@
 
 ## Владеет данными
 
-Одна база `logistics` (миграции — `postgresql/schemas/db_1`, запросы — `postgresql/queries`):
+Одна база `logistics` (миграции — `postgresql/schemas/logistics`, запросы — `postgresql/queries`):
 
 - поставки (`shipments`), их источники (`shipment_sources`), нумерация, справочные значения;
 - участки маршрута поставки (`route_segments`) — только у поставки;
@@ -84,9 +84,6 @@ make check-gen-all check-format
 
 ## Ловушки
 
-- **`V0004__create_route_segments.sql` — не образец.** Она удаляет колонки `route_segments` в той же
-  миграции, где переносит данные (так сделано при слиянии сервисов). Для новых миграций
-  удаление — отдельный поздний этап (скилл `db-migration`).
 - **Строки поставки и перевозки читаются составными типами** (`public.shipment_v1`,
   `public.transportation_v1`). Новое поле в карточке — новая версия типа `_v2`, а не `ALTER TYPE`:
   `docs/architecture/postgresql-types.md`.

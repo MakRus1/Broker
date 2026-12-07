@@ -4,7 +4,7 @@
 Keycloak Admin API; пароли и вход остаются в Keycloak.
 
 Контракт: `docs/api/organizations.yaml`. SQL: `postgresql/queries`.
-Миграции: `postgresql/schemas/db_1/V0001__*.sql` и последующие версии.
+Миграции: `postgresql/schemas/organizations/V0001__baseline.sql` и последующие версии.
 
 Сценарии админки, права, локальная настройка и первоначальный администратор staging:
 [Организации и сотрудники](../../docs/organizations.md).

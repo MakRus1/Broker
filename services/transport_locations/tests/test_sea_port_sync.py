@@ -21,7 +21,7 @@ def port(code='CNSHA', name='Shanghai', *, change='', date='2501', status='AA', 
 
 @pytest.fixture
 def port_feed(mockserver, pgsql):
-    pgsql['db_1'].cursor().execute(
+    pgsql['transport_locations'].cursor().execute(
         "INSERT INTO directory_sync(name, next_attempt_at) VALUES ('unlocode', now())"
     )
     state = {'tags': [{'name': '2025-1'}], 'parts': [dataset(port()), dataset(), dataset()],
@@ -48,13 +48,13 @@ def port_feed(mockserver, pgsql):
 
 
 def due(pgsql):
-    pgsql['db_1'].cursor().execute(
+    pgsql['transport_locations'].cursor().execute(
         "UPDATE directory_sync SET next_attempt_at = now() - INTERVAL '1 second', updated_at = now() - INTERVAL '40 days', last_attempt_at = now() - INTERVAL '40 days', lease_until = now() - INTERVAL '1 second' WHERE name = 'unlocode'"
     )
 
 
 def locations(pgsql):
-    cursor = pgsql['db_1'].cursor()
+    cursor = pgsql['transport_locations'].cursor()
     cursor.execute("SELECT id::text, name, code, archived FROM route_locations WHERE kind = 'sea_port' ORDER BY code")
     return cursor.fetchall()
 
@@ -69,7 +69,7 @@ async def test_import_selects_latest_official_release_and_updates_same_uuid(serv
     due(pgsql)
     await service_client.run_periodic('sea-port-sync')
     assert locations(pgsql) == [(original[0][0], 'New Shanghai', 'CNSHA', False)]
-    cursor = pgsql['db_1'].cursor()
+    cursor = pgsql['transport_locations'].cursor()
     cursor.execute("SELECT source_revision, record_count, length(source_hash) FROM directory_sync WHERE name = 'unlocode'")
     assert cursor.fetchone() == ('2026-1', 1, 64)
 
@@ -132,7 +132,7 @@ async def test_invalid_part_leaves_previous_snapshot(service_client, port_feed, 
     with pytest.raises(TaskFailed):
         await service_client.run_periodic('sea-port-sync')
     assert locations(pgsql) == previous
-    cursor = pgsql['db_1'].cursor()
+    cursor = pgsql['transport_locations'].cursor()
     cursor.execute("SELECT record_count FROM directory_sync WHERE name = 'unlocode'")
     assert cursor.fetchone() == (1,)
 
@@ -152,7 +152,7 @@ async def test_lease_prevents_duplicate_download_and_sources_are_independent(ser
     await service_client.run_periodic('sea-port-sync')
     assert port_feed['calls'] == calls
     await service_client.run_periodic('airport-sync')
-    cursor = pgsql['db_1'].cursor()
+    cursor = pgsql['transport_locations'].cursor()
     cursor.execute('SELECT name, record_count FROM directory_sync ORDER BY name')
     assert cursor.fetchall() == [('ourairports', 1), ('unlocode', 1)]
 
@@ -194,6 +194,6 @@ async def test_ambiguous_manual_codes_roll_back_whole_publication(service_client
     with pytest.raises(TaskFailed):
         await service_client.run_periodic('sea-port-sync')
     assert [row for row in locations(pgsql) if row[2] == 'CNSHA'] == previous
-    cursor = pgsql['db_1'].cursor()
+    cursor = pgsql['transport_locations'].cursor()
     cursor.execute('SELECT locode, name FROM sea_port_sources')
     assert cursor.fetchall() == [('CNSHA', 'Shanghai')]

@@ -13,7 +13,7 @@ def station(source=1, name='Алматы', country='KZ', **codes):
 
 @pytest.fixture
 def railway_feed(mockserver, pgsql):
-    pgsql['db_1'].cursor().execute(
+    pgsql['transport_locations'].cursor().execute(
         "INSERT INTO directory_sync(name, next_attempt_at) VALUES ('osm-railway', now())")
     state = {'rows': [station(esr_hint='700101', uic='2700101')], 'status': 200, 'calls': 0}
 
@@ -29,7 +29,7 @@ def railway_feed(mockserver, pgsql):
 
 
 def due(pgsql):
-    pgsql['db_1'].cursor().execute(
+    pgsql['transport_locations'].cursor().execute(
         "UPDATE directory_sync SET next_attempt_at = now() - INTERVAL '1 second', updated_at = now() - INTERVAL '40 days', last_attempt_at = now() - INTERVAL '40 days', lease_until = now() - INTERVAL '1 second' WHERE name = 'osm-railway'")
 
 
@@ -46,7 +46,7 @@ async def test_import_identity_optional_codes_and_weekly_schedule(service_client
     assert (await search(api, '2700101')) == [first]
     await service_client.run_periodic('railway-sync')
     assert railway_feed['calls'] == 1
-    cursor = pgsql['db_1'].cursor()
+    cursor = pgsql['transport_locations'].cursor()
     cursor.execute("SELECT next_attempt_at - updated_at FROM directory_sync WHERE name = 'osm-railway'")
     assert cursor.fetchone()[0].days == 7
     railway_feed['rows'] = [station(name='Almaty', name_ru='Алматы')]
@@ -105,7 +105,7 @@ async def test_invalid_feed_preserves_published_directory(service_client, railwa
     elif problem == 'truncated':
         railway_feed['total'] = 2
     else:
-        pgsql['db_1'].cursor().execute("UPDATE directory_sync SET record_count = 100 WHERE name = 'osm-railway'")
+        pgsql['transport_locations'].cursor().execute("UPDATE directory_sync SET record_count = 100 WHERE name = 'osm-railway'")
     due(pgsql)
     with pytest.raises(TaskFailed):
         await service_client.run_periodic('railway-sync')
@@ -113,7 +113,7 @@ async def test_invalid_feed_preserves_published_directory(service_client, railwa
 
 
 async def test_bulk_publication_timeout_also_covers_commit(service_client, railway_feed, pgsql, api):
-    cursor = pgsql['db_1'].cursor()
+    cursor = pgsql['transport_locations'].cursor()
     # Отложенные ограничения выполняются при COMMIT. Старая настройка только
     # INSERT оставляла COMMIT сетевой тайм-аут 750 мс.
     cursor.execute("""

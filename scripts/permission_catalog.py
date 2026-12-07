@@ -29,12 +29,16 @@ def load(root):
 
 
 def service_entries(service, entries):
-    """Права, которые объявляет сервис, в формате API Organizations."""
+    """Права, которые объявляет сервис, в формате API Organizations.
+
+    Служебные права (scope: service) не отправляются: их проверяет middleware поставщика
+    по client_id из service_accounts, ролям и назначениям они не выдаются."""
     # replaces передаётся только при переименовании: каталоги без него не меняют аннотацию.
     return [dict(code=code, name=value['name'], group=value['group'], scope=value['scope'],
                  dependencies=value['requires'],
                  **({'replaces': value['replaces']} if value['replaces'] else {}))
-            for code, value in sorted(entries.items()) if value['owner'] == service]
+            for code, value in sorted(entries.items())
+            if value['owner'] == service and value['scope'] != 'service']
 
 
 def sync_body(service, entries):

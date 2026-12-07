@@ -176,20 +176,22 @@ OpenAPI поддерживает стандартные `components.securitySche
 внутренним HTTP-клиентам; проверка HTTPS issuer/JWKS Keycloak остаётся обязательной
 в LAN-профиле. Для недоверенной межузловой сети требуется TLS/service mesh.
 
-Служебные разрешения можно связать с конкретным OAuth-клиентом:
+Служебное разрешение (`scope: service`) принимается только от OAuth-клиентов, которые
+запрашивают его в `service_accounts` своего сервиса (см. `docs/service-manifest.md`):
 
 ```yaml
-auth:
-  audience: broker-logistics
-  roles-client: broker-logistics
-  protected-prefix: /api/
-  organization-access: true
-  service-clients:
-    shipments.ensure_created: sales-dispatcher
+# services/sales/service.yaml
+service_accounts:
+  dispatcher:
+    client_id: sales-dispatcher
+    audience: broker-logistics
+    permissions:
+    - shipments.ensure_created
 ```
 
-Право `shipments.ensure_created` при этом указано в `x-permission` ручки
-`/api/internal/v1/shipments/ensure-created`.
+Право `shipments.ensure_created` указано в `x-permission` ручки
+`/api/internal/v1/shipments/ensure-created` Logistics; генератор собирает список
+доверенных клиентов (`service-clients` в static config) из всех `service_accounts`.
 
 Для указанного служебного разрешения проверяются одновременно роль и `azp` токена;
 центральное членство сотрудника не применяется. Поэтому это настройка доверенного

@@ -46,11 +46,22 @@ class ServiceAccountsTest(unittest.TestCase):
             with self.subTest(patch=patch), self.assertRaises(ValueError):
                 policy({'service_accounts': {'worker': {**deepcopy(value), **patch}}})
 
+    def test_provider_trusts_clients_that_request_the_permission(self):
+        from service_accounts import trusted_clients
+
+        self.assertEqual(
+            trusted_clients(ROOT, ['notifications.publish', 'shipments.ensure_created', 'x.y']),
+            {
+                'notifications.publish': ['logistics-dispatcher', 'sales-dispatcher'],
+                'shipments.ensure_created': ['sales-dispatcher'],
+                'x.y': [],
+            },
+        )
+
     def test_invalid_repository_binding_fails_before_provisioning(self):
         for patch in [
             {'permissions': ['missing.create']},
             {'permissions': ['shipments.write']},
-            {'client_id': 'untrusted-worker'},
             {
                 'config': {
                     'client_id': 'missing',

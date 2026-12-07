@@ -5,6 +5,8 @@ function(broker_openapi_generate SERVICE_DIR)
     file(GLOB_RECURSE config_schemas CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/schemas/configs/*.yaml" "${CMAKE_SOURCE_DIR}/schemas/config_contexts/*.yaml")
     list(APPEND specs ${config_schemas})
     file(GLOB permission_schemas CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/services/*/permissions.yaml")
+    # Доверенные клиенты служебных прав берутся из service_accounts всех сервисов.
+    file(GLOB service_manifests CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/services/*/service.yaml")
     file(GLOB generator_files CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/scripts/openapi_gen/*.py")
     # Генератор проверяет только наличие view-файлов, их содержимое не читает. Появление и
     # удаление view отслеживает glob view_sources ниже, поэтому правка view.cpp не запускает
@@ -38,7 +40,7 @@ function(broker_openapi_generate SERVICE_DIR)
     add_custom_command(OUTPUT ${generated}
         COMMAND "${Python3_EXECUTABLE}" "${gen}" --service-dir "${SERVICE_DIR}" --check
         COMMAND "${Python3_EXECUTABLE}" "${gen}" --service-dir "${SERVICE_DIR}" --output-dir "${out}"
-        DEPENDS ${permission_schemas} ${service_manifest} ${client_specs} "${CMAKE_SOURCE_DIR}/.clang-format" ${specs} ${generator_files} ${service_deps} "${SERVICE_DIR}/configs/static_config.yaml"
+        DEPENDS ${permission_schemas} ${service_manifests} ${service_manifest} ${client_specs} "${CMAKE_SOURCE_DIR}/.clang-format" ${specs} ${generator_files} ${service_deps} "${SERVICE_DIR}/configs/static_config.yaml"
         VERBATIM)
     add_custom_target(${PROJECT_NAME}_codegen DEPENDS ${generated})
     file(GLOB_RECURSE view_sources CONFIGURE_DEPENDS "${SERVICE_DIR}/src/views/*.cpp")

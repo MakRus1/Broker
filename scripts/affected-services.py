@@ -113,12 +113,39 @@ def main():
             context_path = 'schemas/config_contexts/' + context + '.yaml'
             schema_consumers.setdefault(context_path, set()).update(users)
     reasons = select(
-        changed, services, dependencies, consumers, config['shared_paths'], schema_consumers
+        changed, services, dependencies, consumers, config['shared_paths'], schema_consumers,
+        account_providers(changed, base),
     )
     if '--json' in sys.argv:
         print(json.dumps({'services': sorted(reasons), 'reasons': reasons}, ensure_ascii=False))
     elif reasons:
         print(' '.join(sorted(reasons)))
+
+
+def account_providers(paths, base):
+    """Поставщики служебных прав, которые запрашивает изменённый service_accounts: их
+    static_config перечисляет доверенных клиентов. Учитываются прежняя и новая версии."""
+    catalog = None
+    result = {}
+    for path in paths:
+        parts = path.split('/')
+        if len(parts) != 3 or parts[0] != 'services' or parts[2] != 'service.yaml':
+            continue
+        versions = [git('show', f'{base}:{path}', check=False).stdout.decode(),
+                    (ROOT / path).read_text() if (ROOT / path).is_file() else '']
+        accounts = [(yaml.safe_load(text or '{}') or {}).get('service_accounts') or {}
+                    for text in versions]
+        if accounts[0] == accounts[1]:
+            continue
+        if catalog is None:
+            sys.path.insert(0, str(ROOT / 'scripts'))
+            from permission_catalog import load
+
+            catalog = load(ROOT)
+        codes = {code for value in accounts for account in value.values()
+                 for code in (account or {}).get('permissions') or []}
+        result[path] = {catalog[code]['owner'] for code in codes if code in catalog}
+    return result
 
 
 def matches(path, prefix):
@@ -127,7 +154,8 @@ def matches(path, prefix):
     )
 
 
-def select(paths, services, dependencies, consumers, shared_paths, schema_consumers=None):
+def select(paths, services, dependencies, consumers, shared_paths, schema_consumers=None,
+           account_providers=None):
     reasons = {}
     public = set()
 
@@ -157,6 +185,9 @@ def select(paths, services, dependencies, consumers, shared_paths, schema_consum
             if path.endswith('.md') or '/monitoring/' in path:
                 continue
             add([parts[1]], 'Код, конфигурация или тесты: ' + path)
+            providers = (account_providers or {}).get(path, set()) & services
+            if providers:
+                add(sorted(providers), 'Служебные клиенты: ' + path)
             if (
                 '/docs/api/' in path
                 or '/docs/components/' in path

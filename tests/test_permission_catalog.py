@@ -49,6 +49,8 @@ class PermissionCatalogTest(unittest.TestCase):
         self.assertIn('shipments.read', {entry['code'] for entry in body['permissions']})
         self.assertTrue(all(values[entry['code']]['owner'] == owner for entry in body['permissions']))
         self.assertEqual(sync_body('web_bff', values), dict(owner='web_bff', permissions=[]))
+        # Служебные права в Organizations не отправляются: их проверяет поставщик по client_id.
+        self.assertNotIn('shipments.ensure_created', {entry['code'] for entry in body['permissions']})
         with patch('release_catalog_api.request_json', side_effect=[{'access_token': 'token'}, {'success': True}]) as request:
             register('http://organizations', 'http://auth/token', 'secret', body)
         self.assertEqual(request.call_args_list[0].args[1]['client_id'], 'permission-publisher')

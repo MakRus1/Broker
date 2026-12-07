@@ -14,8 +14,6 @@ auth:
   roles-client: broker-logistics
   protected-prefix: /api/
   platform-access: true
-  service-clients:
-    localization.register: localization-publisher
 http_logging:
   exclude_paths:
   - /api/v1/localization/**

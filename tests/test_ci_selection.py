@@ -46,6 +46,10 @@ class CiSelectionTest(unittest.TestCase):
         self.assertEqual(plan['frontends'], ['admin', 'web'])
         self.assertEqual(plan['build_services'], [])
 
+    def test_permission_catalog_checks_frontends(self):
+        plan = ci.select_checks(['services/finance/permissions.yaml'], ['finance'])
+        self.assertEqual(plan['frontends'], ['admin', 'web'])
+
     def test_generator_and_build_changes_enable_scaffolds(self):
         for path in [
             'scripts/openapi_gen/features.py',

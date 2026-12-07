@@ -1,3 +1,4 @@
+import type { PermissionCode } from '../shared/api/generated/permissions';
 import { workspaceSections } from './workspaceSections';
 export function restoreFavorites(raw: unknown): string[] {
   return Array.isArray(raw)
@@ -19,6 +20,6 @@ export function favoriteSection(route: string) {
 export function favoriteView(registry: string, id: string) {
   return `view:${registry}:${id}`;
 }
-export function visibleSections(permissions: string[]) {
+export function visibleSections(permissions: readonly PermissionCode[]) {
   return workspaceSections.filter((section) => permissions.includes(section.permission));
 }

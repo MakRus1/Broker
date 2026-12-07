@@ -6,36 +6,7 @@
   "accessTokenLifespan": 300,
   "roles": {
     "client": {
-      "configs-admin": [
-        {
-          "name": "configs.read"
-        },
-        {
-          "name": "configs.write"
-        },
-        {
-          "name": "configs.approve"
-        }
-      ],
       "broker-logistics": [
-        {
-          "name": "shipments.read"
-        },
-        {
-          "name": "shipments.write"
-        },
-        {
-          "name": "transportations.read"
-        },
-        {
-          "name": "transportations.write"
-        },
-        {
-          "name": "counterparties.read"
-        },
-        {
-          "name": "counterparties.write"
-        },
         {
           "name": "platform.admin"
         }
@@ -257,17 +228,7 @@
           "value": "${author-password}",
           "temporary": false
         }
-      ],
-      "clientRoles": {
-        "broker-logistics": [
-          "shipments.read",
-          "transportations.read",
-          "shipments.write",
-          "transportations.write",
-          "counterparties.read",
-          "counterparties.write"
-        ]
-      }
+      ]
     },
     {
       "username": "service-account-local-reviewer",
@@ -288,14 +249,7 @@
           "value": "${reviewer-password}",
           "temporary": false
         }
-      ],
-      "clientRoles": {
-        "broker-logistics": [
-          "shipments.read",
-          "transportations.read",
-          "counterparties.read"
-        ]
-      }
+      ]
     }
   ],
   "displayName": "Broker",

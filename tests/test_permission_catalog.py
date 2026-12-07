@@ -41,6 +41,23 @@ class PermissionCatalogTest(unittest.TestCase):
         self.assertNotIn('shipments.create', values['shipments.write']['requires'])
         self.assertEqual(values['shipments.ensure_created']['scope'], 'service')
 
+    def test_default_roles_use_active_organization_permissions(self):
+        # Стандартные роли создаются SQL-запросом при создании организации; удалённое или
+        # переименованное право и неполные зависимости должны ломать CI, а не роли.
+        import re
+
+        rights = load(ROOT)
+        query = (ROOT / 'services/organizations/postgresql/queries/create_default_roles.sql').read_text()
+        roles = re.findall(r"'([a-z_]+)', '[^']*', '[^']*',\s*ARRAY\[([^\]]*)\]", query)
+        self.assertEqual([role for role, _ in roles], ['administrator', 'operator', 'viewer'])
+        for role, values in roles:
+            codes = re.findall(r"'([^']+)'", values)
+            for code in codes:
+                self.assertIn(code, rights, role)
+                self.assertEqual(rights[code]['scope'], 'organization', code)
+                for dependency in rights[code]['requires']:
+                    self.assertIn(dependency, codes, f'{role}: {code} требует {dependency}')
+
     def test_sync_sends_only_rights_of_the_service_with_service_token(self):
         values = load(ROOT)
         owner = values['shipments.read']['owner']

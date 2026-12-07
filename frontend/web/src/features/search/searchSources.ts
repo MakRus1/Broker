@@ -1,3 +1,4 @@
+import type { PermissionCode } from '../../shared/api/generated/permissions';
 import type {
   Shipment,
   Transportation,
@@ -21,7 +22,7 @@ export interface SearchHit {
 export interface SearchSource {
   id: string;
   label: MessageKey;
-  permission: string;
+  permission: PermissionCode;
   field: string;
   sort: string;
   load: (session: Session, query: string, signal: AbortSignal) => Promise<SearchHit[]>;
@@ -29,7 +30,7 @@ export interface SearchSource {
 function source<T>(
   id: string,
   label: MessageKey,
-  permission: string,
+  permission: PermissionCode,
   field: string,
   sort: string,
   endpoint: string,

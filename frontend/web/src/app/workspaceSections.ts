@@ -1,3 +1,4 @@
+import type { PermissionCode } from '../shared/api/generated/permissions';
 export const workspaceGroups = [
   {
     title: 'home.salesGroup',
@@ -112,7 +113,7 @@ export const sectionRegistry = (route: string) =>
     '/receipts': 'receipt-payments',
     '/disbursements': 'disbursement-payments',
   })[route] ?? route.slice(1);
-export function sectionForCard(route: string, permissions: string[]) {
+export function sectionForCard(route: string, permissions: readonly PermissionCode[]) {
   return workspaceSections.find(
     (section) =>
       permissions.includes(section.permission) &&
@@ -128,7 +129,7 @@ export function workspaceSection(route: string) {
   return workspaceSections.find((entry) => entry.route === `/${section}`);
 }
 
-export function canOpenWorkspace(route: string, permissions: string[]) {
+export function canOpenWorkspace(route: string, permissions: readonly PermissionCode[]) {
   if (route === '/') return true;
   const section = workspaceSection(route);
   return !!section && permissions.includes(section.permission);

@@ -60,15 +60,9 @@ for role in realm['roles']['client']['broker-logistics']:
     existing = api('clients/' + resource + '/roles')
     if not any(item['name'] == role['name'] for item in existing):
         api('clients/' + resource + '/roles', role)
-roles = {role['name']: role for role in api('clients/' + resource + '/roles')}
-users = []
-for username, names in (
-    ('author', ['shipments.read', 'shipments.write', 'transportations.read', 'transportations.write', 'counterparties.read', 'counterparties.write']),
-    ('reviewer', ['shipments.read', 'transportations.read', 'counterparties.read']),
-):
-    user = api('users?username=' + username + '&exact=true')[0]
-    api('users/' + user['id'] + '/role-mappings/clients/' + resource, [roles[name] for name in names])
-    users.append(user['id'])
+# Права пользователей выдают роли организаций в Organizations, а не роли JWT.
+users = [api('users?username=' + username + '&exact=true')[0]['id']
+         for username in ('author', 'reviewer')]
 import sys
 sys.path.insert(0, '/workspaces/broker/scripts/openapi_gen')
 from service_accounts import load, provision

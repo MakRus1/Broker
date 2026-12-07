@@ -1,10 +1,11 @@
+import type { PermissionCode } from './generated/permissions';
 export type JsonObject = Record<string, unknown>;
 export interface Session {
   actor: string;
   subject: string;
   display_name?: string;
   csrf_token: string;
-  permissions: string[];
+  permissions: PermissionCode[];
 }
 export interface CatalogEntry {
   config_name: string;

@@ -1,3 +1,4 @@
+#include <boost/uuid/uuid_io.hpp>
 #include <components/permission_catalog.hpp>
 #include <converters/organizations.hpp>
 #include <converters/permissions.hpp>
@@ -104,7 +105,7 @@ void ApplyReplacements(
         for (const auto& old : entry.replaces) {
             old_codes.push_back(old);
             new_codes.push_back(entry.code);
-            scopes.emplace(entry.code, entry.scope);
+            scopes.emplace(entry.code, std::string{EnumValue(entry.scope)});
         }
     if (old_codes.empty())
         return;
@@ -176,12 +177,18 @@ models::PermissionCatalogResult PermissionCatalogComponent::Sync(
     transaction.Commit();
 
     std::vector<models::IncompleteRole> roles;
-    for (const auto& row : incomplete)
-        roles.push_back({.missing = row.Missing,
-            .organization_id = row.Organization,
-            .permission = row.Permission,
-            .role_id = row.Role});
-    return models::PermissionCatalogResult{.incomplete_roles = std::move(roles), .success = true};
+    for (const auto& row : incomplete) {
+        models::IncompleteRole role;
+        role.organization_id = boost::uuids::to_string(row.Organization);
+        role.role_id = row.Role;
+        role.permission = row.Permission;
+        role.missing = row.Missing;
+        roles.push_back(std::move(role));
+    }
+    models::PermissionCatalogResult result;
+    result.incomplete_roles = std::move(roles);
+    result.success = true;
+    return result;
 }
 
 }  // namespace organizations

@@ -13,7 +13,6 @@ from configs import selected
 from dashboards import render as render_dashboard
 from http_logging import policy as logging_policy
 from deployment import validate as validate_deployment
-from permissions import selected as selected_permissions
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -271,10 +270,6 @@ def components(service, loader, manual, m=None):
             'protected-prefix': auth['protected-prefix'], 'allow-http': '$auth-allow-http',
             'permissions': api_permissions(service, loader),
         }
-        rights = selected_permissions(service, loader)
-        dependencies = {code: value['requires'] for code, value in rights.items() if value['requires']}
-        if dependencies:
-            result['platform-auth']['permission-dependencies'] = dependencies
         if auth.get('service-clients'):
             result['platform-auth']['service-clients'] = {
                 code: [names] if isinstance(names, str) else names

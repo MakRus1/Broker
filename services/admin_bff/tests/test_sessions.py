@@ -153,9 +153,9 @@ async def test_editor_style_nonce_is_unique_and_bound_to_html(service_client):
 
 
 async def test_session_permissions_are_refreshed_from_organizations(browser, platform_access):
-    platform_access['permissions'] = ['organizations.manage']
+    platform_access['permissions'] = ['configs.read']
     session = await browser.sign_in()
-    assert session['permissions'] == ['organizations.manage']
+    assert session['permissions'] == ['configs.read']
     platform_access['permissions'] = []
     response = await browser.get('/api/session')
     assert response.status == 200

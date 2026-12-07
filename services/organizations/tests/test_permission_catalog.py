@@ -171,3 +171,37 @@ async def test_zero_retention_disables_cleanup(api, pgsql, service_client):
     await service_client.run_periodic_task('permission-cleanup')
     await sync(api, sync_body(owner, CATALOG))
     await access(api, 'shipments.write')
+
+
+async def test_permission_without_granted_dependency_is_not_effective(api, pgsql):
+    await access(api, 'shipments.write')
+    # Зависимость добавили или убрали из роли в обход проверки: составное право не действует.
+    with pgsql['db_1'].cursor() as cursor:
+        cursor.execute(
+            "UPDATE organization_roles SET permissions = array_remove(permissions, 'shipments.read')"
+            ' WHERE organization_id = %s',
+            (ORGANIZATION,),
+        )
+    await access(api, 'shipments.write', expected=403)
+    await access(api, 'organizations.manage')
+
+
+async def test_permission_with_removed_dependency_is_not_effective(api):
+    owner = CATALOG['shipments.read']['owner']
+    await access(api, 'shipments.write')
+    await sync(api, without(owner, 'shipments.read'))
+    await access(api, 'shipments.write', expected=403)
+    await sync(api, sync_body(owner, CATALOG))
+    await access(api, 'shipments.write')
+
+
+async def test_platform_permission_with_removed_dependency_is_not_effective(api):
+    await api.call('/api/admin/platform-access/update', {
+        'subject': 'viewer', 'permissions': ['configs.read', 'configs.write'],
+        'expected_revision': 0})
+    await api.call('/api/platform/access', {'permission': 'configs.write'}, user='viewer')
+    await sync(api, without('configs', 'configs.read'))
+    result = await api.call('/api/platform/access', {'permission': 'authenticated'}, user='viewer')
+    assert result['permissions'] == []
+    await api.call('/api/platform/access', {'permission': 'configs.write'}, user='viewer',
+                   expected=403)

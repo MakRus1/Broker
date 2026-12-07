@@ -110,7 +110,6 @@ struct Component::State {
     std::string PlatformUrl;
     std::map<std::string, std::vector<std::string>> ServiceClients;
     std::map<std::string, std::string> Permissions;
-    std::map<std::string, std::vector<std::string>> Dependencies;
     std::chrono::seconds MaxAge;
     // Атомарные операции со shared_ptr поддерживаются и libc++ без atomic<shared_ptr>.
     std::shared_ptr<const Cached> Cache;
@@ -129,9 +128,6 @@ struct Component::State {
           ServiceClients(
               config["service-clients"].As<std::map<std::string, std::vector<std::string>>>({})),
           Permissions(config["permissions"].As<std::map<std::string, std::string>>()),
-          Dependencies(
-              config["permission-dependencies"].As<std::map<std::string, std::vector<std::string>>>(
-                  {})),
           MaxAge(config["max-key-age-seconds"].As<int>(300)) {
         const bool insecure = config["allow-http"].As<bool>(false);
         auto valid = [insecure](const std::string& url) {
@@ -257,23 +253,7 @@ Identity Component::Authorize(const std::string& path, const std::string& author
         std::find(service_client->second.begin(), service_client->second.end(),
             identity.ClientId) == service_client->second.end())
         throw Forbidden{};
-    bool changed = true;
-    while (changed) {
-        changed = false;
-        for (auto it = identity.Permissions.begin(); it != identity.Permissions.end();) {
-            const auto dependencies = state_->Dependencies.find(*it);
-            if (dependencies != state_->Dependencies.end() &&
-                std::any_of(dependencies->second.begin(), dependencies->second.end(),
-                    [&](const auto& code) { return !identity.Permissions.contains(code); })) {
-                it = identity.Permissions.erase(it);
-                changed = true;
-            } else {
-                ++it;
-            }
-        }
-    }
-    if (permission->second != "authenticated" && !identity.Permissions.contains(permission->second))
-        throw Forbidden{};
+    // Зависимости прав учитывает Organizations: права из его ответа уже действующие.
     return identity;
 }
 
@@ -328,15 +308,6 @@ properties:
         description: Требуемое разрешение для каждого пути
         properties: {}
         additionalProperties: {type: string, description: Необходимое разрешение}
-    permission-dependencies:
-        type: object
-        description: Зависимости прав из каталога модулей
-        properties: {}
-        additionalProperties:
-            type: array
-            description: Необходимые сопутствующие права
-            items: {type: string, description: Код права}
-        default: {}
     service-clients:
         type: object
         description: Доверенные OAuth клиенты для служебных разрешений

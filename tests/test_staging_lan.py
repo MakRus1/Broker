@@ -231,8 +231,9 @@ class LanTest(unittest.TestCase):
         self.assertIn('clientId=broker-web', script)
         self.assertIn('create clients', script)
         self.assertIn('https://web.broker.home.arpa/auth/callback', script)
-        self.assertIn('--uusername author --cclientid broker-logistics', script)
-        self.assertIn('--uusername reviewer --cclientid broker-logistics', script)
+        # Права организаций выдаёт Organizations: в Keycloak остаётся только platform.admin.
+        self.assertNotIn('add-roles', script)
+        self.assertNotIn('shipments.read', script)
         self.assertNotIn('set-password', script)
         self.assertNotIn('create users', script)
         with self.assertRaises(ValueError):

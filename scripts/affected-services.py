@@ -114,7 +114,7 @@ def main():
             schema_consumers.setdefault(context_path, set()).update(users)
     reasons = select(
         changed, services, dependencies, consumers, config['shared_paths'], schema_consumers,
-        account_providers(changed, base),
+        account_providers(changed, base), permission_users(changed, base),
     )
     if '--json' in sys.argv:
         print(json.dumps({'services': sorted(reasons), 'reasons': reasons}, ensure_ascii=False))
@@ -148,6 +148,54 @@ def account_providers(paths, base):
     return result
 
 
+def permission_users(paths, base):
+    """Сервисы, которых касается правка permissions.yaml: они упоминают изменённое право
+    или право, которое зависит от него через requires. Упоминание — x-permission, запрос
+    в service_accounts, константа permissions:: в C++ или код в тестах."""
+    files = [path for path in paths if re.fullmatch(r'services/[^/]+/permissions\.yaml', path)]
+    if not files:
+        return {}
+
+    def load(text):
+        value = yaml.safe_load(text or '{}') or {}
+        if not isinstance(value, dict):
+            raise ValueError('Ожидается таблица прав')
+        return value
+
+    versions = {}
+    catalog = {}
+    for path in sorted((ROOT / 'services').glob('*/permissions.yaml')):
+        catalog.update(load(path.read_text()))
+    for path in files:
+        old = load(git('show', f'{base}:{path}', check=False).stdout.decode())
+        new = load((ROOT / path).read_text() if (ROOT / path).is_file() else '')
+        versions[path] = {code for code in set(old) | set(new) if old.get(code) != new.get(code)}
+        for code, value in old.items():
+            catalog.setdefault(code, value)
+    dependents = {}
+    for code, value in catalog.items():
+        for dependency in (value or {}).get('requires') or []:
+            dependents.setdefault(dependency, set()).add(code)
+    result = {}
+    for path, codes in versions.items():
+        pending = list(codes)
+        while pending:
+            for code in dependents.get(pending.pop(), set()) - codes:
+                codes.add(code)
+                pending.append(code)
+        if not codes:
+            result[path] = set()
+            continue
+        patterns = []
+        for code in sorted(codes):
+            patterns += ['-e', code, '-e', 'permissions::' + code.replace('.', '_').upper()]
+        found = git('grep', '-l', '-F', *patterns, '--', 'services', check=False)
+        if found.returncode not in (0, 1):
+            raise subprocess.CalledProcessError(found.returncode, 'git grep', stderr=found.stderr)
+        result[path] = {line.split('/')[1] for line in found.stdout.decode().splitlines()}
+    return result
+
+
 def matches(path, prefix):
     return path == prefix.rstrip('/') or path.startswith(
         prefix if prefix.endswith('/') else prefix + '/'
@@ -155,7 +203,7 @@ def matches(path, prefix):
 
 
 def select(paths, services, dependencies, consumers, shared_paths, schema_consumers=None,
-           account_providers=None):
+           account_providers=None, permission_users=None):
     reasons = {}
     public = set()
 
@@ -179,8 +227,16 @@ def select(paths, services, dependencies, consumers, shared_paths, schema_consum
         elif parts[0] == 'schemas':
             add(services, 'Общая схема: ' + path)
         elif len(parts) == 3 and parts[0] == 'services' and parts[2] == 'permissions.yaml':
-            # Заголовки прав потребителей и сид Organizations читают полный каталог.
-            add(services, 'Каталог прав: ' + path)
+            # Генератор каждого сервиса проверяет весь каталог, но ошибку каталога поймает
+            # и сборка владельца. Сервисы, которые упоминают изменённые права, получают
+            # другие заголовки, доверенных клиентов или результат моков доступа в тестах;
+            # Organizations синхронизирует каталог.
+            if permission_users is None:
+                add(services, 'Каталог прав: ' + path)
+                continue
+            add([parts[1]], 'Каталог прав: ' + path)
+            add(['organizations'], 'Каталог прав: ' + path)
+            add(sorted(permission_users.get(path, set())), 'Использует изменённые права: ' + path)
         elif parts[0] == 'services' and len(parts) > 1 and parts[1] in services:
             if path.endswith('.md') or '/monitoring/' in path:
                 continue

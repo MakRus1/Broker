@@ -2,7 +2,7 @@ import { api, type RegistryDefault, type Preference } from '../../shared/api/bff
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { interfaceText } from '../../shared/localization/interfaceText';
 import { ApiError } from '../../shared/api/http';
-import type { Session } from '../../shared/api/session';
+import { sessionFrom, type Session } from '../../shared/api/session';
 import { PreferenceStore, type PreferenceTransport } from './preferenceStore';
 
 // Значение — свободный JSON: columns и query раскладки реестра.
@@ -25,7 +25,9 @@ export function UserPreferences({ children }: { children: ReactNode }) {
     let current: PreferenceStore | undefined;
     void (async () => {
       try {
-        const user = await api('/api/session', undefined, undefined, controller.signal);
+        const user = sessionFrom(
+          await api('/api/session', undefined, undefined, controller.signal),
+        );
         let roleDefaults: RegistryDefault[] = [];
         const transport: PreferenceTransport = {
           list: async () => {

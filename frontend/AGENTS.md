@@ -23,6 +23,8 @@
 
 - **Типы Web BFF не пишутся руками.** `pnpm gen` строит `src/shared/api/generated/bff.ts` и
   zod-схемы из OpenAPI Web BFF; файлы не хранятся в git. Поле изменилось в BFF — ошибка появится в `tsc`.
+- **Коды прав — тип `PermissionCode`** из `src/shared/api/generated/permissions.ts`, его строит
+  `pnpm gen` из `services/*/permissions.yaml`. Строковые параметры с кодом права так и типизируются.
 - **Вызовы Web BFF — через `api()`** из `shared/api/bff`. `request` — только для путей, собранных
   во время работы (общий механизм реестров).
 - **Формы в `web/` проверяются по контракту:** `validation.check(form, '/api/v1/...', body)`. Обязательность,
@@ -40,5 +42,5 @@
 
 ## Команды
 
-Из `frontend/web` или `frontend/admin`: `pnpm gen` (только web), `pnpm test` (Vitest, тесты `*.test.ts(x)` рядом с кодом),
+Из `frontend/web` или `frontend/admin`: `pnpm gen` (типы BFF — только web, `PermissionCode` — оба), `pnpm test` (Vitest, тесты `*.test.ts(x)` рядом с кодом),
 `pnpm build` (включает `tsc`), `pnpm check-format` / `pnpm format`, `pnpm dev`.

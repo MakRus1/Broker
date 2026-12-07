@@ -8,7 +8,7 @@
     "node": ">=24 <25"
   },
   "scripts": {
-    "gen": "node ../shared/api/openapi-types.mjs web_bff src/shared/api/generated/bff.ts --schemas src/shared/api/generated/bffSchemas.ts",
+    "gen": "node ../shared/api/openapi-types.mjs web_bff src/shared/api/generated/bff.ts --schemas src/shared/api/generated/bffSchemas.ts && node ../shared/api/permission-codes.mjs organization src/shared/api/generated/permissions.ts",
     "dev": "pnpm gen && vite --host 127.0.0.1 --port 14080",
     "build": "pnpm gen && tsc --noEmit && vite build",
     "test": "pnpm gen && vitest run",

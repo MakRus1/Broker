@@ -175,6 +175,39 @@ class AffectedTest(unittest.TestCase):
                 self.assertEqual(
                     subprocess.check_output(script + [base]).decode().strip(), 'broker configs'
                 )
+            # Правка каталога прав затрагивает владельца, Organizations и сервисы, которые
+            # упоминают изменённое право или зависящее от него.
+            (repo / 'services/organizations').mkdir()
+            (repo / 'services/organizations/service.yaml').write_text(
+                'version: 1\nlibraries: [common]\n'
+            )
+            (repo / 'services/broker/permissions.yaml').write_text(
+                'broker.read: {name: Чтение, group: Брокер, scope: organization, requires: []}\n'
+                'broker.write: {name: Запись, group: Брокер, scope: organization, '
+                'requires: [broker.read]}\n'
+                'broker.other: {name: Другое, group: Брокер, scope: organization, requires: []}\n'
+            )
+            (repo / 'services/other/view.cpp').write_text('permissions::BROKER_WRITE\n')
+            (repo / 'services/third/test.py').write_text("grant('broker.other')\n")
+            git('add', '.')
+            git('commit', '-m', 'Каталог прав')
+            base = git('rev-parse', 'HEAD')
+            catalog = repo / 'services/broker/permissions.yaml'
+            catalog.write_text(catalog.read_text().replace('Чтение', 'Просмотр'))
+            git('add', '.')
+            git('commit', '-m', 'Изменение права')
+            self.assertEqual(
+                subprocess.check_output(script + [base]).decode().strip(),
+                'broker organizations other',
+            )
+            base = git('rev-parse', 'HEAD')
+            catalog.write_text(catalog.read_text().replace('Другое', 'Прочее'))
+            git('add', '.')
+            git('commit', '-m', 'Изменение другого права')
+            self.assertEqual(
+                subprocess.check_output(script + [base]).decode().strip(),
+                'broker organizations third',
+            )
             (repo / '.github/service-deps.yaml').write_text('libs: broken\nshared_paths: []\n')
             self.assertNotEqual(
                 subprocess.run(script + ['HEAD'], capture_output=True).returncode, 0

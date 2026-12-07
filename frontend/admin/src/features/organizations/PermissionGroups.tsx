@@ -42,11 +42,24 @@ export function PermissionGroups({
       {selected.some((code) => !permissions.some((permission) => permission.id === code)) && (
         <details className="permission-group">
           <summary>Неактивные разрешения</summary>
+          <p className="hint">
+            Сервис больше не объявляет эти права, и они не действуют. Их можно убрать из роли
+            сейчас, иначе они удалятся автоматически.
+          </p>
           <ul>
             {selected
               .filter((code) => !permissions.some((permission) => permission.id === code))
               .map((code) => (
-                <li key={code}>{code}</li>
+                <li key={code}>
+                  <code>{code}</code>{' '}
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => onChange(selected.filter((item) => item !== code))}
+                  >
+                    Убрать
+                  </button>
+                </li>
               ))}
           </ul>
         </details>

@@ -64,13 +64,6 @@ fi
     $kcadm create "clients/$id/roles" -r broker --config "$config" -s name={name} >/dev/null
 fi
 '''
-    for user in realm['users']:
-        if user['username'] not in ('author', 'reviewer'):
-            continue
-        roles = user.get('clientRoles', {}).get('broker-logistics', [])
-        if roles:
-            args = ' '.join('--rolename ' + shlex.quote(role) for role in roles)
-            script += f'$kcadm add-roles -r broker --config "$config" --uusername {shlex.quote(user["username"])} --cclientid broker-logistics {args}\n'
     return script
 
 

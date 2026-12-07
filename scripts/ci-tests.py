@@ -2,6 +2,7 @@
 """План выборочных проверок и отчеты CTest/pytest для GitHub Actions."""
 
 import argparse
+import fnmatch
 import json
 import os
 from pathlib import Path
@@ -83,6 +84,8 @@ def select_checks(paths, services):
         if paths is None
         or bff in services
         or any(path.startswith((f'frontend/{name}/', 'frontend/shared/')) for path in paths)
+        # Тип PermissionCode строится из каталогов прав.
+        or any(fnmatch.fnmatchcase(path, 'services/*/permissions.yaml') for path in paths)
     ]
     smoke = (
         paths is None

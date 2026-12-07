@@ -3,6 +3,8 @@
 import base64
 import json
 
+from tests.support.effective_permissions import effective
+
 
 def install(mockserver):
     state = {'permissions': None, 'unavailable': False}
@@ -18,6 +20,7 @@ def install(mockserver):
             permissions = (
                 payload.get('resource_access', {}).get('broker-logistics', {}).get('roles', [])
             )
+        permissions = effective(permissions)
         permission = request.json['permission']
         if permission != 'authenticated' and permission not in permissions:
             return mockserver.make_response(

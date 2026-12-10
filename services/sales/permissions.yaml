@@ -6,6 +6,7 @@ sales.read:
   - counterparties.read
   - organizations.read_employees
   - transport_locations.read
+  - finance.read_calculation_settings
 sales.write:
   name: Изменение продаж и входящих запросов
   group: Продажи

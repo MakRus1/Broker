@@ -35,3 +35,11 @@ transportations.write:
   scope: organization
   requires:
   - transportations.read
+  - counterparties.read
+shipments.create_transportations:
+  name: Создание перевозок по плановой позиции
+  group: Перевозки
+  scope: organization
+  requires:
+  - shipments.write
+  - transportations.write

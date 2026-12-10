@@ -234,10 +234,10 @@ Identity Component::Authorize(const std::string& path, const std::string& author
             if (state_->PlatformUrl.empty()) {
                 identity.Organization = result["organization_id"].As<boost::uuids::uuid>();
                 if (organization.has_value() && identity.Organization != organization)
-                    throw Unavailable{};
+                    throw Forbidden{};
             }
             if (!identity.Permissions.contains(permission->second))
-                throw Unavailable{};
+                throw Forbidden{};
         } catch (const Forbidden&) {
             throw;
         } catch (const std::bad_alloc&) {

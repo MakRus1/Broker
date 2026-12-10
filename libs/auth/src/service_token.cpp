@@ -27,6 +27,11 @@ ServiceTokenProvider::ServiceTokenProvider(const userver::components::ComponentC
 }
 
 std::string ServiceTokenProvider::GetAccessToken() const {
+    // Блокировка на время запроса даёт single-flight: параллельные вызовы ждут один токен.
+    const std::lock_guard lock(mutex_);
+    const auto now = std::chrono::steady_clock::now();
+    if (!token_.empty() && now < expires_)
+        return token_;
     const auto form = userver::http::MakeQuery({{"grant_type", "client_credentials"},
         {"client_id", client_id_}, {"client_secret", client_secret_}});
     const auto response =
@@ -40,10 +45,19 @@ std::string ServiceTokenProvider::GetAccessToken() const {
             .follow_redirects(false)
             .perform();
     response->raise_for_status();
-    const auto token =
-        userver::formats::json::FromString(response->body())["access_token"].As<std::string>();
+    const auto body = userver::formats::json::FromString(response->body());
+    const auto token = body["access_token"].As<std::string>();
     if (token.empty())
         throw std::runtime_error("Провайдер вернул пустой служебный токен");
+    const auto lifetime = std::chrono::seconds{body["expires_in"].As<int>(0)};
+    // Запас на сеть и рассинхронизацию часов; короткоживущие токены не кешируем.
+    if (lifetime > std::chrono::seconds{60}) {
+        token_ = token;
+        expires_ = now + lifetime - std::chrono::seconds{30};
+    } else {
+        token_.clear();
+        expires_ = {};
+    }
     return token;
 }
 

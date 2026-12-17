@@ -665,7 +665,8 @@ export function SalesPage({
               {draft.converting && <p role="status">{translate('sales.converting')}</p>}
               {draft.conversion_error && (
                 <p className="error" role="alert">
-                  {translate('sales.conversionFailed')} {draft.conversion_error}
+                  {translate(draft.shipment_id ? 'sales.importFailed' : 'sales.conversionFailed')}{' '}
+                  {draft.conversion_error}
                 </p>
               )}
               <RecordSection title={translate('sales.cargo')}>

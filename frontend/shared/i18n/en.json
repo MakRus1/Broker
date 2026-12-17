@@ -1331,6 +1331,7 @@
   "sales.createShipment": "Create shipment",
   "sales.openShipment": "Open shipment",
   "sales.converting": "Creating shipment. You can close this tab; processing will continue.",
+  "sales.importFailed": "Shipment created. Check the charges before invoicing. Automatic import was rejected.",
   "sales.conversionFailed": "Shipment could not be created. Return the inquiry to progress and correct the details.",
   "sales.configureStages": "Configure sales stages in organization administration first.",
   "sales.agreedHint": "Return the inquiry to progress before changing agreed details.",

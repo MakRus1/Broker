@@ -51,7 +51,7 @@ models::Inquiry AcceptProposal(pg::Transaction& transaction, const boost::uuids:
 // Завершает создание поставки успехом или отказом; nullopt — создание уже завершено.
 std::optional<models::Inquiry> CompleteConversion(pg::Transaction& transaction,
     const boost::uuids::uuid& organization, const boost::uuids::uuid& id,
-    const boost::uuids::uuid& shipment_id);
+    const boost::uuids::uuid& shipment_id, const std::optional<std::string>& import_error);
 std::optional<models::Inquiry> RejectConversion(pg::Transaction& transaction,
     const boost::uuids::uuid& organization, const boost::uuids::uuid& id,
     const std::string& reason);

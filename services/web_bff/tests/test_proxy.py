@@ -120,6 +120,7 @@ PAYMENT_DETAILS={'payment':PAYMENT,'allocations':PAYMENT_SAVE['allocations'],'al
     'path,body,result,status',
     [
         ('payments/payment-candidates',{'invoice_id':ID,'limit':40},{'items':[{'payment':PAYMENT,'unallocated_minor':2000}],'next_after':None},200),
+        ('payments/invoice-balance',{'id':ID,'limit':1,'offset':2},{'invoice':INVOICE,'paid_minor':10000,'outstanding_minor':8000,'payments':[{'payment':PAYMENT,'amount_minor':5000}],'has_more':True},200),
         ('payments/invoice-balance',{'id':ID},{'invoice':INVOICE,'paid_minor':10000,'outstanding_minor':8000,'payments':[]},200),
         ('payments/invoice-candidates',{'kind':'receipt','own_company_id':ID,'counterparty_id':CUSTOMER,'currency':'RUB','limit':40},{'items':[{'invoice':INVOICE,'paid_minor':10000,'outstanding_minor':8000,'payments':[]}],'next_after':None},200),
         ('payments/filter-values',{'registry':{'kind':'receipt','sort':'id','descending':False,'limit':50}},{'fields':[],'values':[]},200),

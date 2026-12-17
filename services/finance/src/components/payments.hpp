@@ -27,8 +27,8 @@ class PaymentsComponent final : public userver::components::ComponentBase {
     models::PaymentInvoiceCandidatesResult ListInvoiceCandidates(
         const boost::uuids::uuid& organization,
         const models::PaymentInvoiceCandidatesRequest& request) const;
-    models::PaymentInvoice GetInvoiceBalance(
-        const boost::uuids::uuid& organization, const models::InvoiceBalanceRequest& request) const;
+    models::PaymentInvoice GetInvoiceBalance(const boost::uuids::uuid& organization,
+        const models::InvoiceBalancePageRequest& request) const;
     models::AvailablePayments ListPaymentCandidates(const boost::uuids::uuid& organization,
         const models::PaymentCandidatesRequest& request) const;
 

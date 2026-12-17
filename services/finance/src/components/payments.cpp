@@ -117,11 +117,11 @@ models::PaymentInvoiceCandidatesResult PaymentsComponent::ListInvoiceCandidates(
     return result;
 }
 
-models::PaymentInvoice PaymentsComponent::GetInvoiceBalance(
-    const boost::uuids::uuid& organization, const models::InvoiceBalanceRequest& request) const {
+models::PaymentInvoice PaymentsComponent::GetInvoiceBalance(const boost::uuids::uuid& organization,
+    const models::InvoiceBalancePageRequest& request) const {
     auto transaction =
         cluster_->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
-    auto result = storage::payments::FindInvoiceBalance(transaction, organization, request.id);
+    auto result = storage::payments::FindInvoiceBalance(transaction, organization, request);
     transaction.Commit();
     return result;
 }

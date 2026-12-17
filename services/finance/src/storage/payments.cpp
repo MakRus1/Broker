@@ -83,20 +83,25 @@ models::PaymentDetails Find(pg::Transaction& transaction, const boost::uuids::uu
 }
 
 models::PaymentInvoice FindInvoiceBalance(pg::Transaction& transaction,
-    const boost::uuids::uuid& organization, const boost::uuids::uuid& invoice_id) {
-    const auto row = invoices::FindRow(transaction, organization, invoice_id);
+    const boost::uuids::uuid& organization, const models::InvoiceBalancePageRequest& request) {
+    const auto row = invoices::FindRow(transaction, organization, request.id);
     if (!row.has_value())
         throw platform::ApiError<404>{"invoice_not_found", "Счёт не найден"};
-    const auto invoice = converters::Convert(*row);
-    std::int64_t paid = 0;
+    const auto invoice = converters::Convert(row.value());
+    const auto paid = invoices::Paid(transaction, organization, request.id);
+    const auto limit = request.limit.value_or(50);
+    const auto rows = transaction.Execute(
+        sql::kInvoicePayments, organization, request.id, limit + 1, request.offset.value_or(0));
     std::vector<models::InvoicePayment> payments;
-    for (const auto& row : transaction.Execute(sql::kInvoicePayments, organization, invoice_id)) {
+    for (const auto& row : rows) {
+        if (payments.size() == static_cast<std::size_t>(limit))
+            break;
         const auto allocation = row.As<models::InvoicePaymentRow>(pg::kRowTag);
-        paid += allocation.AmountMinor;
         payments.push_back({.amount_minor = allocation.AmountMinor,
             .payment = converters::Convert(allocation.Payment)});
     }
-    return {.invoice = invoice,
+    return {.has_more = rows.Size() > payments.size(),
+        .invoice = invoice,
         .outstanding_minor = invoice.total_minor - paid,
         .paid_minor = paid,
         .payments = std::move(payments)};

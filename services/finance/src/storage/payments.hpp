@@ -37,7 +37,7 @@ models::PaymentDetails Find(pg::Transaction& transaction, const boost::uuids::uu
     const boost::uuids::uuid& id);
 // Счёт с оплатами и остатком; если его нет — 404 invoice_not_found.
 models::PaymentInvoice FindInvoiceBalance(pg::Transaction& transaction,
-    const boost::uuids::uuid& organization, const boost::uuids::uuid& invoice_id);
+    const boost::uuids::uuid& organization, const models::InvoiceBalancePageRequest& request);
 
 // Счета, на которые можно распределить платёж: страница на limit + 1 строку.
 std::vector<models::InvoiceBalanceRow> InvoiceCandidates(const pg::ClusterPtr& cluster,

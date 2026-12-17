@@ -71,6 +71,7 @@ inline models::finance::PaymentAvailable Convert(
 inline models::finance::PaymentInvoice Convert(
     const clients::finance::models::PaymentInvoice& value) {
     models::finance::PaymentInvoice result;
+    result.has_more = value.has_more;
     result.invoice = Convert(value.invoice);
     result.paid_minor = value.paid_minor;
     for (const auto& payment : value.payments)

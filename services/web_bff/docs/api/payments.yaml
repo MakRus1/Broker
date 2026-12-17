@@ -234,13 +234,13 @@ paths:
       - BrowserSession: []
   /api/v1/payments/invoice-balance:
     post:
-      summary: Оплата и остаток счёта
+      summary: Итоги по всему счёту и страница оплат
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: ../components/schemas/finance/models.yaml#/InvoiceBalanceRequest
+              $ref: ../components/schemas/finance/models.yaml#/InvoiceBalancePageRequest
       responses:
         '200':
           description: Платёж, распределение или результат выборки

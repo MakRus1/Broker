@@ -40,10 +40,21 @@ async def test_one_payment_many_invoices_and_partial_payments(api, charge, invoi
     }
     balance=await api.post(BASE+'invoice-balance',{'id':first['id']})
     assert balance['paid_minor']==10000 and balance['outstanding_minor']==2000
+    await api.post(BASE+'invoice-balance', {'id':first['id'], 'limit':1}, roles=[], expected=403)
+    beyond = await api.post(BASE+'invoice-balance', {'id':first['id'], 'offset':1})
+    assert beyond['payments'] == [] and not beyond['has_more']
+    assert beyond['paid_minor'] == 10000 and beyond['outstanding_minor'] == 2000
     await api.post(BASE+'save',payment([allocation(first['id'],2000)],amount_minor=2000))
     balance = await api.post(BASE+'invoice-balance', {'id': first['id']})
     assert balance['outstanding_minor'] == 0
     assert balance['paid_minor'] == sum(item['amount_minor'] for item in balance['payments']) == 12000
+    pages = [await api.post(BASE+'invoice-balance', {'id':first['id'], 'limit':1, 'offset':offset})
+             for offset in range(3)]
+    assert [page['has_more'] for page in pages] == [True, False, False]
+    assert all(page['paid_minor'] == 12000 and page['outstanding_minor'] == 0 for page in pages)
+    assert [p for page in pages for p in page['payments']] == balance['payments']
+    for invalid in ({'limit': 0}, {'limit': 101}, {'offset': -1}):
+        await api.post(BASE+'invoice-balance', {'id':first['id'], **invalid}, expected=400)
     await api.post(BASE+'save',payment([allocation(first['id'],1)]),expected=409)
 
 async def test_invalid_distribution_rolls_back_payment_and_allocations(api, charge, invoice_references):

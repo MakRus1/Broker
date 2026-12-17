@@ -3,10 +3,11 @@ import {
   automaticInvoiceAmounts,
   invoicePaymentAdditions,
   invoicePaymentProblem,
+  loadInvoiceBalance,
   saveInvoicePayments,
   type PaymentTarget,
 } from './invoicePayments';
-import { api, type PaymentDetails } from '../../../shared/api/bff';
+import { api, type PaymentDetails, type PaymentInvoice } from '../../../shared/api/bff';
 import type { Session } from '../../../shared/api/session';
 vi.mock('../../../shared/api/bff', () => ({ api: vi.fn() }));
 const first = {
@@ -162,4 +163,41 @@ it('uses English allocation validation without changing amounts or invoice numbe
   expect(invoicePaymentAdditions([first], { a: '1,00' }, 100, 'en')).toEqual([
     { invoice_id: 'a', amount_minor: 100 },
   ]);
+});
+
+it('продолжает список оплат по курсору, сохраняет строки и берёт свежий баланс', async () => {
+  const session = {} as Session;
+  const signal = new AbortController().signal;
+  const cursor = { payment_date: '2026-10-30', id: 'p2' };
+  const page = {
+    invoice: first.invoice,
+    payments: [
+      { payment: { id: 'p1' }, amount_minor: 100 },
+      { payment: { id: 'p2' }, amount_minor: 200 },
+    ],
+    next_after: cursor,
+    paid_minor: 600,
+    outstanding_minor: 11400,
+  } as PaymentInvoice;
+  const last = {
+    invoice: first.invoice,
+    payments: [
+      { payment: { id: 'p2' }, amount_minor: 250 },
+      { payment: { id: 'p3' }, amount_minor: 300 },
+    ],
+    paid_minor: 650,
+    outstanding_minor: 11350,
+  } as PaymentInvoice;
+  vi.mocked(api).mockResolvedValueOnce(page).mockResolvedValueOnce(last);
+  const initial = await loadInvoiceBalance(session, 'a', signal);
+  expect(vi.mocked(api).mock.calls[0][2]).toEqual({ id: 'a', limit: 50 });
+  const result = await loadInvoiceBalance(session, 'a', signal, initial);
+  expect(api).toHaveBeenLastCalledWith(
+    '/api/v1/payments/invoice-balance',
+    session,
+    { id: 'a', limit: 50, after: cursor },
+    signal,
+  );
+  expect(result).toEqual({ ...last, payments: [page.payments[0], ...last.payments] });
+  expect(result.next_after).toBeUndefined();
 });

@@ -68,9 +68,26 @@ inline models::finance::PaymentAvailable Convert(
     return {.payment = Convert(value.payment), .unallocated_minor = value.unallocated_minor};
 }
 
+inline std::optional<models::finance::InvoicePaymentCursor> Convert(
+    const std::optional<clients::finance::models::InvoicePaymentCursor>& cursor) {
+    if (!cursor.has_value())
+        return std::nullopt;
+    return models::finance::InvoicePaymentCursor{
+        .id = cursor.value().id, .payment_date = cursor.value().payment_date};
+}
+
+inline std::optional<clients::finance::models::InvoicePaymentCursor> Convert(
+    const std::optional<models::finance::InvoicePaymentCursor>& cursor) {
+    if (!cursor.has_value())
+        return std::nullopt;
+    return clients::finance::models::InvoicePaymentCursor{
+        .id = cursor.value().id, .payment_date = cursor.value().payment_date};
+}
+
 inline models::finance::PaymentInvoice Convert(
     const clients::finance::models::PaymentInvoice& value) {
     models::finance::PaymentInvoice result;
+    result.next_after = Convert(value.next_after);
     result.invoice = Convert(value.invoice);
     result.paid_minor = value.paid_minor;
     for (const auto& payment : value.payments)

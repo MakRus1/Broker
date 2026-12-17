@@ -804,6 +804,7 @@ export function InvoicesPage({
             value && (
               <>
                 <InvoiceSettlement
+                  key={value.id}
                   onReadOnly={setPaidReadOnly}
                   id={value.id}
                   revision={value.revision}

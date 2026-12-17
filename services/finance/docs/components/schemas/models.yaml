@@ -923,6 +923,8 @@ PaymentInvoice:
     outstanding_minor:
       type: integer
       format: int64
+    next_after:
+      $ref: '#/InvoicePaymentCursor'
     payments:
       type: array
       items:
@@ -1126,6 +1128,37 @@ PaymentInvoiceCandidatesRequest:
   - counterparty_id
   - currency
   - limit
+InvoicePaymentCursor:
+  type: object
+  additionalProperties: false
+  properties:
+    payment_date:
+      type: string
+      format: date
+    id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+  required:
+  - payment_date
+  - id
+InvoiceBalancePageRequest:
+  type: object
+  additionalProperties: false
+  properties:
+    id:
+      type: string
+      format: uuid
+      x-cpp-type: uuid
+    limit:
+      type: integer
+      minimum: 1
+      maximum: 100
+      description: Размер страницы оплат, по умолчанию 50
+    after:
+      $ref: '#/InvoicePaymentCursor'
+  required:
+  - id
 InvoiceBalanceRequest:
   type: object
   additionalProperties: false

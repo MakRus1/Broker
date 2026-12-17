@@ -1,11 +1,13 @@
-import { api } from '../../../shared/api/bff';
+import { loadInvoiceBalance } from './invoicePayments';
 import { useLocalization } from '../../localization/Localization';
 import { InvoicePaymentPicker } from './InvoicePaymentPicker';
 import { CalendarDate } from '../../../shared/dates/CalendarDate';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { AutoLoadMore } from '../../../shared/ui/AutoLoadMore';
 import { type Session } from '../../../shared/api/session';
 import { formatFixed } from '../services/serviceCharges';
 import type { InvoiceBalance } from '../payments/payments';
+
 export function InvoiceSettlement({
   id,
   revision,
@@ -25,13 +27,20 @@ export function InvoiceSettlement({
   const [value, setValue] = useState<InvoiceBalance>();
   const [failure, setFailure] = useState('');
   const [version, setVersion] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreFailure, setMoreFailure] = useState('');
+  const current = useRef<AbortController | null>(null);
   const [picker, setPicker] = useState(false);
   useEffect(() => {
     if (!active) return;
     const controller = new AbortController();
+    current.current = controller;
+    setLoadingMore(false);
+    setMoreFailure('');
     setFailure('');
+    setValue(undefined);
     onReadOnly(undefined);
-    api('/api/v1/payments/invoice-balance', session, { id }, controller.signal)
+    loadInvoiceBalance(session, id, controller.signal)
       .then((v) => {
         if (!controller.signal.aborted) {
           setValue(v);
@@ -43,6 +52,24 @@ export function InvoiceSettlement({
       });
     return () => controller.abort();
   }, [id, revision, active, session, version, onReadOnly]);
+
+  async function more() {
+    const signal = current.current?.signal;
+    if (!active || !signal || signal.aborted || !value?.next_after || loadingMore) return;
+    setLoadingMore(true);
+    setMoreFailure('');
+    try {
+      const page = await loadInvoiceBalance(session, id, signal, value);
+      if (signal.aborted) return;
+      setValue(page);
+      onReadOnly(page.paid_minor > 0);
+    } catch (error) {
+      if (!signal.aborted) setMoreFailure((error as Error).message);
+    } finally {
+      if (!signal.aborted) setLoadingMore(false);
+    }
+  }
+
   return (
     <section className="invoice-settlement">
       <div className="section-heading">
@@ -98,6 +125,17 @@ export function InvoiceSettlement({
               ))}
             </div>
           )}
+          {moreFailure && (
+            <p className="error" role="alert">
+              {moreFailure}
+            </p>
+          )}
+          <AutoLoadMore
+            enabled={active && !!value.next_after}
+            loading={loadingMore}
+            failed={!!moreFailure}
+            onLoad={more}
+          />
         </>
       ) : (
         <p className="hint">{translate('forms.loadingPayments')}</p>

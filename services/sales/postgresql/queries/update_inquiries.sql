@@ -46,5 +46,6 @@ WHERE target.organization_id = $1::UUID
     AND target.customer_id = value.customer_id
     AND target.revision = $3
     AND target.revision < 9223372036854775807
+    AND target.shipment_id IS NULL
     AND (target.conversion IS NULL OR target.conversion_error IS NOT NULL)
 RETURNING sales_inquiry_document(target);

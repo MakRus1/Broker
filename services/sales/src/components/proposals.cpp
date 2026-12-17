@@ -14,10 +14,23 @@
 #include <userver/components/component_context.hpp>
 #include <userver/formats/json.hpp>
 #include <userver/storages/postgres/component.hpp>
+#include <userver/utils/boost_uuid4.hpp>
 #include <userver/utils/text_light.hpp>
+#include <vector>
 
 namespace sales {
 namespace pg = userver::storages::postgres;
+
+namespace {
+template <typename Filter>
+std::vector<Filter> FilterByIds(const std::set<boost::uuids::uuid>& ids) {
+    std::vector<std::string> values;
+    values.reserve(ids.size());
+    for (const auto& id : ids)
+        values.push_back(userver::utils::ToString(id));
+    return {{.field = "id", .values = std::move(values)}};
+}
+}  // namespace
 
 ProposalsComponent::ProposalsComponent(const userver::components::ComponentConfig& config,
     const userver::components::ComponentContext& context)
@@ -41,11 +54,11 @@ models::ProposalCalculation ProposalsComponent::PrepareProposalCalculation(
     std::map<boost::uuids::uuid, models::Rfq> rfqs;
     for (auto& rfq : storage::rfqs::List(cluster_, organization, inquiry.id))
         rfqs.emplace(rfq.input.id, std::move(rfq));
-    std::map<boost::uuids::uuid, clients::finance::models::FinancialLabel> labels;
+    std::set<boost::uuids::uuid> label_ids, supplier_ids;
     std::set<std::pair<boost::uuids::uuid, boost::uuids::uuid>> quoted_services;
     for (auto& line : input.lines) {
-        if (line.quote_source) {
-            const auto& source = *line.quote_source;
+        if (line.quote_source.has_value()) {
+            const auto& source = line.quote_source.value();
             const auto rfq = rfqs.find(source.rfq_id);
             if (rfq == rfqs.end())
                 throw platform::ApiError<400>{
@@ -54,42 +67,61 @@ models::ProposalCalculation ProposalsComponent::PrepareProposalCalculation(
                 throw platform::ApiError<409>{
                     "rfq_changed", "Запрос ставок обновлён. Обновите строки предложения"};
             rfq_rules::ApplyQuote(input, inquiry, rfq->second, line);
-            if (!quoted_services.emplace(*line.route_segment_id, line.label_id).second)
+            if (!quoted_services.emplace(rfq->second.input.route_segment_id, line.label_id).second)
                 throw platform::ApiError<400>{
                     "duplicate_quote_service", "Выберите один вариант услуги на участке маршрута"};
         }
-        auto label_position = labels.find(line.label_id);
-        if (label_position == labels.end())
-            label_position =
-                labels
-                    .emplace(line.label_id,
-                        finance_.ApiV1FinancialLabelsGet({.body = {.id = line.label_id}}, token)
-                            .label)
-                    .first;
+        label_ids.insert(line.label_id);
+        if (line.supplier_id.has_value())
+            supplier_ids.insert(line.supplier_id.value());
+    }
 
-        const auto& label = label_position->second;
+    // В предложении до 100 строк, каждый набор идентификаторов помещается в одну страницу.
+    auto page = finance_.ApiV1FinancialLabelsList(
+        {.body = {.filters = FilterByIds<clients::finance::models::RegistryFilter>(label_ids),
+             .limit = static_cast<std::int64_t>(label_ids.size())}},
+        token);
+    std::map<boost::uuids::uuid, clients::finance::models::FinancialLabel> labels;
+    for (auto& label : page.items)
+        labels.emplace(label.id, std::move(label));
+    for (const auto& line : input.lines) {
+        const auto found = labels.find(line.label_id);
+        if (found == labels.end())
+            throw platform::ApiError<404>{
+                "reference_not_found", "Связанный объект не найден в организации"};
+        const auto& label = found->second;
         if (label.archived ||
             label.direction == clients::finance::models::FinancialLabelDirection::Expense ||
-            (line.purchase &&
+            (line.purchase.has_value() &&
                 label.direction != clients::finance::models::FinancialLabelDirection::Both))
             throw platform::ApiError<400>{
                 "invalid_label", "Выберите действующую метку, подходящую для дохода и расхода"};
         data.LabelNames.emplace(line.label_id, label.name);
-        if (line.supplier_id && !data.SupplierNames.contains(*line.supplier_id)) {
-            const auto supplier =
-                counterparties_.ApiV1CounterpartiesGet({.body = {.id = *line.supplier_id}}, token)
-                    .counterparty;
+    }
+
+    if (!supplier_ids.empty()) {
+        const auto suppliers = counterparties_.ApiV1CounterpartiesList(
+            {.body = {.filters = FilterByIds<clients::counterparties::models::RegistryFilter>(
+                          supplier_ids),
+                 .limit = static_cast<std::int64_t>(supplier_ids.size())}},
+            token);
+        for (const auto& supplier : suppliers.items) {
+            if (!supplier_ids.erase(supplier.id))
+                continue;
             if (supplier.archived)
                 throw platform::ApiError<400>{"archived_supplier", "Поставщик находится в архиве"};
-            data.SupplierNames.emplace(*line.supplier_id, supplier.name);
+            data.SupplierNames.emplace(supplier.id, supplier.name);
         }
+        if (!supplier_ids.empty())
+            throw platform::ApiError<404>{
+                "reference_not_found", "Связанный объект не найден в организации"};
     }
 
     std::set<std::string> currencies;
     for (const auto& line : input.lines) {
         currencies.insert(line.sale.currency);
-        if (line.purchase)
-            currencies.insert(line.purchase->currency);
+        if (line.purchase.has_value())
+            currencies.insert(line.purchase.value().currency);
     }
     for (const auto& currency : currencies) {
         data.Rates[currency] = currency == data.ReportingCurrency

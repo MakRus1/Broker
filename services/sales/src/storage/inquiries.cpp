@@ -85,8 +85,9 @@ models::Inquiry AcceptProposal(pg::Transaction& transaction, const boost::uuids:
 
 std::optional<models::Inquiry> CompleteConversion(pg::Transaction& transaction,
     const boost::uuids::uuid& organization, const boost::uuids::uuid& id,
-    const boost::uuids::uuid& shipment_id) {
-    return Read(transaction.Execute(sql::kCompleteConversion, organization, id, shipment_id));
+    const boost::uuids::uuid& shipment_id, const std::optional<std::string>& import_error) {
+    return Read(
+        transaction.Execute(sql::kCompleteConversion, organization, id, shipment_id, import_error));
 }
 
 std::optional<models::Inquiry> RejectConversion(pg::Transaction& transaction,

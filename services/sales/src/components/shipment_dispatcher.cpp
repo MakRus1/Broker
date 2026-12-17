@@ -18,12 +18,13 @@ void ShipmentDispatcher::TransferProposal(const ShipmentCommand& command,
     const boost::uuids::uuid& shipment_id, const std::string& token) const {
     const auto inquiry =
         storage::inquiries::Find(cluster_, command.organization_id, command.source.id);
-    if (!inquiry.accepted_proposal_id)
+    if (!inquiry.accepted_proposal_id.has_value())
         return;
-    const auto proposal =
-        storage::proposals::Find(cluster_, command.organization_id, *inquiry.accepted_proposal_id);
+    const auto proposal = storage::proposals::Find(
+        cluster_, command.organization_id, inquiry.accepted_proposal_id.value());
     if (proposal.status != models::ProposalStatus::Accepted ||
-        proposal.revision != *inquiry.accepted_proposal_revision)
+        !inquiry.accepted_proposal_revision.has_value() ||
+        proposal.revision != inquiry.accepted_proposal_revision.value())
         throw platform::ApiError<409>{
             "proposal_changed", "Согласованная версия предложения изменилась"};
     auto batch = converters::ToServiceChargeImport(command, shipment_id, inquiry, proposal);
@@ -73,8 +74,17 @@ models::ShipmentDelivery ShipmentDispatcher::DeliverShipmentCreation(
         return {.ShipmentId = std::nullopt, .Rejection = std::string{error.what()}.substr(0, 2000)};
     }
 
-    // Остальные ошибки обрабатывает outbox: команда остаётся доступной для повтора.
-    TransferProposal(command, shipment_id, tokens_.GetAccessToken());
+    // Поставка уже создана. При отказе Finance сохраняем связь с ней и причину отказа.
+    // Сбои сети, временные ошибки и проблемы доступа повторяет outbox.
+    const auto token = tokens_.GetAccessToken();
+    try {
+        TransferProposal(command, shipment_id, token);
+    } catch (const platform::http::ApiError& error) {
+        const auto status = error.GetStatus();
+        if (status != 400 && status != 404 && status != 409)
+            throw;
+        return {.ShipmentId = shipment_id, .Rejection = "Finance HTTP " + std::to_string(status)};
+    }
     return {.ShipmentId = shipment_id, .Rejection = std::nullopt};
 }
 
@@ -89,14 +99,14 @@ void ShipmentDispatcher::CompleteShipmentCreation(pg::Transaction& transaction,
 
     const auto changed = result.ShipmentId.has_value()
         ? storage::inquiries::CompleteConversion(
-              transaction, organization, id, result.ShipmentId.value())
+              transaction, organization, id, result.ShipmentId.value(), result.Rejection)
         : storage::inquiries::RejectConversion(
               transaction, organization, id, result.Rejection.value());
-    if (!changed)
+    if (!changed.has_value())
         return;
-    const auto& inquiry = *changed;
+    const auto& inquiry = changed.value();
 
-    if (result.Rejection.has_value()) {
+    if (!result.ShipmentId.has_value()) {
         namespace notification = clients::notifications::models;
         const auto event_id = "inquiry-shipment-failed:" + userver::utils::ToString(id) + ":" +
             std::to_string(inquiry.revision);

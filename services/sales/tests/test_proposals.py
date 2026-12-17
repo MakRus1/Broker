@@ -18,11 +18,35 @@ def finance(mockserver):
     @mockserver.json_handler('/api/v1/exchange-rates/get')
     def rate(request):
         return {'date':request.json['date'],'source':'cbr','rate_millionths':state['rate']}
+    state.update(labels=[], suppliers=[], direction='both')
+
+    def label_data(identifier):
+        return {'id':identifier,'name':state['name'],'direction':state['direction'],'unit':'transportation',
+               'currency':'USD','vat_mode':'exempt','vat_rate_basis_points':None,
+               'note':None,'archived':False,'revision':1}
+
     @mockserver.json_handler('/api/v1/financial-labels/get')
     def label(request):
-        return {'label':{'id':LABEL,'name':state['name'],'direction':'both','unit':'transportation',
-               'currency':'USD','vat_mode':'exempt','vat_rate_basis_points':None,
-               'note':None,'archived':False,'revision':1}}
+        return {'label': label_data(request.json['id'])}
+
+    def ids(request, key):
+        query, = request.json['filters']
+        assert query['field'] == 'id'
+        assert request.json['limit'] == len(set(query['values'])) == len(query['values'])
+        state[key].append(set(query['values']))
+        return reversed(query['values'])
+
+    @mockserver.json_handler('/api/v1/financial-labels/list')
+    def labels(request):
+        return {'items': [label_data(identifier) for identifier in ids(request, 'labels')]}
+
+    @mockserver.json_handler('/api/v1/counterparties/list')
+    def suppliers(request):
+        return {'items': [{'id': identifier, 'name': 'Поставщик ' + identifier,
+            'revision': 1, 'archived': False, 'roles': [], 'own_company': False,
+            'contacts': [], 'legal_name': None, 'country_code': 'RU', 'tax_id': None,
+            'registration_id': None, 'legal_address': None}
+            for identifier in ids(request, 'suppliers')]}
     return state
 
 async def draft(api, **fields):
@@ -101,7 +125,8 @@ async def test_proposal_validation(api):
     await api.post(BASE+'action',{'id':value['id'],'expected_revision':2,'action':'accept'},expected=400)
 
 @pytest.mark.uservice_oneshot(config_hooks=['configure_dispatcher'])
-async def test_accepted_proposal_transfer_retries_without_changing_import(api,mockserver,mocked_time):
+@pytest.mark.parametrize('final_status', [200, 400, 404, 409])
+async def test_accepted_proposal_transfer_retries_without_changing_import(api,mockserver,mocked_time,final_status):
     @mockserver.json_handler('/service-token')
     def token(request):return {'access_token':'sales-delivery-token'}
     commands = []
@@ -115,6 +140,10 @@ async def test_accepted_proposal_transfer_retries_without_changing_import(api,mo
     def transfer(request):
         deliveries.append(copy.deepcopy(request.json))
         if len(deliveries)==1:return mockserver.make_response(status=503,json={'error':'unavailable','message':'Retry'})
+        if final_status != 200:
+            return mockserver.make_response(
+                status=final_status, json={'error': 'import_conflict', 'message': 'Conflict'},
+            )
         return mockserver.make_response(status=200,json={'imported':True})
     segments = [{'id': str(uuid4()), 'type': 'international_road', 'plan': {
         'origin_name': 'Роттердам', 'destination_name': 'Москва',
@@ -131,6 +160,14 @@ async def test_accepted_proposal_transfer_retries_without_changing_import(api,mo
         if item.get('shipment_id'):break
         await asyncio.sleep(.05)
     assert item['shipment_id']==SHIPMENT
+    assert not item['converting']
+    assert item.get('conversion_error') == (
+        None if final_status == 200 else f'Finance HTTP {final_status}'
+    )
+    replay = await api.post('/api/v1/sales/inquiries/create-shipment', {
+        'id': incoming['id'], 'expected_revision': 2,
+    })
+    assert replay['item'] == item
     assert commands[0]['shipment']['route_segments'] == segments
     assert commands[0]['shipment']['planned_containers'] == plan
     assert commands[0] == commands[1]
@@ -175,7 +212,7 @@ async def test_inquiry_changed_during_calculation_does_not_save_proposal(api, mo
 async def test_calculation_dependency_failure_does_not_save_proposal(api, mockserver, status):
     incoming, value = await draft(api)
 
-    @mockserver.handler('/api/v1/financial-labels/get')
+    @mockserver.handler('/api/v1/financial-labels/list')
     def unavailable(request):
         if status == 200:
             return mockserver.make_response('invalid-response', status=status)
@@ -186,51 +223,39 @@ async def test_calculation_dependency_failure_does_not_save_proposal(api, mockse
     assert result['error'] in ('reference_forbidden', 'reference_not_found', 'dependency_unavailable')
     assert (await api.post(BASE + 'list', {'id': incoming['id']}))['items'] == []
 
-async def test_repeated_lines_load_each_reference_once(api, finance, mockserver):
+async def test_proposal_batches_distinct_references_once_per_save(api, finance):
+    _, value = await draft(api)
+    supplier, label = str(uuid4()), str(uuid4())
+    first = value['lines'][0]
+    value['lines'].extend([
+        {**first, 'id': str(uuid4())},
+        {**first, 'id': str(uuid4()), 'supplier_id': supplier, 'label_id': label},
+    ])
+    for revision in range(2):
+        value['expected_revision'] = revision
+        saved = (await api.post(BASE + 'save', value))['item']
+        assert [line['supplier_name'] for line in saved['lines']] == [
+            'Поставщик ' + identifier for identifier in (CUSTOMER, CUSTOMER, supplier)]
+        assert finance['labels'] == [{LABEL, label}] * (revision + 1)
+        assert finance['suppliers'] == [{CUSTOMER, supplier}] * (revision + 1)
+
+
+@pytest.mark.parametrize('resource', ['financial-labels', 'counterparties'])
+async def test_missing_batch_reference_does_not_save_proposal(api, mockserver, resource):
     incoming, value = await draft(api)
-    supplier = str(uuid4())
-    calls = {'labels': 0, 'suppliers': 0}
 
-    @mockserver.json_handler('/api/v1/financial-labels/get')
-    def label(request):
-        calls['labels'] += 1
-        return {'label': {'id': LABEL, 'name': 'Фрахт', 'direction': 'both',
-            'unit': 'transportation', 'currency': 'USD', 'vat_mode': 'exempt',
-            'vat_rate_basis_points': None, 'note': None, 'archived': False, 'revision': 1}}
+    @mockserver.json_handler(f'/api/v1/{resource}/list')
+    def missing(request):
+        return {'items': []}
 
-    @mockserver.json_handler('/api/v1/counterparties/get')
-    def party(request):
-        if request.json['id'] == supplier:
-            calls['suppliers'] += 1
-        return {'counterparty': {'id': request.json['id'], 'name': 'Клиент',
-            'revision': 1, 'archived': False, 'roles': [], 'own_company': False,
-            'contacts': [], 'legal_name': None, 'country_code': 'RU', 'tax_id': None,
-            'registration_id': None, 'legal_address': None}}
-
-    value['lines'][0]['supplier_id'] = supplier
-    second = copy.deepcopy(value['lines'][0])
-    second['id'] = str(uuid4())
-    value['lines'].append(second)
-    saved = (await api.post(BASE + 'save', value))['item']
-    assert len(saved['lines']) == 2
-    assert calls == {'labels': 1, 'suppliers': 1}
-
-    value['expected_revision'] = saved['revision']
-    await api.post(BASE + 'save', value)
-    assert calls == {'labels': 2, 'suppliers': 2}
+    result = await api.post(BASE + 'save', value, expected=404)
+    assert result['error'] == 'reference_not_found'
+    assert (await api.post(BASE + 'list', {'id': incoming['id']}))['items'] == []
 
 
-async def test_cached_label_is_validated_for_each_line(api, finance, mockserver):
-    incoming, value = await draft(api)
-    calls = []
-
-    @mockserver.json_handler('/api/v1/financial-labels/get')
-    def label(request):
-        calls.append(request.json['id'])
-        return {'label': {'id': LABEL, 'name': 'Доход', 'direction': 'income',
-            'unit': 'transportation', 'currency': 'USD', 'vat_mode': 'exempt',
-            'vat_rate_basis_points': None, 'note': None, 'archived': False, 'revision': 1}}
-
+async def test_cached_label_is_validated_for_each_line(api, finance):
+    _, value = await draft(api)
+    finance['direction'] = 'income'
     purchase_line = copy.deepcopy(value['lines'][0])
     purchase_line['id'] = str(uuid4())
     value['lines'][0].pop('purchase')
@@ -238,7 +263,7 @@ async def test_cached_label_is_validated_for_each_line(api, finance, mockserver)
     value['lines'].append(purchase_line)
     response = await api.post(BASE + 'save', value, expected=400)
     assert response['error'] == 'invalid_label'
-    assert calls == [LABEL]
+    assert finance['labels'] == [{LABEL}]
 
 
 @pytest.mark.parametrize('action', ['offer', 'accept'])

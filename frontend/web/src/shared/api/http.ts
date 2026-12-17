@@ -31,7 +31,8 @@ export async function request<T>(
     signal,
   });
   const value = await response.json().catch(() => null);
-  if (!response.ok) {
+  // Даже при 201 тело может оборваться после записи команды на сервере.
+  if (!response.ok || value === null) {
     throw new ApiError(
       response.status,
       value?.message ?? interfaceText('errors.request'),

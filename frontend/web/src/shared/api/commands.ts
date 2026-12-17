@@ -4,7 +4,11 @@ import type { Session } from './session';
 export class Commands {
   private keys = new Map<string, { key: string; body: object }>();
   async send<T>(path: string, session: Session, body: object): Promise<T> {
-    const { expected_revision: _revision, ...intent } = body as Record<string, unknown>;
+    const {
+      expected_revision: _revision,
+      expected_plan_revision: _planRevision,
+      ...intent
+    } = body as Record<string, unknown>;
     const fingerprint = path + JSON.stringify(intent);
     const command = this.keys.get(fingerprint) ?? { key: crypto.randomUUID(), body };
     this.keys.set(fingerprint, command);

@@ -49,6 +49,34 @@ describe('Браузерный API', () => {
     await commands.send('/api/create', session, { quantity: 3, expected_revision: 2 });
     expect(fetch.mock.calls[1][1].body).toBe(fetch.mock.calls[0][1].body);
   });
+  it('повторяет добавление контейнеров с исходной редакцией плана после сбоя', async () => {
+    const fetch = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError('Сеть недоступна'))
+      .mockResolvedValueOnce(new Response('{}'));
+    vi.stubGlobal('fetch', fetch);
+    const commands = new Commands();
+    const add = (revision: number) =>
+      commands.send('/api/v1/shipment-items/add', session, {
+        quantity: 3,
+        expected_plan_revision: revision,
+      });
+    await expect(add(1)).rejects.toThrow();
+    await add(2);
+    expect(fetch.mock.calls[1][1].body).toBe(fetch.mock.calls[0][1].body);
+  });
+  it('сохраняет ключ создания поставки, если тело ответа 201 оборвалось', async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(new Response('{"shipment":', { status: 201 }))
+      .mockResolvedValueOnce(new Response('{"shipment":{}}', { status: 201 }));
+    vi.stubGlobal('fetch', fetch);
+    const commands = new Commands();
+    const create = () => commands.send('/api/v1/shipments/create', session, {});
+    await expect(create()).rejects.toBeInstanceOf(ApiError);
+    await create();
+    expect(fetch.mock.calls[1][1].body).toBe(fetch.mock.calls[0][1].body);
+  });
   it('после явного конфликта позволяет отправить новую команду', async () => {
     const fetch = vi
       .fn()

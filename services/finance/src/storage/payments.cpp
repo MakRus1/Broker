@@ -90,8 +90,14 @@ models::PaymentInvoice FindInvoiceBalance(pg::Transaction& transaction,
     const auto invoice = converters::Convert(row.value());
     const auto paid = invoices::Paid(transaction, organization, request.id);
     const auto limit = request.limit.value_or(50);
+    std::optional<userver::utils::datetime::Date> after_date;
+    std::optional<boost::uuids::uuid> after_id;
+    if (request.after.has_value()) {
+        after_date = request.after.value().payment_date;
+        after_id = request.after.value().id;
+    }
     const auto rows = transaction.Execute(
-        sql::kInvoicePayments, organization, request.id, limit + 1, request.offset.value_or(0));
+        sql::kInvoicePayments, organization, request.id, limit + 1, after_date, after_id);
     std::vector<models::InvoicePayment> payments;
     for (const auto& row : rows) {
         if (payments.size() == static_cast<std::size_t>(limit))
@@ -100,8 +106,13 @@ models::PaymentInvoice FindInvoiceBalance(pg::Transaction& transaction,
         payments.push_back({.amount_minor = allocation.AmountMinor,
             .payment = converters::Convert(allocation.Payment)});
     }
-    return {.has_more = rows.Size() > payments.size(),
-        .invoice = invoice,
+    std::optional<models::InvoicePaymentCursor> next_after;
+    if (rows.Size() > payments.size()) {
+        const auto& last = payments.back().payment;
+        next_after = models::InvoicePaymentCursor{.id = last.id, .payment_date = last.payment_date};
+    }
+    return {.invoice = invoice,
+        .next_after = next_after,
         .outstanding_minor = invoice.total_minor - paid,
         .paid_minor = paid,
         .payments = std::move(payments)};

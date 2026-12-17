@@ -40,22 +40,51 @@ async def test_one_payment_many_invoices_and_partial_payments(api, charge, invoi
     }
     balance=await api.post(BASE+'invoice-balance',{'id':first['id']})
     assert balance['paid_minor']==10000 and balance['outstanding_minor']==2000
-    await api.post(BASE+'invoice-balance', {'id':first['id'], 'limit':1}, roles=[], expected=403)
-    beyond = await api.post(BASE+'invoice-balance', {'id':first['id'], 'offset':1})
-    assert beyond['payments'] == [] and not beyond['has_more']
-    assert beyond['paid_minor'] == 10000 and beyond['outstanding_minor'] == 2000
     await api.post(BASE+'save',payment([allocation(first['id'],2000)],amount_minor=2000))
     balance = await api.post(BASE+'invoice-balance', {'id': first['id']})
     assert balance['outstanding_minor'] == 0
     assert balance['paid_minor'] == sum(item['amount_minor'] for item in balance['payments']) == 12000
-    pages = [await api.post(BASE+'invoice-balance', {'id':first['id'], 'limit':1, 'offset':offset})
-             for offset in range(3)]
-    assert [page['has_more'] for page in pages] == [True, False, False]
-    assert all(page['paid_minor'] == 12000 and page['outstanding_minor'] == 0 for page in pages)
-    assert [p for page in pages for p in page['payments']] == balance['payments']
-    for invalid in ({'limit': 0}, {'limit': 101}, {'offset': -1}):
-        await api.post(BASE+'invoice-balance', {'id':first['id'], **invalid}, expected=400)
     await api.post(BASE+'save',payment([allocation(first['id'],1)]),expected=409)
+
+
+async def test_invoice_balance_cursor_and_totals(api, charge, invoice_references):
+    document, _, _ = await billed(api, charge)
+    request = {'id': document['id'], 'limit': 1}
+    path = BASE + 'invoice-balance'
+    await api.post(path, request, roles=[], expected=403)
+    for invalid in ({'limit': 0}, {'limit': 101}, {'after': {'id': str(uuid4())}},
+                    {'after': {'payment_date': '2026-10-30'}},
+                    {'after': {'payment_date': '2026-10-30', 'id': 'bad'}}):
+        await api.post(path, {**request, **invalid}, expected=400)
+
+    # Вторая дата начинается с меньшего UUID, чем обе оплаты первой даты.
+    payments = [
+        payment([allocation(document['id'], 1000)], payment_date=date,
+                id=f'00000000-0000-4000-8000-00000000000{number}')
+        for date, number in [('2026-10-30', 2), ('2026-10-30', 3), ('2026-10-31', 1)]
+    ]
+    for body in reversed(payments):
+        await api.post(BASE + 'save', body)
+
+    for index, body in enumerate(payments):
+        page = await api.post(path, request)
+        assert [row['payment']['id'] for row in page['payments']] == [body['id']]
+        paid = 3000 if index == 0 else 2000
+        assert page['paid_minor'] == paid and page['outstanding_minor'] == 12000 - paid
+        if index == 0:
+            # Архивирование уже показанной оплаты не сдвигает следующую страницу.
+            await api.post(BASE + 'save', {**body, 'expected_revision': 1, 'archived': True})
+        if index < 2:
+            assert page['next_after'] == {'payment_date': body['payment_date'], 'id': body['id']}
+            request['after'] = page['next_after']
+        else:
+            assert page.get('next_after') is None
+
+    request['after'] = {'payment_date': body['payment_date'], 'id': body['id']}
+    beyond = await api.post(path, request)
+    assert beyond['payments'] == [] and beyond.get('next_after') is None
+    assert beyond['paid_minor'] == 2000 and beyond['outstanding_minor'] == 10000
+
 
 async def test_invalid_distribution_rolls_back_payment_and_allocations(api, charge, invoice_references):
     document,_,_=await billed(api,charge)

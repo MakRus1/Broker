@@ -3,6 +3,25 @@ import { translate, type Locale } from '../../../../../shared/i18n/catalog';
 import type { Session } from '../../../shared/api/session';
 import type { Allocation, InvoiceBalance } from '../payments/payments';
 import { parseFixed, inputFixed } from '../services/serviceCharges';
+
+export async function loadInvoiceBalance(
+  session: Session,
+  id: string,
+  signal: AbortSignal,
+  previous?: InvoiceBalance,
+): Promise<InvoiceBalance> {
+  const page = await api(
+    '/api/v1/payments/invoice-balance',
+    session,
+    { id, limit: 50, after: previous?.next_after },
+    signal,
+  );
+  if (!previous) return page;
+  const payments = new Map(previous.payments.map((item) => [item.payment.id, item]));
+  for (const item of page.payments) payments.set(item.payment.id, item);
+  return { ...page, payments: [...payments.values()] };
+}
+
 export function invoicePaymentLabels(
   locale: Locale = 'ru',
 ): Record<

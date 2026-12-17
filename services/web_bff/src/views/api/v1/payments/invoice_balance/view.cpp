@@ -8,12 +8,12 @@ using namespace ::web_bff::converters;
 Response View::Handle(
     Request&& request, const platform::browser::BrowserSession& session, Deps deps) {
     const auto result =
-        deps.finance.ApiV1PaymentsInvoiceBalance({.body = {.id = request.body.id,
-                                                      .limit = request.body.limit,
-                                                      .offset = request.body.offset}},
+        deps.finance.ApiV1PaymentsInvoiceBalance({.body = {.after = Convert(request.body.after),
+                                                      .id = request.body.id,
+                                                      .limit = request.body.limit}},
             session.Access);
-    return Response200{.has_more = result.has_more,
-        .invoice = Convert(result.invoice),
+    return Response200{.invoice = Convert(result.invoice),
+        .next_after = Convert(result.next_after),
         .outstanding_minor = result.outstanding_minor,
         .paid_minor = result.paid_minor,
         .payments = Convert(result.payments)};

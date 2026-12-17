@@ -8,8 +8,8 @@ Response View::Handle(Request&& request, const platform::auth::Caller& caller, D
     const auto organization = caller.Organization();
 
     auto result = deps.payments->GetInvoiceBalance(organization, request.body);
-    return Response200{.has_more = result.has_more,
-        .invoice = std::move(result.invoice),
+    return Response200{.invoice = std::move(result.invoice),
+        .next_after = result.next_after,
         .outstanding_minor = std::move(result.outstanding_minor),
         .paid_minor = std::move(result.paid_minor),
         .payments = std::move(result.payments)};

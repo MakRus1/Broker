@@ -1,4 +1,4 @@
-#include <converters/sales.hpp>
+#include <converters/sales_rfqs.hpp>
 #include <platform/browser/session.hpp>
 #include <views/api/v1/sales/rfqs/save/view.hpp>
 
@@ -7,7 +7,6 @@ using namespace ::web_bff::converters::sales;
 
 Response View::Handle(
     Request&& request, const platform::browser::BrowserSession& session, Deps deps) {
-    namespace api = clients::sales::ApiV1SalesRfqsSave;
     namespace api = clients::sales::ApiV1SalesRfqsSave;
     const auto result = deps.sales.ApiV1SalesRfqsSave(
         {.body = Convert<api::RequestBody>(request.body)}, session.Access);

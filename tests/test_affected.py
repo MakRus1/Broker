@@ -208,6 +208,20 @@ class AffectedTest(unittest.TestCase):
                 subprocess.check_output(script + [base]).decode().strip(),
                 'broker organizations third',
             )
+            for name in ('finance', 'logistics', 'sales'):
+                (repo / 'services' / name).mkdir()
+            integration = repo / 'tests/integration'
+            integration.mkdir(parents=True)
+            for filename, expected in [
+                ('logistics_smoke.py', 'logistics'),
+                ('sales_transfer_smoke.py', 'finance logistics sales'),
+                ('smoke_environment.py', 'finance logistics sales'),
+            ]:
+                base = git('rev-parse', 'HEAD')
+                (integration / filename).write_text('test')
+                git('add', '.')
+                git('commit', '-m', 'Изменение интеграционного сценария')
+                self.assertEqual(subprocess.check_output(script + [base]).decode().strip(), expected)
             (repo / '.github/service-deps.yaml').write_text('libs: broken\nshared_paths: []\n')
             self.assertNotEqual(
                 subprocess.run(script + ['HEAD'], capture_output=True).returncode, 0

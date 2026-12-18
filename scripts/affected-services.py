@@ -220,6 +220,13 @@ def select(paths, services, dependencies, consumers, shared_paths, schema_consum
         parts = path.split('/')
         if any(matches(path, prefix) for prefix in shared_paths):
             add(services, 'Общая платформа: ' + path)
+        elif path.startswith('tests/integration/'):
+            # Оба сценария используют одну среду. Выбираем также наборы CTest,
+            # иначе при изменении только smoke-тестов список CI_SERVICES пуст.
+            targets = ['logistics'] if path == 'tests/integration/logistics_smoke.py' else [
+                'finance', 'logistics', 'sales'
+            ]
+            add(targets, 'Интеграционный тест: ' + path)
         elif parts[0] == 'libs' and len(parts) > 1:
             add(dependencies.get(parts[1], services), 'Библиотека: ' + path)
         elif schema_consumers is not None and path in schema_consumers:

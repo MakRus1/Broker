@@ -1,4 +1,3 @@
-#include <converters/items.hpp>
 #include <converters/sales_common.hpp>
 #include <converters/sales_rfqs.hpp>
 #include <platform/browser/session.hpp>
@@ -12,7 +11,6 @@ Response View::Handle(
     namespace api = clients::sales::ApiV1SalesRfqsList;
     const auto result = deps.sales.ApiV1SalesRfqsList(
         {.body = Convert<api::RequestBody>(request.body)}, session.Access);
-    return Response200{.items = converters::ConvertItems(
-                           result.items, [](const auto& item) { return Convert(item); })};
+    return Response200{.items = ConvertRfqItems(result.items)};
 }
 }  // namespace web_bff::views::api::v1::sales::rfqs::list

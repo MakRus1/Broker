@@ -1,6 +1,7 @@
 #pragma once
 #include <converters/items.hpp>
 #include <converters/sales_common.hpp>
+#include <vector>
 
 namespace web_bff::converters::sales {
 inline clients::sales::models::RfqQuoteLine Convert(const models::sales::RfqQuoteLine& value) {
@@ -120,5 +121,9 @@ inline models::sales::ProposalSuggestionPrice Convert(
         .net_minor = value.net_minor,
         .reporting_net_minor = value.reporting_net_minor,
         .source = Convert(value.source)};
+}
+
+template <typename T> auto ConvertRfqItems(const std::vector<T>& values) {
+    return ConvertItems(values, [](const auto& item) { return Convert(item); });
 }
 }  // namespace web_bff::converters::sales

@@ -381,15 +381,15 @@ async def test_concurrent_updates_have_one_winner(api):
 
 
 @pytest.mark.parametrize(
-    'upstream_status,payload',
+    'upstream_status,payload,expected_status',
     [
-        (503, {'error': 'unavailable', 'message': 'Временно недоступно'}),
-        (200, {'organization_id': '', 'permissions': ['counterparties.write']}),
-        (200, {'organization_id': ORGANIZATION, 'permissions': []}),
+        (503, {'error': 'unavailable', 'message': 'Временно недоступно'}, 503),
+        (200, {'organization_id': '', 'permissions': ['counterparties.write']}, 503),
+        (200, {'organization_id': ORGANIZATION, 'permissions': []}, 403),
     ],
 )
 async def test_central_access_failure_never_creates_counterparty(
-    api, mockserver, pgsql, upstream_status, payload
+    api, mockserver, pgsql, upstream_status, payload, expected_status
 ):
     @mockserver.handler('/organizations/access')
     def unavailable(request):
@@ -401,7 +401,7 @@ async def test_central_access_failure_never_creates_counterparty(
             'id': str(uuid4()),
             'name': 'Не должен создаться',
         },
-        expected=503,
+        expected=expected_status,
     )
     with pgsql['counterparties'].cursor() as cursor:
         cursor.execute('SELECT count(*) FROM counterparties')

@@ -241,10 +241,11 @@ jobs:
           PRESET: ${{ matrix.preset }}
           DOCKER_IMAGE: ${{ steps.image.outputs.ref }}
         run: make "docker-ci-test-$PRESET"
-      - name: Межсервисный сценарий · две реплики
+      - name: Интеграционные сценарии
         if: ${{ matrix.preset == 'debug' && needs.plan.outputs.smoke == 'true' }}
         env:
           DOCKER_IMAGE: ${{ steps.image.outputs.ref }}
+          CI_BUILD_SERVICES: ${{ needs.plan.outputs.build_services }}
         run: make docker-ci-smoke-debug
       - name: Результаты тестов по сервисам
         if: always()

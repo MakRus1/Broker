@@ -63,6 +63,9 @@ SMOKE_BUILD_DIR ?= build-$*
 .PHONY: $(addprefix ci-smoke-,$(PRESETS))
 $(addprefix ci-smoke-,$(PRESETS)): ci-smoke-%:
 	$(abspath $(SMOKE_BUILD_DIR))/venv-userver-default/bin/python tests/integration/logistics_smoke.py --build-dir "$(SMOKE_BUILD_DIR)"
+ifeq ($(filter-out $(CI_BUILD_SERVICES),sales logistics finance),)
+	$(abspath $(SMOKE_BUILD_DIR))/venv-userver-default/bin/python tests/integration/sales_transfer_smoke.py --build-dir "$(SMOKE_BUILD_DIR)"
+endif
 
 $(addprefix test-only-,$(PRESETS)): test-only-%: test-%
 $(addprefix test-all-,$(PRESETS)): test-all-%: cmake-%

@@ -77,8 +77,7 @@ async def test_proposal_preserves_prices_quote_source_and_history(
     assert response.json() == {'items': [history]}
 
 
-async def test_rfq_preserves_supplier_variants_with_multiple_quote_lines(browser, mockserver):
-    await browser.sign_in()
+def rfq_item():
     segment = {'id': uid(), 'type': 'air', 'air': {
         'origin_airport': {'id': uid(), 'kind': 'airport', 'name': 'Origin',
                            'country_code': 'CN', 'code': 'PVG'},
@@ -99,23 +98,37 @@ async def test_rfq_preserves_supplier_variants_with_multiple_quote_lines(browser
                        'vat_rate_basis_points': 1000}},
         ],
     }
-    body = {
+    rfq_input = {
         'id': uid(), 'inquiry_id': uid(), 'route_segment_id': segment['id'],
         'title': 'Авиаперевозка', 'responsible_subject': 'author',
         'answer_by': '2026-11-11', 'note': 'Срочный запрос',
-        'status': 'ready', 'quotes': [quote], 'expected_revision': 1,
+        'status': 'ready', 'quotes': [quote],
     }
-    item = {'input': {k: v for k, v in body.items() if k != 'expected_revision'},
-            'revision': 2, 'inquiry_number': 'ENQ-42', 'route_segment': segment}
+    return {'input': rfq_input, 'revision': 2, 'inquiry_number': 'ENQ-42',
+            'route_segment': segment}
 
-    @mockserver.json_handler('/api/v1/sales/rfqs/save')
-    def save(request):
+
+@pytest.mark.parametrize('action', ['save', 'get', 'list'])
+async def test_rfq_preserves_supplier_variants_with_multiple_quote_lines(browser, mockserver, action):
+    await browser.sign_in()
+    item = rfq_item()
+    rfq = item['input']
+    body = {
+        'save': {**rfq, 'expected_revision': item['revision'] - 1},
+        'get': {'id': rfq['id']},
+        'list': {'id': rfq['inquiry_id']},
+    }[action]
+    expected = {'items': [item]} if action == 'list' else {'item': item}
+    path = f'/api/v1/sales/rfqs/{action}'
+
+    @mockserver.json_handler(path)
+    def endpoint(request):
         assert request.json == body
-        return {'item': item}
+        return expected
 
-    response = await browser.post('/api/v1/sales/rfqs/save', body)
+    response = await browser.post(path, body)
     assert response.status == 200
-    assert response.json() == {'item': item}
+    assert response.json() == expected
 
 
 async def test_inquiry_preserves_multimodal_route_and_conversion_state(browser, mockserver):
@@ -163,12 +176,25 @@ async def test_inquiry_preserves_multimodal_route_and_conversion_state(browser, 
 
 async def test_minimum_purchase_forwards_request_and_selection(browser, mockserver):
     await browser.sign_in()
-    body = {'inquiry_id': uid(), 'calculation_date': '2026-11-21', 'strategy': 'minimum_purchase'}
-    selected = {'rfq_id': uid(), 'revision': 4, 'quote_id': uid(), 'line_id': uid()}
-    result = {'reporting_currency': 'RUB', 'rates': [{'currency': 'USD', 'rate_millionths': 90000000}], 'prices': [{'source': selected, 'currency': 'USD', 'net_minor': 100, 'reporting_net_minor': 9000}], 'items': [], 'selected': [selected], 'gaps': [
-        {'segment': uid(), 'name': 'Фрахт', 'reason': 'volume'},
-        {'segment': uid(), 'name': '', 'reason': 'missing'},
-    ]}
+    item = rfq_item()
+    rfq = item['input']
+    quote = rfq['quotes'][0]
+    body = {'inquiry_id': rfq['inquiry_id'], 'calculation_date': '2026-11-15',
+            'strategy': 'minimum_purchase'}
+    selected = {'rfq_id': rfq['id'], 'revision': item['revision'],
+                'quote_id': quote['id'], 'line_id': quote['lines'][0]['id']}
+    result = {
+        'reporting_currency': 'RUB',
+        'rates': [{'currency': 'USD', 'rate_millionths': 90000000}],
+        'prices': [{'source': selected, 'currency': 'USD', 'net_minor': 100,
+                    'reporting_net_minor': 9000}],
+        'items': [item],
+        'selected': [selected],
+        'gaps': [
+            {'segment': uid(), 'name': 'Фрахт', 'reason': 'volume'},
+            {'segment': uid(), 'name': '', 'reason': 'missing'},
+        ],
+    }
 
     @mockserver.json_handler('/api/v1/sales/proposals/suggest')
     def suggest(request):

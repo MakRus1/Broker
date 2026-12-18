@@ -1,4 +1,6 @@
-#include <converters/sales.hpp>
+#include <converters/items.hpp>
+#include <converters/sales_common.hpp>
+#include <converters/sales_rfqs.hpp>
 #include <platform/browser/session.hpp>
 #include <views/api/v1/sales/proposals/suggest/view.hpp>
 
@@ -10,11 +12,12 @@ Response View::Handle(
              .inquiry_id = request.body.inquiry_id,
              .strategy = converters::sales::Convert(request.body.strategy)}},
         session.Access);
-    return Response200{.gaps = converters::sales::Convert(result.gaps),
-        .items = converters::sales::Convert(result.items),
-        .prices = converters::sales::Convert(result.prices),
-        .rates = converters::sales::Convert(result.rates),
+    const auto convert = [](const auto& item) { return converters::sales::Convert(item); };
+    return Response200{.gaps = converters::ConvertItems(result.gaps, convert),
+        .items = converters::ConvertItems(result.items, convert),
+        .prices = converters::ConvertItems(result.prices, convert),
+        .rates = converters::ConvertItems(result.rates, convert),
         .reporting_currency = result.reporting_currency,
-        .selected = converters::sales::Convert(result.selected)};
+        .selected = converters::ConvertItems(result.selected, convert)};
 }
 }  // namespace web_bff::views::api::v1::sales::proposals::suggest

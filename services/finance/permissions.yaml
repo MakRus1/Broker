@@ -37,6 +37,8 @@ finance.read_invoices:
   scope: organization
   requires:
   - finance.read_service_charges
+  - contracts.read
+  - counterparties.read_bank_accounts
 finance.write_invoices:
   name: Изменение счетов
   group: Счета

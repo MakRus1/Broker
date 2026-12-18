@@ -34,6 +34,7 @@ USER_PERMISSIONS = [
     'shipments.read',
     'shipments.write',
     'shipments.create',
+    'shipments.create_transportations',
     'transportations.read',
     'transportations.write',
 ]

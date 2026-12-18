@@ -169,7 +169,7 @@ paths:
                 $ref: ../components/schemas/models.yaml#/ApiError
   /api/v1/shipment-items/create-transportations:
     post:
-      x-permission: shipments.write
+      x-permission: shipments.create_transportations
       summary: Создать перевозки по плановой позиции
       requestBody:
         required: true

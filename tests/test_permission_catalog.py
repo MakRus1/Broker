@@ -41,6 +41,26 @@ class PermissionCatalogTest(unittest.TestCase):
         self.assertNotIn('shipments.create', values['shipments.write']['requires'])
         self.assertEqual(values['shipments.ensure_created']['scope'], 'service')
 
+    def test_cross_module_handlers_declare_their_dependencies(self):
+        values = load(ROOT)
+        cases = {
+            'finance.read_invoices': {'counterparties.read_bank_accounts', 'contracts.read'},
+            'sales.read': {'finance.read_calculation_settings'},
+            'transportations.write': {'counterparties.read'},
+            'shipments.create_transportations': {'shipments.write', 'transportations.write'},
+        }
+        for code, required in cases.items():
+            self.assertIn(code, values)
+            self.assertLessEqual(required, set(values[code]['requires']), code)
+        self.assertEqual(values['shipments.create_transportations']['scope'], 'organization')
+        contract = yaml.safe_load(
+            (ROOT / 'services/logistics/docs/api/shipment_items.yaml').read_text()
+        )
+        self.assertEqual(
+            contract['paths']['/api/v1/shipment-items/create-transportations']['post']['x-permission'],
+            'shipments.create_transportations',
+        )
+
     def test_default_roles_use_active_organization_permissions(self):
         # Стандартные роли создаются SQL-запросом при создании организации; удалённое или
         # переименованное право и неполные зависимости должны ломать CI, а не роли.

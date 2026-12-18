@@ -31,6 +31,7 @@ ROLES = [
     'shipments.read',
     'shipments.write',
     'shipments.create',
+    'shipments.create_transportations',
     'transportations.read',
     'transportations.write',
     'transport_locations.read',

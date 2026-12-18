@@ -84,7 +84,7 @@ def oidc(mockserver, auth_key):
             if delay := state.get('refresh_delay'):
                 import asyncio
                 await asyncio.sleep(delay)
-        claims = {'aud': 'broker-logistics', 'resource_access': {'broker-logistics': {'roles': ['organizations.read_employees', 'shipments.read', 'shipments.write', 'transportations.read']}}, 'azp': 'broker-web', 'preferred_username': 'author', **state['claims']}
+        claims = {'aud': 'broker-logistics', 'resource_access': {'broker-logistics': {'roles': ['organizations.read_employees', 'shipments.read', 'shipments.write', 'transportations.read', 'transportations.write', 'shipments.create_transportations']}}, 'azp': 'broker-web', 'preferred_username': 'author', **state['claims']}
         identity = {'typ': 'ID', 'aud': 'broker-web', 'azp': 'broker-web',
                     'nonce': state['nonce'], **state['id_claims']}
         return mockserver.make_response(status=state['token_status'], json={

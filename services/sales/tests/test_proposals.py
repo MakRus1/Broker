@@ -22,7 +22,7 @@ def finance(mockserver):
 
     def label_data(identifier):
         return {'id':identifier,'name':state['name'],'direction':state['direction'],'unit':'transportation',
-               'currency':'USD','vat_mode':'exempt','vat_rate_basis_points':None,
+               'currency':state.get('currency', 'USD'),'vat_mode':'exempt','vat_rate_basis_points':None,
                'note':None,'archived':False,'revision':1}
 
     @mockserver.json_handler('/api/v1/financial-labels/get')
@@ -124,59 +124,142 @@ async def test_proposal_validation(api):
     await api.post(BASE+'action',{'id':value['id'],'expected_revision':1,'action':'offer'})
     await api.post(BASE+'action',{'id':value['id'],'expected_revision':2,'action':'accept'},expected=400)
 
+
+def forwarding_lines(segments):
+    price = {'currency': 'RUB', 'price_mode': 'gross', 'vat_mode': 'exempt'}
+    return [
+        {
+            'id': str(uuid4()), 'label_id': str(uuid4()), 'supplier_id': str(uuid4()),
+            'route_segment_id': segment['id'], 'note': service,
+            'unit': 'transportation', 'quantity_milli': 1000,
+            'sale': {**price, 'price_minor': sale},
+            'purchase': {**price, 'price_minor': purchase},
+        }
+        for segment, service, sale, purchase in [
+            (segments[0], 'Автоперевозка', 800_000, 650_000),
+            (segments[1], 'Морской фрахт', 1_800_000, 1_500_000),
+            (segments[1], 'Терминальная обработка', 360_000, 310_000),
+            (segments[2], 'Вывоз', 700_000, 600_000),
+        ]
+    ]
+
+
+def assert_forwarding_import(batch, proposal, revision):
+    assert batch['id']
+    assert batch['source'] == {
+        'type': 'sales.proposal', 'id': proposal['id'], 'revision': revision,
+    }
+    items = batch['items']
+    assert len(items) == len({item['id'] for item in items}) == 8
+    for item in items:
+        shipment_id = item.get('shipment_id')
+        assert shipment_id == SHIPMENT, (
+            f"Начисление {item['id']}: получен shipment_id={shipment_id}, ожидался {SHIPMENT}"
+        )
+        assert item['currency'] == item['invoice_currency'] == 'RUB'
+        assert item['quantity_milli'] == 1000
+        assert item['vat_mode'] == 'exempt'
+
+    for line in proposal['lines']:
+        pair = {
+            (item['direction'], item['counterparty_id'], item['price_minor'])
+            for item in items if item['label_id'] == line['label_id']
+        }
+        assert pair == {
+            ('income', CUSTOMER, line['sale']['price_minor']),
+            ('expense', line['supplier_id'], line['purchase']['price_minor']),
+        }
+    for direction, total in [('income', 3_660_000), ('expense', 3_060_000)]:
+        prices = [item['price_minor'] for item in items if item['direction'] == direction]
+        assert len(prices) == 4
+        assert sum(prices) == total
+
+
 @pytest.mark.uservice_oneshot(config_hooks=['configure_dispatcher'])
 @pytest.mark.parametrize('final_status', [200, 400, 404, 409])
-async def test_accepted_proposal_transfer_retries_without_changing_import(api,mockserver,mocked_time,final_status):
-    @mockserver.json_handler('/service-token')
-    def token(request):return {'access_token':'sales-delivery-token'}
+async def test_accepted_proposal_transfer_retries_without_changing_import(
+    api, mockserver, mocked_time, finance, final_status,
+):
+    finance.update(currency='RUB')
     commands = []
+    deliveries = []
+
+    @mockserver.json_handler('/service-token')
+    def token(request):
+        return {'access_token': 'sales-delivery-token'}
+
     @mockserver.json_handler('/api/internal/v1/shipments/ensure-created')
     def shipment(request):
         commands.append(copy.deepcopy(request.json))
-        return {'shipment':{'id':SHIPMENT,'revision':1,'number':'S-1','customer_id':CUSTOMER,
-                'shipment_date':'2026-11-08','status':'Новая','route_segments':[]}}
-    deliveries=[]
+        return {'shipment': {
+            'id': SHIPMENT, 'revision': 1, 'number': 'S-1', 'customer_id': CUSTOMER,
+            'shipment_date': '2026-11-08', 'status': 'Новая', 'route_segments': [],
+        }}
+
     @mockserver.handler('/api/internal/v1/service-charges/apply-import')
     def transfer(request):
         deliveries.append(copy.deepcopy(request.json))
-        if len(deliveries)==1:return mockserver.make_response(status=503,json={'error':'unavailable','message':'Retry'})
+        if len(deliveries) == 1:
+            return mockserver.make_response(
+                status=503, json={'error': 'unavailable', 'message': 'Retry'},
+            )
         if final_status != 200:
             return mockserver.make_response(
                 status=final_status, json={'error': 'import_conflict', 'message': 'Conflict'},
             )
-        return mockserver.make_response(status=200,json={'imported':True})
-    segments = [{'id': str(uuid4()), 'type': 'international_road', 'plan': {
-        'origin_name': 'Роттердам', 'destination_name': 'Москва',
-        'departure_date': '2030-01-10', 'arrival_date': '2030-01-15'}}]
+        return mockserver.make_response(status=200, json={'imported': True})
+
+    segments = [
+        {'id': str(uuid4()), 'type': 'international_road', 'plan': {
+            'origin_name': 'Милан', 'destination_name': 'Генуя',
+            'departure_date': '2030-01-10', 'arrival_date': '2030-01-11',
+        }},
+        {'id': str(uuid4()), 'type': 'sea', 'sea': {
+            'voyage': 'Генуя — Новороссийск', 'eta': '2030-01-19',
+        }},
+        {'id': str(uuid4()), 'type': 'pickup', 'plan': {
+            'origin_name': 'Новороссийск', 'destination_name': 'Краснодар',
+            'departure_date': '2030-01-20', 'arrival_date': '2030-01-21',
+        }},
+    ]
     plan = [{'container_type_code': '40HC', 'container_ownership': 'COC', 'planned_quantity': 5}]
-    incoming,value=await draft(api, route_segments=segments, planned_containers=plan)
-    await api.post(BASE+'save',value)
-    await api.post(BASE+'action',{'id':value['id'],'expected_revision':1,'action':'offer'})
-    await api.post(BASE+'action',{'id':value['id'],'expected_revision':2,'action':'accept'})
+    incoming, value = await draft(api, route_segments=segments, planned_containers=plan)
+    value['lines'] = forwarding_lines(segments)
+    await api.post(BASE + 'save', value)
+    await api.post(BASE + 'action', {'id': value['id'], 'expected_revision': 1, 'action': 'offer'})
+    accepted = (await api.post(BASE + 'action', {
+        'id': value['id'], 'expected_revision': 2, 'action': 'accept',
+    }))['item']
     mocked_time.set(datetime.fromisoformat('2026-12-01T12:00:00Z'))
-    await api.post('/api/v1/sales/inquiries/create-shipment',{'id':incoming['id'],'expected_revision':2})
+    create = '/api/v1/sales/inquiries/create-shipment'
+    command = {'id': incoming['id'], 'expected_revision': 2}
+    assert (await api.post(create, command))['item']['converting']
+    pending = (await api.post(create, command))['item']
+    assert pending['converting'] or pending.get('shipment_id') == SHIPMENT
     for _ in range(200):
-        item=(await api.post('/api/v1/sales/inquiries/get',{'id':incoming['id']}))['item']
-        if item.get('shipment_id'):break
-        await asyncio.sleep(.05)
-    assert item['shipment_id']==SHIPMENT
+        item = (await api.post('/api/v1/sales/inquiries/get', {'id': incoming['id']}))['item']
+        if item.get('shipment_id'):
+            break
+        await asyncio.sleep(0.05)
+    assert item.get('shipment_id') == SHIPMENT, (len(commands), len(deliveries))
     assert not item['converting']
     assert item.get('conversion_error') == (
         None if final_status == 200 else f'Finance HTTP {final_status}'
     )
-    replay = await api.post('/api/v1/sales/inquiries/create-shipment', {
-        'id': incoming['id'], 'expected_revision': 2,
-    })
-    assert replay['item'] == item
-    assert commands[0]['shipment']['route_segments'] == segments
-    assert commands[0]['shipment']['planned_containers'] == plan
+    assert item['accepted_proposal_id'] == value['id']
+    assert item['accepted_proposal_revision'] == accepted['revision'] == 3
+    assert (await api.post(create, command))['item'] == item
+    assert len(commands) == 2
     assert commands[0] == commands[1]
-    assert len(deliveries)==2
-    assert deliveries[0]==deliveries[1]
-    lines=deliveries[0]['items']
-    assert len({line['id'] for line in lines})==2
-    assert {line['direction'] for line in lines}=={'income','expense'}
-    assert all(line['shipment_id']==SHIPMENT for line in lines)
+    assert commands[0]['source'] == {'type': 'sales.inquiry', 'id': incoming['id']}
+    payload = commands[0]['shipment']
+    assert payload['idempotency_key'] == f"sales.inquiry:{incoming['id']}:2"
+    assert payload['customer_id'] == CUSTOMER
+    assert payload['route_segments'] == segments
+    assert payload['planned_containers'] == plan
+    assert len(deliveries) == 2
+    assert deliveries[0] == deliveries[1]
+    assert_forwarding_import(deliveries[0], value, accepted['revision'])
 
 
 @pytest.mark.parametrize('rate,price,expected', [(500000, 1, 1), (1499999, 1, 1), (1500000, 1, 2), (90000000, 100000000, 9000000000)])

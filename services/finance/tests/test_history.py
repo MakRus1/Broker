@@ -80,7 +80,12 @@ async def test_payment_allocation_changes_and_archive_appear_in_invoice_history(
     payments=(await history(api,'payments',body['id']))['items']
     assert fields(payments[0])[f"invoice.{document['id']}.allocation"]==(['8000 RUB'], [])
     assert fields(payments[0])['archived']==(['false'], ['true'])
-    own_only=await api.post('/api/v1/invoices/history',dict(id=document['id'],limit=50),roles=['finance.read_invoices','finance.read_service_charges','shipments.read','transportations.read','counterparties.read','organizations.read_employees', 'transport_locations.read', 'finance.read_calculation_settings'])
+    own_only = await api.post('/api/v1/invoices/history', dict(id=document['id'], limit=50), roles=[
+        'finance.read_invoices', 'finance.read_service_charges', 'finance.read_calculation_settings',
+        'shipments.read', 'transportations.read', 'transport_locations.read',
+        'counterparties.read', 'counterparties.read_bank_accounts', 'contracts.read',
+        'organizations.read_employees',
+    ])
     assert [e['entity'] for e in own_only['items']]==['invoice']
 
 async def test_changes_to_other_allocations_do_not_pollute_invoice_history(api, charge, invoice_references):

@@ -95,6 +95,31 @@ CMake настраивает только выбранный сервис; ис�
 
 В dev-образе задано `USERVER_ENABLE_STACK_USAGE_MONITOR=0`: необязательный монитор стека корутин требует `userfaultfd`, запрещенный обычным Docker. Логи, трассировка, Prometheus и санитайзеры продолжают работать; дополнительные привилегии контейнеру не нужны. В среде с доступным `userfaultfd` монитор можно явно включить переменной окружения.
 
+## Повтор создания поставки и импорта начислений
+
+Из корня репозитория запустите [интеграционный тест](../tests/integration/sales_transfer_smoke.py).
+Docker удалит анонимные тома сборки при выходе. Сеть нужна для установки зависимостей при сборке.
+Порты на хосте не публикуются.
+
+```bash
+mkdir -p build-debug .venv-gen
+docker run --rm --init -v "$PWD:/workspaces/broker:ro" -w /workspaces/broker \
+  -v /workspaces/broker/build-debug -v /workspaces/broker/.venv-gen \
+  "$(python3 scripts/container-images.py ref --variant dev)" bash -ec '
+    make cmake-debug CMAKE_SERVICES="sales;finance;logistics" CMAKE_DEBUG_INFO=line-tables
+    .venv-gen/bin/ninja -C build-debug -j4 sales finance logistics
+    build-debug/venv-userver-default/bin/python tests/integration/sales_transfer_smoke.py --build-dir build-debug
+  '
+```
+
+Тест запускает Sales, Logistics и Finance с отдельными базами во временном PostgreSQL.
+OIDC, доступ к организации, сотрудники, контрагенты и уведомления заменены локальными заглушками.
+После первого успешного импорта прокси читает поставку и начисления через API и возвращает
+Sales ошибку 503. Тест ждёт повторной доставки из outbox, повторяет команду Sales с исходной
+редакцией и снова читает API. Для одного запроса клиента должна остаться одна поставка
+с прежним ID и те же восемь начислений в RUB. Четыре дохода дают 3 660 000 копеек,
+четыре расхода — 3 060 000, разница — 600 000.
+
 ## Слияние PR и обязательные проверки
 
 Основная ветка — main. В GitHub разрешен только Squash and merge;

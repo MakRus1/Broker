@@ -152,7 +152,10 @@ def assert_forwarding_import(batch, proposal, revision):
     items = batch['items']
     assert len(items) == len({item['id'] for item in items}) == 8
     for item in items:
-        assert item.get('shipment_id') == SHIPMENT, (len(commands), len(deliveries))
+        shipment_id = item.get('shipment_id')
+        assert shipment_id == SHIPMENT, (
+            f"Начисление {item['id']}: получен shipment_id={shipment_id}, ожидался {SHIPMENT}"
+        )
         assert item['currency'] == item['invoice_currency'] == 'RUB'
         assert item['quantity_milli'] == 1000
         assert item['vat_mode'] == 'exempt'

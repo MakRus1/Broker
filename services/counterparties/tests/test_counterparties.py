@@ -475,3 +475,34 @@ async def test_logist_must_be_active_employee_of_current_organization(api, pgsql
     with pgsql['counterparties'].cursor() as cursor:
         cursor.execute('SELECT count(*) FROM counterparties WHERE id = %s', (body['id'],))
         assert cursor.fetchone()[0] == 0
+
+
+async def test_batch_is_scoped_and_includes_archived(api):
+    active, archived, foreign, missing = [str(uuid4()) for _ in range(4)]
+    for identifier, name in [(active, 'Клиент'), (archived, 'Архив')]:
+        await api.post('/api/v1/counterparties/create', {'id': identifier, 'name': name},
+                       expected=201)
+    await api.post('/api/v1/counterparties/set-archived',
+                   {'id': archived, 'expected_revision': 1, 'archived': True})
+    await api.post('/api/v1/counterparties/create', {'id': foreign, 'name': 'Чужой'},
+                   user='other', expected=201)
+    path = '/api/v1/counterparties/get-batch'
+    body = {'ids': [missing, archived, foreign, active]}
+    await api.post(path, body, roles=['shipments.read'], expected=403)
+    result = await api.post(path, body, roles=['counterparties.read'])
+    assert sorted(result['items'], key=lambda item: item['name']) == [
+        {'id': archived, 'name': 'Архив', 'archived': True},
+        {'id': active, 'name': 'Клиент', 'archived': False},
+    ]
+    assert await api.post(path, {'ids': [foreign, missing]}) == {'items': []}
+    assert await api.post(path, {'ids': [foreign]}, user='other') == {
+        'items': [{'id': foreign, 'name': 'Чужой', 'archived': False}],
+    }
+
+
+async def test_batch_validates_ids(api):
+    path = '/api/v1/counterparties/get-batch'
+    ids = [str(uuid4()) for _ in range(101)]
+    assert await api.post(path, {'ids': ids[:100]}) == {'items': []}
+    for body in [{}, {'ids': []}, {'ids': ['bad']}, {'ids': ids}, {'ids': [ids[0], ids[0]]}]:
+        await api.post(path, body, expected=400)

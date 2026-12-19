@@ -29,24 +29,21 @@ def finance(mockserver):
     def label(request):
         return {'label': label_data(request.json['id'])}
 
-    def ids(request, key):
+    @mockserver.json_handler('/api/v1/financial-labels/list')
+    def labels(request):
         query, = request.json['filters']
         assert query['field'] == 'id'
         assert request.json['limit'] == len(set(query['values'])) == len(query['values'])
-        state[key].append(set(query['values']))
-        return reversed(query['values'])
+        state['labels'].append(set(query['values']))
+        return {'items': [label_data(identifier) for identifier in reversed(query['values'])]}
 
-    @mockserver.json_handler('/api/v1/financial-labels/list')
-    def labels(request):
-        return {'items': [label_data(identifier) for identifier in ids(request, 'labels')]}
-
-    @mockserver.json_handler('/api/v1/counterparties/list')
+    @mockserver.json_handler('/api/v1/counterparties/get-batch')
     def suppliers(request):
-        return {'items': [{'id': identifier, 'name': 'Поставщик ' + identifier,
-            'revision': 1, 'archived': False, 'roles': [], 'own_company': False,
-            'contacts': [], 'legal_name': None, 'country_code': 'RU', 'tax_id': None,
-            'registration_id': None, 'legal_address': None}
-            for identifier in ids(request, 'suppliers')]}
+        ids = request.json['ids']
+        assert 1 <= len(ids) == len(set(ids)) <= 100
+        state['suppliers'].append(set(ids))
+        return {'items': [{'id': identifier, 'name': 'Поставщик ' + identifier, 'archived': False}
+                          for identifier in reversed(ids)]}
     return state
 
 async def draft(api, **fields):
@@ -323,11 +320,11 @@ async def test_proposal_batches_distinct_references_once_per_save(api, finance):
         assert finance['suppliers'] == [{CUSTOMER, supplier}] * (revision + 1)
 
 
-@pytest.mark.parametrize('resource', ['financial-labels', 'counterparties'])
+@pytest.mark.parametrize('resource', ['financial-labels/list', 'counterparties/get-batch'])
 async def test_missing_batch_reference_does_not_save_proposal(api, mockserver, resource):
     incoming, value = await draft(api)
 
-    @mockserver.json_handler(f'/api/v1/{resource}/list')
+    @mockserver.json_handler(f'/api/v1/{resource}')
     def missing(request):
         return {'items': []}
 

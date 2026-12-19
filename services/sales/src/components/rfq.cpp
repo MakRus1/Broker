@@ -14,6 +14,7 @@
 #include <userver/formats/json.hpp>
 #include <userver/storages/postgres/component.hpp>
 #include <userver/utils/text_light.hpp>
+#include <utility>
 
 namespace sales {
 namespace pg = userver::storages::postgres;
@@ -52,18 +53,32 @@ void RfqComponent::PrepareRfq(const boost::uuids::uuid& organization, std::strin
         throw platform::ApiError<400>{
             "invalid_manager", "Выберите действующего сотрудника организации"};
 
-    std::map<boost::uuids::uuid, std::string> suppliers;
+    std::set<boost::uuids::uuid> supplier_ids;
+    for (const auto& quote : input.quotes)
+        supplier_ids.insert(quote.supplier_id);
+
+    using Summary = clients::counterparties::models::CounterpartySummary;
+    std::map<boost::uuids::uuid, Summary> suppliers;
+    if (supplier_ids.erase(inquiry.customer_id))
+        suppliers.emplace(
+            party.id, Summary{.id = party.id, .name = party.name, .archived = party.archived});
+    if (!supplier_ids.empty()) {
+        // В RFQ до 100 котировок, все уникальные поставщики помещаются в один пакет.
+        auto batch = counterparties_.ApiV1CounterpartiesGetBatch(
+            {.body = {.ids = {supplier_ids.begin(), supplier_ids.end()}}}, token);
+        for (auto& supplier : batch.items)
+            suppliers.emplace(supplier.id, std::move(supplier));
+    }
+
     std::map<boost::uuids::uuid, std::string> labels;
     for (auto& quote : input.quotes) {
-        if (!suppliers.contains(quote.supplier_id)) {
-            const auto supplier =
-                counterparties_.ApiV1CounterpartiesGet({.body = {.id = quote.supplier_id}}, token)
-                    .counterparty;
-            if (supplier.archived)
-                throw platform::ApiError<400>{"archived_supplier", "Поставщик в архиве"};
-            suppliers.emplace(quote.supplier_id, supplier.name);
-        }
-        quote.supplier_name = suppliers.at(quote.supplier_id);
+        const auto supplier = suppliers.find(quote.supplier_id);
+        if (supplier == suppliers.end())
+            throw platform::ApiError<404>{
+                "reference_not_found", "Связанный объект не найден в организации"};
+        if (supplier->second.archived)
+            throw platform::ApiError<400>{"archived_supplier", "Поставщик в архиве"};
+        quote.supplier_name = supplier->second.name;
         for (auto& line : quote.lines) {
             if (!labels.contains(line.label_id)) {
                 const auto label =

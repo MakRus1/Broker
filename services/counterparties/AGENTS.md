@@ -30,6 +30,7 @@
 
 `src/components/` — `counterparties`, `counterparty_registry`, `bank_accounts`, `dadata`;
 `src/registry/` — поля и SQL реестра; API — `docs/api/`.
+Пакетное чтение по ID — `src/storage/counterparties.cpp`.
 
 ## Тесты
 

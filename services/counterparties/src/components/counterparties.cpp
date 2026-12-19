@@ -7,6 +7,7 @@
 #include <platform/auth/identity.hpp>
 #include <platform/db.hpp>
 #include <platform/handler_error.hpp>
+#include <storage/counterparties.hpp>
 #include <userver/components/component_context.hpp>
 #include <userver/storages/postgres/component.hpp>
 #include <userver/storages/postgres/io/json_types.hpp>
@@ -117,6 +118,11 @@ models::Counterparty CounterpartiesComponent::FindCounterparty(
     if (rows.IsEmpty())
         throw platform::ApiError<404>{"not_found", "Контрагент не найден"};
     return Convert(rows.AsSingleRow<models::pg::CounterpartyRaw>());
+}
+
+std::vector<models::CounterpartySummary> CounterpartiesComponent::GetBatch(
+    const boost::uuids::uuid& organization, const std::vector<boost::uuids::uuid>& ids) const {
+    return storage::GetBatch(cluster_, organization, ids);
 }
 
 models::Counterparty CounterpartiesComponent::SetCounterpartyArchived(

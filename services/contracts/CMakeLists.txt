@@ -32,6 +32,11 @@ if(OPENAPI_VIEW_SRCS)
 endif()
 
 if(BUILD_TESTING)
+    add_executable(${PROJECT_NAME}_unittest tests/unit/contract_test.cpp)
+    target_link_libraries(${PROJECT_NAME}_unittest PRIVATE ${PROJECT_NAME}_objs userver::utest)
+    broker_openapi_apply(${PROJECT_NAME}_unittest)
+    add_google_tests(${PROJECT_NAME}_unittest)
+
     userver_testsuite_add_simple(CONFIG_PATH "${OPENAPI_STATIC_CONFIG}")
 endif()
 

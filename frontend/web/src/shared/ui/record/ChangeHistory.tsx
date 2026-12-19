@@ -1,9 +1,10 @@
 import type { HistoryChange } from '../../api/bff';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { MessageKey } from '../../../../../shared/i18n/catalog';
 import { useLocalization } from '../../../features/localization/Localization';
 import { request } from '../../api/http';
 import type { Session } from '../../api/session';
+import { createHistoryLoader } from '../../profile/employeeDirectory';
 import { EmployeeName } from '../../profile/EmployeeName';
 import { AutoLoadMore } from '../AutoLoadMore';
 import {
@@ -21,7 +22,7 @@ export interface ChangeEvent {
   entity?: string;
   action: string;
   revision: number;
-  actor: string;
+  actor?: string | null;
   occurred_at: string;
   changes: HistoryChange[];
 }
@@ -59,6 +60,7 @@ export function ChangeHistory({
   version?: unknown;
 }) {
   const { translate } = useLocalization();
+  const loadAuthor = useMemo(() => createHistoryLoader(session), [session, url, id, version]);
   const [items, setItems] = useState<ChangeEvent[]>([]);
   const [error, setError] = useState('');
   const [cursor, setCursor] = useState<number>();
@@ -117,7 +119,12 @@ export function ChangeHistory({
             `${kind} · ${translate(item.revision === 1 ? 'history.created' : 'history.updated')}`
           }
           actor={
-            <EmployeeName format="login" subject={item.actor.split('#').at(-1)} session={session} />
+            <EmployeeName
+              format="login"
+              subject={item.actor?.split('#').at(-1)?.trim()}
+              session={session}
+              loadAuthor={loadAuthor}
+            />
           }
           occurredAt={item.occurred_at}
           revision={translate('forms.revisionValue', { revision: item.revision })}

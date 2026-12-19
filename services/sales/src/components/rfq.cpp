@@ -13,7 +13,10 @@
 #include <userver/components/component_context.hpp>
 #include <userver/formats/json.hpp>
 #include <userver/storages/postgres/component.hpp>
+#include <userver/utils/boost_uuid4.hpp>
 #include <userver/utils/text_light.hpp>
+#include <utility>
+#include <vector>
 
 namespace sales {
 namespace pg = userver::storages::postgres;
@@ -38,7 +41,7 @@ std::vector<models::Rfq> RfqComponent::ListRfqs(
 
 void RfqComponent::PrepareRfq(const boost::uuids::uuid& organization, std::string_view token,
     const models::Inquiry& inquiry, models::RfqInput& input) const try {
-    const auto party =
+    auto party =
         counterparties_.ApiV1CounterpartiesGet({.body = {.id = inquiry.customer_id}}, token)
             .counterparty;
     if (party.archived)
@@ -52,18 +55,38 @@ void RfqComponent::PrepareRfq(const boost::uuids::uuid& organization, std::strin
         throw platform::ApiError<400>{
             "invalid_manager", "Выберите действующего сотрудника организации"};
 
-    std::map<boost::uuids::uuid, std::string> suppliers;
+    std::set<boost::uuids::uuid> supplier_ids;
+    for (const auto& quote : input.quotes)
+        supplier_ids.insert(quote.supplier_id);
+
+    std::map<boost::uuids::uuid, clients::counterparties::models::Counterparty> suppliers;
+    if (supplier_ids.erase(inquiry.customer_id))
+        suppliers.emplace(inquiry.customer_id, std::move(party));
+    if (!supplier_ids.empty()) {
+        // В RFQ до 100 котировок, все уникальные поставщики помещаются на одну страницу.
+        std::vector<std::string> values;
+        values.reserve(supplier_ids.size());
+        for (const auto& id : supplier_ids)
+            values.push_back(userver::utils::ToString(id));
+        std::vector<clients::counterparties::models::RegistryFilter> filters{
+            {.field = "id", .values = std::move(values)}};
+        auto page = counterparties_.ApiV1CounterpartiesList(
+            {.body = {.filters = std::move(filters),
+                 .limit = static_cast<std::int64_t>(supplier_ids.size())}},
+            token);
+        for (auto& supplier : page.items)
+            suppliers.emplace(supplier.id, std::move(supplier));
+    }
+
     std::map<boost::uuids::uuid, std::string> labels;
     for (auto& quote : input.quotes) {
-        if (!suppliers.contains(quote.supplier_id)) {
-            const auto supplier =
-                counterparties_.ApiV1CounterpartiesGet({.body = {.id = quote.supplier_id}}, token)
-                    .counterparty;
-            if (supplier.archived)
-                throw platform::ApiError<400>{"archived_supplier", "Поставщик в архиве"};
-            suppliers.emplace(quote.supplier_id, supplier.name);
-        }
-        quote.supplier_name = suppliers.at(quote.supplier_id);
+        const auto supplier = suppliers.find(quote.supplier_id);
+        if (supplier == suppliers.end())
+            throw platform::ApiError<404>{
+                "reference_not_found", "Связанный объект не найден в организации"};
+        if (supplier->second.archived)
+            throw platform::ApiError<400>{"archived_supplier", "Поставщик в архиве"};
+        quote.supplier_name = supplier->second.name;
         for (auto& line : quote.lines) {
             if (!labels.contains(line.label_id)) {
                 const auto label =

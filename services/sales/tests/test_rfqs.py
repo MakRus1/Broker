@@ -27,6 +27,56 @@ def quote(price=10000):
                        'price_mode': 'net', 'vat_mode': 'exempt'}}]}
 
 
+@pytest.mark.parametrize('count', [0, 3, 100])
+async def test_rfq_batches_suppliers(api, mockserver, finance, count):
+    _, value = await setup_rfq(api)
+    gets = []
+
+    @mockserver.json_handler('/api/v1/counterparties/get')
+    def customer(request):
+        gets.append(request.json['id'])
+        return {'counterparty': {'id': CUSTOMER, 'name': 'Клиент', 'revision': 1,
+                'archived': False, 'roles': [], 'own_company': False, 'contacts': [],
+                'legal_name': None, 'country_code': 'RU', 'tax_id': None,
+                'registration_id': None, 'legal_address': None}}
+
+    ids = sorted(str(uuid4()) for _ in range(count))
+    sequence = ids.copy()
+    if count == 3:
+        sequence.insert(2, ids[0])
+    value['quotes'] = [{**quote(), 'supplier_id': identifier} for identifier in sequence]
+    saved = (await api.post(BASE + 'save', value))['item']
+    assert gets == [CUSTOMER]
+    assert finance['suppliers'] == ([set(ids)] if ids else [])
+    assert [q['supplier_name'] for q in saved['input']['quotes']] == [
+        'Поставщик ' + identifier for identifier in sequence]
+
+
+@pytest.mark.parametrize('status, code', [
+    (400, 'archived_supplier'), (403, 'reference_forbidden'), (404, 'reference_not_found'),
+])
+async def test_rfq_supplier_errors(api, mockserver, status, code):
+    _, value = await setup_rfq(api)
+    supplier = str(uuid4())
+    value['quotes'] = [quote(), {**quote(), 'supplier_id': supplier}]
+
+    @mockserver.handler('/api/v1/counterparties/list')
+    def suppliers(request):
+        assert request.json['filters'][0]['values'] == [supplier]
+        if status == 403:
+            return mockserver.make_response(
+                status=403, json={'error': 'forbidden', 'message': 'Нет доступа'})
+        archived = {'id': supplier, 'name': 'Архив', 'revision': 1, 'archived': True,
+                    'roles': [], 'own_company': False, 'contacts': [], 'legal_name': None,
+                    'country_code': 'RU', 'tax_id': None, 'registration_id': None,
+                    'legal_address': None}
+        return mockserver.make_response(status=200, json={'items': [archived] if status == 400 else []})
+
+    error = await api.post(BASE + 'save', value, expected=status)
+    assert error['error'] == code
+    await api.post(BASE + 'get', {'id': value['id']}, expected=404)
+
+
 async def test_rfq_permissions_isolation_revision_and_history(api):
     incoming, value = await setup_rfq(api)
     saved = (await api.post(BASE+'save', value))['item']

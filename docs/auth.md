@@ -65,7 +65,7 @@ paths:
 права нескольких модулей, заводится составное право с `requires`, например
 `sales.create_shipment` требует `sales.write` и `shipments.create`.
 
-После изменения выполните `make gen SERVICE=shipments` или `make gen` из каталога сервиса. Генератор автоматически подключает `broker_auth`,
+После изменения выполните `make gen SERVICE=logistics` или `make gen` из каталога сервиса. Генератор автоматически подключает `broker_auth`,
 регистрирует компонент и `auth-http-client`, добавляет middleware в pipeline и
 формирует таблицу разрешений. Дописывать `auth` в `libraries` не требуется.
 Адреса окружения остаются в `auth-issuer`, `auth-jwks-url`, `auth-allow-http`

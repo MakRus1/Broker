@@ -43,7 +43,7 @@
 
 | Участник | Ответственность | Чего он не делает |
 | --- | --- | --- |
-| shipments, finance и другие владельцы данных | Авторизация бизнесового действия, сохранение изменения и факта события | Не отправляют письма и не ждут notifications |
+| logistics, finance и другие владельцы данных | Авторизация бизнесового действия, сохранение изменения и факта события | Не отправляют письма и не ждут notifications |
 | Общая библиотека доставки | Сериализация конверта, enqueue в локальной транзакции, регистрация обработчика outbox, сервисная аутентификация | Не вычисляет бизнесовые правила и не открывает собственную транзакцию вместо переданной |
 | notifications: приём | Проверка отправителя, схемы, идемпотентности и долговечное сохранение события | Не вызывает профильные сервисы внутри транзакции приёма |
 | notifications: обработка | Правила адресации, материализация уведомлений, позднее планы доставки по каналам | Не меняет этапы поставок и не формирует финансовые отчёты |
@@ -59,8 +59,8 @@
 ```mermaid
 sequenceDiagram
     participant U as Web
-    participant S as shipments
-    participant D as PostgreSQL shipments
+    participant S as logistics
+    participant D as PostgreSQL logistics
     participant W as Outbox worker
     participant N as notifications
     participant I as PostgreSQL notifications

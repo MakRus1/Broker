@@ -1,5 +1,7 @@
 # Ревизия API и сервисов перед продажами
 
+Ревизия проведена до объединения Shipments и Transportations в Logistics.
+
 ## Имена ручек
 
 Проверены пути Shipments, Transportations, Sales, Finance, Counterparties,

@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Broker · Карточки записей</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eff2f7;color:#18263f;--surface:white;--line:#dce2ed;--muted:#52647c;--accent:#3066d3;--link:#2456b8;--soft:#ecf3ff;--error:#ac273d;font:14px/1.45 system-ui,sans-serif}
+body.dark{color-scheme:dark;background:#101826;color:#ecf2ff;--surface:#18243a;--line:#354762;--muted:#b3c3dc;--link:#99bcff;--soft:#223857;--error:#ff99a7}
+nav,header,.buttons,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+nav{max-width:1008px;margin:auto;padding:20px 12px}
+nav strong{margin-right:auto;letter-spacing:.04em}
+button,input,select,textarea{font:inherit;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:6px;min-height:34px;padding:5px 10px;max-width:100%}
+button,select{cursor:pointer}
+button:hover,select:hover{border-color:var(--link)}
+button.primary{background:var(--accent);border-color:var(--accent);color:white;font-weight:600}
+:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+main{width:960px;max-width:100%;margin:auto;container:card / inline-size}
+article{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:22px}
+header{justify-content:space-between;padding-bottom:18px;border-bottom:1px solid var(--line)}
+h1{font-size:23px;margin:2px 0;overflow-wrap:anywhere}
+small,label>span,footer{font-size:12px;color:var(--muted)}
+small{color:var(--link);font-weight:650;letter-spacing:.06em}
+h2{font-size:15px;margin:0 0 10px}
+section{margin-top:20px}
+section+section{padding-top:16px;border-top:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:14px 20px}
+label{display:flex;flex-direction:column;gap:4px;min-width:0}
+label>span{display:block}
+label>b,input,textarea,label select{display:block;min-height:34px;min-width:0;width:100%;font-weight:500;overflow-wrap:anywhere}
+label>b{padding:6px 0}
+label select,label input{height:34px}
+textarea{height:58px}
+textarea{resize:vertical;min-height:58px}
+.wide{grid-column:1/-1}
+aside{background:var(--soft);border-radius:7px;padding:12px 14px;margin-top:16px;color:var(--link);font-weight:500}
+em{color:var(--error);font-style:normal}
+footer{justify-content:space-between;padding:15px}
+.buttons{justify-content:flex-end;min-width:220px}
+@container card (max-width:600px){
+ article{padding:14px}
+ .grid{grid-template-columns:minmax(0,1fr)}
+ .buttons{width:100%;justify-content:start;min-width:0}
+}
+@media(pointer:coarse){button,input,select,textarea,label>b{min-height:44px;font-size:16px}}
+</style>
+<nav>
+ <strong>Broker · Макеты</strong>
+ <select id="entity" aria-label="Пример"><option>Поставка</option><option>Договор</option><option>Контрагент</option></select>
+ <select id="size" aria-label="Ширина карточки"><option>960 px</option><option>601 px</option><option>600 px</option><option>360 px</option></select>
+ <button id="theme" aria-pressed="false">Тёмная тема</button>
+ <button id="reset">Сбросить пример</button>
+</nav>
+<main>
+ <article>
+  <form>
+   <header><div><small></small><h1></h1></div><div class="buttons"></div></header>
+   <aside></aside>
+   <div id="sections"></div>
+  </form>
+ </article>
+ <footer><span>Демонстрационные данные · Изменения хранятся до перезагрузки</span><span role="status"></span></footer>
+</main>
+<script>
+const samples = [
+ ['Поставка S‑21','Срок не указан · Назначен логист · Ждём решения линии по L‑043',[
+  ['Реквизиты',['Номер','S‑21'],['Дата поставки','2026-12-14','date'],['Статус','В работе',['В работе','Завершена']]],
+  ['Участники',['Клиент','ООО «Вектор»'],['Получатель','ООО «Маяк»'],['Логист','Анна Орлова',['Анна Орлова','Игорь Ким']]],
+  ['Груз и условия',['Описание','Запасные части, 1 × 40′ HC','wide'],['Incoterms','FOB'],['Условия перевозки','Морская перевозка'],['Погрузка','Нинбо']],
+  ['Доставка',['Город','Владивосток'],['Страна','RU'],['Адрес','ул. Портовая, 12','wide']],
+  ['Маршрут и контейнеры',['Море · подтверждён','L‑042','fixed'],['Запрошен перенос','L‑043','fixed'],['План','1 × 40′ HC','fixed'],['Примечание','Сверить срок после ответа линии','wide']]
+ ]],
+ ['Договор Д‑17','Расчёты · Счета сторон должны соответствовать валюте договора',[
+  ['Реквизиты',['Номер','Д‑17'],['Дата','2026-12-01','date'],['Действует до','2027-11-30','date']],
+  ['Стороны',['Своя организация','ООО «Порт»',['ООО «Порт»','ООО «Вектор»']],['Контрагент','ООО «Вектор»',['ООО «Вектор»','ООО «Порт»']]],
+  ['Условия оплаты',['Валюта','RUB',['RUB','CNY']],['Отсрочка, дней','10','number'],['Счёт организации','…1234'],['Счёт контрагента','…5678']],
+  ['Дополнительно',['В архиве','Нет',['Нет','Да']],['Примечание','Ежемесячная сверка']]
+ ]],
+ ['ООО «Вектор»','Контрагент · Реквизиты и контакты собраны в одной карточке',[
+  ['Реквизиты',['Название','ООО «Вектор»'],['Полное наименование','Общество с ограниченной ответственностью «Вектор»','wide'],['ИНН','0000000000'],['Код страны','RU'],['ОГРН','0000000000000'],['Своя организация','Нет',['Нет','Да']],['Юридический адрес','Владивосток, ул. Портовая, дом 12, корпус 2, офис 304','wide']],
+  ['Работа с компанией',['Роль','Клиент'],['Логист','Анна Орлова']],
+  ['Контакт',['Имя','Нина Соколова'],['Должность','Менеджер'],['Email','nina@example.org','email'],['Телефон','+7 000 000-00-00']]
+ ]]
+]
+const $ = s => document.querySelector(s)
+const entity = $('#entity'), form = $('form')
+let records = structuredClone(samples), index = 0, editing = false
+function draw() {
+ const [title, hint, groups] = records[index]
+ $('small').textContent = entity.value.toUpperCase() + '   /   ' + (editing ? 'ПРАВКА' : 'ПРОСМОТР')
+ $('h1').textContent = title
+ $('aside').textContent = hint
+ $('.buttons').innerHTML = editing ?
+  '<button type="button" id="cancel">Отмена</button><button class="primary">Сохранить</button>' :
+  '<button class="primary" type="button" id="edit">Редактировать</button>'
+ $('#sections').replaceChildren()
+ for (const [heading,...fields] of groups) {
+  const section = document.createElement('section')
+  section.innerHTML = '<h2></h2><div class="grid"></div>'
+  section.querySelector('h2').textContent = heading
+  const grid = section.lastElementChild
+  grid.style.setProperty('--cols',index ? 2 : 3)
+  for (const [name,value,type] of fields) {
+   const label = document.createElement('label')
+   if (type === 'wide') label.className = 'wide'
+   label.innerHTML = '<span></span>'
+   label.firstChild.textContent = name
+   if (editing && type !== 'fixed') {
+    const input = document.createElement(Array.isArray(type) ? 'select' : type === 'wide' ? 'textarea' : 'input')
+    if (Array.isArray(type)) for (const val of type) input.add(new Option(val,val))
+    else if (type && type !== 'wide') input.type = type
+    input.name = name
+    input.value = value
+    input.oninput = () => label.querySelector('em')?.remove()
+    label.append(input)
+   } else {
+    const b = document.createElement('b')
+    b.textContent = type === 'date' ? value.split('-').reverse().join('.') : value || '—'
+    if (type === 'wide') b.style.minHeight = '58px'
+    label.append(b)
+   }
+   grid.append(label)
+  }
+  $('#sections').append(section)
+ }
+ if (editing) $('#cancel').onclick = () => { if (discard()) change(false,'Правки отменены') }
+ else $('#edit').onclick = () => change(true,'')
+}
+function discard() {
+ return !editing || !records[index][2].some(([, ...fields]) =>
+  fields.some(([name,value,type]) => type !== 'fixed' && form.elements.namedItem(name).value !== value)) ||
+  confirm('Отменить несохранённые изменения?')
+}
+function change(mode,message) {
+ editing = mode
+ draw()
+ $('[role=status]').textContent = message
+ $(mode ? 'label input' : '#edit').focus({preventScroll:true})
+}
+form.onsubmit = event => {
+ event.preventDefault()
+ if (!editing) return
+ const data = new FormData(form)
+ function error(name,message) {
+  const el = form.elements.namedItem(name)
+  const tip = document.createElement('em')
+  tip.setAttribute('role','alert')
+  tip.textContent = message
+  el.after(tip)
+  el.focus()
+ }
+ form.querySelectorAll('em').forEach(e => e.remove())
+ const key = index === 2 ? 'Название' : 'Номер'
+ if (!data.get(key).trim()) return error(key,'Заполните поле')
+ if (index === 1 && data.get('Своя организация') === data.get('Контрагент')) return error('Контрагент','Выберите другую сторону договора')
+ if (index === 2 && data.get('ИНН') && !data.get('Код страны').trim()) return error('Код страны','Укажите страну для ИНН')
+ for (const [, ...fields] of records[index][2]) for (const field of fields)
+  if (data.has(field[0])) field[1] = data.get(field[0])
+ records[index][0] = ['Поставка ','Договор ',''][index] + data.get(key)
+ change(false,'Сохранено в примере')
+}
+entity.onchange = () => {
+ if (!discard()) { entity.selectedIndex = index; return }
+ index = entity.selectedIndex
+ change(false,'')
+}
+$('#size').onchange = e => $('main').style.width = parseInt(e.target.value) + 'px'
+$('#theme').onclick = e => e.target.setAttribute('aria-pressed',document.body.classList.toggle('dark'))
+$('#reset').onclick = () => {
+ if (!discard()) return
+ records[index] = structuredClone(samples[index])
+ change(false,'Пример восстановлен')
+}
+draw()
+</script>
+</html>

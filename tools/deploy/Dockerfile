@@ -16,6 +16,9 @@ COPY frontend/admin/package.json frontend/admin/pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY frontend/admin/ ./
 COPY frontend/shared/ ../shared/
+COPY services/admin_bff/docs/ /services/admin_bff/docs/
+COPY schemas/openapi/ /schemas/openapi/
+COPY --parents services/*/permissions.yaml services/logistics/docs/components/schemas/models.yaml /
 RUN pnpm build && mkdir -p /assets/web && mv dist /assets/admin
 
 FROM frontend-toolchain AS frontend-web

@@ -1,3 +1,4 @@
+import type { ApiPath, Operations } from './generated/bff';
 import type { PermissionCode } from './generated/permissions';
 export type JsonObject = Record<string, unknown>;
 export interface Session {
@@ -74,6 +75,20 @@ export async function request<T>(
     throw new ApiError(response.status, value.message ?? 'Не удалось выполнить запрос');
   return value as T;
 }
+
+type PostPath = {
+  [P in ApiPath]: Operations[P]['method'] extends 'POST' ? P : never;
+}[ApiPath];
+
+export function post<P extends PostPath>(
+  path: P,
+  session: Session,
+  body: Operations[P]['request'],
+  signal?: AbortSignal,
+): Promise<Operations[P]['response']> {
+  return request<Operations[P]['response']>(path, session, body, signal);
+}
+
 export function parseValue(text: string): JsonObject {
   const value: unknown = JSON.parse(text);
   if (value === null || typeof value !== 'object' || Array.isArray(value))

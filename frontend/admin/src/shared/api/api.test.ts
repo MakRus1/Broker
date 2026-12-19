@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { canApprove, parseValue, request, type Session } from './api';
+import { canApprove, parseValue, post, request, type Session } from './api';
 
 const session: Session = {
   actor: 'issuer#author',
@@ -15,6 +15,26 @@ const draft = {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+it('передаёт организацию, CSRF и сигнал отмены при чтении настроек финансов', async () => {
+  const fetchMock = vi.fn().mockResolvedValue(Response.json({ revision: 3 }));
+  vi.stubGlobal('fetch', fetchMock);
+  const { signal } = new AbortController();
+  const path = '/api/admin/finance/settings/get';
+  const body = { organization_id: '13fc9abd-ac91-45fd-b5dd-350a5161c070' };
+  const settings = await post(path, session, body, signal);
+
+  expect(settings.revision).toBe(3);
+  expect(fetchMock).toHaveBeenCalledWith(
+    path,
+    expect.objectContaining({
+      method: 'POST',
+      headers: expect.objectContaining({ 'X-CSRF-Token': session.csrf_token }),
+      body: JSON.stringify(body),
+      signal,
+    }),
+  );
 });
 
 describe('редактор', () => {

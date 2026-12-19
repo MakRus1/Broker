@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { canApprove, parseValue, post, request, type Session } from './api';
+import { canApprove, parseValue, api, request, type Session } from './api';
 
 const session: Session = {
   actor: 'issuer#author',
@@ -23,7 +23,7 @@ it('передаёт организацию, CSRF и сигнал отмены �
   const { signal } = new AbortController();
   const path = '/api/admin/finance/settings/get';
   const body = { organization_id: '13fc9abd-ac91-45fd-b5dd-350a5161c070' };
-  const settings = await post(path, session, body, signal);
+  const settings = await api(path, session, body, signal);
 
   expect(settings.revision).toBe(3);
   expect(fetchMock).toHaveBeenCalledWith(

@@ -19,8 +19,8 @@
 ## Правила изменения
 
 В `admin/` для вкладки «Финансы» используй типы из `src/shared/api/generated/bff.ts`
-и `post()` из `shared/api/api`. Остальные экраны пока сверяют ручные типы с Admin BFF.
-Правила про `api()` и проверку форм ниже относятся к `web/`.
+и `api()` из `shared/api/api`. Остальные экраны пока сверяют ручные типы с Admin BFF.
+Оба приложения используют общий `createApi` из `frontend/shared/api` со своим HTTP-клиентом.
 
 - **Типы Web BFF не пишутся руками.** `pnpm gen` строит `src/shared/api/generated/bff.ts` и
   zod-схемы из OpenAPI Web BFF; файлы не хранятся в git. Поле изменилось в BFF — ошибка появится в `tsc`.

@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { post, type Session } from '../../shared/api/api';
+import { api, type Session } from '../../shared/api/api';
 import type { FinanceSettings as Settings } from '../../shared/api/generated/bff';
 import { Select } from '../../shared/ui/Select';
 import { EditorPanel } from './EditorPanel';
@@ -23,12 +23,7 @@ export function FinanceSettings({
     setError('');
     setNotice('');
     const abort = new AbortController();
-    post(
-      '/api/admin/finance/settings/get',
-      session,
-      { organization_id: organization },
-      abort.signal,
-    )
+    api('/api/admin/finance/settings/get', session, { organization_id: organization }, abort.signal)
       .then((value) => {
         if (!abort.signal.aborted) setSettings(value);
       })
@@ -43,7 +38,7 @@ export function FinanceSettings({
     setBusy(true);
     setError('');
     try {
-      const saved = await post('/api/admin/finance/settings/update', session, {
+      const saved = await api('/api/admin/finance/settings/update', session, {
         organization_id: organization,
         reporting_currency: draft.reporting_currency,
         outgoing_number_template: draft.outgoing_number_template,

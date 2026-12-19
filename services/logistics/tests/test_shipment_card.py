@@ -466,3 +466,28 @@ async def test_shared_dictionaries_do_not_require_shipment_access(api):
     assert any(value['code'] == 'FOB' for value in dictionaries['incoterms'])
     await api.post('/api/v1/shipments/list', {}, roles=[], expected=403)
     await api.post('/api/v1/shipments/filter-values', {'registry': {}}, roles=[], expected=403)
+
+
+async def test_cargo_suggestions_order_and_repeated_removal(api, pgsql):
+    from conftest import ORGANIZATION
+
+    customer = str(uuid4())
+    with pgsql['logistics'].cursor() as cursor:
+        cursor.execute(
+            '''
+            INSERT INTO customer_cargo_suggestions
+                (organization_id, customer_id, value, search_value, used_at)
+            VALUES (%s, %s, 'Груз А', 'груз а', NOW() - INTERVAL '1 hour'),
+                   (%s, %s, 'Груз Б', 'груз б', NOW())
+            ''',
+            (ORGANIZATION, customer, ORGANIZATION, customer),
+        )
+
+    path = '/api/v1/shipments/cargo-suggestions'
+    search = {'customer_id': customer, 'query': 'ГРУЗ'}
+    assert (await api.post(path, search))['items'] == ['Груз Б', 'Груз А']
+
+    removal = {'customer_id': customer, 'value': 'Груз Б'}
+    assert (await api.post(f'{path}/remove', removal))['deleted'] is True
+    assert (await api.post(f'{path}/remove', removal))['deleted'] is False
+    assert (await api.post(path, search))['items'] == ['Груз А']

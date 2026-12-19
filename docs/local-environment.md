@@ -139,7 +139,7 @@ Prometheus хранит до 24 часов / 512 МиБ. Loki и Tempo наст�
 После первоначального `make local-up`:
 
 ```sh
-make local-update SERVICE=shipments
+make local-update SERVICE=logistics
 # Ограничить параллельность сборки:
 make local-update SERVICE=web_bff NPROCS=2
 ```

@@ -1,5 +1,7 @@
 # Реестр: нагрузка на полный путь
 
+Замеры выполнены до объединения Shipments и Transportations в Logistics.
+
 Замеры 5 ноября 2026 года. Это локальные измерения, не обещание задержек production.
 Исходные результаты: [registry-critical-path-results.json](registry-critical-path-results.json).
 

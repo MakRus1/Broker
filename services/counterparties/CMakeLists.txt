@@ -10,6 +10,7 @@ add_library(
     src/domain/counterparty.cpp
     src/domain/bank_account.cpp
     src/components/counterparties.cpp
+    src/storage/counterparties.cpp
     src/components/bank_accounts.cpp
     ${OPENAPI_GEN_SRCS}
 )

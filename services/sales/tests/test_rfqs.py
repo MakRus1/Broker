@@ -60,17 +60,15 @@ async def test_rfq_supplier_errors(api, mockserver, status, code):
     supplier = str(uuid4())
     value['quotes'] = [quote(), {**quote(), 'supplier_id': supplier}]
 
-    @mockserver.handler('/api/v1/counterparties/list')
+    @mockserver.handler('/api/v1/counterparties/get-batch')
     def suppliers(request):
-        assert request.json['filters'][0]['values'] == [supplier]
+        assert request.json == {'ids': [supplier]}
         if status == 403:
             return mockserver.make_response(
                 status=403, json={'error': 'forbidden', 'message': 'Нет доступа'})
-        archived = {'id': supplier, 'name': 'Архив', 'revision': 1, 'archived': True,
-                    'roles': [], 'own_company': False, 'contacts': [], 'legal_name': None,
-                    'country_code': 'RU', 'tax_id': None, 'registration_id': None,
-                    'legal_address': None}
-        return mockserver.make_response(status=200, json={'items': [archived] if status == 400 else []})
+        archived = {'id': supplier, 'name': 'Архив', 'archived': True}
+        return mockserver.make_response(
+            status=200, json={'items': [archived] if status == 400 else []})
 
     error = await api.post(BASE + 'save', value, expected=status)
     assert error['error'] == code

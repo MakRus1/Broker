@@ -100,11 +100,8 @@ models::ProposalCalculation ProposalsComponent::PrepareProposalCalculation(
     }
 
     if (!supplier_ids.empty()) {
-        const auto suppliers = counterparties_.ApiV1CounterpartiesList(
-            {.body = {.filters = FilterByIds<clients::counterparties::models::RegistryFilter>(
-                          supplier_ids),
-                 .limit = static_cast<std::int64_t>(supplier_ids.size())}},
-            token);
+        const auto suppliers = counterparties_.ApiV1CounterpartiesGetBatch(
+            {.body = {.ids = {supplier_ids.begin(), supplier_ids.end()}}}, token);
         for (const auto& supplier : suppliers.items) {
             if (!supplier_ids.erase(supplier.id))
                 continue;

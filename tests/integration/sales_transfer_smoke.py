@@ -145,8 +145,12 @@ def run(build):
             return 200, {'items': [{'subject': 'author', 'display_name': 'Менеджер'}]}
         if path == '/api/v1/counterparties/get':
             return 200, {'counterparty': party(body['id'])}
-        if path == '/api/v1/counterparties/list':
-            return 200, {'items': [party(i) for i in body['filters'][0]['values']]}
+        if path == '/api/v1/counterparties/get-batch':
+            ids = body['ids']
+            assert 1 <= len(ids) == len(set(ids)) <= 100
+            assert authorization == 'Bearer ' + token
+            return 200, {'items': [{'id': i, 'name': 'Контрагент', 'archived': False}
+                                   for i in reversed(ids)]}
         if path == '/api/internal/v1/events/publish':
             return 200, {'accepted': True}
 

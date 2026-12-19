@@ -1,3 +1,5 @@
+import { createApi } from '../../../../shared/api/createApi';
+import type { ApiPath, Operations } from './generated/bff';
 import type { PermissionCode } from './generated/permissions';
 export type JsonObject = Record<string, unknown>;
 export interface Session {
@@ -74,6 +76,13 @@ export async function request<T>(
     throw new ApiError(response.status, value.message ?? 'Не удалось выполнить запрос');
   return value as T;
 }
+
+type PostPath = {
+  [P in ApiPath]: Operations[P]['method'] extends 'POST' ? P : never;
+}[ApiPath];
+
+export const api = createApi<Pick<Operations, PostPath>, Session>(request);
+
 export function parseValue(text: string): JsonObject {
   const value: unknown = JSON.parse(text);
   if (value === null || typeof value !== 'object' || Array.isArray(value))

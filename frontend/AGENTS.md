@@ -18,8 +18,9 @@
 
 ## Правила изменения
 
-Правила про сгенерированные типы, `api()` и проверку форм пока действуют только в `web/`.
-В `admin/` генерации типов нет: типы описаны вручную и сверяются с `services/admin_bff/docs/api`.
+В `admin/` для вкладки «Финансы» используй типы из `src/shared/api/generated/bff.ts`
+и `api()` из `shared/api/api`. Остальные экраны пока сверяют ручные типы с Admin BFF.
+Оба приложения используют общий `createApi` из `frontend/shared/api` со своим HTTP-клиентом.
 
 - **Типы Web BFF не пишутся руками.** `pnpm gen` строит `src/shared/api/generated/bff.ts` и
   zod-схемы из OpenAPI Web BFF; файлы не хранятся в git. Поле изменилось в BFF — ошибка появится в `tsc`.
@@ -42,5 +43,5 @@
 
 ## Команды
 
-Из `frontend/web` или `frontend/admin`: `pnpm gen` (типы BFF — только web, `PermissionCode` — оба), `pnpm test` (Vitest, тесты `*.test.ts(x)` рядом с кодом),
+Из `frontend/web` или `frontend/admin`: `pnpm gen` (типы своего BFF и `PermissionCode`), `pnpm test` (Vitest, тесты `*.test.ts(x)` рядом с кодом),
 `pnpm build` (включает `tsc`), `pnpm check-format` / `pnpm format`, `pnpm dev`.

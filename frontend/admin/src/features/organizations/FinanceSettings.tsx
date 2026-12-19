@@ -1,15 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { request, type Session } from '../../shared/api/api';
+import { api, type Session } from '../../shared/api/api';
+import type { FinanceSettings as Settings } from '../../shared/api/generated/bff';
 import { Select } from '../../shared/ui/Select';
 import { EditorPanel } from './EditorPanel';
 import { currenciesWithCurrent } from '../../../../shared/currencies';
-type Settings = {
-  reporting_currency: string;
-  revision: number;
-  outgoing_number_template: string;
-  incoming_number_template: string;
-  reset_numbers_yearly: boolean;
-};
+
 export function FinanceSettings({
   session,
   organization,
@@ -28,12 +23,7 @@ export function FinanceSettings({
     setError('');
     setNotice('');
     const abort = new AbortController();
-    request<Settings>(
-      '/api/admin/finance/settings/get',
-      session,
-      { organization_id: organization },
-      abort.signal,
-    )
+    api('/api/admin/finance/settings/get', session, { organization_id: organization }, abort.signal)
       .then((value) => {
         if (!abort.signal.aborted) setSettings(value);
       })
@@ -48,7 +38,7 @@ export function FinanceSettings({
     setBusy(true);
     setError('');
     try {
-      const saved = await request<Settings>('/api/admin/finance/settings/update', session, {
+      const saved = await api('/api/admin/finance/settings/update', session, {
         organization_id: organization,
         reporting_currency: draft.reporting_currency,
         outgoing_number_template: draft.outgoing_number_template,

@@ -30,6 +30,7 @@ COPY frontend/shared/ ../shared/
 # Типы фронта генерируются из OpenAPI BFF: ../../services и ../../schemas от /frontend/web.
 COPY services/web_bff/docs/ /services/web_bff/docs/
 COPY schemas/openapi/ /schemas/openapi/
+COPY --parents services/*/permissions.yaml services/logistics/docs/components/schemas/ services/user_preferences/docs/components/schemas/preferences.yaml /
 RUN pnpm build && mkdir -p /assets/admin && mv dist /assets/web
 
 FROM ${ASSETS_STAGE} AS assets

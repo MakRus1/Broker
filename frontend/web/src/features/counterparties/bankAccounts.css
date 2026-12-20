@@ -126,8 +126,32 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px 24px;
 }
-.bank-account-editor .record-fields {
-  gap: 18px 24px;
+.bank-account-fields {
+  min-inline-size: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.bank-account-fields label {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+.bank-account-fields label:has(input[type='checkbox']) {
+  display: flex;
+}
+.bank-account-fields input:not([type='checkbox']) {
+  min-width: 0;
+  width: 100%;
+}
+.bank-account-body-heading {
+  min-height: 62px;
+}
+.bank-account-editor .bank-account-body {
+  margin: 0 1px;
+}
+.bank-accounts .bank-account-editor .record-layout-save {
+  margin-inline: 0;
 }
 .bank-account-editor label {
   font-size: 12px;
@@ -187,12 +211,12 @@
 .bank-accounts .bank-account-editor > .record-layout-content {
   grid-template-columns: 1fr;
 }
-.bank-accounts .bank-account-editor .record-layout-section {
+.bank-accounts .bank-account-body .record-layout-section {
   border: 0;
   padding: 0 0 24px;
   margin: 0;
 }
-.bank-accounts .bank-account-editor .record-layout-section + .record-layout-section {
+.bank-accounts .bank-account-body .record-layout-section + .record-layout-section {
   border-top: 1px solid var(--divider);
   padding-top: 24px;
 }

@@ -1,11 +1,13 @@
 export const VIRTUAL_ROW_ESTIMATE = 88;
 export const VIRTUAL_ROW_THRESHOLD = 150;
+
 export function rowOffsets(ids: readonly string[], heights: ReadonlyMap<string, number>) {
   const offsets = [0];
   for (const id of ids)
     offsets.push(offsets[offsets.length - 1] + (heights.get(id) ?? VIRTUAL_ROW_ESTIMATE));
   return offsets;
 }
+
 export function rowAt(offsets: readonly number[], position: number) {
   let low = 0,
     high = offsets.length - 1;
@@ -16,6 +18,7 @@ export function rowAt(offsets: readonly number[], position: number) {
   }
   return Math.min(low, Math.max(0, offsets.length - 2));
 }
+
 export function visibleRowIndices(
   offsets: readonly number[],
   top: number,
@@ -32,7 +35,9 @@ export function visibleRowIndices(
     focused >= 0 &&
     focused < count &&
     (focused < start || focused >= end)
-  )
-    indices.push(focused);
-  return indices.sort((a, b) => a - b);
+  ) {
+    if (focused < start) indices.unshift(focused);
+    else indices.push(focused);
+  }
+  return indices;
 }

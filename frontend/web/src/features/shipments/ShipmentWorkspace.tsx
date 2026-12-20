@@ -1,5 +1,6 @@
 import {
   api,
+  type ApiRequest,
   type ApiResponse,
   type ShipmentRouteProgress,
   type Shipment,
@@ -390,18 +391,13 @@ export function ShipmentCard({
       });
       if (body) send = () => api('/api/v1/shipments/update', props.session, body);
     } else {
-      const body = validation.check(
-        form,
-        '/api/v1/shipments/create',
-        createPayload(draft, manualNumber),
+      send = prepareShipmentCreate(
+        commands.current,
+        props.session,
+        draft,
+        manualNumber,
+        (path, body) => validation.check(form, path, body),
       );
-      if (body)
-        send = () =>
-          commands.current.send<{ shipment: Shipment }>(
-            '/api/v1/shipments/create',
-            props.session,
-            body,
-          );
     }
     if (!send) return;
     setBusy(true);
@@ -1204,4 +1200,21 @@ function useLogistName(subject: string | null | undefined, session: Session) {
     return () => controller.abort();
   }, [subject, session, locale]);
   return logist;
+}
+
+const createPath = '/api/v1/shipments/create';
+
+export function prepareShipmentCreate(
+  commands: Commands,
+  session: Session,
+  draft: CardDraft,
+  manualNumber: boolean,
+  check: (path: typeof createPath, candidate: object) => ApiRequest<typeof createPath> | undefined,
+) {
+  return commands.prepareChecked<ApiResponse<typeof createPath>>(
+    createPath,
+    session,
+    createPayload(draft, manualNumber),
+    (candidate) => check(createPath, candidate),
+  );
 }

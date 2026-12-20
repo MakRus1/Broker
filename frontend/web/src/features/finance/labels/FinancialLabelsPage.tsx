@@ -1,11 +1,12 @@
 import { api, type FinancialLabel } from '../../../shared/api/bff';
 import {
-  RecordFields,
   RecordHeading,
   RecordSection,
   RecordActions,
 } from '../../../shared/ui/record/RecordLayout';
 
+import { RecordField, RecordGrid } from '../../../shared/ui/record/RecordGrid';
+import { exitRecordEdit } from '../../../shared/ui/record/recordExit';
 import { RecordPage } from '../../../shared/ui/record/RecordPage';
 import { RelatedCreationHint, useRelatedRequests } from '../../../shared/forms/RelatedCreation';
 import { draftStorageKey, useDraftRecovery } from '../../../shared/forms/useDraftRecovery';
@@ -42,6 +43,22 @@ function draftOf(value: FinancialLabel): Draft {
     ...rest,
     vatRate: vat_rate_basis_points === null ? '' : formatVatRate(vat_rate_basis_points),
   };
+}
+export function exitFinancialLabelEdit(
+  edit: Omit<Parameters<typeof exitRecordEdit>[0], 'reset'>,
+  value: FinancialLabel | undefined,
+  setDraft: (draft: Draft) => void,
+  after: () => void,
+) {
+  exitRecordEdit(
+    {
+      ...edit,
+      reset() {
+        if (value) setDraft(draftOf(value));
+      },
+    },
+    after,
+  );
 }
 function newLabel(): Draft {
   return {
@@ -231,12 +248,17 @@ export function FinancialLabelsPage({
     },
   ];
   function cancel() {
-    if (busy) return;
-    confirmDiscard(dirty, () => {
-      recovery.discard();
-      if (value) setDraft(draftOf(value));
-      onCancel();
-    });
+    exitFinancialLabelEdit(
+      { busy, dirty, confirmDiscard, discard: recovery.discard },
+      value,
+      setDraft,
+      () => {
+        setFailure('');
+        validation.reset();
+
+        onCancel();
+      },
+    );
   }
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -302,7 +324,7 @@ export function FinancialLabelsPage({
       />
     );
   return (
-    <RecordPage className="financial-record-workbench financial-label-page">
+    <RecordPage className="financial-record-workbench financial-label-page record-stable-actions">
       {confirmation}
       {write && !loading && (editing || recovery.saved) && <DraftRecovery recovery={recovery} />}
       <RecordHeading
@@ -335,153 +357,162 @@ export function FinancialLabelsPage({
       {editing && !write && (
         <p>{translate('forms.youDoNotHavePermissionToEditThisFinancialLabel')}</p>
       )}
-      {editing && draft && write && !loading ? (
+      {draft && !loading && (editing ? write : !!value) && (
         <form
-          data-recovery-key={storageKey}
+          data-recovery-key={editing ? storageKey : undefined}
           className="record-editor-form document-editor"
-          onSubmit={save}
+          onSubmit={editing ? save : undefined}
           data-dirty={dirty}
           data-busy={busy}
           data-validation-attempted={validation.attempted}
           onInvalid={validation.onInvalid}
           onInput={validation.onInput}
         >
-          <RelatedCreationHint route={route} />
+          {editing && <RelatedCreationHint route={route} />}
           <fieldset disabled={busy || !!recovery.candidate} className="draft-recovery-fields">
             <RecordSection title={translate('record.calculation')}>
-              <RecordFields>
-                <label className="record-wide">
-                  {translate('forms.nameRequired')}
-                  <input
-                    name="name"
-                    required
-                    maxLength={256}
-                    value={draft.name}
-                    disabled={busy}
-                    onChange={(event) => setDraft({ ...draft, name: event.target.value })}
-                  />
-                </label>
-                <Select
+              <RecordGrid editing={editing}>
+                <RecordField
+                  label={translate('registryField.name')}
+                  value={value?.name}
+                  span="full"
+                >
+                  <label>
+                    {translate('forms.nameRequired')}
+                    <input
+                      name="name"
+                      required
+                      maxLength={256}
+                      value={draft.name}
+                      disabled={busy}
+                      onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+                    />
+                  </label>
+                </RecordField>
+                <RecordField
                   label={translate('registryField.direction')}
-                  value={draft.direction}
-                  disabled={busy}
-                  onChange={(direction) =>
-                    setDraft({ ...draft, direction: direction as FinancialLabel['direction'] })
+                  value={
+                    value &&
+                    (registryValueLabel('direction', value.direction, locale) ??
+                      financialLabelDirections[value.direction])
                   }
-                  options={Object.entries(financialLabelDirections).map(([value, label]) => ({
-                    value,
-                    label: registryValueLabel('direction', value, locale) ?? label,
-                  }))}
-                />
-                <Select
+                >
+                  <Select
+                    label={translate('registryField.direction')}
+                    value={draft.direction}
+                    disabled={busy}
+                    onChange={(direction) =>
+                      setDraft({ ...draft, direction: direction as FinancialLabel['direction'] })
+                    }
+                    options={Object.entries(financialLabelDirections).map(([value, label]) => ({
+                      value,
+                      label: registryValueLabel('direction', value, locale) ?? label,
+                    }))}
+                  />
+                </RecordField>
+                <RecordField
                   label={translate('registryField.unit')}
-                  value={draft.unit}
-                  disabled={busy}
-                  onChange={(unit) => setDraft({ ...draft, unit: unit as FinancialLabel['unit'] })}
-                  options={Object.entries(financialLabelUnits).map(([value, label]) => ({
-                    value,
-                    label: registryValueLabel('unit', value, locale) ?? label,
-                  }))}
-                />
-                <Select
-                  label={translate('forms.defaultCurrency')}
-                  value={draft.currency}
-                  disabled={busy}
-                  searchable
-                  onChange={(currency) => setDraft({ ...draft, currency })}
-                  options={currenciesWithCurrent(draft.currency, locale)}
-                />
-                <VatRateSelect
-                  value={draft.vatRate}
-                  mode={draft.vat_mode}
-                  disabled={busy}
-                  onMode={(vat_mode) => setDraft((old) => (old ? { ...old, vat_mode } : old))}
-                  onChange={(vatRate) => setDraft((old) => (old ? { ...old, vatRate } : old))}
-                />
-              </RecordFields>
+                  value={
+                    value &&
+                    (registryValueLabel('unit', value.unit, locale) ??
+                      financialLabelUnits[value.unit])
+                  }
+                >
+                  <Select
+                    label={translate('registryField.unit')}
+                    value={draft.unit}
+                    disabled={busy}
+                    onChange={(unit) =>
+                      setDraft({ ...draft, unit: unit as FinancialLabel['unit'] })
+                    }
+                    options={Object.entries(financialLabelUnits).map(([value, label]) => ({
+                      value,
+                      label: registryValueLabel('unit', value, locale) ?? label,
+                    }))}
+                  />
+                </RecordField>
+                <RecordField label={translate('forms.defaultCurrency')} value={value?.currency}>
+                  <Select
+                    label={translate('forms.defaultCurrency')}
+                    value={draft.currency}
+                    disabled={busy}
+                    searchable
+                    onChange={(currency) => setDraft({ ...draft, currency })}
+                    options={currenciesWithCurrent(draft.currency, locale)}
+                  />
+                </RecordField>
+                <RecordField
+                  label={translate('registryField.vat_mode')}
+                  value={value && vatLabel(value, locale)}
+                >
+                  <VatRateSelect
+                    value={draft.vatRate}
+                    mode={draft.vat_mode}
+                    disabled={busy}
+                    onMode={(vat_mode) => setDraft((old) => (old ? { ...old, vat_mode } : old))}
+                    onChange={(vatRate) => setDraft((old) => (old ? { ...old, vatRate } : old))}
+                  />
+                </RecordField>
+              </RecordGrid>
             </RecordSection>
             <RecordSection title={translate('record.additional')}>
-              <RecordFields>
-                <label className="record-wide">
-                  {translate('shipment.note')}
-                  <textarea
-                    rows={3}
-                    maxLength={4000}
-                    disabled={busy}
-                    value={draft.note ?? ''}
-                    onChange={(event) => setDraft({ ...draft, note: event.target.value || null })}
-                  />
-                </label>
-                <label className="inline-check record-field-wide">
-                  <input
-                    type="checkbox"
-                    checked={draft.archived}
-                    disabled={busy || relatedCreation}
-                    onChange={(event) => setDraft({ ...draft, archived: event.target.checked })}
-                  />
-                  {translate('filter.archived')}
-                </label>
-              </RecordFields>
+              <RecordGrid editing={editing}>
+                <RecordField label={translate('shipment.note')} value={value?.note} span="full">
+                  <label>
+                    {translate('shipment.note')}
+                    <textarea
+                      rows={3}
+                      maxLength={4000}
+                      disabled={busy}
+                      value={draft.note ?? ''}
+                      onChange={(event) => setDraft({ ...draft, note: event.target.value || null })}
+                    />
+                  </label>
+                </RecordField>
+                <RecordField
+                  label={translate('registryField.archived')}
+                  value={value && translate(value.archived ? 'filter.archived' : 'filter.active')}
+                  span="full"
+                >
+                  <label className="inline-check">
+                    <input
+                      type="checkbox"
+                      checked={draft.archived}
+                      disabled={busy || relatedCreation}
+                      onChange={(event) => setDraft({ ...draft, archived: event.target.checked })}
+                    />
+                    {translate('filter.archived')}
+                  </label>
+                </RecordField>
+              </RecordGrid>
             </RecordSection>
           </fieldset>
-          <RecordActions
-            error={failure}
-            issues={validation.issues}
-            onIssueClick={validation.focusIssue}
-            status={
-              dirty
-                ? translate(
-                    recovery.persisted && !recovery.failed ? 'draft.local' : 'shipment.unsaved',
-                  )
-                : creating
-                  ? translate('record.creating')
-                  : ''
-            }
-          >
-            <button type="button" disabled={busy} onClick={cancel}>
-              {translate('action.cancel')}
-            </button>
-            <button className="primary" disabled={busy || !!recovery.candidate}>
-              {busy
-                ? translate('shipment.saving')
-                : translate(relatedCreation ? 'related.createAndSelect' : 'action.save')}
-            </button>
-          </RecordActions>
+          {editing && (
+            <RecordActions
+              error={failure}
+              issues={validation.issues}
+              onIssueClick={validation.focusIssue}
+              status={
+                dirty
+                  ? translate(
+                      recovery.persisted && !recovery.failed ? 'draft.local' : 'shipment.unsaved',
+                    )
+                  : creating
+                    ? translate('record.creating')
+                    : ''
+              }
+            >
+              <button type="button" disabled={busy} onClick={cancel}>
+                {translate('action.cancel')}
+              </button>
+              <button className="primary" disabled={busy || !!recovery.candidate}>
+                {busy
+                  ? translate('shipment.saving')
+                  : translate(relatedCreation ? 'related.createAndSelect' : 'action.save')}
+              </button>
+            </RecordActions>
+          )}
         </form>
-      ) : (
-        !editing &&
-        value && (
-          <RecordSection title={translate('record.calculation')}>
-            <dl className="record-layout-details">
-              <div>
-                <dt>{translate('registryField.direction')}</dt>
-                <dd>
-                  {registryValueLabel('direction', value.direction, locale) ??
-                    financialLabelDirections[value.direction]}
-                </dd>
-              </div>
-              <div>
-                <dt>{translate('registryField.unit')}</dt>
-                <dd>
-                  {registryValueLabel('unit', value.unit, locale) ??
-                    financialLabelUnits[value.unit]}
-                </dd>
-              </div>
-              <div>
-                <dt>{translate('forms.defaultCurrency')}</dt>
-                <dd>{value.currency}</dd>
-              </div>
-              <div>
-                <dt>{translate('forms.defaultVAT')}</dt>
-                <dd>{vatLabel(value, locale)}</dd>
-              </div>
-              <div className="record-wide">
-                <dt>{translate('shipment.note')}</dt>
-                <dd>{value.note || '—'}</dd>
-              </div>
-            </dl>
-          </RecordSection>
-        )
       )}
     </RecordPage>
   );

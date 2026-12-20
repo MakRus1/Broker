@@ -67,7 +67,8 @@ export function maskDateInput(raw: string, cursor: number, withTime = false, del
     const skip = !deleting && completed && /[. :]/.test(raw[cursor] ?? '');
     return { text: raw, cursor: cursor + (skip ? 1 : 0) };
   }
-  const digits = raw.replace(/\D/g, '').slice(0, withTime ? 12 : 8);
+  const digits = raw.replace(/\D/g, '');
+  if (digits.length > (withTime ? 12 : 8)) return { text: raw, cursor };
   const beforeCursor = raw.slice(0, cursor).replace(/\D/g, '').length;
   const separators: Record<number, string> = withTime
     ? { 2: '.', 4: '.', 8: ' ', 10: ':' }

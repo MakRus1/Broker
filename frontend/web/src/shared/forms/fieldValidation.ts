@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { ApiRequest } from '../api/bff';
 import { validateRequest, type FieldIssue, type ValidatedPath } from '../api/requestValidation';
 
+export type ValidationScope = HTMLFormElement | HTMLFieldSetElement;
 type Field = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 /** Строка сводки ошибок; field — null, если ошибка схемы не нашла поле в форме. */
 export interface ValidationIssue {
@@ -14,7 +15,7 @@ export interface ValidationIssue {
 const invalidFields = 'input:invalid, select:invalid, textarea:invalid';
 
 export function useFieldValidation(reveal?: (field: Field) => void) {
-  const summaryForm = useRef<HTMLFormElement | null>(null);
+  const summaryForm = useRef<ValidationScope | null>(null);
   const [issues, setIssues] = useState<ValidationIssue[]>([]);
   // Ошибки схемы без поля в форме: показываем их в сводке под именем поля из контракта.
   const [unplaced, setUnplaced] = useState<FieldIssue[]>([]);
@@ -73,7 +74,7 @@ export function useFieldValidation(reveal?: (field: Field) => void) {
         : input.validationMessage;
     if (input.name) setErrors((old) => ({ ...old, [input.name]: message }));
   }
-  function onInvalid(event: FormEvent<HTMLFormElement>) {
+  function onInvalid(event: FormEvent<ValidationScope>) {
     event.preventDefault();
     setAttempted(true);
     const input = event.target as HTMLInputElement;
@@ -83,7 +84,7 @@ export function useFieldValidation(reveal?: (field: Field) => void) {
     const first = form.querySelector<Field>(invalidFields);
     if (first === event.target) focusIssue(first);
   }
-  function onInput(event: FormEvent<HTMLFormElement>) {
+  function onInput(event: FormEvent<ValidationScope>) {
     const field = event.target as Field;
     if (reported.current.delete(field)) field.setCustomValidity('');
     if (!attempted) return;
@@ -96,7 +97,7 @@ export function useFieldValidation(reveal?: (field: Field) => void) {
    * Возвращает проверенное тело или undefined, если есть ошибки.
    */
   function check<P extends ValidatedPath>(
-    form: HTMLFormElement,
+    form: ValidationScope,
     path: P,
     candidate: unknown,
   ): ApiRequest<P> | undefined {

@@ -1,0 +1,3 @@
+.payment-page .payment-allocation-table td:first-child {
+  overflow-wrap: anywhere;
+}

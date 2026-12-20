@@ -28,6 +28,8 @@ import {
 } from './shipmentWorkflow';
 import { saveErrorMessage } from '../../shared/forms/saveError';
 import { RecordHeading, RecordSection, RecordActions } from '../../shared/ui/record/RecordLayout';
+import { RecordField, RecordGrid } from '../../shared/ui/record/RecordGrid';
+import { exitRecordEdit } from '../../shared/ui/record/recordExit';
 import { CalendarDate } from '../../shared/dates/CalendarDate';
 import { useLocalization } from '../localization/Localization';
 import { ServiceCharges } from '../finance/FinancePanel';
@@ -149,7 +151,7 @@ export function ShipmentWorkspace(props: Props) {
 }
 type ShipmentPartyNames = { customer_name?: string; recipient_name?: string };
 
-function ShipmentCard({
+export function ShipmentCard({
   initial,
   names,
   onSaved,
@@ -431,6 +433,37 @@ function ShipmentCard({
     { value: '', label: translate('ui.notSelected') },
     ...values.map((value) => ({ value: value.code, label: value.name })),
   ];
+  function leaveEditor(after?: () => void) {
+    const root = card.current;
+    const hasChanges = dirty || Boolean(root?.querySelector('form[data-dirty="true"]'));
+    if (!editing) {
+      if (after) confirmDiscard(hasChanges, after);
+      return;
+    }
+    exitRecordEdit(
+      {
+        busy: busy || Boolean(root?.querySelector('form[data-busy="true"]')),
+        dirty: hasChanges || Boolean(recovery.candidate),
+        confirmDiscard,
+        discard: recovery.discard,
+        reset() {
+          validation.reset();
+          if (!initial) {
+            props.onCancel();
+            return;
+          }
+          setEditing(false);
+          manualLogist.current = false;
+          manualStatus.current = false;
+          setManualNumber(true);
+          setCargoOpen(false);
+          setDraft(baseline);
+          setFailure('');
+        },
+      },
+      after,
+    );
+  }
   const editorActions = write && editing && (
     <RecordActions
       error={failure}
@@ -444,30 +477,9 @@ function ShipmentCard({
             : translate('shipment.required')
       }
     >
-      {
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() =>
-            confirmDiscard(dirty, () => {
-              recovery.discard();
-              validation.reset();
-              if (!initial) {
-                props.onCancel();
-                return;
-              }
-              setEditing(false);
-              manualLogist.current = false;
-              manualStatus.current = false;
-              setManualNumber(Boolean(initial));
-              setDraft(baseline);
-              setFailure('');
-            })
-          }
-        >
-          {translate('shipment.cancel')}
-        </button>
-      }
+      <button type="button" disabled={busy} onClick={() => leaveEditor()}>
+        {translate('shipment.cancel')}
+      </button>
       <button
         form={formId}
         type="submit"
@@ -502,18 +514,11 @@ function ShipmentCard({
     }
     const section = card.current;
     if (section?.querySelector('form[data-busy="true"]')) return;
-    const switchTab = () => {
-      if (initial && editing) {
-        setDraft(baseline);
-        setEditing(false);
-        validation.reset();
-        setFailure('');
-      }
+    leaveEditor(() => {
       setTab(key);
       // Ссылка на маршрут должна работать и для уже открытой карточки.
       if (initial) location.hash = `/shipments/${initial.id}${key === 'route' ? '/route' : ''}`;
-    };
-    confirmDiscard(dirty || Boolean(section?.querySelector('form[data-dirty="true"]')), switchTab);
+    });
   };
   const overview = ['details', 'route', 'items'].includes(tab);
   const shipmentId = initial?.id;
@@ -522,7 +527,7 @@ function ShipmentCard({
     value: ShipmentRouteProgress | null;
   }>();
   const canReadRouteProgress = props.session.permissions.includes('transportations.read');
-  const loadRouteProgress = props.active !== false && overview && !editing && canReadRouteProgress;
+  const loadRouteProgress = props.active !== false && overview && canReadRouteProgress;
   useEffect(() => {
     if (!loadRouteProgress || !shipmentId) return;
     const controller = new AbortController();
@@ -540,9 +545,285 @@ function ShipmentCard({
       });
     return () => controller.abort();
   }, [loadRouteProgress, props.session, shipmentId]);
+  const logist = useLogistName(initial?.logist, props.session);
+  const date = initial?.shipment_date
+    ? CalendarDate.fromISO(initial.shipment_date).toDisplayString()
+    : '—';
+  const unavailable = translate('lookup.counterpartyUnavailable');
+  const recipient = initial?.recipient_id ? (names.recipient_name ?? unavailable) : '—';
+  const numberErrorId = validation.errors.number ? `${formId}-number-error` : undefined;
+  const customer = names.customer_name ?? unavailable;
+  const details = (
+    <div className="shipment-edit-section" data-edit-tab="details">
+      <RecordSection title={translate('shipment.identification')}>
+        <RecordGrid editing={editing} columns={3}>
+          <RecordField label={translate('registryField.shipmentNumber')} value={initial?.number}>
+            <label>
+              {translate('registryField.shipmentNumber')}
+              <div className="shipment-number">
+                <input
+                  name="number"
+                  aria-invalid={Boolean(validation.errors.number) || undefined}
+                  aria-describedby={numberErrorId}
+                  required={manualNumber}
+                  readOnly={!manualNumber}
+                  maxLength={128}
+                  value={draft.number}
+                  placeholder={translate('shipment.autoNumber')}
+                  onChange={(e) => set('number', e.target.value)}
+                />
+                {!initial && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setManualNumber((old) => !old);
+                      set('number', '');
+                    }}
+                  >
+                    {translate(manualNumber ? 'shipment.automatic' : 'shipment.manual')}
+                  </button>
+                )}
+              </div>
+              {!manualNumber && (
+                <small>
+                  {translate('shipment.numberFormat', {
+                    format: settings?.number_template ?? '',
+                  })}
+                </small>
+              )}
+              {validation.errors.number && (
+                <small className="field-error" id={`${formId}-number-error`}>
+                  {validation.errors.number}
+                </small>
+              )}
+            </label>
+          </RecordField>
+          <RecordField label={translate('registryField.shipment_date')} value={date}>
+            <label>
+              {translate('shipment.dateRequired')}
+              <IsoDateInput
+                name="shipment_date"
+                aria-invalid={Boolean(validation.errors.shipment_date) || undefined}
+                aria-describedby={
+                  validation.errors.shipment_date ? `${formId}-date-error` : undefined
+                }
+                required
+                value={draft.shipment_date}
+                onChange={(dateValue) => set('shipment_date', dateValue)}
+              />
+              {validation.errors.shipment_date && (
+                <small className="field-error" id={`${formId}-date-error`}>
+                  {validation.errors.shipment_date}
+                </small>
+              )}
+            </label>
+          </RecordField>
+          <RecordField label={translate('registryField.status')} value={initial?.status}>
+            <Select
+              label={translate('registryField.status')}
+              value={draft.status}
+              onChange={(v) => {
+                manualStatus.current = true;
+                set('status', v);
+              }}
+              options={[...new Set([...(settings?.statuses ?? []), draft.status])]
+                .filter(Boolean)
+                .map((value) => ({ value, label: value }))}
+            />
+          </RecordField>
+        </RecordGrid>
+      </RecordSection>
+      <RecordSection title={translate('shipment.participants')}>
+        <RecordGrid editing={editing} columns={3}>
+          <RecordField label={translate('field.customer')} value={customer}>
+            <div data-workflow-field="customer">
+              <CustomerSelect
+                label={translate('shipment.customerRequired')}
+                required
+                error={
+                  validation.attempted && !draft.customer_id
+                    ? translate('lookup.chooseCustomerDirectory')
+                    : ''
+                }
+                session={props.session}
+                items={props.customers}
+                value={draft.customer_id}
+                disabled={busy || !write}
+                onChange={(value) =>
+                  setDraft((old) => ({ ...old, ...changeShipmentCustomer(old, value) }))
+                }
+              />
+            </div>
+          </RecordField>
+          <RecordField label={translate('shipment.recipient')} value={recipient}>
+            <div data-workflow-field="recipient">
+              <CustomerSelect
+                label={translate('shipment.recipient')}
+                session={props.session}
+                items={props.customers}
+                value={draft.recipient_id}
+                disabled={busy || !write}
+                onChange={(value) => set('recipient_id', value)}
+              />
+            </div>
+          </RecordField>
+          <RecordField label={translate('shipment.logist')} value={logist}>
+            <div data-workflow-field="logist">
+              <DirectoryLookup
+                session={props.session}
+                kind="employees"
+                label={translate('shipment.logist')}
+                value={draft.logist}
+                onChange={(value) => {
+                  manualLogist.current = true;
+                  set('logist', value);
+                }}
+              />
+            </div>
+          </RecordField>
+        </RecordGrid>
+      </RecordSection>
+      <RecordSection title={translate('shipment.cargoTerms')}>
+        <div className="shipment-cargo-conditions">
+          <RecordGrid editing={editing} columns={3}>
+            <RecordField
+              label={translate('shipment.cargoDescription')}
+              value={initial?.cargo_description}
+              span="full"
+            >
+              <div
+                data-workflow-field="cargo"
+                className="cargo-autocomplete"
+                onBlur={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget)) setCargoOpen(false);
+                }}
+              >
+                <label>
+                  {translate('shipment.cargoDescription')}
+                  <textarea
+                    ref={cargoInput}
+                    maxLength={2000}
+                    rows={1}
+                    value={draft.cargo_description}
+                    onFocus={() => setCargoOpen(true)}
+                    onChange={(event) => {
+                      set('cargo_description', event.target.value);
+                      setCargoOpen(true);
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Escape') {
+                        setCargoOpen(false);
+                        event.preventDefault();
+                      }
+                      if (event.key === 'ArrowDown' && cargoOpen && suggestions.length) {
+                        event.preventDefault();
+                        cargoOptions.current
+                          ?.querySelector<HTMLButtonElement>('[data-cargo-choice]')
+                          ?.focus();
+                      }
+                    }}
+                    aria-expanded={cargoOpen}
+                    aria-controls={cargoOpen ? `${formId}-cargo-options` : undefined}
+                    placeholder={translate('shipment.cargoPlaceholder')}
+                  />
+                </label>
+                {cargoOpen && (
+                  <div
+                    ref={cargoOptions}
+                    id={`${formId}-cargo-options`}
+                    className="cargo-suggestions"
+                    role="region"
+                    aria-label={translate('shipment.cargoSuggestions')}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Escape') {
+                        cargoInput.current?.focus();
+                        setCargoOpen(false);
+                        event.preventDefault();
+                      }
+                    }}
+                  >
+                    {cargoLoading ? (
+                      <p role="status">{translate('shipment.cargoSearching')}</p>
+                    ) : cargoFailure ? (
+                      <p role="alert">
+                        {translate('shipment.cargoFailed', { message: cargoFailure })}
+                      </p>
+                    ) : suggestions.length === 0 ? (
+                      <p>{translate('shipment.cargoNoMatches')}</p>
+                    ) : (
+                      <>
+                        {suggestions.map((value) => (
+                          <div key={value} className="cargo-suggestion">
+                            <button
+                              type="button"
+                              data-cargo-choice
+                              onClick={() => {
+                                set('cargo_description', value);
+                                cargoInput.current?.focus();
+                                setCargoOpen(false);
+                              }}
+                            >
+                              {value}
+                            </button>
+                            {write && (
+                              <button
+                                type="button"
+                                className="cargo-remove"
+                                aria-label={translate('shipment.deleteSuggestion', { value })}
+                                onClick={() => void removeSuggestion(value)}
+                              >
+                                ×
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                        {suggestions.length === 20 && <p>{translate('shipment.cargoLimit')}</p>}
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+            </RecordField>
+          </RecordGrid>
+          <ShipmentConditionsFields
+            editing={editing}
+            section="terms"
+            value={editing ? draft : baseline}
+            dictionaries={dictionaries}
+            session={props.session}
+            onChange={(patch) => setDraft((old) => ({ ...old, ...patch }))}
+          />
+        </div>
+      </RecordSection>
+      <RecordSection title={translate('shipment.delivery')}>
+        <ShipmentConditionsFields
+          editing={editing}
+          section="delivery"
+          value={editing ? draft : baseline}
+          session={props.session}
+          onChange={(patch) => setDraft((old) => ({ ...old, ...patch }))}
+        />
+      </RecordSection>
+    </div>
+  );
+  const note = (
+    <RecordSection title={translate('shipment.note')}>
+      <RecordGrid editing={editing}>
+        <RecordField label={translate('shipment.note')} value={initial?.reference} span="full">
+          <label>
+            {translate('shipment.note')}
+            <input
+              maxLength={256}
+              value={draft.reference}
+              onChange={(e) => set('reference', e.target.value)}
+            />
+          </label>
+        </RecordField>
+      </RecordGrid>
+    </RecordSection>
+  );
   const renderEditor = () => (
     <form
-      hidden={!editing}
       id={formId}
       onSubmit={save}
       data-recovery-key={storageKey}
@@ -553,251 +834,7 @@ function ShipmentCard({
       data-busy={busy}
     >
       <fieldset disabled={busy || !write || !settings || !dictionaries || !!recovery.candidate}>
-        <fieldset
-          className="shipment-edit-section"
-          data-edit-tab="details"
-          hidden={!['details', 'route', 'items'].includes(tab)}
-        >
-          <div>
-            <RecordSection title={translate('shipment.identification')}>
-              <div className="shipment-fields">
-                <label>
-                  {translate('registryField.shipmentNumber')}
-                  <div className="shipment-number">
-                    <input
-                      name="number"
-                      aria-invalid={Boolean(validation.errors.number) || undefined}
-                      aria-describedby={
-                        validation.errors.number ? `${formId}-number-error` : undefined
-                      }
-                      required={manualNumber}
-                      readOnly={!manualNumber}
-                      maxLength={128}
-                      value={draft.number}
-                      placeholder={translate('shipment.autoNumber')}
-                      onChange={(e) => set('number', e.target.value)}
-                    />
-                    {!initial && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setManualNumber((old) => !old);
-                          set('number', '');
-                        }}
-                      >
-                        {manualNumber
-                          ? translate('shipment.automatic')
-                          : translate('shipment.manual')}
-                      </button>
-                    )}
-                  </div>
-                  {!manualNumber && (
-                    <small>
-                      {translate('shipment.numberFormat', {
-                        format: settings?.number_template ?? '',
-                      })}
-                    </small>
-                  )}
-                  {validation.errors.number && (
-                    <small className="field-error" id={`${formId}-number-error`}>
-                      {validation.errors.number}
-                    </small>
-                  )}
-                </label>
-                <label>
-                  {translate('shipment.dateRequired')}
-                  <IsoDateInput
-                    name="shipment_date"
-                    aria-invalid={Boolean(validation.errors.shipment_date) || undefined}
-                    aria-describedby={
-                      validation.errors.shipment_date ? `${formId}-date-error` : undefined
-                    }
-                    required
-                    value={draft.shipment_date}
-                    onChange={(dateValue) => set('shipment_date', dateValue)}
-                  />
-                  {validation.errors.shipment_date && (
-                    <small className="field-error" id={`${formId}-date-error`}>
-                      {validation.errors.shipment_date}
-                    </small>
-                  )}
-                </label>
-                <Select
-                  label={translate('registryField.status')}
-                  value={draft.status}
-                  onChange={(v) => {
-                    manualStatus.current = true;
-                    set('status', v);
-                  }}
-                  options={[...new Set([...(settings?.statuses ?? []), draft.status])]
-                    .filter(Boolean)
-                    .map((value) => ({ value, label: value }))}
-                />
-              </div>
-            </RecordSection>
-          </div>
-          <div>
-            <RecordSection title={translate('shipment.participants')}>
-              <div className="shipment-fields shipment-participants">
-                <div data-workflow-field="customer">
-                  <CustomerSelect
-                    label={translate('shipment.customerRequired')}
-                    required
-                    error={
-                      validation.attempted && !draft.customer_id
-                        ? translate('lookup.chooseCustomerDirectory')
-                        : ''
-                    }
-                    session={props.session}
-                    items={props.customers}
-                    value={draft.customer_id}
-                    disabled={busy || !write}
-                    onChange={(value) =>
-                      setDraft((old) => ({ ...old, ...changeShipmentCustomer(old, value) }))
-                    }
-                  />
-                </div>
-                <div data-workflow-field="recipient">
-                  <CustomerSelect
-                    label={translate('shipment.recipient')}
-                    session={props.session}
-                    items={props.customers}
-                    value={draft.recipient_id}
-                    disabled={busy || !write}
-                    onChange={(value) => set('recipient_id', value)}
-                  />
-                </div>
-                <div data-workflow-field="logist">
-                  <DirectoryLookup
-                    session={props.session}
-                    kind="employees"
-                    label={translate('shipment.logist')}
-                    value={draft.logist}
-                    onChange={(value) => {
-                      manualLogist.current = true;
-                      set('logist', value);
-                    }}
-                  />
-                </div>
-              </div>
-            </RecordSection>
-          </div>
-          <div>
-            <RecordSection title={translate('shipment.cargoTerms')}>
-              <div className="shipment-cargo-conditions">
-                <div
-                  data-workflow-field="cargo"
-                  className="cargo-autocomplete"
-                  onBlur={(event) => {
-                    if (!event.currentTarget.contains(event.relatedTarget)) setCargoOpen(false);
-                  }}
-                >
-                  <label>
-                    {translate('shipment.cargoDescription')}
-                    <textarea
-                      ref={cargoInput}
-                      maxLength={2000}
-                      rows={1}
-                      value={draft.cargo_description}
-                      onFocus={() => setCargoOpen(true)}
-                      onChange={(event) => {
-                        set('cargo_description', event.target.value);
-                        setCargoOpen(true);
-                      }}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Escape') {
-                          setCargoOpen(false);
-                          event.preventDefault();
-                        }
-                        if (event.key === 'ArrowDown' && cargoOpen && suggestions.length) {
-                          event.preventDefault();
-                          cargoOptions.current
-                            ?.querySelector<HTMLButtonElement>('[data-cargo-choice]')
-                            ?.focus();
-                        }
-                      }}
-                      aria-expanded={cargoOpen}
-                      aria-controls={cargoOpen ? `${formId}-cargo-options` : undefined}
-                      placeholder={translate('shipment.cargoPlaceholder')}
-                    />
-                  </label>
-                  {cargoOpen && (
-                    <div
-                      ref={cargoOptions}
-                      id={`${formId}-cargo-options`}
-                      className="cargo-suggestions"
-                      role="region"
-                      aria-label={translate('shipment.cargoSuggestions')}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Escape') {
-                          cargoInput.current?.focus();
-                          setCargoOpen(false);
-                          event.preventDefault();
-                        }
-                      }}
-                    >
-                      {cargoLoading ? (
-                        <p role="status">{translate('shipment.cargoSearching')}</p>
-                      ) : cargoFailure ? (
-                        <p role="alert">
-                          {translate('shipment.cargoFailed', { message: cargoFailure })}
-                        </p>
-                      ) : suggestions.length === 0 ? (
-                        <p>{translate('shipment.cargoNoMatches')}</p>
-                      ) : (
-                        <>
-                          {suggestions.map((value) => (
-                            <div key={value} className="cargo-suggestion">
-                              <button
-                                type="button"
-                                data-cargo-choice
-                                onClick={() => {
-                                  set('cargo_description', value);
-                                  cargoInput.current?.focus();
-                                  setCargoOpen(false);
-                                }}
-                              >
-                                {value}
-                              </button>
-                              {write && (
-                                <button
-                                  type="button"
-                                  className="cargo-remove"
-                                  aria-label={translate('shipment.deleteSuggestion', { value })}
-                                  onClick={() => void removeSuggestion(value)}
-                                >
-                                  ×
-                                </button>
-                              )}
-                            </div>
-                          ))}
-                          {suggestions.length === 20 && <p>{translate('shipment.cargoLimit')}</p>}
-                        </>
-                      )}
-                    </div>
-                  )}
-                </div>
-                <ShipmentConditionsFields
-                  section="terms"
-                  value={draft}
-                  dictionaries={dictionaries}
-                  session={props.session}
-                  onChange={(patch) => setDraft((old) => ({ ...old, ...patch }))}
-                />
-              </div>
-            </RecordSection>
-          </div>
-          <div>
-            <RecordSection title={translate('shipment.delivery')}>
-              <ShipmentConditionsFields
-                section="delivery"
-                value={draft}
-                session={props.session}
-                onChange={(patch) => setDraft((old) => ({ ...old, ...patch }))}
-              />
-            </RecordSection>
-          </div>
-        </fieldset>
+        {details}
         <fieldset className="shipment-edit-section" data-edit-tab="route">
           <ShipmentRoute
             segments={draft.route_segments}
@@ -809,20 +846,7 @@ function ShipmentCard({
           />
         </fieldset>
         {overview && containerPanel}
-        <div>
-          <RecordSection title={translate('shipment.note')}>
-            <div className="shipment-fields">
-              <label>
-                {translate('shipment.note')}
-                <input
-                  maxLength={256}
-                  value={draft.reference}
-                  onChange={(e) => set('reference', e.target.value)}
-                />
-              </label>
-            </div>
-          </RecordSection>
-        </div>
+        {note}
       </fieldset>
     </form>
   );
@@ -897,7 +921,7 @@ function ShipmentCard({
     </>
   );
   return (
-    <RecordPage ref={card} className="shipment-editor">
+    <RecordPage ref={card} className="shipment-editor record-stable-actions">
       {write && <DraftRecovery recovery={recovery} />}
       <RecordHeading
         kind={translate('shipment.eyebrow')}
@@ -908,7 +932,7 @@ function ShipmentCard({
         metadata={
           initial ? (
             <>
-              {`${translate('registryField.shipment_date')}: ${initial.shipment_date ? CalendarDate.fromISO(initial.shipment_date).toDisplayString() : '—'} · ${translate('shipment.revision', { revision: initial.revision })}`}
+              {`${translate('registryField.shipment_date')}: ${date} · ${translate('shipment.revision', { revision: initial.revision })}`}
               <ShipmentInquiryLink shipment={initial.id} session={props.session} />
             </>
           ) : (
@@ -1024,19 +1048,10 @@ function ShipmentCard({
                           proceed();
                           return;
                         }
-                        confirmDiscard(
-                          Boolean(root?.querySelector('form[data-dirty="true"]')),
-                          () => {
-                            if (editing) {
-                              setDraft(baseline);
-                              setEditing(false);
-                              validation.reset();
-                              setFailure('');
-                            }
-                            setTab(shipmentStepTab(key));
-                            proceed();
-                          },
-                        );
+                        leaveEditor(() => {
+                          setTab(shipmentStepTab(key));
+                          proceed();
+                        });
                       }}
                     />
                   ))}
@@ -1084,47 +1099,42 @@ function ShipmentCard({
         ))}
       </CardNavigation>
       <RecordOverview hidden={!overview}>
-        {editing
-          ? renderEditor()
-          : initial && (
-              <div className="shipment-overview-main">
-                {overview && (
-                  <ShipmentOverview
-                    key={initial.id}
-                    active={props.active !== false}
-                    shipment={initial}
-                    loadFirstItemPage={loadFirstItemPage}
-                    transportationCount={
-                      routeProgress?.shipmentId === shipmentId
-                        ? (routeProgress?.value?.total ?? null)
-                        : undefined
-                    }
-                    plannedContainers={settingsFailure ? false : settings?.planned_containers}
-                    session={props.session}
-                    onOpen={openPanel}
-                  />
-                )}
-                <ShipmentSummary shipment={initial} names={names} session={props.session} />
-                <div>
-                  <ShipmentRoute
-                    segments={initial.route_segments ?? []}
-                    progress={
-                      canReadRouteProgress && routeProgress?.shipmentId === shipmentId
-                        ? routeProgress?.value
-                        : undefined
-                    }
-                    allowedTypes={[]}
-                    types={dictionaries?.route_types ?? []}
-                    session={props.session}
-                    customers={props.customers}
-                  />
-                  {overview && containerPanel}
-                  <RecordSection title={translate('shipment.note')}>
-                    <p>{initial.reference || '—'}</p>
-                  </RecordSection>
-                </div>
-              </div>
-            )}
+        {initial && overview && (
+          <ShipmentOverview
+            key={initial.id}
+            active={props.active !== false}
+            shipment={initial}
+            loadFirstItemPage={loadFirstItemPage}
+            transportationCount={
+              routeProgress?.shipmentId === shipmentId
+                ? (routeProgress?.value?.total ?? null)
+                : undefined
+            }
+            plannedContainers={settingsFailure ? false : settings?.planned_containers}
+            session={props.session}
+            onOpen={openPanel}
+          />
+        )}
+        {editing && renderEditor()}
+        {!editing && initial && (
+          <div className="shipment-edit-section">
+            {details}
+            <ShipmentRoute
+              segments={initial.route_segments ?? []}
+              progress={
+                canReadRouteProgress && routeProgress?.shipmentId === shipmentId
+                  ? routeProgress?.value
+                  : undefined
+              }
+              allowedTypes={[]}
+              types={dictionaries?.route_types ?? []}
+              session={props.session}
+              customers={props.customers}
+            />
+            {overview && containerPanel}
+            {note}
+          </div>
+        )}
       </RecordOverview>
       {tab === 'transportations' && containerPanel}
       {initial && (
@@ -1172,29 +1182,17 @@ function ShipmentCard({
   );
 }
 
-function ShipmentSummary({
-  shipment,
-  names,
-  session,
-}: {
-  shipment: Shipment;
-  names: ShipmentPartyNames;
-  session: Session;
-}) {
+function useLogistName(subject: string | null | undefined, session: Session) {
   const { translate, locale } = useLocalization();
   const [logist, setLogist] = useState('');
   useEffect(() => {
-    if (!shipment.logist) {
+    if (!subject) {
       setLogist('');
       return;
     }
     const controller = new AbortController();
-    api(
-      '/api/organizations/employees/list',
-      session,
-      { subject: shipment.logist, limit: 1 },
-      controller.signal,
-    )
+    const query = { subject, limit: 1 };
+    api('/api/organizations/employees/list', session, query, controller.signal)
       .then(({ items }) => {
         if (controller.signal.aborted) return;
         rememberEmployees(session, items);
@@ -1204,57 +1202,6 @@ function ShipmentSummary({
         if (!controller.signal.aborted) setLogist(translate('ui.employeeUnavailable'));
       });
     return () => controller.abort();
-  }, [shipment.logist, session, locale]);
-  const group = (title: string, fields: [string, string | null | undefined, boolean?][]) => (
-    <RecordSection title={title}>
-      <dl className="record-layout-details">
-        {fields.map(([label, value, wide]) => (
-          <div key={label} className={wide ? 'record-layout-wide' : undefined}>
-            <dt>{label}</dt>
-            <dd>{value || '—'}</dd>
-          </div>
-        ))}
-      </dl>
-    </RecordSection>
-  );
-  return (
-    <>
-      <div className="shipment-summary-sections">
-        {group(translate('shipment.identification'), [
-          [translate('registryField.shipmentNumber'), shipment.number],
-          [
-            translate('registryField.shipment_date'),
-            shipment.shipment_date
-              ? CalendarDate.fromISO(shipment.shipment_date).toDisplayString()
-              : '—',
-          ],
-          [translate('registryField.status'), shipment.status],
-        ])}
-        {group(translate('shipment.participants'), [
-          [
-            translate('field.customer'),
-            names.customer_name ?? translate('lookup.counterpartyUnavailable'),
-          ],
-          [
-            translate('shipment.recipient'),
-            shipment.recipient_id
-              ? (names.recipient_name ?? translate('lookup.counterpartyUnavailable'))
-              : '—',
-          ],
-          [translate('shipment.logist'), logist],
-        ])}
-        {group(translate('shipment.cargoTerms'), [
-          [translate('shipment.cargoDescription'), shipment.cargo_description, true],
-          ['Incoterms', shipment.incoterms],
-          [translate('shipment.carriageTerms'), shipment.carriage_terms],
-          [translate('shipment.loading'), shipment.loading],
-        ])}
-        {group(translate('shipment.delivery'), [
-          [translate('shipment.city'), shipment.delivery_city],
-          [translate('registryField.country_code'), shipment.delivery_country],
-          [translate('shipment.address'), shipment.delivery_address, true],
-        ])}
-      </div>
-    </>
-  );
+  }, [subject, session, locale]);
+  return logist;
 }

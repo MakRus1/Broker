@@ -1,8 +1,6 @@
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import '../../shared/theme/tokens.css';
-import '../src/app/style.css';
-import '../src/app/workspaceDesign.css';
+import { Comparison, long } from './recordForms';
 import type { Session } from '../src/shared/api/session';
 import { PaymentsPage } from '../src/features/finance/payments/PaymentsPage';
 
@@ -20,11 +18,14 @@ const session: Session = {
 if (!query.has('readonly')) session.permissions.push('finance.write_payments');
 
 const id = (n: number) => '12345678-1234-4234-8234-12345678900' + n;
-const parties = [1, 2].map((n) => ({ id: id(n), name: n + ' Перевозка'.repeat(14) }));
+const parties = [1, 2].map((n) => ({
+  id: id(n),
+  name: long ? n + ' Перевозка'.repeat(14) : n === 1 ? 'ООО «Северный порт»' : 'ООО «ТрансЛиния»',
+}));
 const invoices = [3, 4, 5].map((n) => ({
   invoice: {
     id: id(n),
-    number: n + 'Контейнер'.repeat(9),
+    number: long ? n + 'Контейнер'.repeat(9) : 'СЧ-120' + n,
     invoice_date: '2026-12-01',
     total_minor: 90000,
     currency: 'RUB',
@@ -34,14 +35,14 @@ const invoices = [3, 4, 5].map((n) => ({
 const initial = {
   id: id(6),
   kind,
-  number: 'ПЛ-' + '123456789'.repeat(10),
+  number: long ? 'ПЛ-' + '123456789'.repeat(10) : 'ПЛ-204',
   payment_date: '2026-12-02',
   own_company_id: id(1),
   counterparty_id: id(2),
   own_bank_account_id: null,
   counterparty_bank_account_id: null,
-  purpose: 'Оплата международной перевозки '.repeat(8),
-  note: 'Контейнер'.repeat(20),
+  purpose: long ? 'Оплата международной перевозки '.repeat(8) : 'Оплата перевозки по договору № 42',
+  note: long ? 'Контейнер'.repeat(20) : 'Частичная оплата двух счетов',
   archived: false,
   currency: 'RUB',
   amount_minor: 100000,
@@ -78,9 +79,9 @@ window.fetch = async (path, options) => {
     case '/api/v1/counterparties/list':
       return Response.json({ items: parties });
     case '/api/v1/payments/save':
-      document.querySelector('output')!.textContent = 'Отправок ' + ++attempts;
+      document.querySelector('#requests')!.textContent = String(++attempts);
       await new Promise((resolve) => setTimeout(resolve, 1200));
-      if (attempts === 1 && query.has('retry')) {
+      if (attempts === 1) {
         return Response.json({ message: 'Повторите сохранение' }, { status: 503 });
       }
       allocations = body.allocations;
@@ -94,13 +95,16 @@ window.fetch = async (path, options) => {
 function Example() {
   const [route, setRoute] = useState(base + (query.has('new') ? 'new' : initial.id));
   const [active, setActive] = useState(true);
-  const [width, setWidth] = useState(query.get('width') === '601' ? 601 : 600);
   return (
-    <>
-      <button onClick={() => setWidth(width === 600 ? 601 : 600)}>{width} px</button>
+    <Comparison page="payment">
       <button onClick={() => setActive(!active)}>Сменить вкладку</button>
-      <output />
-      <article hidden={!active} style={{ width }}>
+      <nav>
+        <a href="?">Поступление</a>
+        <a href="?out">Выплата</a>
+        <a href="?new">Создание</a>
+        <a href="?readonly">Только чтение</a>
+      </nav>
+      <div hidden={!active}>
         <PaymentsPage
           route={route}
           active={active}
@@ -109,8 +113,8 @@ function Example() {
           onCancel={() => setRoute(base + initial.id)}
           onSaved={(item) => setRoute(base + item.id)}
         />
-      </article>
-    </>
+      </div>
+    </Comparison>
   );
 }
 

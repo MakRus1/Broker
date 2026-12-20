@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import '../../shared/theme/tokens.css';
-import '../src/app/style.css';
-import '../src/app/workspaceDesign.css';
+import { Comparison, long } from './recordForms';
 import { workspaceId } from '../src/app/workspace';
 import { FinancialLabelsPage } from '../src/features/finance/labels/FinancialLabelsPage';
 import type { FinancialLabel } from '../src/shared/api/bff';
@@ -22,14 +20,14 @@ if (query.has('denied')) session.permissions = [];
 
 let label: FinancialLabel = {
   id: 'a1bbcab2-47a3-4ba2-8328-532a576a3080',
-  name: 'Перевозка'.repeat(16),
+  name: long ? 'Перевозка'.repeat(16) : 'Хранение контейнера',
   direction: 'both',
   currency: 'RUB',
   unit: 'day',
   vat_mode: 'rate',
-  vat_rate_basis_points: 1750,
-  archived: true,
-  note: 'ДлинноеПримечание'.repeat(24),
+  vat_rate_basis_points: 2000,
+  archived: false,
+  note: long ? 'ДлинноеПримечание'.repeat(24) : 'С третьих суток на терминале',
   revision: query.has('stale') ? 2 : 1,
 };
 const view = () => `/financial-labels/${label.id}`;
@@ -52,32 +50,14 @@ window.fetch = async (path, init) => {
 
 function Example() {
   const [route, setRoute] = useState(routeFromHash);
-  const [width, setWidth] = useState(query.has('wide') ? 601 : 600);
-  const [measurement, setMeasurement] = useState('');
   useEffect(() => {
     const changed = () => setRoute(routeFromHash());
     window.addEventListener('hashchange', changed);
     return () => window.removeEventListener('hashchange', changed);
   }, []);
-  useEffect(() => {
-    const article = document.querySelector('article')!;
-    const observer = new ResizeObserver(() => {
-      const page = article.querySelector<HTMLElement>('.record-workbench');
-      const grid = article.querySelector<HTMLElement>('.record-grid');
-      if (!page || !grid) return setMeasurement('');
-      const columns = getComputedStyle(grid).gridTemplateColumns.split(' ').length;
-      const fits = page.scrollWidth <= page.clientWidth;
-      const ok = page.clientWidth === width && columns === (width === 600 ? 1 : 2) && fits;
-      setMeasurement(`${ok ? '✓' : 'Ошибка'} · ${page.clientWidth} px · колонок ${columns}`);
-    });
-    observer.observe(article);
-    return () => observer.disconnect();
-  }, [width, route]);
   return (
-    <>
+    <Comparison page="label">
       <nav>
-        <button onClick={() => setWidth(600)}>600 px</button>
-        <button onClick={() => setWidth(601)}>601 px</button>
         <a href={'#' + view()}>Просмотр</a>
         <a href={'#' + view() + '/edit'}>Правка</a>
         <a href="#/financial-labels/new">Создание</a>
@@ -85,26 +65,21 @@ function Example() {
         <a href="?denied">Без доступа</a>
         <a href="?">С записью</a>
       </nav>
-      <p>
-        {measurement} · Запросов сохранения <output id="requests">0</output>
-      </p>
-      <article style={{ width }}>
-        <FinancialLabelsPage
-          key={workspaceId(route)}
-          route={route}
-          active
-          session={session}
-          onError={() => {}}
-          onTitle={() => {}}
-          onSaved={(saved) => {
-            const next = '/financial-labels/' + saved.id;
-            setRoute(next);
-            location.hash = next;
-          }}
-          onCancel={() => (location.hash = view())}
-        />
-      </article>
-    </>
+      <FinancialLabelsPage
+        key={workspaceId(route)}
+        route={route}
+        active
+        session={session}
+        onError={() => {}}
+        onTitle={() => {}}
+        onSaved={(saved) => {
+          const next = '/financial-labels/' + saved.id;
+          setRoute(next);
+          location.hash = next;
+        }}
+        onCancel={() => (location.hash = view())}
+      />
+    </Comparison>
   );
 }
 

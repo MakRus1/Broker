@@ -6,12 +6,13 @@ import {
   type Counterparty,
 } from '../../../shared/api/bff';
 import {
-  RecordFields,
   RecordHeading,
   RecordSection,
   RecordActions,
 } from '../../../shared/ui/record/RecordLayout';
 
+import { RecordField, RecordGrid } from '../../../shared/ui/record/RecordGrid';
+import { exitRecordEdit } from '../../../shared/ui/record/recordExit';
 import { RegistryPage } from '../../../shared/ui/RegistryPage';
 import { RecordPage } from '../../../shared/ui/record/RecordPage';
 import { restoreDraft } from '../../../shared/forms/restoreDraft';
@@ -36,6 +37,7 @@ import { Select } from '../../../shared/ui/Select';
 import { currenciesWithCurrent } from '../currencies';
 import { useDiscardConfirmation } from '../../../shared/ui/Dialog';
 import { AutoLoadMore } from '../../../shared/ui/AutoLoadMore';
+import { PaymentAccount } from './PaymentAccount';
 import { PaymentRegistry } from './PaymentRegistry';
 import { formatFixed, parseFixed } from '../services/serviceCharges';
 import { paymentBase, type InvoiceBalance } from './payments';
@@ -77,6 +79,19 @@ function empty(kind: PaymentKind): Draft {
     revision: 0,
   };
 }
+function selectedInvoices(items: PaymentDetails['allocations']) {
+  return Object.fromEntries(
+    items.map((a) => [a.invoice_id, formatFixed(a.amount_minor, 2).replace(/\s/g, '')]),
+  );
+}
+export function exitPaymentEdit(
+  edit: Omit<Parameters<typeof exitRecordEdit>[0], 'reset'>,
+  items: PaymentDetails['allocations'],
+  restore: (amounts: Record<string, string>) => void,
+  after: () => void,
+) {
+  exitRecordEdit({ ...edit, reset: () => restore(selectedInvoices(items)) }, after);
+}
 export function PaymentsPage({
   route,
   active,
@@ -116,6 +131,7 @@ export function PaymentsPage({
   const { confirmDiscard, confirmation } = useDiscardConfirmation();
   const validation = useFieldValidation();
   const original = useRef('');
+  const savedInvoices = useRef<Record<string, InvoiceBalance>>({});
   const editing = useRef(false);
   const loadedDocument = useRef('');
   editing.current = !!draft;
@@ -148,12 +164,9 @@ export function PaymentsPage({
   });
   function edit(details: PaymentDetails) {
     const next = draftOf(details.payment);
-    const selected = Object.fromEntries(
-      details.allocations.map((a) => [
-        a.invoice_id,
-        formatFixed(a.amount_minor, 2).replace(/\s/g, ''),
-      ]),
-    );
+    const selected = selectedInvoices(details.allocations);
+    savedInvoices.current = invoiceMap;
+    setHistoryOpen(false);
     setDraft(next);
     setAllocations(selected);
     original.current = JSON.stringify({ draft: next, allocations: selected });
@@ -281,15 +294,24 @@ export function PaymentsPage({
     }
   }
   function cancel() {
-    confirmDiscard(dirty, () => {
-      recovery.discard();
-      setFailure('');
-      validation.reset();
-      if (creating) onCancel();
-      else setDraft(undefined);
-    });
+    exitPaymentEdit(
+      { busy, dirty, confirmDiscard, discard: recovery.discard },
+      value?.allocations ?? [],
+      setAllocations,
+      () => {
+        setInvoiceMap(savedInvoices.current);
+        setCandidates([]);
+        setSearch('');
+        setAfter(null);
+        setCandidateFailure('');
+        setLoading(false);
+        setFailure('');
+        validation.reset();
+        if (creating) onCancel();
+        else setDraft(undefined);
+      },
+    );
   }
-
   async function changeParties(patch: Partial<Draft>) {
     if (!draft) return;
     if (Object.keys(allocations).length) {
@@ -376,7 +398,7 @@ export function PaymentsPage({
     ? Object.keys(allocations)
     : (value?.allocations.map((a) => a.invoice_id) ?? []);
   return (
-    <RecordPage className="payment-page financial-record-workbench">
+    <RecordPage className="payment-page financial-record-workbench record-stable-actions">
       {confirmation}
       {write && !loading && <DraftRecovery recovery={recovery} />}
       <RecordHeading
@@ -396,7 +418,7 @@ export function PaymentsPage({
         mode={draft ? translate(creating ? 'record.creating' : 'record.editing') : undefined}
         actions={
           !draft && value && write ? (
-            <button className="primary" onClick={() => edit(value)}>
+            <button className="primary" disabled={loading} onClick={() => edit(value)}>
               {translate('shipment.edit')}
             </button>
           ) : undefined
@@ -424,11 +446,11 @@ export function PaymentsPage({
           revision={value.payment.revision}
           session={session}
         />
-      ) : draft ? (
+      ) : draft || value ? (
         <form
-          data-recovery-key={storageKey}
+          data-recovery-key={draft ? storageKey : undefined}
           className="payment-form record-editor-form document-editor"
-          onSubmit={save}
+          onSubmit={draft ? save : undefined}
           data-dirty={dirty}
           data-busy={busy}
           data-validation-attempted={validation.attempted}
@@ -436,385 +458,473 @@ export function PaymentsPage({
           onInput={validation.onInput}
         >
           <>
-            <fieldset disabled={busy || !!recovery.candidate}>
+            <fieldset disabled={busy || !!recovery.candidate} className="draft-recovery-fields">
               <RecordSection title={translate('record.identification')}>
-                <RecordFields>
-                  <label>
-                    {translate('forms.paymentNumberRequired')}
-                    <input
-                      required
-                      maxLength={200}
-                      value={draft.number}
-                      onChange={(e) => setDraft({ ...draft, number: e.target.value })}
-                    />
-                  </label>
-                  <label>
-                    {translate('forms.paymentDateRequired')}
-                    <DateInput
-                      required
-                      value={draft.payment_date}
-                      onChange={(payment_date) => setDraft({ ...draft, payment_date })}
-                    />
-                  </label>
-                </RecordFields>
+                <RecordGrid editing={!!draft}>
+                  <RecordField
+                    label={translate('registryField.number')}
+                    value={value?.payment.number}
+                  >
+                    {draft && (
+                      <label>
+                        {translate('forms.paymentNumberRequired')}
+                        <input
+                          required
+                          maxLength={200}
+                          value={draft.number}
+                          onChange={(e) => setDraft({ ...draft, number: e.target.value })}
+                        />
+                      </label>
+                    )}
+                  </RecordField>
+                  <RecordField
+                    label={translate('registryField.payment_date')}
+                    value={value && displayDate(value.payment.payment_date)}
+                  >
+                    {draft && (
+                      <label>
+                        {translate('forms.paymentDateRequired')}
+                        <DateInput
+                          required
+                          value={draft.payment_date}
+                          onChange={(payment_date) => setDraft({ ...draft, payment_date })}
+                        />
+                      </label>
+                    )}
+                  </RecordField>
+                </RecordGrid>
               </RecordSection>
               <RecordSection title={translate('record.parties')}>
-                <RecordFields>
-                  <CustomerSelect
-                    required
-                    ownCompany
+                <RecordGrid editing={!!draft}>
+                  <RecordField
                     label={translate('finance.ownCompany')}
-                    items={parties}
-                    disabled={busy}
-                    value={draft.own_company_id}
-                    session={session}
-                    onChange={(own_company_id) =>
-                      void changeParties({ own_company_id, own_bank_account_id: null })
+                    value={
+                      referenceLabel(value?.labels, value?.payment.own_company_id) ??
+                      translate('lookup.counterpartyUnavailable')
                     }
-                  />
-                  <CustomerSelect
-                    required
+                  >
+                    {draft && (
+                      <CustomerSelect
+                        required
+                        ownCompany
+                        label={translate('finance.ownCompany')}
+                        items={parties}
+                        disabled={busy}
+                        value={draft.own_company_id}
+                        session={session}
+                        onChange={(own_company_id) =>
+                          void changeParties({ own_company_id, own_bank_account_id: null })
+                        }
+                      />
+                    )}
+                  </RecordField>
+                  <RecordField
                     label={receipt ? translate('forms.payer') : translate('shipment.recipient')}
-                    items={parties}
-                    disabled={busy}
-                    value={draft.counterparty_id}
-                    session={session}
-                    onChange={(counterparty_id) =>
-                      void changeParties({ counterparty_id, counterparty_bank_account_id: null })
+                    value={
+                      referenceLabel(value?.labels, value?.payment.counterparty_id) ??
+                      translate('lookup.counterpartyUnavailable')
                     }
-                  />
-                </RecordFields>
+                  >
+                    {draft && (
+                      <CustomerSelect
+                        required
+                        label={receipt ? translate('forms.payer') : translate('shipment.recipient')}
+                        items={parties}
+                        disabled={busy}
+                        value={draft.counterparty_id}
+                        session={session}
+                        onChange={(counterparty_id) =>
+                          void changeParties({
+                            counterparty_id,
+                            counterparty_bank_account_id: null,
+                          })
+                        }
+                      />
+                    )}
+                  </RecordField>
+                </RecordGrid>
               </RecordSection>
               <RecordSection title={translate('record.paymentTerms')}>
-                <RecordFields>
-                  <label>
-                    {translate('forms.amountRequired')}
-                    <DecimalInput
-                      required
-                      precision={2}
-                      value={draft.amount}
-                      onChange={(e) => setDraft({ ...draft, amount: e.target.value })}
-                    />
-                  </label>
-                  <Select
+                <RecordGrid editing={!!draft}>
+                  <RecordField
+                    label={translate('registryField.amount')}
+                    value={formatFixed(amount, 2)}
+                  >
+                    {draft && (
+                      <label>
+                        {translate('forms.amountRequired')}
+                        <DecimalInput
+                          required
+                          precision={2}
+                          value={draft.amount}
+                          onChange={(e) => setDraft({ ...draft, amount: e.target.value })}
+                        />
+                      </label>
+                    )}
+                  </RecordField>
+                  <RecordField
                     label={translate('registryField.currency')}
-                    searchable
-                    value={draft.currency}
-                    options={currenciesWithCurrent(draft.currency, locale)}
-                    onChange={(currency) =>
-                      void changeParties({
-                        currency,
-                        own_bank_account_id: null,
-                        counterparty_bank_account_id: null,
-                      })
-                    }
-                  />
-                  <BankAccountSelect
-                    owner={draft.own_company_id}
+                    value={value?.payment.currency}
+                  >
+                    {draft && (
+                      <Select
+                        label={translate('registryField.currency')}
+                        searchable
+                        value={draft.currency}
+                        options={currenciesWithCurrent(draft.currency, locale)}
+                        onChange={(currency) =>
+                          void changeParties({
+                            currency,
+                            own_bank_account_id: null,
+                            counterparty_bank_account_id: null,
+                          })
+                        }
+                      />
+                    )}
+                  </RecordField>
+                  <RecordField
                     label={translate('finance.ownBankAccount')}
-                    value={draft.own_bank_account_id}
-                    currency={draft.currency}
-                    session={session}
-                    onChange={(own_bank_account_id) => setDraft({ ...draft, own_bank_account_id })}
-                  />
-                  <BankAccountSelect
-                    owner={draft.counterparty_id}
+                    value={
+                      value?.payment.own_bank_account_id && (
+                        <PaymentAccount
+                          session={session}
+                          owner={value.payment.own_company_id}
+                          id={value.payment.own_bank_account_id}
+                        />
+                      )
+                    }
+                  >
+                    {draft && (
+                      <BankAccountSelect
+                        owner={draft.own_company_id}
+                        label={translate('finance.ownBankAccount')}
+                        value={draft.own_bank_account_id}
+                        currency={draft.currency}
+                        session={session}
+                        onChange={(own_bank_account_id) =>
+                          setDraft({ ...draft, own_bank_account_id })
+                        }
+                      />
+                    )}
+                  </RecordField>
+                  <RecordField
                     label={
                       receipt
                         ? translate('forms.payerBankAccount')
                         : translate('forms.recipientBankAccount')
                     }
-                    value={draft.counterparty_bank_account_id}
-                    currency={draft.currency}
-                    session={session}
-                    onChange={(counterparty_bank_account_id) =>
-                      setDraft({ ...draft, counterparty_bank_account_id })
+                    value={
+                      value?.payment.counterparty_bank_account_id && (
+                        <PaymentAccount
+                          session={session}
+                          owner={value.payment.counterparty_id}
+                          id={value.payment.counterparty_bank_account_id}
+                        />
+                      )
                     }
-                  />
-                </RecordFields>
+                  >
+                    {draft && (
+                      <BankAccountSelect
+                        owner={draft.counterparty_id}
+                        label={
+                          receipt
+                            ? translate('forms.payerBankAccount')
+                            : translate('forms.recipientBankAccount')
+                        }
+                        value={draft.counterparty_bank_account_id}
+                        currency={draft.currency}
+                        session={session}
+                        onChange={(counterparty_bank_account_id) =>
+                          setDraft({ ...draft, counterparty_bank_account_id })
+                        }
+                      />
+                    )}
+                  </RecordField>
+                </RecordGrid>
               </RecordSection>
               <RecordSection title={translate('record.additional')}>
-                <RecordFields>
-                  <label className="record-wide">
-                    {translate('forms.paymentPurpose')}
-                    <textarea
-                      maxLength={2000}
-                      value={draft.purpose ?? ''}
-                      onChange={(e) => setDraft({ ...draft, purpose: e.target.value || null })}
-                    />
-                  </label>
-                  <label className="record-wide">
-                    {translate('shipment.note')}
-                    <textarea
-                      maxLength={2000}
-                      value={draft.note ?? ''}
-                      onChange={(e) => setDraft({ ...draft, note: e.target.value || null })}
-                    />
-                  </label>
-                  <label className="inline-check record-field-wide">
-                    <input
-                      type="checkbox"
-                      checked={draft.archived}
-                      onChange={(e) => setDraft({ ...draft, archived: e.target.checked })}
-                    />
-                    {translate('filter.archived')}
-                  </label>
-                </RecordFields>
+                <RecordGrid editing={!!draft}>
+                  <RecordField
+                    label={translate('forms.paymentPurpose')}
+                    value={value?.payment.purpose}
+                    span="full"
+                  >
+                    {draft && (
+                      <label>
+                        {translate('forms.paymentPurpose')}
+                        <textarea
+                          maxLength={2000}
+                          value={draft.purpose ?? ''}
+                          onChange={(e) => setDraft({ ...draft, purpose: e.target.value || null })}
+                        />
+                      </label>
+                    )}
+                  </RecordField>
+                  <RecordField
+                    label={translate('shipment.note')}
+                    value={value?.payment.note}
+                    span="full"
+                  >
+                    {draft && (
+                      <label>
+                        {translate('shipment.note')}
+                        <textarea
+                          maxLength={2000}
+                          value={draft.note ?? ''}
+                          onChange={(e) => setDraft({ ...draft, note: e.target.value || null })}
+                        />
+                      </label>
+                    )}
+                  </RecordField>
+                  <RecordField
+                    label={translate('registryField.archived')}
+                    value={
+                      value &&
+                      translate(value.payment.archived ? 'filter.archived' : 'filter.active')
+                    }
+                    span="full"
+                  >
+                    {draft && (
+                      <label className="inline-check">
+                        <input
+                          type="checkbox"
+                          checked={draft.archived}
+                          onChange={(e) => setDraft({ ...draft, archived: e.target.checked })}
+                        />
+                        {translate('filter.archived')}
+                      </label>
+                    )}
+                  </RecordField>
+                </RecordGrid>
               </RecordSection>
             </fieldset>
-            <section className="payment-allocation">
-              <div className="section-heading">
-                <h2>{translate('forms.invoiceAllocations')}</h2>
-                <span>
-                  {translate('forms.unallocatedPrefix')}{' '}
-                  <strong>
-                    {formatFixed(amount - allocated, 2)} {draft.currency}
-                  </strong>
-                </span>
-              </div>
-              {draft.archived && <p className="hint">{translate('payment.archivedHint')}</p>}
-              {selected.length > 0 && (
-                <table className="payment-allocation-table">
-                  <thead>
-                    <tr>
-                      <th>{translate('registryField.invoice_number')}</th>
-                      <th>{translate('forms.paymentAmount')}</th>
-                      <th />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {selected.map((id) => (
-                      <tr key={id}>
-                        <td>
-                          {invoiceMap[id]
-                            ? translate('finance.invoiceNumberDate', {
-                                number: invoiceMap[id].invoice.number,
-                                date: displayDate(invoiceMap[id].invoice.invoice_date),
-                              })
-                            : id}
-                        </td>
-                        <td>
-                          <DecimalInput
-                            aria-label={translate('forms.paymentForInvoice', {
-                              number: invoiceMap[id]?.invoice.number ?? id,
-                            })}
-                            required
-                            precision={2}
-                            value={allocations[id]}
-                            onChange={(e) =>
-                              setAllocations({ ...allocations, [id]: e.target.value })
-                            }
-                          />
-                        </td>
-                        <td>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setAllocations((old) =>
-                                Object.fromEntries(
-                                  Object.entries(old).filter(([key]) => key !== id),
-                                ),
-                              )
-                            }
-                          >
-                            {translate('shipment.remove')}
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-              {draft.own_company_id && draft.counterparty_id ? (
-                <>
-                  <label>
-                    {translate('forms.searchByInvoiceNumber')}
-                    <input
-                      value={search}
-                      onChange={(e) => setSearch(e.target.value)}
-                      placeholder={translate('forms.partOfTheNumber')}
-                    />
-                  </label>
-                  {candidateFailure && (
-                    <p className="error" role="alert">
-                      {candidateFailure}
-                    </p>
-                  )}
+            {draft && (
+              <section className="payment-allocation">
+                <div className="section-heading">
+                  <h2>{translate('forms.invoiceAllocations')}</h2>
+                  <span>
+                    {translate('forms.unallocatedPrefix')}{' '}
+                    <strong>
+                      {formatFixed(amount - allocated, 2)} {draft.currency}
+                    </strong>
+                  </span>
+                </div>
+                {draft.archived && <p className="hint">{translate('payment.archivedHint')}</p>}
+                {selected.length > 0 && (
                   <table className="payment-allocation-table">
                     <thead>
                       <tr>
-                        <th>
-                          {receipt
-                            ? translate('forms.outgoingInvoice')
-                            : translate('forms.incomingInvoice')}
-                        </th>
-                        <th>{translate('registryField.amount')}</th>
-                        <th>{translate('registryField.outstanding_minor')}</th>
+                        <th>{translate('registryField.invoice_number')}</th>
+                        <th>{translate('forms.paymentAmount')}</th>
                         <th />
                       </tr>
                     </thead>
                     <tbody>
-                      {candidates
-                        .filter((i) => !(i.invoice.id in allocations))
-                        .map((i) => (
-                          <tr key={i.invoice.id}>
-                            <td>
-                              № {i.invoice.number}
-                              {translate('ui.datePrefix')}
-                              {displayDate(i.invoice.invoice_date)}
-                            </td>
-                            <td>{formatFixed(i.invoice.total_minor, 2)}</td>
-                            <td>{formatFixed(i.outstanding_minor, 2)}</td>
-                            <td>
-                              <button
-                                type="button"
-                                disabled={i.outstanding_minor <= 0}
-                                onClick={() =>
-                                  setAllocations({
-                                    ...allocations,
-                                    [i.invoice.id]: formatFixed(
-                                      Math.min(
-                                        Math.max(amount - allocated, 0),
-                                        i.outstanding_minor,
-                                      ),
-                                      2,
-                                    ).replace(/\s/g, ''),
-                                  })
-                                }
-                              >
-                                {translate('forms.add')}
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
+                      {selected.map((id) => (
+                        <tr key={id}>
+                          <td>
+                            {invoiceMap[id]
+                              ? translate('finance.invoiceNumberDate', {
+                                  number: invoiceMap[id].invoice.number,
+                                  date: displayDate(invoiceMap[id].invoice.invoice_date),
+                                })
+                              : id}
+                          </td>
+                          <td>
+                            <DecimalInput
+                              aria-label={translate('forms.paymentForInvoice', {
+                                number: invoiceMap[id]?.invoice.number ?? id,
+                              })}
+                              required
+                              precision={2}
+                              value={allocations[id]}
+                              onChange={(e) =>
+                                setAllocations({ ...allocations, [id]: e.target.value })
+                              }
+                            />
+                          </td>
+                          <td>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setAllocations((old) =>
+                                  Object.fromEntries(
+                                    Object.entries(old).filter(([key]) => key !== id),
+                                  ),
+                                )
+                              }
+                            >
+                              {translate('shipment.remove')}
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
                     </tbody>
                   </table>
-                  {!loading && !candidates.length && (
-                    <p className="empty-state">{translate('forms.noMatchingInvoicesFound')}</p>
-                  )}
-                  <AutoLoadMore
-                    enabled={!!after}
-                    loading={loading}
-                    failed={!!candidateFailure}
-                    onLoad={more}
-                  />
-                </>
-              ) : (
-                <p className="hint">{translate('forms.paymentPartiesHint')}</p>
-              )}
-            </section>
+                )}
+                {draft.own_company_id && draft.counterparty_id ? (
+                  <>
+                    <label>
+                      {translate('forms.searchByInvoiceNumber')}
+                      <input
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        placeholder={translate('forms.partOfTheNumber')}
+                      />
+                    </label>
+                    {candidateFailure && (
+                      <p className="error" role="alert">
+                        {candidateFailure}
+                      </p>
+                    )}
+                    <table className="payment-allocation-table">
+                      <thead>
+                        <tr>
+                          <th>
+                            {receipt
+                              ? translate('forms.outgoingInvoice')
+                              : translate('forms.incomingInvoice')}
+                          </th>
+                          <th>{translate('registryField.amount')}</th>
+                          <th>{translate('registryField.outstanding_minor')}</th>
+                          <th />
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {candidates
+                          .filter((i) => !(i.invoice.id in allocations))
+                          .map((i) => (
+                            <tr key={i.invoice.id}>
+                              <td>
+                                № {i.invoice.number}
+                                {translate('ui.datePrefix')}
+                                {displayDate(i.invoice.invoice_date)}
+                              </td>
+                              <td>{formatFixed(i.invoice.total_minor, 2)}</td>
+                              <td>{formatFixed(i.outstanding_minor, 2)}</td>
+                              <td>
+                                <button
+                                  type="button"
+                                  disabled={i.outstanding_minor <= 0}
+                                  onClick={() =>
+                                    setAllocations({
+                                      ...allocations,
+                                      [i.invoice.id]: formatFixed(
+                                        Math.min(
+                                          Math.max(amount - allocated, 0),
+                                          i.outstanding_minor,
+                                        ),
+                                        2,
+                                      ).replace(/\s/g, ''),
+                                    })
+                                  }
+                                >
+                                  {translate('forms.add')}
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                      </tbody>
+                    </table>
+                    {!loading && !candidates.length && (
+                      <p className="empty-state">{translate('forms.noMatchingInvoicesFound')}</p>
+                    )}
+                    <AutoLoadMore
+                      enabled={!!after}
+                      loading={loading}
+                      failed={!!candidateFailure}
+                      onLoad={more}
+                    />
+                  </>
+                ) : (
+                  <p className="hint">{translate('forms.paymentPartiesHint')}</p>
+                )}
+              </section>
+            )}
           </>
-          <RecordActions
-            error={failure}
-            issues={validation.issues}
-            onIssueClick={validation.focusIssue}
-            status={
-              dirty
-                ? translate(
-                    recovery.persisted && !recovery.failed ? 'draft.local' : 'shipment.unsaved',
-                  )
-                : translate(creating ? 'record.creating' : 'record.editing')
-            }
-          >
-            <button type="button" disabled={busy} onClick={() => void cancel()}>
-              {translate('action.cancel')}
-            </button>
-            <button className="primary" disabled={busy || !!recovery.candidate}>
-              {translate('action.save')}
-            </button>
-          </RecordActions>
+          {draft ? (
+            <RecordActions
+              error={failure}
+              issues={validation.issues}
+              onIssueClick={validation.focusIssue}
+              status={
+                dirty
+                  ? translate(
+                      recovery.persisted && !recovery.failed ? 'draft.local' : 'shipment.unsaved',
+                    )
+                  : translate(creating ? 'record.creating' : 'record.editing')
+              }
+            >
+              <button type="button" disabled={busy} onClick={() => void cancel()}>
+                {translate('action.cancel')}
+              </button>
+              <button className="primary" disabled={busy || !!recovery.candidate}>
+                {translate('action.save')}
+              </button>
+            </RecordActions>
+          ) : value ? (
+            <>
+              <dl className="payment-amounts">
+                <div>
+                  <dt>
+                    {receipt
+                      ? translate('forms.receiptAmount')
+                      : translate('forms.disbursementAmount')}
+                  </dt>
+                  <dd>
+                    {formatFixed(amount, 2)} <span>{value.payment.currency}</span>
+                  </dd>
+                </div>
+                <div>
+                  <dt>{translate('forms.allocated')}</dt>
+                  <dd>
+                    {formatFixed(allocated, 2)} <span>{value.payment.currency}</span>
+                  </dd>
+                </div>
+                <div>
+                  <dt>{translate('forms.unallocatedLabel')}</dt>
+                  <dd>
+                    {formatFixed(value.unallocated_minor, 2)} <span>{value.payment.currency}</span>
+                  </dd>
+                </div>
+              </dl>
+              <h2>{translate('forms.allocatedInvoices')}</h2>
+              <table className="payment-allocation-table">
+                <thead>
+                  <tr>
+                    <th>{translate('registryField.invoice_number')}</th>
+                    <th>{translate('forms.paymentAmount')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {value.allocations.map((a) => (
+                    <tr key={a.invoice_id}>
+                      <td>
+                        <a
+                          className="link"
+                          href={`#/${receipt ? 'outgoing' : 'incoming'}-invoices/${a.invoice_id}`}
+                        >
+                          {invoiceMap[a.invoice_id]
+                            ? translate('finance.invoiceNumberDate', {
+                                number: invoiceMap[a.invoice_id].invoice.number,
+                                date: displayDate(invoiceMap[a.invoice_id].invoice.invoice_date),
+                              })
+                            : translate('forms.openInvoice')}
+                        </a>
+                      </td>
+                      <td>
+                        {formatFixed(a.amount_minor, 2)} {value.payment.currency}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {!value.allocations.length && (
+                <p className="empty-state">{translate('forms.paymentUnallocated')}</p>
+              )}
+            </>
+          ) : null}
         </form>
-      ) : value ? (
-        <>
-          <dl className="payment-amounts">
-            <div>
-              <dt>
-                {receipt ? translate('forms.receiptAmount') : translate('forms.disbursementAmount')}
-              </dt>
-              <dd>
-                {formatFixed(amount, 2)} <span>{value.payment.currency}</span>
-              </dd>
-            </div>
-            <div>
-              <dt>{translate('forms.allocated')}</dt>
-              <dd>
-                {formatFixed(allocated, 2)} <span>{value.payment.currency}</span>
-              </dd>
-            </div>
-            <div>
-              <dt>{translate('forms.unallocatedLabel')}</dt>
-              <dd>
-                {formatFixed(value.unallocated_minor, 2)} <span>{value.payment.currency}</span>
-              </dd>
-            </div>
-          </dl>
-          <dl className="payment-details">
-            <div>
-              <dt>{translate('registryField.payment_date')}</dt>
-              <dd>{displayDate(value.payment.payment_date)}</dd>
-            </div>
-            <div>
-              <dt>{translate('forms.ownLegalEntityLabel')}</dt>
-              <dd>
-                {referenceLabel(value.labels, value.payment.own_company_id) ??
-                  translate('lookup.counterpartyUnavailable')}
-              </dd>
-            </div>
-            <div>
-              <dt>{receipt ? translate('forms.payer') : translate('shipment.recipient')}</dt>
-              <dd>
-                {referenceLabel(value.labels, value.payment.counterparty_id) ??
-                  translate('lookup.counterpartyUnavailable')}
-              </dd>
-            </div>
-            {value.payment.purpose && (
-              <div className="record-wide">
-                <dt>{translate('forms.paymentPurpose')}</dt>
-                <dd>{value.payment.purpose}</dd>
-              </div>
-            )}
-            {value.payment.note && (
-              <div className="record-wide">
-                <dt>{translate('shipment.note')}</dt>
-                <dd>{value.payment.note}</dd>
-              </div>
-            )}
-          </dl>
-          <h2>{translate('forms.allocatedInvoices')}</h2>
-          <table className="payment-allocation-table">
-            <thead>
-              <tr>
-                <th>{translate('registryField.invoice_number')}</th>
-                <th>{translate('forms.paymentAmount')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {value.allocations.map((a) => (
-                <tr key={a.invoice_id}>
-                  <td>
-                    <a
-                      className="link"
-                      href={`#/${receipt ? 'outgoing' : 'incoming'}-invoices/${a.invoice_id}`}
-                    >
-                      {invoiceMap[a.invoice_id]
-                        ? translate('finance.invoiceNumberDate', {
-                            number: invoiceMap[a.invoice_id].invoice.number,
-                            date: displayDate(invoiceMap[a.invoice_id].invoice.invoice_date),
-                          })
-                        : translate('forms.openInvoice')}
-                    </a>
-                  </td>
-                  <td>
-                    {formatFixed(a.amount_minor, 2)} {value.payment.currency}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {!value.allocations.length && (
-            <p className="empty-state">{translate('forms.paymentUnallocated')}</p>
-          )}
-        </>
       ) : loading ? (
         <p>{translate('filter.loading')}</p>
       ) : null}

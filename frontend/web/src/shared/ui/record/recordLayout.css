@@ -1411,3 +1411,59 @@
   max-width: min(600px, 70vw);
   text-align: right;
 }
+
+.record-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 20px;
+  align-items: start;
+}
+.record-grid[data-columns='3'] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.record-grid-field {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.record-grid-field[data-span='2'] {
+  grid-column: span 2;
+}
+.record-grid-field[data-span='full'] {
+  grid-column: 1 / -1;
+}
+.record-grid-field dl {
+  margin: 0;
+}
+.record-grid-field dt {
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 18px;
+  margin-bottom: 6px;
+}
+.record-grid-field dd {
+  min-height: var(--record-control-height);
+  margin: 0;
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  line-height: 20px;
+  white-space: pre-wrap;
+}
+.record-stable-actions .record-layout-actions {
+  flex: 0 0 280px;
+  max-width: 100%;
+  min-height: 58px;
+  justify-content: flex-end;
+}
+@container record-page (max-width: 600px) {
+  .record-grid,
+  .record-grid[data-columns='3'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .record-grid-field[data-span='2'] {
+    grid-column: auto;
+  }
+  .record-stable-actions .record-layout-actions {
+    flex-basis: 100%;
+  }
+}

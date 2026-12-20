@@ -1,4 +1,8 @@
-import { RecordFields, RecordSection, RecordActions } from '../../shared/ui/record/RecordLayout';
+import { RecordSection, RecordActions, RecordHeading } from '../../shared/ui/record/RecordLayout';
+import { RecordField, RecordGrid } from '../../shared/ui/record/RecordGrid';
+import { exitRecordEdit } from '../../shared/ui/record/recordExit';
+import { RecordPage } from '../../shared/ui/record/RecordPage';
+import type { ReactNode, ComponentPropsWithoutRef } from 'react';
 
 import { draftStorageKey, useDraftRecovery } from '../../shared/forms/useDraftRecovery';
 import { DraftRecovery } from '../../shared/ui/record/DraftRecovery';
@@ -13,6 +17,23 @@ import { api, type BankAccount } from '../../shared/api/bff';
 import { type Session } from '../../shared/api/session';
 import { useDiscardConfirmation } from '../../shared/ui/Dialog';
 
+export function exitBankAccountEdit(
+  options: Omit<Parameters<typeof exitRecordEdit>[0], 'reset'>,
+  setDraft: (v: undefined) => void,
+  setEditing: (v: undefined) => void,
+  after: () => void,
+) {
+  exitRecordEdit(
+    {
+      ...options,
+      reset: () => {
+        setDraft(undefined);
+        setEditing(undefined);
+      },
+    },
+    after,
+  );
+}
 const accountFields = [
   ['name', 'counterparty.accountName', 256, 'account'],
   ['number', 'counterparty.accountNumber', 64, 'account'],
@@ -68,7 +89,7 @@ export function BankAccounts({
     onCancel: () => void;
   };
 }) {
-  const { translate, locale } = useLocalization();
+  const { translate } = useLocalization();
   const validation = useFieldValidation();
   const [items, setItems] = useState<BankAccount[]>([]);
   const [loading, setLoading] = useState(true);
@@ -149,14 +170,16 @@ export function BankAccounts({
     setFailure('');
   }
   function cancel() {
-    if (!busy)
-      confirmDiscard(dirty, () => {
-        recovery.discard();
-        setDraft(undefined);
-        setEditing(undefined);
+    exitBankAccountEdit(
+      { busy, dirty, confirmDiscard, discard: recovery.discard },
+      setDraft,
+      setEditing,
+      () => {
+        validation.reset();
         setFailure('');
         creation?.onCancel();
-      });
+      },
+    );
   }
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -197,16 +220,56 @@ export function BankAccounts({
       setBusy(false);
     }
   }
+  const editor = draft
+    ? {
+        draft,
+        setDraft,
+        creation: !!creation,
+        disabled: busy || !!recovery.candidate,
+        form: {
+          'data-recovery-key': storageKey,
+          'data-dirty': dirty,
+          'data-busy': busy,
+          'data-validation-attempted': validation.attempted,
+          onSubmit: save,
+          onInvalid: validation.onInvalid,
+          onInput: validation.onInput,
+        },
+        actions: (
+          <RecordActions
+            error={failure}
+            issues={validation.issues}
+            onIssueClick={validation.focusIssue}
+            status={
+              dirty
+                ? translate(
+                    recovery.persisted && !recovery.failed ? 'draft.local' : 'shipment.unsaved',
+                  )
+                : draft.revision
+                  ? ''
+                  : translate('record.creating')
+            }
+          >
+            <button type="button" onClick={cancel} disabled={busy}>
+              {translate('action.cancel')}
+            </button>
+            <button className="primary" disabled={busy || !!recovery.candidate}>
+              {busy
+                ? translate('shipment.saving')
+                : translate(creation ? 'related.createAndSelect' : 'action.save')}
+            </button>
+          </RecordActions>
+        ),
+      }
+    : undefined;
   return (
     <section className="bank-accounts">
       {write && !loading && <DraftRecovery recovery={recovery} />}
       {!creation && (
         <div className="section-heading">
           <h2>
-            {draft
-              ? translate(
-                  draft.revision ? 'counterparty.editBankAccount' : 'counterparty.newBankAccount',
-                )
+            {draft && !draft.revision
+              ? translate('counterparty.newBankAccount')
               : translate('counterparty.bankAccounts')}
           </h2>
           {!draft && (
@@ -238,128 +301,7 @@ export function BankAccounts({
           {translate('counterparty.restoreBeforeEditing')}
         </p>
       ) : draft ? (
-        <form
-          data-recovery-key={storageKey}
-          className="bank-account-editor"
-          onSubmit={save}
-          data-dirty={dirty}
-          data-busy={busy}
-          data-validation-attempted={validation.attempted}
-          onInvalid={validation.onInvalid}
-          onInput={validation.onInput}
-        >
-          <>
-            <fieldset
-              className="record-layout-content"
-              disabled={busy || !!recovery.candidate}
-              aria-label={translate('counterparty.bankAccountDetails')}
-            >
-              {(
-                [
-                  ['account', 'counterparty.bankAccountDetails'],
-                  ['bank', 'print.bankDetails'],
-                ] as const
-              ).map(([group, title]) => (
-                <RecordSection key={group} title={translate(title)}>
-                  <RecordFields>
-                    {accountFields
-                      .filter((field) => field[3] === group)
-                      .map(([field, label, maxLength]) =>
-                        field === 'currency' ? (
-                          <Select
-                            key={field}
-                            label={translate('registryField.currency')}
-                            value={draft.currency}
-                            searchable
-                            options={currenciesWithCurrent(draft.currency, locale)}
-                            disabled={busy || !!creation}
-                            onChange={(currency) => setDraft({ ...draft, currency })}
-                          />
-                        ) : (
-                          <label key={field}>
-                            {label === 'IBAN' ? label : translate(label)}
-                            <input
-                              name={field}
-                              value={draft[field] ?? ''}
-                              maxLength={maxLength}
-                              required={['name', 'number', 'bank_name'].includes(field)}
-                              pattern={
-                                field === 'bic'
-                                  ? '[0-9]{9}'
-                                  : field === 'swift'
-                                    ? '[A-Z0-9]{8}([A-Z0-9]{3})?'
-                                    : undefined
-                              }
-                              onChange={(event) =>
-                                setDraft({
-                                  ...draft,
-                                  [field]:
-                                    field === 'swift'
-                                      ? event.target.value.toUpperCase()
-                                      : event.target.value,
-                                })
-                              }
-                            />
-                          </label>
-                        ),
-                      )}
-                  </RecordFields>
-                </RecordSection>
-              ))}
-              <RecordSection title={translate('record.additional')}>
-                <div className="role-options">
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={draft.is_primary}
-                      disabled={draft.archived}
-                      onChange={(event) => setDraft({ ...draft, is_primary: event.target.checked })}
-                    />
-                    {translate('counterparty.primaryForThisCurrency')}
-                  </label>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={draft.archived}
-                      disabled={!!creation}
-                      onChange={(event) =>
-                        setDraft({
-                          ...draft,
-                          archived: event.target.checked,
-                          is_primary: event.target.checked ? false : draft.is_primary,
-                        })
-                      }
-                    />
-                    {translate('filter.archived')}
-                  </label>
-                </div>
-              </RecordSection>
-            </fieldset>
-          </>
-          <RecordActions
-            error={failure}
-            issues={validation.issues}
-            onIssueClick={validation.focusIssue}
-            status={
-              dirty
-                ? translate(
-                    recovery.persisted && !recovery.failed ? 'draft.local' : 'shipment.unsaved',
-                  )
-                : draft.revision
-                  ? ''
-                  : translate('record.creating')
-            }
-          >
-            <button type="button" onClick={cancel} disabled={busy}>
-              {translate('action.cancel')}
-            </button>
-            <button className="primary" disabled={busy || !!recovery.candidate}>
-              {busy
-                ? translate('shipment.saving')
-                : translate(creation ? 'related.createAndSelect' : 'action.save')}
-            </button>
-          </RecordActions>
-        </form>
+        <BankAccountCard account={editing ?? draft} editor={editor} />
       ) : (
         <>
           {loading ? (
@@ -391,17 +333,73 @@ export function BankAccounts({
   );
 }
 
+type Editor = {
+  draft: BankAccount;
+  setDraft: (next: BankAccount) => void;
+  creation: boolean;
+  disabled: boolean;
+  form: ComponentPropsWithoutRef<'form'>;
+  actions: ReactNode;
+};
 export function BankAccountCard({
   account,
   onEdit,
+  editor,
 }: {
   account: BankAccount;
   onEdit?: () => void;
+  editor?: Editor;
 }) {
   const { translate } = useLocalization();
+  const form = (
+    <form {...editor?.form} className="record-editor-form document-editor">
+      <fieldset
+        disabled={editor?.disabled}
+        className="draft-recovery-fields"
+        aria-label={translate('counterparty.bankAccountDetails')}
+      >
+        <AccountFields account={account} editor={editor} />
+      </fieldset>
+      {editor?.actions}
+    </form>
+  );
+  if (editor?.creation) return <div className="financial-record-workbench">{form}</div>;
+  const body = (
+    <RecordPage className="financial-record-workbench record-stable-actions bank-account-body">
+      <RecordHeading
+        kind={translate('counterparty.bankAccountDetails')}
+        title={account.name || translate('counterparty.newBankAccount')}
+        status={
+          account.revision
+            ? translate(account.archived ? 'filter.archived' : 'filter.active')
+            : undefined
+        }
+        metadata={
+          account.revision
+            ? translate('forms.revisionValue', { revision: account.revision })
+            : undefined
+        }
+        mode={
+          editor ? translate(account.revision ? 'record.editing' : 'record.creating') : undefined
+        }
+        actions={
+          !editor && onEdit ? (
+            <button type="button" className="primary" onClick={onEdit}>
+              {translate('shipment.edit')}
+            </button>
+          ) : undefined
+        }
+      />
+      {form}
+    </RecordPage>
+  );
+  if (!account.revision) return body;
   return (
-    <details className="bank-account-card">
-      <summary className="bank-account-summary">
+    <details className="bank-account-card" open={editor ? true : undefined}>
+      <summary
+        onClick={editor ? (e) => e.preventDefault() : undefined}
+        className="bank-account-summary"
+      >
         <span className="bank-account-identity">
           <strong>{account.name}</strong>
           <span className="bank-account-number">{account.number}</span>
@@ -415,29 +413,113 @@ export function BankAccountCard({
           {account.archived && <span className="badge">{translate('filter.archived')}</span>}
         </span>
       </summary>
-      <div className="bank-account-body">
-        <div className="bank-account-body-heading">
-          <span>{translate('shipment.revision', { revision: account.revision })}</span>
-          {onEdit && (
-            <button type="button" onClick={onEdit}>
-              {translate('shipment.edit')}
-            </button>
-          )}
-        </div>
-        <dl className="record-layout-details">
-          {accountFields
-            .filter(([field]) => !['name', 'currency'].includes(field))
-            .map(
-              ([field, label]) =>
-                account[field] && (
-                  <div key={field}>
-                    <dt>{label === 'IBAN' ? label : translate(label)}</dt>
-                    <dd>{account[field]}</dd>
-                  </div>
-                ),
-            )}
-        </dl>
-      </div>
+      {body}
     </details>
+  );
+}
+function AccountFields({ account, editor }: { account: BankAccount; editor?: Editor }) {
+  const { translate, locale } = useLocalization();
+  const draft = editor?.draft ?? account;
+  return (
+    <>
+      {(
+        [
+          ['account', 'counterparty.bankAccountDetails'],
+          ['bank', 'print.bankDetails'],
+        ] as const
+      ).map(([group, title]) => (
+        <RecordSection key={group} title={translate(title)}>
+          <RecordGrid editing={!!editor}>
+            {accountFields
+              .filter((f) => f[3] === group)
+              .map(([field, label, maxLength]) => (
+                <RecordField
+                  key={field}
+                  label={label === 'IBAN' ? label : translate(label)}
+                  value={account[field]}
+                >
+                  {editor &&
+                    (field === 'currency' ? (
+                      <Select
+                        label={translate('registryField.currency')}
+                        value={draft.currency}
+                        searchable
+                        options={currenciesWithCurrent(draft.currency, locale)}
+                        disabled={editor.disabled || editor.creation}
+                        onChange={(currency) => editor.setDraft({ ...draft, currency })}
+                      />
+                    ) : (
+                      <label>
+                        {label === 'IBAN' ? label : translate(label)}
+                        <input
+                          name={field}
+                          value={draft[field] ?? ''}
+                          maxLength={maxLength}
+                          required={['name', 'number', 'bank_name'].includes(field)}
+                          pattern={
+                            field === 'bic'
+                              ? '[0-9]{9}'
+                              : field === 'swift'
+                                ? '[A-Z0-9]{8}([A-Z0-9]{3})?'
+                                : undefined
+                          }
+                          onChange={(event) =>
+                            editor.setDraft({
+                              ...draft,
+                              [field]:
+                                field === 'swift'
+                                  ? event.target.value.toUpperCase()
+                                  : event.target.value,
+                            })
+                          }
+                        />
+                      </label>
+                    ))}
+                </RecordField>
+              ))}
+          </RecordGrid>
+        </RecordSection>
+      ))}
+      <RecordSection title={translate('record.additional')}>
+        <RecordGrid editing={!!editor}>
+          <RecordField
+            label={translate('counterparty.primaryForThisCurrency')}
+            value={translate(account.is_primary ? 'filter.yes' : 'filter.no')}
+          >
+            <label className="inline-check">
+              <input
+                type="checkbox"
+                checked={draft.is_primary}
+                disabled={draft.archived}
+                onChange={(event) =>
+                  editor?.setDraft({ ...draft, is_primary: event.target.checked })
+                }
+              />
+              {translate('counterparty.primaryForThisCurrency')}
+            </label>
+          </RecordField>
+          <RecordField
+            label={translate('filter.archived')}
+            value={translate(account.archived ? 'filter.archived' : 'filter.active')}
+          >
+            <label className="inline-check">
+              <input
+                type="checkbox"
+                checked={draft.archived}
+                disabled={editor?.creation}
+                onChange={(event) =>
+                  editor?.setDraft({
+                    ...draft,
+                    archived: event.target.checked,
+                    is_primary: event.target.checked ? false : draft.is_primary,
+                  })
+                }
+              />
+              {translate('filter.archived')}
+            </label>
+          </RecordField>
+        </RecordGrid>
+      </RecordSection>
+    </>
   );
 }

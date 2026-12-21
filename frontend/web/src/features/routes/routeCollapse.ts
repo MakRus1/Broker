@@ -5,11 +5,9 @@ export function useRouteCollapse(ids: string[]) {
   const [expanded, setExpanded] = useState<Set<string>>(() => {
     try {
       const saved: unknown = JSON.parse(sessionStorage.getItem(key) ?? '[]');
-      return new Set(
-        Array.isArray(saved)
-          ? saved.filter((id) => typeof id === 'string' && ids.includes(id))
-          : [],
-      );
+      if (!Array.isArray(saved)) return new Set();
+      const routeIds = new Set(ids);
+      return new Set(saved.filter((id) => typeof id === 'string' && routeIds.has(id)));
     } catch {
       return new Set();
     }

@@ -109,7 +109,8 @@ export function useFieldValidation(reveal?: (field: Field) => void) {
       return result.body;
     }
     const rest: FieldIssue[] = [];
-    const placed: Field[] = [];
+    const messages: Record<string, string> = Object.create(null);
+    let first: Field | undefined;
     for (const issue of result.issues) {
       const field = form.elements.namedItem(issue.field);
       if (
@@ -119,14 +120,15 @@ export function useFieldValidation(reveal?: (field: Field) => void) {
       ) {
         field.setCustomValidity(issue.message);
         reported.current.add(field);
-        placed.push(field);
-        setErrors((old) => ({ ...old, [issue.field]: issue.message }));
+        first ??= field;
+        messages[issue.field] = issue.message;
       } else rest.push(issue);
     }
+    if (first) setErrors((old) => ({ ...old, ...messages }));
     summaryForm.current = form;
     setAttempted(true);
     setUnplaced(rest);
-    if (placed[0]) focusIssue(placed[0]);
+    if (first) focusIssue(first);
     return undefined;
   }
   function reset() {

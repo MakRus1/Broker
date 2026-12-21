@@ -10,9 +10,23 @@ async function font(url: string): Promise<string> {
     binary += String.fromCharCode(...bytes.subarray(offset, offset + 8192));
   return btoa(binary);
 }
+
+function cacheFont(url: string) {
+  let pending: Promise<string> | undefined;
+  return () => {
+    pending ??= font(url).catch((error) => {
+      pending = undefined;
+      throw error;
+    });
+    return pending;
+  };
+}
+
+const loadRegular = cacheFont(regularUrl);
+const loadBold = cacheFont(boldUrl);
 let fonts: Promise<{ regular: string; bold: string }> | undefined;
 export async function loadPdfFonts() {
-  fonts ??= Promise.all([font(regularUrl), font(boldUrl)])
+  fonts ??= Promise.all([loadRegular(), loadBold()])
     .then(([regular, bold]) => ({ regular, bold }))
     .catch((error) => {
       fonts = undefined;

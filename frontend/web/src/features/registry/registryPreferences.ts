@@ -79,21 +79,33 @@ export function newColumnIds(
   known: readonly string[] | null,
   definitions: readonly ColumnDefinition[],
 ): string[] {
-  return known === null
-    ? []
-    : definitions.filter((column) => !known.includes(column.id)).map((column) => column.id);
+  if (known === null) return [];
+  const knownIds = new Set(known);
+  const result: string[] = [];
+  for (const { id } of definitions) {
+    if (!knownIds.has(id)) result.push(id);
+  }
+  return result;
 }
 export function restoreColumns(
   raw: unknown,
   definitions: readonly ColumnDefinition[],
 ): ColumnPreference[] {
   const saved = Array.isArray(raw) ? raw : [];
+  const remainingDefinitions = new Map<string, ColumnDefinition>();
+  for (const definition of definitions) {
+    const { id } = definition;
+    if (!remainingDefinitions.has(id)) remainingDefinitions.set(id, definition);
+  }
+
   const result: ColumnPreference[] = [];
   for (const entry of saved) {
-    const definition = definitions.find((column) => column.id === entry?.id);
-    if (!definition || result.some((column) => column.id === definition.id)) continue;
+    const id = entry?.id;
+    const definition = remainingDefinitions.get(id);
+    if (!definition) continue;
+    remainingDefinitions.delete(id);
     result.push({
-      id: definition.id,
+      id,
       visible: definition.required || typeof entry.visible !== 'boolean' ? true : entry.visible,
       width:
         typeof entry.width === 'number' && Number.isFinite(entry.width)
@@ -101,13 +113,12 @@ export function restoreColumns(
           : definition.width,
     });
   }
-  for (const definition of definitions) {
-    if (!result.some((column) => column.id === definition.id))
-      result.push({
-        id: definition.id,
-        visible: definition.required || definition.defaultVisible !== false,
-        width: definition.width,
-      });
+  for (const [id, definition] of remainingDefinitions) {
+    result.push({
+      id,
+      visible: definition.required || definition.defaultVisible !== false,
+      width: definition.width,
+    });
   }
   return result;
 }

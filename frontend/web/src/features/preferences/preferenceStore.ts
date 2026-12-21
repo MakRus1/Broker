@@ -182,9 +182,17 @@ export class PreferenceStore {
   async retry() {
     try {
       const entries = await this.transport.list();
+      const currentByKey = new Map<string, Preference>();
+      if (this.pending.size) {
+        for (const entry of entries) {
+          const { key } = entry;
+          // Как и при поиске по списку, при дубликатах сравниваем первую запись.
+          if (!currentByKey.has(key)) currentByKey.set(key, entry);
+        }
+      }
       let conflict = false;
       for (const [key, value] of this.pending) {
-        const current = entries.find((entry) => entry.key === key);
+        const current = currentByKey.get(key);
         if ((current?.revision ?? 0) !== (this.entries.get(key)?.revision ?? 0)) {
           conflict ||= JSON.stringify(current?.value.value) !== JSON.stringify(value);
           this.pending.delete(key);

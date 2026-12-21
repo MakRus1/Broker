@@ -14,6 +14,24 @@ export interface NotificationItem extends NotificationInput {
   toast: boolean;
   resolved: boolean;
 }
+
+function sameNotification(a: NotificationItem, b: NotificationItem) {
+  return (
+    a === b ||
+    (a.id === b.id &&
+      a.remote === b.remote &&
+      a.message === b.message &&
+      a.level === b.level &&
+      a.route === b.route &&
+      a.action?.label === b.action?.label &&
+      a.action?.run === b.action?.run &&
+      Object.is(a.createdAt, b.createdAt) &&
+      a.read === b.read &&
+      a.toast === b.toast &&
+      a.resolved === b.resolved)
+  );
+}
+
 export class NotificationStore {
   private items: NotificationItem[] = [];
   private remoteRead?: (ids: string[], dismiss?: boolean) => Promise<void>;
@@ -46,9 +64,15 @@ export class NotificationStore {
     incoming.forEach((item) => this.seenRemote.add(item.id));
     this.remoteInitialized = true;
     let toasts = 0;
-    this.update(
-      merged.map((item) => (item.toast && ++toasts > 3 ? { ...item, toast: false } : item)),
+    const items = merged.map((item) =>
+      item.toast && ++toasts > 3 ? { ...item, toast: false } : item,
     );
+    if (
+      items.length === this.items.length &&
+      items.every((item, index) => sameNotification(item, this.items[index]))
+    )
+      return;
+    this.update(items);
   };
   clearRemote = () => {
     this.remoteInitialized = false;

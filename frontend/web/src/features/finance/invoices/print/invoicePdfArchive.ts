@@ -14,6 +14,19 @@ async function render(data: InvoicePrintData) {
   const { invoicePdfDocument } = await import('./downloadInvoicePdf');
   return new Uint8Array((await invoicePdfDocument(data)).output('arraybuffer'));
 }
+async function waitForPdf(pdf: Promise<Uint8Array>, signal: AbortSignal) {
+  let onAbort: (() => void) | undefined;
+  const aborted = new Promise<never>((_, reject) => {
+    onAbort = () => reject(signal.reason);
+    if (signal.aborted) onAbort();
+    else signal.addEventListener('abort', onAbort, { once: true });
+  });
+  try {
+    return await Promise.race([pdf, aborted]);
+  } finally {
+    if (onAbort) signal.removeEventListener('abort', onAbort);
+  }
+}
 export async function buildInvoiceArchive(
   invoices: Invoice[],
   session: Session,
@@ -42,7 +55,7 @@ export async function buildInvoiceArchive(
       signal.throwIfAborted();
       if (data.invoice.id !== invoice.id || data.invoice.revision !== invoice.revision)
         throw new Error(interfaceText('print.revisionChanged'));
-      const pdf = await renderPdf(data);
+      const pdf = await waitForPdf(renderPdf(data), signal);
       signal.throwIfAborted();
       if (bytes + pdf.byteLength > maxArchiveBytes)
         throw new Error(interfaceText('print.archiveLimit'));

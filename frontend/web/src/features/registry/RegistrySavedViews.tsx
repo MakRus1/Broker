@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocalization } from '../localization/Localization';
 import { Dialog } from '../../shared/ui/Dialog';
 import { LookupField } from '../../shared/ui/LookupField';
@@ -34,27 +34,35 @@ export function RegistrySavedViews({ state }: { state: RegistryColumns }) {
         ? 'views.builtin'
         : 'views.current',
   );
-  const choices = [{ id: '__current', name: sourceLabel }, ...views];
+  const choices = useMemo(
+    () => [{ id: '__current', name: sourceLabel }, ...views],
+    [sourceLabel, views],
+  );
   const loadChoices = useCallback(
     async (query: string) => ({
       items: choices.filter((item) =>
         item.name.toLocaleLowerCase().includes(query.toLocaleLowerCase()),
       ),
     }),
-    [JSON.stringify(choices)],
+    [choices],
   );
   const selected = views.find((view) => view.id === selectedId);
   const binding = state.view;
   const store = usePreferences();
   useSyncExternalStore(store?.subscribe ?? (() => () => {}), store?.snapshot ?? (() => 0), () => 0);
   const saved = selected ?? personal[0];
-  const dirty = Boolean(
-    binding &&
-    (!saved ||
-      !sameViewState(
-        { query: saved.query, columns: restoreColumns(saved.columns, state.definitions) },
-        { query: binding.query, columns: state.columns },
-      )),
+  const hasBinding = Boolean(binding);
+  const query = binding?.query;
+  const { columns, definitions } = state;
+  const dirty = useMemo(
+    () =>
+      hasBinding &&
+      (!saved ||
+        !sameViewState(
+          { query: saved.query, columns: restoreColumns(saved.columns, definitions) },
+          { query, columns },
+        )),
+    [hasBinding, saved, definitions, query, columns],
   );
   const saveState = store?.error
     ? 'views.saveFailed'
@@ -98,18 +106,24 @@ export function RegistrySavedViews({ state }: { state: RegistryColumns }) {
     }
   }
 
-  const currentSignature = JSON.stringify({ query: binding?.query, columns: state.columns });
+  const currentSignature = useMemo(() => JSON.stringify({ query, columns }), [query, columns]);
+  const viewsSignature = useMemo(() => JSON.stringify(views), [views]);
+  const personalSignature = useMemo(() => JSON.stringify(personal), [personal]);
+  // Страницы могут пересоздавать определения при рендере. Для таймера важны настройки восстановления.
+  const definitionsSignature = useMemo(
+    () =>
+      JSON.stringify(
+        definitions.map(({ id, width, required, defaultVisible }) => [
+          id,
+          width,
+          Boolean(required),
+          defaultVisible !== false,
+        ]),
+      ),
+    [definitions],
+  );
   useEffect(() => {
-    if (!binding || binding.active === false || !state.viewsKey) return;
-    const saved = selected ?? personal[0];
-    if (
-      saved &&
-      sameViewState(
-        { query: saved.query, columns: restoreColumns(saved.columns, state.definitions) },
-        { query: binding.query, columns: state.columns },
-      )
-    )
-      return;
+    if (!dirty || binding?.active === false || !state.viewsKey) return;
     const timer = setTimeout(() => {
       const view = snapshotView(
         selected?.id ?? 'personal',
@@ -133,9 +147,11 @@ export function RegistrySavedViews({ state }: { state: RegistryColumns }) {
     state.viewsKey,
     binding?.active,
     selectedId,
+    dirty,
     currentSignature,
-    JSON.stringify(views),
-    JSON.stringify(personal),
+    viewsSignature,
+    personalSignature,
+    definitionsSignature,
   ]);
   if (!binding || !state.viewsKey) return null;
   const validName = name.trim();

@@ -16,7 +16,7 @@ export class RegistryPageCache<T extends { id: string }, Cursor> {
   readonly pages: StoredPage<T, Cursor>[] = [];
   rows: { id: string }[] = [];
   protectedPages = new Set<number>();
-  private readonly identities = new Set<string>();
+  private readonly pageById = new Map<string, number>();
   private readonly loadedPages = new Set<number>();
   constructor(readonly limit = 8) {}
   get more() {
@@ -31,21 +31,20 @@ export class RegistryPageCache<T extends { id: string }, Cursor> {
       (!page.items.length || JSON.stringify(page.next_cursor) === JSON.stringify(this.next))
     )
       throw new RegistryPageChanged('Registry cursor did not advance');
-    if (
-      page.items.some((item) => this.identities.has(item.id)) ||
-      new Set(page.items.map((item) => item.id)).size !== page.items.length
-    )
+    const ids = page.items.map((item) => item.id);
+    if (ids.some((id) => this.pageById.has(id)) || new Set(ids).size !== ids.length)
       throw new RegistryPageChanged('Registry page identities changed');
-    for (const item of page.items) this.identities.add(item.id);
+    const index = this.pages.length;
     this.pages.push({
       cursor: this.next,
       next: page.next_cursor ?? undefined,
       start: this.rows.length,
-      ids: page.items.map((item) => item.id),
+      ids,
       items: page.items,
     });
-    this.loadedPages.add(this.pages.length - 1);
-    this.rows = [...this.rows, ...page.items.map(({ id }) => ({ id }))];
+    for (const id of ids) this.pageById.set(id, index);
+    this.loadedPages.add(index);
+    this.rows = [...this.rows, ...ids.map((id) => ({ id }))];
   }
   validate(index: number, page: RegistryPage<T, Cursor>) {
     const stored = this.pages[index];
@@ -68,10 +67,14 @@ export class RegistryPageCache<T extends { id: string }, Cursor> {
     signal: AbortSignal,
   ) {
     const selected: T[] = [];
-    for (let index = 0; index < this.pages.length; index++) {
-      const stored = this.pages[index];
-      if (!stored.ids.some((id) => ids.has(id))) continue;
+    const indices = new Set<number>();
+    for (const id of ids) {
+      const index = this.pageById.get(id);
+      if (index !== undefined) indices.add(index);
+    }
+    for (const index of [...indices].sort((a, b) => a - b)) {
       if (signal.aborted) throw new Error('Selection request aborted');
+      const stored = this.pages[index];
       const page = stored.items
         ? { items: stored.items, next_cursor: stored.next }
         : await fetch(stored.cursor);

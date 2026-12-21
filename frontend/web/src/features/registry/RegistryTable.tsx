@@ -13,7 +13,15 @@ import {
   RegistryFilterEditor,
   type ColumnFilterController,
 } from './RegistryColumnFilters';
-import { useEffect, useRef, useState, useId, type HTMLAttributes, type ReactNode } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  useId,
+  useMemo,
+  type HTMLAttributes,
+  type ReactNode,
+} from 'react';
 import {
   preferenceKey,
   restoreColumns,
@@ -347,8 +355,15 @@ export function RegistryTable<T extends { id: string }>({
   const ignoreClickUntil = useRef(0);
   const [source, setSource] = useState<string | null>(null);
   const [drop, setDrop] = useState<{ id: string; side: 'before' | 'after' } | null>(null);
-  const visible = state.columns.filter((column) => column.visible);
-  const definitionsById = new Map(definitions.map((definition) => [definition.id, definition]));
+  const visible = useMemo(() => state.columns.filter((column) => column.visible), [state.columns]);
+  const definitionsById = useMemo(
+    () => new Map(definitions.map((definition) => [definition.id, definition])),
+    [definitions],
+  );
+  const visibleIndices = useMemo(
+    () => new Map(visible.map((column, index) => [column.id, index])),
+    [visible],
+  );
   const [availableWidth, setAvailableWidth] = useState(0);
   useEffect(() => {
     const element = scroll.current;
@@ -358,37 +373,35 @@ export function RegistryTable<T extends { id: string }>({
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  const standardWidths = state.columns.every(
-    (column) => column.width === definitionsById.get(column.id)?.width,
+  const standardWidths = useMemo(
+    () => state.columns.every((column) => column.width === definitionsById.get(column.id)?.width),
+    [state.columns, definitionsById],
   );
-  const columnWidths = standardWidths
-    ? fitRegistryWidths(
-        visible.map((column) => column.width),
-        availableWidth - (selectionColumn ? 48 : 0),
-      )
-    : visible.map((column) => column.width);
+  const selectionWidth = selectionColumn ? 48 : 0;
+  const standardAvailableWidth = standardWidths ? availableWidth - selectionWidth : 0;
+  const columnWidths = useMemo(() => {
+    const widths = visible.map((column) => column.width);
+    return standardWidths ? fitRegistryWidths(widths, standardAvailableWidth) : widths;
+  }, [visible, standardWidths, standardAvailableWidth]);
+  const tableWidth = useMemo(
+    () => columnWidths.reduce((sum, width) => sum + width, selectionWidth),
+    [columnWidths, selectionWidth],
+  );
+  const rowLayout = useMemo(
+    () => visible.map((column, index) => `${column.id}:${columnWidths[index]}`).join('|'),
+    [visible, columnWidths],
+  );
 
   const logicalRows = pageSource?.rows ?? items;
-  const virtual = useVirtualRows(
-    logicalRows,
-    body,
-    visible.map((column, index) => `${column.id}:${columnWidths[index]}`).join('|'),
-    virtualize,
-    visible.length,
-  );
+  const virtual = useVirtualRows(logicalRows, body, rowLayout, virtualize, visible.length);
   const horizontal = virtualize && visible.length >= VIRTUAL_COLUMN_THRESHOLD;
-  const slots = useVirtualColumns(
-    scroll,
-    columnWidths,
-    visible.flatMap((column, index) =>
-      column.id === source ||
-      column.id === drag.current?.id ||
-      column.id === filterEditor?.anchor.dataset.columnFilter
-        ? [index]
-        : [],
-    ),
-    horizontal,
+  const pinned = [source, drag.current?.id, filterEditor?.anchor.dataset.columnFilter].flatMap(
+    (id) => {
+      const index = id == null ? undefined : visibleIndices.get(id);
+      return index === undefined ? [] : [index];
+    },
   );
+  const slots = useVirtualColumns(scroll, columnWidths, pinned, horizontal);
   const physicalColumns = slots.length + (selectionColumn ? 1 : 0);
 
   useEffect(() => {
@@ -530,7 +543,7 @@ export function RegistryTable<T extends { id: string }>({
           aria-rowcount={virtual.enabled ? logicalRows.length + 1 : undefined}
           aria-colcount={horizontal ? visible.length + (selectionColumn ? 1 : 0) : undefined}
           style={{
-            width: columnWidths.reduce((sum, width) => sum + width, selectionColumn ? 48 : 0),
+            width: tableWidth,
             minWidth: standardWidths ? '100%' : 0,
           }}
         >

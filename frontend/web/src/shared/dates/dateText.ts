@@ -1,3 +1,17 @@
+export function formatCalendarDate(
+  year: number,
+  month: number,
+  day: number,
+  display = false,
+): string {
+  const parts = [
+    String(year).padStart(4, '0'),
+    String(month).padStart(2, '0'),
+    String(day).padStart(2, '0'),
+  ];
+  return display ? parts.reverse().join('.') : parts.join('-');
+}
+
 // UI принимает привычный формат; API по-прежнему получает ISO без смены часового пояса.
 export function parseDateInput(text: string, withTime = false): string | undefined {
   const raw = text.trim();
@@ -33,7 +47,7 @@ export function parseDateInput(text: string, withTime = false): string | undefin
   )
     return undefined;
   const pad = (value: number) => String(value).padStart(2, '0');
-  return `${String(year).padStart(4, '0')}-${pad(month)}-${pad(day)}${withTime ? `T${pad(hour)}:${pad(minute)}` : ''}`;
+  return `${formatCalendarDate(year, month, day)}${withTime ? `T${pad(hour)}:${pad(minute)}` : ''}`;
 }
 
 export function displayDateInput(value: string) {

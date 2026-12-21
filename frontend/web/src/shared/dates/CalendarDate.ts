@@ -1,5 +1,5 @@
 import type { IsoDate } from '../api/generated/bff';
-import { parseDateInput } from './dateText';
+import { formatCalendarDate, parseDateInput } from './dateText';
 
 // Календарный день без времени и часового пояса. В JSON остаётся YYYY-MM-DD.
 export class CalendarDate {
@@ -28,7 +28,7 @@ export class CalendarDate {
   }
 
   toString(): string {
-    return `${String(this.year).padStart(4, '0')}-${String(this.month).padStart(2, '0')}-${String(this.day).padStart(2, '0')}`;
+    return formatCalendarDate(this.year, this.month, this.day);
   }
 
   /** Значение для поля format: date в запросе к BFF. */
@@ -37,7 +37,7 @@ export class CalendarDate {
   }
 
   toDisplayString(): string {
-    return `${String(this.day).padStart(2, '0')}.${String(this.month).padStart(2, '0')}.${String(this.year).padStart(4, '0')}`;
+    return formatCalendarDate(this.year, this.month, this.day, true);
   }
 
   toJSON(): string {

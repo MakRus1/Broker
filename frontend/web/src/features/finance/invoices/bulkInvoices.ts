@@ -78,11 +78,10 @@ export async function attachBulkInvoice(
     // Потерянный ответ после commit не должен приводить к повторному созданию счёта.
     try {
       const saved = await api('/api/v1/invoices/get', session, { id: body.id });
-      if (
-        !saved.invoice.archived &&
-        ids.every((id) => saved.charges.some((item) => item.id === id))
-      )
-        return saved;
+      if (!saved.invoice.archived) {
+        const savedIds = new Set(saved.charges.map((item) => item.id));
+        if (ids.every((id) => savedIds.has(id))) return saved;
+      }
     } catch {
       /* Сохраняем исходную ошибку. */
     }

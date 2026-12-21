@@ -35,7 +35,7 @@ function sameNotification(a: NotificationItem, b: NotificationItem) {
 export class NotificationStore {
   private items: NotificationItem[] = [];
   private remoteRead?: (ids: string[], dismiss?: boolean) => Promise<void>;
-  private pendingRead = new Set<string>();
+  private pendingRead = new Map<string, symbol>();
   private hidden = new Set<string>();
   private remoteInitialized = false;
   private seenRemote = new Set<string>();
@@ -110,12 +110,20 @@ export class NotificationStore {
     const ids = this.items
       .filter((item) => item.remote && !item.read && (!id || item.id === id))
       .map((item) => item.id);
-    ids.forEach((value) => this.pendingRead.add(value));
+    const request = Symbol();
+    ids.forEach((value) => this.pendingRead.set(value, request));
     if (ids.length && this.remoteRead)
       void this.remoteRead(ids).catch(() => {
-        ids.forEach((value) => this.pendingRead.delete(value));
+        const rejected = new Set<string>();
+        for (const value of ids) {
+          if (this.pendingRead.get(value) !== request) continue;
+          this.pendingRead.delete(value);
+          rejected.add(value);
+        }
         this.update(
-          this.items.map((item) => (ids.includes(item.id) ? { ...item, read: false } : item)),
+          this.items.map((item) =>
+            item.remote && rejected.has(item.id) ? { ...item, read: false } : item,
+          ),
         );
       });
     this.update(

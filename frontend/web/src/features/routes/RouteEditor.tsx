@@ -32,8 +32,11 @@ export function RouteEditorFields({
 }) {
   const { translate, locale } = useLocalization();
   const collapse = useRouteCollapse(segments.map((stage) => stage.id));
-  const sharedStage = (stage: PlannedRouteSegment) =>
-    initial.route_segments.find((value) => value.id === stage.id) ?? stage;
+  const initialSegmentsById = new Map<PlannedRouteSegment['id'], PlannedRouteSegment>();
+  for (const stage of initial.route_segments) {
+    const { id } = stage;
+    if (!initialSegmentsById.has(id)) initialSegmentsById.set(id, stage);
+  }
   const update = (index: number, value: PlannedRouteSegment) =>
     onChange(segments.map((stage, i) => (i === index ? value : stage)));
   return (
@@ -49,8 +52,9 @@ export function RouteEditorFields({
         onCollapse={collapse.collapseAll}
       />
       <fieldset disabled={disabled}>
-        {segments.map((route_segment, index) =>
-          route_segment.mode === 'sea' || route_segment.mode === 'air' ? (
+        {segments.map((route_segment, index) => {
+          const sharedStage = initialSegmentsById.get(route_segment.id) ?? route_segment;
+          return route_segment.mode === 'sea' || route_segment.mode === 'air' ? (
             <details
               className="route-segment"
               key={route_segment.id}
@@ -67,7 +71,7 @@ export function RouteEditorFields({
                   index={index}
                 />
                 <span className="route-summary-meta">
-                  {sharedRouteDirection(sharedStage(route_segment), locale)}
+                  {sharedRouteDirection(sharedStage, locale)}
                 </span>
               </summary>
               {route_segment.mode === 'sea' && (
@@ -87,8 +91,8 @@ export function RouteEditorFields({
               <div className="shared-route-inherited">
                 <SharedRouteDetailsView
                   mode={route_segment.mode}
-                  sea={sharedStage(route_segment).sea}
-                  air={sharedStage(route_segment).air}
+                  sea={sharedStage.sea}
+                  air={sharedStage.air}
                   customers={customers}
                   session={session}
                 />
@@ -112,10 +116,7 @@ export function RouteEditorFields({
                 />
                 <span className="route-summary-meta">
                   <span>
-                    {routeDirection(
-                      { ...route_segment, plan: sharedStage(route_segment).plan },
-                      locale,
-                    )}
+                    {routeDirection({ ...route_segment, plan: sharedStage.plan }, locale)}
                   </span>
                   <span className="route-summary-carrier">
                     {customers.find((item) => item.id === route_segment.contractor_id)?.name ||
@@ -131,10 +132,10 @@ export function RouteEditorFields({
                 </span>
               </summary>
               <div className="route-fields">
-                {sharedStage(route_segment).plan && (
+                {sharedStage.plan && (
                   <section className="route-plan-source">
                     <h4>{translate('route.sourcePlan')}</h4>
-                    <RoutePlanView value={sharedStage(route_segment).plan} />
+                    <RoutePlanView value={sharedStage.plan} />
                   </section>
                 )}
                 <div className="route-contractor-field">
@@ -186,8 +187,8 @@ export function RouteEditorFields({
                 )}
               </div>
             </details>
-          ),
-        )}
+          );
+        })}
       </fieldset>
       {!segments.length && <p className="hint">{translate('forms.setTheRouteInTheShipment')}</p>}
     </div>

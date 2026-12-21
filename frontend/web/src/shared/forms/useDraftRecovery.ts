@@ -49,30 +49,42 @@ export function useDraftRecovery<T>({
   const [failed, setFailed] = useState(false);
   const [saved, setSaved] = useState(false);
   const [persisted, setPersisted] = useState(false);
-  const [loadedKey, setLoadedKey] = useState('');
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const needsRead = useRef(true);
   const suppressed = useRef<string | undefined>(undefined);
+  const lastWrite = useRef<{ revision: number; serialized: string } | null>(null);
   const current = useRef({ value, dirty, revision });
   current.current = { value, dirty, revision };
+  const serialized = JSON.stringify(value);
   useEffect(() => {
-    setLoadedKey('');
+    needsRead.current = true;
+    setLoadedKey(null);
+    setCandidate(null);
     setSaved(false);
     setPersisted(false);
     suppressed.current = undefined;
+    lastWrite.current = null;
+  }, [storageKey]);
+  useEffect(() => {
+    if (!needsRead.current) return;
     try {
       const raw = localStorage.getItem(storageKey);
       const draft = parseDraft(raw);
-      setCandidate(draft);
       if (raw && !draft) localStorage.removeItem(storageKey);
+      setCandidate(draft);
+      needsRead.current = false;
+      setLoadedKey(storageKey);
+      setFailed(false);
     } catch {
+      // До успешного чтения нельзя считать, что у карточки нет черновика.
       setFailed(true);
     }
-    setLoadedKey(storageKey);
-  }, [storageKey]);
-  const serialized = JSON.stringify(value);
+  }, [storageKey, serialized, revision, dirty, enabled]);
   useEffect(() => {
     if (loadedKey === storageKey && enabled && !candidate && !dirty && persisted) {
       try {
         localStorage.removeItem(storageKey);
+        lastWrite.current = null;
         setPersisted(false);
       } catch {
         setFailed(true);
@@ -84,7 +96,8 @@ export function useDraftRecovery<T>({
       !enabled ||
       candidate ||
       !dirty ||
-      suppressed.current === serialized
+      suppressed.current === serialized ||
+      (lastWrite.current?.revision === revision && lastWrite.current.serialized === serialized)
     )
       return;
     setSaved(false);
@@ -93,9 +106,11 @@ export function useDraftRecovery<T>({
         storageKey,
         JSON.stringify({ version: 1, revision, savedAt: Date.now(), value }),
       );
+      lastWrite.current = { revision, serialized };
       setFailed(false);
       setPersisted(true);
     } catch {
+      lastWrite.current = null;
       setFailed(true);
     }
   }, [storageKey, loadedKey, enabled, candidate, dirty, revision, serialized, persisted]);
@@ -106,6 +121,7 @@ export function useDraftRecovery<T>({
   }, [saved]);
   function clear() {
     suppressed.current = JSON.stringify(current.current.value);
+    lastWrite.current = null;
     try {
       localStorage.removeItem(storageKey);
     } catch {

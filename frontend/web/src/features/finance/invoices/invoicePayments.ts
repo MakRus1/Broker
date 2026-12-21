@@ -104,13 +104,15 @@ export async function saveInvoicePayments(
   session: Session,
   locale: Locale = 'ru',
 ) {
-  const allocations = details.allocations.map((item) => ({ ...item }));
-  for (const addition of additions) {
-    const old = allocations.find((item) => item.invoice_id === addition.invoice_id);
-    if (old) old.amount_minor += addition.amount_minor;
-    else allocations.push(addition);
+  const allocationsByInvoice = new Map<string, Allocation>();
+  for (const rows of [details.allocations, additions]) {
+    for (const row of rows) {
+      const allocation = allocationsByInvoice.get(row.invoice_id);
+      if (allocation) allocation.amount_minor += row.amount_minor;
+      else allocationsByInvoice.set(row.invoice_id, { ...row });
+    }
   }
-  if (allocations.length > 100) throw new Error(translate(locale, 'payment.invoiceLimit'));
+  if (allocationsByInvoice.size > 100) throw new Error(translate(locale, 'payment.invoiceLimit'));
   const p = details.payment;
   // Редакция взята при выборе платежа: параллельные изменения не перезаписываем.
   return api('/api/v1/payments/save', session, {
@@ -128,6 +130,6 @@ export async function saveInvoicePayments(
     note: p.note,
     archived: p.archived,
     expected_revision: p.revision,
-    allocations,
+    allocations: [...allocationsByInvoice.values()],
   });
 }

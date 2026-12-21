@@ -3,24 +3,21 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocalization } from '../localization/Localization';
 import { formatFixed, inputFixed, parseFixed } from '../finance/services/serviceCharges';
 import { NumberField } from './ProposalFields';
-import {
-  proposalDraftTotals,
-  proposalLineFinancials,
-  salePriceForMarkup,
-} from './proposalSalesCalculation';
+import { proposalDraftFinancials, salePriceForMarkup } from './proposalSalesCalculation';
 import './proposalSalesTable.css';
 
 function MarkupField({
   line,
+  markup,
   label,
   onChange,
 }: {
   line: ProposalLine;
+  markup: number | undefined;
   label: string;
   onChange: (line: ProposalLine) => void;
 }) {
   const { translate } = useLocalization();
-  const { markup } = proposalLineFinancials(line);
   const [text, setText] = useState(markup === undefined ? '' : inputFixed(markup, 2));
   const focused = useRef(false);
   const input = useRef<HTMLInputElement>(null);
@@ -84,7 +81,7 @@ export function ProposalSalesTable({
       : new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(
           value / 10000,
         );
-  const totals = proposalDraftTotals(lines);
+  const { rows, totals } = proposalDraftFinancials(lines);
   return (
     <section className="proposal-sales-calculation">
       <p className="hint">{translate('proposal.salesCalculationHint')}</p>
@@ -112,8 +109,7 @@ export function ProposalSalesTable({
             </tr>
           </thead>
           <tbody>
-            {lines.map((line) => {
-              const amounts = proposalLineFinancials(line);
+            {rows.map(({ line, amounts }) => {
               const title = name(line);
               return (
                 <tr key={line.id} data-loss={amounts.profit !== undefined && amounts.profit < 0n}>
@@ -168,6 +164,7 @@ export function ProposalSalesTable({
                   <td>
                     <MarkupField
                       line={line}
+                      markup={amounts.markup}
                       label={translate('proposal.markupForService', { service: title })}
                       onChange={onChange}
                     />
@@ -232,10 +229,7 @@ export function ProposalSalesTable({
         </table>
       </div>
       <p className="hint">{translate('proposal.draftTotalsHint')}</p>
-      {lines.some((line) => {
-        const { profit } = proposalLineFinancials(line);
-        return profit !== undefined && profit < 0n;
-      }) && (
+      {rows.some(({ amounts }) => amounts.profit !== undefined && amounts.profit < 0n) && (
         <p className="error" role="status">
           {translate('proposal.lossHint')}
         </p>

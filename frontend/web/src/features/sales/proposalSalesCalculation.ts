@@ -47,13 +47,14 @@ export function salePriceForMarkup(
   return { ...line.sale, price_minor: Number(price) };
 }
 
-export function proposalDraftTotals(lines: ProposalLine[]) {
+export function proposalDraftFinancials(lines: ProposalLine[]) {
+  const rows = lines.map((line) => ({ line, amounts: proposalLineFinancials(line) }));
   const totals = new Map<
     string,
     { currency: string; purchase: bigint; sale: bigint; profit?: bigint }
   >();
-  for (const line of lines) {
-    const { sale, purchase, profit } = proposalLineFinancials(line);
+  for (const { line, amounts } of rows) {
+    const { sale, purchase, profit } = amounts;
     const currencies = new Set([
       line.sale.currency,
       ...(line.purchase ? [line.purchase.currency] : []),
@@ -72,5 +73,12 @@ export function proposalDraftTotals(lines: ProposalLine[]) {
       });
     }
   }
-  return [...totals.values()].sort((a, b) => a.currency.localeCompare(b.currency));
+  return {
+    rows,
+    totals: [...totals.values()].sort((a, b) => a.currency.localeCompare(b.currency)),
+  };
+}
+
+export function proposalDraftTotals(lines: ProposalLine[]) {
+  return proposalDraftFinancials(lines).totals;
 }

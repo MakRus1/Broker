@@ -21,9 +21,10 @@ export class CalendarDate {
     const value = new Date(0);
     value.setUTCFullYear(this.year, this.month - 1, this.day);
     value.setUTCDate(value.getUTCDate() + days);
-    return CalendarDate.fromISO(
-      `${String(value.getUTCFullYear()).padStart(4, '0')}-${String(value.getUTCMonth() + 1).padStart(2, '0')}-${String(value.getUTCDate()).padStart(2, '0')}`,
-    );
+    const year = value.getUTCFullYear();
+    if (!Number.isFinite(year) || year < 1 || year > 9999)
+      throw new Error('Некорректная календарная дата');
+    return new CalendarDate(year, value.getUTCMonth() + 1, value.getUTCDate());
   }
 
   toString(): string {

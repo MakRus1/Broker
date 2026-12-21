@@ -145,6 +145,7 @@ export class NotificationStore {
     );
   };
   clearRead = () => {
+    if (!this.items.some((item) => item.read)) return;
     const removed = this.items.filter((item) => item.read && item.remote);
     removed.forEach((item) => this.hidden.add(item.id));
     this.update(this.items.filter((item) => !item.read));

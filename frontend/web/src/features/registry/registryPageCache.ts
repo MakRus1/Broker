@@ -17,6 +17,7 @@ export class RegistryPageCache<T extends { id: string }, Cursor> {
   rows: { id: string }[] = [];
   protectedPages = new Set<number>();
   private readonly identities = new Set<string>();
+  private readonly loadedPages = new Set<number>();
   constructor(readonly limit = 8) {}
   get more() {
     return !!this.pages.length && this.pages.at(-1)!.next !== undefined;
@@ -43,6 +44,7 @@ export class RegistryPageCache<T extends { id: string }, Cursor> {
       ids: page.items.map((item) => item.id),
       items: page.items,
     });
+    this.loadedPages.add(this.pages.length - 1);
     this.rows = [...this.rows, ...page.items.map(({ id }) => ({ id }))];
   }
   validate(index: number, page: RegistryPage<T, Cursor>) {
@@ -58,6 +60,7 @@ export class RegistryPageCache<T extends { id: string }, Cursor> {
   restore(index: number, page: RegistryPage<T, Cursor>) {
     this.validate(index, page);
     this.pages[index].items = page.items;
+    this.loadedPages.add(index);
   }
   async readRows(
     ids: ReadonlySet<string>,
@@ -102,21 +105,22 @@ export class RegistryPageCache<T extends { id: string }, Cursor> {
     }
   }
   evict() {
-    let count = this.pages.filter((page) => page.items).length;
-    const center = [...this.protectedPages][0] ?? this.pages.length - 1;
-    const candidates = this.pages
-      .map((_, i) => i)
-      .sort((a, b) => Math.abs(b - center) - Math.abs(a - center));
+    if (this.loadedPages.size <= this.limit) return;
+
+    const center = this.protectedPages.values().next().value ?? this.pages.length - 1;
+    const candidates = [...this.loadedPages]
+      .filter((index) => !this.protectedPages.has(index))
+      .sort((a, b) => Math.abs(b - center) - Math.abs(a - center) || a - b);
     for (const index of candidates) {
-      const page = this.pages[index];
-      if (count <= this.limit) break;
-      if (!page.items || this.protectedPages.has(index)) continue;
-      page.items = undefined;
-      count--;
+      if (this.loadedPages.size <= this.limit) break;
+      this.pages[index].items = undefined;
+      this.loadedPages.delete(index);
     }
   }
   get items() {
-    return this.pages.flatMap((page) => page.items ?? []);
+    return [...this.loadedPages]
+      .sort((a, b) => a - b)
+      .flatMap((index) => this.pages[index].items ?? []);
   }
 }
 export interface RegistryPageSource<T extends { id: string }> {

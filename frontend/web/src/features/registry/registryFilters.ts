@@ -47,6 +47,7 @@ export function restoreColumnFilters(raw: unknown): ColumnFilter[] | undefined {
       return undefined;
     used.add(value.field);
     const filter: ColumnFilter = { field: value.field };
+    let selectedValues: Set<string> | undefined;
     if (value.values !== undefined) {
       if (
         !Array.isArray(value.values) ||
@@ -54,7 +55,8 @@ export function restoreColumnFilters(raw: unknown): ColumnFilter[] | undefined {
         value.values.some((x: unknown) => typeof x !== 'string' || x.length > 2000)
       )
         return undefined;
-      filter.values = [...new Set<string>(value.values)];
+      selectedValues = new Set<string>(value.values);
+      filter.values = [...selectedValues];
     }
     if (typeof value.query === 'string' && value.query.length <= 256) filter.query = value.query;
     if (typeof value.empty === 'boolean') filter.empty = value.empty;
@@ -107,7 +109,7 @@ export function restoreColumnFilters(raw: unknown): ColumnFilter[] | undefined {
       filter.labels = Object.fromEntries(
         Object.entries(value.labels).filter(
           ([key, label]) =>
-            filter.values?.includes(key) && typeof label === 'string' && label.length <= 2000,
+            selectedValues?.has(key) && typeof label === 'string' && label.length <= 2000,
         ),
       ) as Record<string, string>;
     result.push(filter);

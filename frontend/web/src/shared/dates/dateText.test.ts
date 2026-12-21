@@ -80,3 +80,30 @@ it.each([
     expect(parseDateInput(edit.text, withTime)).not.toBeUndefined();
   },
 );
+
+describe('Вставка лишних цифр', () => {
+  it('сохраняет переполнение даты', () => {
+    const raw = '251020261';
+    expect(maskDateInput(raw, 9), 'BRK-DATE-OVERFLOW').toEqual({ text: raw, cursor: 9 });
+    expect(parseDateInput(maskDateInput(raw, 9).text)).toBeUndefined();
+  });
+
+  it('сохраняет переполнение даты со временем', () => {
+    const raw = '2510202609159';
+    expect(maskDateInput(raw, 5, true), 'BRK-TIME-OVERFLOW').toEqual({ text: raw, cursor: 5 });
+    expect(parseDateInput(maskDateInput(raw, 5, true).text, true)).toBeUndefined();
+  });
+
+  it('не теряет пробелы и несколько лишних цифр', () => {
+    const day = ' 2510202612 ';
+    const time = '25102026 091512';
+    expect(maskDateInput(day, 3)).toEqual({ text: day, cursor: 3 });
+    expect(maskDateInput(time, 12, true)).toEqual({ text: time, cursor: 12 });
+  });
+
+  it('сохраняет маску корректного ввода', () => {
+    expect(maskDateInput('25102026', 8)).toEqual({ text: '25.10.2026', cursor: 10 });
+    const valid = maskDateInput('251020260915', 12, true);
+    expect(valid).toEqual({ text: '25.10.2026 09:15', cursor: 16 });
+  });
+});

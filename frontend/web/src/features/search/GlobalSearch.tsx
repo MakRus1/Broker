@@ -35,7 +35,7 @@ export function GlobalSearch({
   const [groups, setGroups] = useState<Record<string, SearchHit[]>>({});
   const [failed, setFailed] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
-  const [active, setActive] = useState(0);
+  const [activeRoute, setActiveRoute] = useState<string>();
   const results = useRef<HTMLDivElement>(null);
   const current = tabs.find((tab) => tab.route === route);
   const sourceSignature = sources.map((s) => s.id).join('|');
@@ -54,7 +54,7 @@ export function GlobalSearch({
     setKind('');
     setGroups({});
     setFailed([]);
-    setActive(0);
+    setActiveRoute(undefined);
     setOpen(true);
   }
   useEffect(() => {
@@ -81,7 +81,7 @@ export function GlobalSearch({
     setGroups({});
     setFailed([]);
     setPending(true);
-    setActive(0);
+    setActiveRoute(undefined);
     const timer = setTimeout(() => {
       const selected = sources.filter((s) => !kind || s.id === kind);
       void Promise.allSettled(
@@ -106,6 +106,10 @@ export function GlobalSearch({
     Boolean(sectionForCard(route, session.permissions)),
   );
   const hits = term.length < 2 ? emptyHits : sources.flatMap((source) => groups[source.id] ?? []);
+  const active = Math.max(
+    0,
+    hits.findIndex((hit) => hit.route === activeRoute),
+  );
   useEffect(() => {
     results.current
       ?.querySelector<HTMLElement>(`[data-search-index="${active}"]`)
@@ -133,7 +137,7 @@ export function GlobalSearch({
         key={hit.route}
         data-search-index={n}
         className={n === active ? 'search-hit active' : 'search-hit'}
-        onMouseEnter={() => setActive(n)}
+        onMouseEnter={() => setActiveRoute(hit.route)}
         onClick={() => choose(hit)}
       >
         <strong>{hit.title}</strong>
@@ -167,15 +171,25 @@ export function GlobalSearch({
                 value={query}
                 maxLength={128}
                 placeholder={translate('search.placeholder')}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  if (value.trim() !== term) setActiveRoute(undefined);
+                  setQuery(value);
+                }}
                 onKeyDown={(e) => {
                   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
                     e.preventDefault();
-                    setActive((old) =>
-                      hits.length
-                        ? (old + (e.key === 'ArrowDown' ? 1 : -1) + hits.length) % hits.length
-                        : 0,
-                    );
+                    const direction = e.key === 'ArrowDown' ? 1 : -1;
+                    if (hits.length) {
+                      setActiveRoute((route) => {
+                        const index = Math.max(
+                          0,
+                          hits.findIndex((hit) => hit.route === route),
+                        );
+                        const next = (index + direction + hits.length) % hits.length;
+                        return hits[next].route;
+                      });
+                    }
                   }
                   if (e.key === 'Enter' && hits[active]) {
                     e.preventDefault();
@@ -191,7 +205,10 @@ export function GlobalSearch({
                 { value: '', label: translate('search.all') },
                 ...sources.map((s) => ({ value: s.id, label: translate(s.label) })),
               ]}
-              onChange={setKind}
+              onChange={(value) => {
+                if (value !== kind) setActiveRoute(undefined);
+                setKind(value);
+              }}
             />
           </div>
           <div className="global-search-results" ref={results} aria-busy={pending}>

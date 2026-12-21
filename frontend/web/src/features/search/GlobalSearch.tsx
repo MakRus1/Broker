@@ -1,5 +1,6 @@
 import { sectionForCard } from '../../app/workspaceSections';
 import { restoreRecentCards } from './recentCards';
+import { suggestionHits } from './suggestionHits';
 import { useEffect, useRef, useState } from 'react';
 import type { Session } from '../../shared/api/session';
 import type { WorkspaceTab } from '../../app/workspace';
@@ -101,17 +102,9 @@ export function GlobalSearch({
       controller.abort();
     };
   }, [open, term, kind, session, sourceSignature]);
-  const openHits = tabs
-    .filter((tab) => sectionForCard(tab.route, session.permissions))
-    .map((tab) => ({ id: tab.id, title: tab.title, detail: '', route: tab.route }));
-  const emptyHits = [
-    ...openHits,
-    ...recent.filter(
-      (v) =>
-        sectionForCard(v.route, session.permissions) &&
-        !openHits.some((tab) => tab.route === v.route),
-    ),
-  ].filter((v) => !kind || v.route.startsWith('/' + kind + '/'));
+  const emptyHits = suggestionHits(open, term, tabs, recent, kind, (route) =>
+    Boolean(sectionForCard(route, session.permissions)),
+  );
   const hits = term.length < 2 ? emptyHits : sources.flatMap((source) => groups[source.id] ?? []);
   useEffect(() => {
     results.current

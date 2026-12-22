@@ -13,10 +13,9 @@ export function suggestionHits(
   const openHits = tabs
     .filter((tab) => permitted(tab.route))
     .map((tab) => ({ id: tab.id, title: tab.title, detail: '', route: tab.route }));
+  const openRoutes = new Set(openHits.map((hit) => hit.route));
   return [
     ...openHits,
-    ...recent.filter(
-      (hit) => permitted(hit.route) && !openHits.some((tab) => tab.route === hit.route),
-    ),
+    ...recent.filter((hit) => permitted(hit.route) && !openRoutes.has(hit.route)),
   ].filter((hit) => !kind || hit.route.startsWith('/' + kind + '/'));
 }

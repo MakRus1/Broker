@@ -10,7 +10,14 @@ export interface PreferenceTransport {
 export class PreferenceStore {
   private entries = new Map<string, Preference>();
   private pending = new Map<string, unknown>();
-  private running = new Set<string>();
+  private running = new Map<string, Promise<boolean>>();
+  private retryInFlight?: Promise<void>;
+  private reading?: {
+    keys: Set<string>;
+    active: Map<string, Promise<boolean>>;
+  };
+  private deferredSaves = new Map<string, Promise<boolean> | undefined>();
+  private conflicts = new Map<string, { local: unknown; different: boolean }>();
   private timers = new Map<string, ReturnType<typeof setTimeout>>();
   private listeners = new Set<() => void>();
   private version = 0;
@@ -71,12 +78,13 @@ export class PreferenceStore {
       /* Работаем в памяти. */
     }
   }
-  private replace(entries: Preference[]) {
+  private replace(entries: Iterable<Preference>) {
     for (const entry of entries) {
-      this.entries.set(entry.key, entry);
-      if (!this.pending.has(entry.key))
-        this.keyValues.set(entry.key, JSON.stringify(entry.value.value));
-      if (!this.pending.has(entry.key)) this.cache(entry.key, entry.value.value);
+      const key = entry.key;
+      this.entries.set(key, entry);
+      if (this.pending.has(key)) continue;
+      this.keyValues.set(key, JSON.stringify(entry.value.value));
+      this.cache(key, entry.value.value);
     }
   }
   readPersonal(legacyKey: string): unknown {
@@ -132,12 +140,13 @@ export class PreferenceStore {
     if (!key || this.disposed) return;
     this.pending.set(key, value);
     this.cache(key, value);
+    if (this.reading?.keys.has(key)) this.deferredSaves.delete(key);
     clearTimeout(this.timers.get(key));
     this.timers.set(
       key,
       setTimeout(() => {
         this.timers.delete(key);
-        void this.flush(key);
+        if (!this.deferSave(key)) void this.flush(key);
       }, 350),
     );
     this.emit(key);
@@ -145,11 +154,33 @@ export class PreferenceStore {
   hasPending(legacyKey: string): boolean {
     return this.pending.has(this.key(legacyKey));
   }
-  private async flush(key: string) {
-    if (!this.ready || this.running.has(key) || !this.pending.has(key) || this.disposed) return;
-    this.running.add(key);
+  private deferSave(key: string) {
+    // Запоминаем только ту запись, которая ещё выполняется в момент отсрочки.
+    if (this.reading?.keys.has(key)) this.deferredSaves.set(key, this.running.get(key));
+    return this.deferredSaves.has(key);
+  }
+  private clearPending(key: string) {
+    this.pending.delete(key);
+    clearTimeout(this.timers.get(key));
+    this.timers.delete(key);
+    if (!this.pending.size && this.error === 'preferences.saveFailed') this.error = '';
+  }
+  private flush(key: string): Promise<boolean> {
+    const active = this.running.get(key);
+    if (active) return active;
+    if (!this.ready || !this.pending.has(key) || this.disposed) return Promise.resolve(true);
+    const saving = this.savePending(key).finally(() => {
+      this.running.delete(key);
+    });
+    this.running.set(key, saving);
+    // Ответ чтения может устареть и для записи, начатой после его запуска.
+    this.reading?.active.set(key, saving);
+    return saving;
+  }
+  private async savePending(key: string): Promise<boolean> {
     try {
       while (this.pending.has(key) && !this.disposed) {
+        if (this.deferSave(key)) break;
         const value = this.pending.get(key);
         const entry = await this.transport.save(
           key,
@@ -157,56 +188,140 @@ export class PreferenceStore {
           this.entries.get(key)?.revision ?? 0,
         );
         this.entries.set(key, entry);
-        if (this.pending.get(key) === value) this.pending.delete(key);
+        if (this.pending.get(key) === value) this.clearPending(key);
         this.emit(key);
       }
+      return true;
     } catch (error) {
-      if ((error as { status?: number }).status === 409) {
+      if ((error as { status?: number } | null | undefined)?.status === 409) {
         try {
           const current = (await this.transport.list()).find((entry) => entry.key === key);
+          const matches =
+            current &&
+            JSON.stringify(current.value.value) === JSON.stringify(this.pending.get(key));
+          if (this.retryInFlight) {
+            this.conflicts.set(key, { local: this.pending.get(key), different: !matches });
+          }
           if (current) {
-            this.pending.delete(key);
+            this.clearPending(key);
             this.entries.set(key, current);
             this.cache(key, current.value.value);
           }
-          this.error = 'preferences.conflict';
+          if (!matches) {
+            this.error = 'preferences.conflict';
+          }
         } catch {
           this.error = 'preferences.refreshFailed';
         }
       } else this.error = 'preferences.saveFailed';
       this.emit(key);
-    } finally {
-      this.running.delete(key);
+      return false;
     }
   }
-  async retry() {
-    try {
-      const entries = await this.transport.list();
-      const currentByKey = new Map<string, Preference>();
-      if (this.pending.size) {
-        for (const entry of entries) {
-          const { key } = entry;
-          // Как и при поиске по списку, при дубликатах сравниваем первую запись.
-          if (!currentByKey.has(key)) currentByKey.set(key, entry);
-        }
-      }
-      let conflict = false;
-      for (const [key, value] of this.pending) {
-        const current = currentByKey.get(key);
-        if ((current?.revision ?? 0) !== (this.entries.get(key)?.revision ?? 0)) {
-          conflict ||= JSON.stringify(current?.value.value) !== JSON.stringify(value);
-          this.pending.delete(key);
-        }
-      }
-      this.replace(entries);
-      this.ready = true;
-      this.error = conflict ? 'preferences.remoteConflict' : '';
-      this.emit();
-      await Promise.all([...this.pending.keys()].map((key) => this.flush(key)));
-    } catch {
-      this.error = 'preferences.retryLater';
-      this.emit();
+  retry(): Promise<void> {
+    if (this.retryInFlight) return this.retryInFlight;
+    // Транспорт может синхронно вызвать retry во время запуска чтения.
+    let start!: () => void;
+    const retry = new Promise<void>((resolve) => {
+      start = () => resolve(this.retryOnce());
+    }).finally(() => {
+      this.conflicts.clear();
+      this.retryInFlight = undefined;
+    });
+    this.retryInFlight = retry;
+    start();
+    return retry;
+  }
+  private reconcile(key: string, current?: Preference, confirmed?: Preference) {
+    const pending = this.pending.has(key);
+    if (!pending && !confirmed) return;
+    if ((current?.revision ?? 0) === (this.entries.get(key)?.revision ?? 0)) return;
+    const value = pending ? this.pending.get(key) : confirmed?.value.value;
+    if (JSON.stringify(current?.value.value) !== JSON.stringify(value)) {
+      this.error = 'preferences.remoteConflict';
     }
+    if (pending) this.clearPending(key);
+  }
+  private latest(saved: Preference | undefined, remote?: Preference) {
+    return saved && saved.revision > (remote?.revision ?? 0) ? saved : remote;
+  }
+  private async retryOnce() {
+    const active = new Map(this.running);
+    const previous = new Map(this.entries);
+    const hasConflict = () => [...this.conflicts.values()].some((item) => item.different);
+    // Чтение задерживает только изменения ключей, уже ожидающих синхронизации.
+    this.reading = {
+      keys: new Set([...this.pending.keys(), ...active.keys()]),
+      active,
+    };
+    let entries: Preference[];
+    try {
+      entries = await this.transport.list();
+    } catch {
+      this.reading = undefined;
+      if (!hasConflict()) this.error = 'preferences.retryLater';
+      this.emit();
+      // Таймер занятого ключа не должен повторять неудавшуюся запись.
+      await Promise.all(
+        [...this.deferredSaves].map(async ([key, saving]) => {
+          const succeeded = !saving || (await saving);
+          this.deferredSaves.delete(key);
+          if (succeeded) await this.flush(key);
+        }),
+      );
+      return;
+    }
+    this.reading = undefined;
+    this.deferredSaves.clear();
+    this.ready = true;
+    if (!hasConflict()) this.error = '';
+    // Сверяем по первому совпадению, в памяти и кэше оставляем последнее.
+    const firstByKey = new Map<string, Preference>();
+    const lastActive = new Map<string, Preference>();
+    const available: Preference[] = [];
+    for (const entry of entries) {
+      const key = entry.key;
+      if (!firstByKey.has(key)) firstByKey.set(key, entry);
+      if (active.has(key)) lastActive.set(key, entry);
+      else available.push(entry);
+    }
+
+    // Каждый занятый ключ сверяем после его записи, не задерживая остальные.
+    const waiting = [...active].map(async ([key, saving]) => {
+      const inProgress = this.running.get(key) === saving;
+      this.deferredSaves.set(key, saving);
+      const succeeded = await saving;
+      this.deferredSaves.delete(key);
+      // Защищаем только ревизию, подтверждённую после начала чтения.
+      const entry = this.entries.get(key);
+      const confirmed = entry !== previous.get(key) ? entry : undefined;
+      const remote = this.latest(confirmed, firstByKey.get(key));
+      // Подтверждённая запись хранит локальное значение и после очистки очереди.
+      // Чтение при повторе может быть свежее ответа на 409. Проверяем его
+      // по исходной правке, даже если обработчик 409 уже снял её с очереди.
+      const conflict = this.conflicts.get(key);
+      if (conflict && remote && remote.revision > (confirmed?.revision ?? 0)) {
+        this.conflicts.delete(key);
+        if (!hasConflict() && this.error === 'preferences.conflict') this.error = '';
+        if (
+          !this.pending.has(key) &&
+          JSON.stringify(remote.value.value) !== JSON.stringify(conflict.local)
+        ) {
+          this.error = 'preferences.remoteConflict';
+        }
+      }
+      this.reconcile(key, remote, succeeded ? confirmed : undefined);
+      const current = this.latest(confirmed, lastActive.get(key));
+      if (current) this.replace([current]);
+      this.emit();
+      // Ошибка записи после чтения сохраняется до следующей штатной попытки.
+      if (succeeded || !inProgress) await this.flush(key);
+    });
+    const pending = [...this.pending.keys()].filter((key) => !active.has(key));
+    for (const key of pending) this.reconcile(key, firstByKey.get(key));
+    this.replace(available);
+    this.emit();
+    await Promise.all([...waiting, ...pending.map((key) => this.flush(key))]);
   }
   dispose() {
     this.disposed = true;

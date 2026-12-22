@@ -298,6 +298,12 @@ export function RegistryFilterToolbar({
 }) {
   const { translate, locale } = useLocalization();
   const [picker, setPicker] = useState(false);
+  const fieldsById = new Map<string, LabeledRegistryField>();
+  for (const field of controller.fields) {
+    const id = field.id;
+    if (!fieldsById.has(id)) fieldsById.set(id, field);
+  }
+  const sortField = fieldsById.get(controller.sort);
   return (
     <div className="registry-filter-toolbar">
       <div className="registry-filter-picker">
@@ -339,45 +345,38 @@ export function RegistryFilterToolbar({
           </div>
         )}
       </div>
-      {controller.filters.map((filter) => (
-        <div className="registry-filter-chip" key={filter.field}>
-          <button
-            type="button"
-            title={filterLabel(
-              controller.fields.find((field) => field.id === filter.field),
-              filter,
-              locale,
-            )}
-            onClick={(event) => onOpen([filter.field], event.currentTarget)}
-          >
-            {controller.fields.find((field) => field.id === filter.field)?.label ?? filter.field}:{' '}
-            {filterLabel(
-              controller.fields.find((field) => field.id === filter.field),
-              filter,
-              locale,
-            )}
-            {hidden.has(filter.field) ? translate('filter.hidden') : ''}
-          </button>
-          <button
-            type="button"
-            aria-label={translate('filter.resetOne', {
-              field:
-                controller.fields.find((field) => field.id === filter.field)?.label ?? filter.field,
-            })}
-            onClick={() =>
-              controller.change(controller.filters.filter((value) => value.field !== filter.field))
-            }
-          >
-            ×
-          </button>
-        </div>
-      ))}
+      {controller.filters.map((filter) => {
+        const field = fieldsById.get(filter.field);
+        const label = field?.label ?? filter.field;
+        const formattedValue = filterLabel(field, filter, locale);
+        return (
+          <div className="registry-filter-chip" key={filter.field}>
+            <button
+              type="button"
+              title={formattedValue}
+              onClick={(event) => onOpen([filter.field], event.currentTarget)}
+            >
+              {label}: {formattedValue}
+              {hidden.has(filter.field) ? translate('filter.hidden') : ''}
+            </button>
+            <button
+              type="button"
+              aria-label={translate('filter.resetOne', { field: label })}
+              onClick={() =>
+                controller.change(
+                  controller.filters.filter((value) => value.field !== filter.field),
+                )
+              }
+            >
+              ×
+            </button>
+          </div>
+        );
+      })}
       {children}
-      {controller.fields.some((field) => field.id === controller.sort) && (
+      {sortField && (
         <span className="registry-sort-summary">
-          {translate('filter.order')}{' '}
-          {controller.fields.find((field) => field.id === controller.sort)?.label}{' '}
-          {controller.descending ? '↓' : '↑'}
+          {translate('filter.order')} {sortField.label} {controller.descending ? '↓' : '↑'}
           {hidden.has(controller.sort) ? translate('filter.hidden') : ''}
         </span>
       )}

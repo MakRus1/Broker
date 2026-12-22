@@ -13,7 +13,11 @@ export function useActivationLoad(
   errorCallback.current = onError;
   useEffect(() => {
     if (!active) return;
-    if (completed.current?.load === load && Date.now() - completed.current.at < 30_000) return;
+    const lastLoad = completed.current;
+    if (lastLoad?.load === load) {
+      const age = Date.now() - lastLoad.at;
+      if (age >= 0 && age < 30_000) return;
+    }
     const controller = new AbortController();
     void load(controller.signal)
       .then(() => {

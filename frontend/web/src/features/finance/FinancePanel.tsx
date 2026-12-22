@@ -33,6 +33,7 @@ import {
 import { bulkInvoiceProblem } from './invoices/bulkInvoices';
 import { RegistrySelectionActions } from '../registry/RegistrySelectionActions';
 import { formatFixed } from './services/serviceCharges';
+import { appendServiceCharges, replaceServiceChargeInvoices } from './serviceChargePagination';
 
 const emptySummary: ServiceChargeSummary = { own: [], transportations: [], combined: [] };
 function Totals({ title, items }: { title: string; items: CurrencyTotal[] }) {
@@ -192,18 +193,10 @@ export function ServiceCharges({
         limit: 50,
         include_archived: archived,
       });
-      setItems((old) => [
-        ...old,
-        ...result.items.filter((item) => !old.some((existing) => existing.id === item.id)),
-      ]);
+      setItems((old) => appendServiceCharges(old, result.items));
       setLabels((old) => [...old, ...(result.labels ?? [])]);
       setAfter(result.next_after);
-      setInvoices((old) => [
-        ...old.filter(
-          (x) => !result.invoices.some((y) => y.service_charge_id === x.service_charge_id),
-        ),
-        ...result.invoices,
-      ]);
+      setInvoices((old) => replaceServiceChargeInvoices(old, result.invoices));
       setSummary(result.summary);
       setReporting(result.reporting);
     } catch (error) {

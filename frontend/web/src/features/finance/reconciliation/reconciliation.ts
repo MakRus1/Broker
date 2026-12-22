@@ -46,26 +46,27 @@ export function reconciliationCsv(
     const safe = /^[\s]*[=+\-@]/.test(value) ? `'${value}` : value;
     return `"${safe.replaceAll('"', '""')}"`;
   }
-  const rows: string[][] = [
-    [translate(locale, 'forms.reconciliationStatement')],
-    [translate(locale, 'registryField.counterparty_id'), context.counterparty],
-    [translate(locale, 'forms.ownLegalEntity'), context.ownCompany],
-    [translate(locale, 'registryField.contract_id'), context.contract],
-    [translate(locale, 'reconciliation.period'), context.from, context.to],
-    [translate(locale, 'reconciliation.currentState')],
-    [],
-    [
-      translate(locale, 'registryField.currency'),
-      translate(locale, 'forms.date'),
-      translate(locale, 'forms.document'),
-      translate(locale, 'forms.ownLegalEntity'),
-      translate(locale, 'forms.debit'),
-      translate(locale, 'forms.credit'),
-      translate(locale, 'forms.balance'),
-    ],
-  ];
+  let csv = '\ufeff' + cell(translate(locale, 'forms.reconciliationStatement'));
+  function appendRow(row: string[]) {
+    csv += '\r\n' + row.map(cell).join(';');
+  }
+  appendRow([translate(locale, 'registryField.counterparty_id'), context.counterparty]);
+  appendRow([translate(locale, 'forms.ownLegalEntity'), context.ownCompany]);
+  appendRow([translate(locale, 'registryField.contract_id'), context.contract]);
+  appendRow([translate(locale, 'reconciliation.period'), context.from, context.to]);
+  appendRow([translate(locale, 'reconciliation.currentState')]);
+  appendRow([]);
+  appendRow([
+    translate(locale, 'registryField.currency'),
+    translate(locale, 'forms.date'),
+    translate(locale, 'forms.document'),
+    translate(locale, 'forms.ownLegalEntity'),
+    translate(locale, 'forms.debit'),
+    translate(locale, 'forms.credit'),
+    translate(locale, 'forms.balance'),
+  ]);
   for (const total of data.totals)
-    rows.push([
+    appendRow([
       total.currency,
       '',
       translate(locale, 'forms.openingBalance'),
@@ -75,7 +76,7 @@ export function reconciliationCsv(
       formatFixed(total.opening_minor, 2),
     ]);
   for (const item of data.operations)
-    rows.push([
+    appendRow([
       item.currency,
       CalendarDate.fromISO(item.date).toDisplayString(),
       `${translate(locale, reconciliationLabelKeys[item.kind])} № ${item.number}`,
@@ -85,7 +86,7 @@ export function reconciliationCsv(
       formatFixed(item.balance_minor, 2),
     ]);
   for (const total of data.totals)
-    rows.push([
+    appendRow([
       total.currency,
       '',
       translate(locale, 'reconciliation.turnover'),
@@ -94,5 +95,5 @@ export function reconciliationCsv(
       formatFixed(total.credit_minor, 2),
       formatFixed(total.closing_minor, 2),
     ]);
-  return '\ufeff' + rows.map((row) => row.map(cell).join(';')).join('\r\n');
+  return csv;
 }

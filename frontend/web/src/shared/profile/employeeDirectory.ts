@@ -101,7 +101,7 @@ function readEmployee(
 }
 
 export async function loadEmployee(session: Session, subject: string, signal: AbortSignal) {
-  if (signal.aborted) return undefined;
+  if (signal.aborted || !subject.trim()) return undefined;
   let pending = directRequests.get(session);
   if (!pending) directRequests.set(session, (pending = new Map()));
   return readEmployee(session, subject, signal, pending);

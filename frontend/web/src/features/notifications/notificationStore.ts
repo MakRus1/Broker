@@ -37,6 +37,7 @@ export class NotificationStore {
   private remoteRead?: (ids: string[], dismiss?: boolean) => Promise<void>;
   private pendingRead = new Map<string, symbol>();
   private hidden = new Set<string>();
+  private remoteGeneration = 0;
   private remoteInitialized = false;
   private seenRemote = new Set<string>();
   setRemoteRead = (read: (ids: string[], dismiss?: boolean) => Promise<void>) => {
@@ -75,6 +76,9 @@ export class NotificationStore {
     this.update(items);
   };
   clearRemote = () => {
+    this.remoteGeneration++;
+    this.pendingRead.clear();
+    this.hidden.clear();
     this.remoteInitialized = false;
     this.seenRemote.clear();
     this.update(this.items.filter((item) => !item.remote));
@@ -113,10 +117,12 @@ export class NotificationStore {
     const ids = this.items
       .filter((item) => item.remote && !item.read && (!id || item.id === id))
       .map((item) => item.id);
+    const generation = this.remoteGeneration;
     const request = Symbol();
     ids.forEach((value) => this.pendingRead.set(value, request));
     if (ids.length && this.remoteRead)
       void this.remoteRead(ids).catch(() => {
+        if (generation !== this.remoteGeneration) return;
         const rejected = new Set<string>();
         for (const value of ids) {
           if (this.pendingRead.get(value) !== request) continue;
@@ -147,6 +153,7 @@ export class NotificationStore {
   };
   clearRead = () => {
     if (!this.items.some((item) => item.read)) return;
+    const generation = this.remoteGeneration;
     const removed = this.items.filter((item) => item.read && item.remote);
     removed.forEach((item) => this.hidden.add(item.id));
     this.update(this.items.filter((item) => !item.read));
@@ -155,6 +162,7 @@ export class NotificationStore {
         removed.map((item) => item.id),
         true,
       ).catch(() => {
+        if (generation !== this.remoteGeneration) return;
         removed.forEach((item) => this.hidden.delete(item.id));
         this.mergeRemote(removed);
       });

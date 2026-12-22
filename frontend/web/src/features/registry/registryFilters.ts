@@ -157,7 +157,8 @@ export function formatScaledNumber(value: number, scale = 0, locale = 'ru') {
   return `${sign}${whole}${fraction ? (locale === 'ru' ? ',' : '.') + fraction : ''}`;
 }
 export function replaceFilters(current: ColumnFilter[], fields: string[], next: ColumnFilter[]) {
-  return [...current.filter((filter) => !fields.includes(filter.field)), ...next];
+  const replacedFields = new Set(fields);
+  return [...current.filter((filter) => !replacedFields.has(filter.field)), ...next];
 }
 
 /** Ограничение вложенного реестра: его поля нельзя снять локальными фильтрами. */

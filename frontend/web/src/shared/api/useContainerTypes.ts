@@ -16,7 +16,7 @@ function startLoad(session: Session) {
   pending.set(session, load);
 
   function finish(groups: ContainerGroup[], failure: string) {
-    // An aborted request may settle after a replacement has started.
+    // Ответ отменённого запроса может прийти после запуска нового.
     if (pending.get(session) !== load) return;
     pending.delete(session);
     for (const notify of load.subscribers) notify(groups, failure);
@@ -31,16 +31,17 @@ function startLoad(session: Session) {
 }
 
 export function useContainerTypes(session: Session, enabled = true) {
-  const [groups, setGroups] = useState<ContainerGroup[]>([]);
-  const [failure, setFailure] = useState('');
+  const [empty] = useState({ groups: [] as ContainerGroup[], types: [] as string[], failure: '' });
+  const [result, setResult] = useState<{ session: Session; catalog: typeof empty } | null>(null);
   useEffect(() => {
-    setGroups([]);
-    setFailure('');
+    setResult(null);
     if (!enabled) return;
     const load = pending.get(session) ?? startLoad(session);
     const notify: Subscriber = (items, message) => {
-      setGroups(items);
-      setFailure(message);
+      setResult({
+        session,
+        catalog: { groups: items, types: items.map(({ code }) => code), failure: message },
+      });
     };
     load.subscribers.add(notify);
     return () => {
@@ -51,5 +52,6 @@ export function useContainerTypes(session: Session, enabled = true) {
       }
     };
   }, [session, enabled]);
-  return { groups, types: groups.map(({ code }) => code), failure };
+  // Эффект смены сессии ещё не выполнен на первом отображении.
+  return enabled && result?.session === session ? result.catalog : empty;
 }

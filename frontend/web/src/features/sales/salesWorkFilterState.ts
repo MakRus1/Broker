@@ -17,10 +17,18 @@ export function salesWorkFilters(subject: string, displayName: string, now = new
   ] as const satisfies readonly { id: string; filter: ColumnFilter }[];
 }
 export function hasWorkFilter(filters: ColumnFilter[] | undefined, expected: ColumnFilter) {
+  let serializedExpected: string | undefined;
+  let serialized = false;
   return (filters ?? []).some(
     (filter) =>
       filter.field === expected.field &&
-      JSON.stringify(filter.values) === JSON.stringify(expected.values) &&
+      (filter.values === expected.values ||
+        JSON.stringify(filter.values) ===
+          (serialized
+            ? serializedExpected
+            : ((serializedExpected = JSON.stringify(expected.values)),
+              (serialized = true),
+              serializedExpected))) &&
       filter.empty === expected.empty &&
       filter.query === expected.query &&
       filter.date_from?.toString() === expected.date_from?.toString() &&

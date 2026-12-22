@@ -5,6 +5,30 @@ export interface ColumnSlot {
   width: number;
 }
 
+const offsetsByWidths = new WeakMap<readonly number[], number[]>();
+const COLUMN_OVERSCAN = 320;
+
+function columnOffsets(widths: readonly number[]) {
+  const cached = offsetsByWidths.get(widths);
+  if (cached) return cached;
+
+  const offsets = [0];
+  for (const width of widths) offsets.push(offsets[offsets.length - 1] + width);
+  offsetsByWidths.set(widths, offsets);
+  return offsets;
+}
+
+function findBoundary(count: number, beforeBoundary: (index: number) => boolean) {
+  let first = 0;
+  let end = count;
+  while (first < end) {
+    const middle = Math.floor((first + end) / 2);
+    if (beforeBoundary(middle)) first = middle + 1;
+    else end = middle;
+  }
+  return first;
+}
+
 // Разрывы также становятся колонками colgroup: браузер сохраняет полную ширину таблицы.
 export function columnSlots(
   widths: readonly number[],
@@ -12,21 +36,31 @@ export function columnSlots(
   viewport: number,
   pinned: readonly number[] = [],
 ): ColumnSlot[] {
-  left = Math.min(
-    Math.max(0, left),
-    Math.max(0, widths.reduce((sum, width) => sum + width, 0) - viewport),
-  );
-  const selected = new Set(pinned);
-  let offset = 0;
+  const offsets = columnOffsets(widths);
+  const count = widths.length;
+  left = Math.min(Math.max(0, left), Math.max(0, offsets[count] - viewport));
+  const windowStart = left - COLUMN_OVERSCAN;
+  const windowEnd = left + viewport + COLUMN_OVERSCAN;
+  const first = findBoundary(count, (index) => offsets[index + 1] <= windowStart);
+  const end = findBoundary(count, (index) => offsets[index] < windowEnd);
+  const retained = [...new Set(pinned)]
+    .filter((index) => Number.isInteger(index) && index >= 0 && index < count)
+    .sort((a, b) => a - b);
+
   const slots: ColumnSlot[] = [];
-  widths.forEach((width, index) => {
-    const end = offset + width;
-    const show = selected.has(index) || (end > left - 320 && offset < left + viewport + 320);
-    if (show) slots.push({ index, width });
-    else if (slots.length && slots[slots.length - 1].index === undefined)
-      slots[slots.length - 1].width += width;
-    else slots.push({ width });
-    offset = end;
-  });
+  let next = 0;
+  function appendGap(end: number) {
+    if (next < end) slots.push({ width: offsets[end] - offsets[next] });
+  }
+  function appendColumn(index: number) {
+    appendGap(index);
+    slots.push({ index, width: widths[index] });
+    next = index + 1;
+  }
+
+  for (const index of retained) if (index < first) appendColumn(index);
+  for (let index = first; index < end; index++) appendColumn(index);
+  for (const index of retained) if (index >= Math.max(first, end)) appendColumn(index);
+  appendGap(count);
   return slots;
 }

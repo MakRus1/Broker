@@ -94,15 +94,25 @@ export function selectQuotationAlternatives(
     ),
   );
   const next = new Set(previous);
+  if (!checked) {
+    for (const key of keys) {
+      if (services.has(key)) next.delete(key);
+    }
+    return next;
+  }
+
+  const winners = new Map<string, string>();
   for (const key of keys) {
     const service = services.get(key);
-    if (!service) continue;
-    if (checked) {
-      for (const selected of next) {
-        if (services.get(selected) === service) next.delete(selected);
-      }
-      next.add(key);
-    } else next.delete(key);
+    if (service === undefined) continue;
+    // Reinsertion preserves the order of the last selection for each service.
+    winners.delete(service);
+    winners.set(service, key);
   }
+  for (const selected of previous) {
+    const service = services.get(selected);
+    if (service !== undefined && winners.has(service)) next.delete(selected);
+  }
+  for (const key of winners.values()) next.add(key);
   return next;
 }

@@ -18,50 +18,59 @@ export function cachedEmployee(session: Session, subject: string) {
   return directories.get(session)?.get(subject);
 }
 
-async function fetchEmployee(session: Session, subject: string, signal: AbortSignal) {
-  const result = await api(
-    '/api/organizations/employees/list',
-    session,
-    { subject, limit: 1 },
-    signal,
-  );
-  if (!signal.aborted) rememberEmployees(session, result.items);
-  return result.items.find((employee) => employee.subject === subject);
+function fetchEmployees(session: Session, subject: string, signal: AbortSignal) {
+  return api('/api/organizations/employees/list', session, { subject, limit: 1 }, signal);
 }
 
-type EmployeeResult = Awaited<ReturnType<typeof fetchEmployee>>;
+type EmployeeResult = Awaited<ReturnType<typeof fetchEmployees>>['items'][number] | undefined;
 type Reader = {
   resolve: (employee: EmployeeResult) => void;
   reject: (error: unknown) => void;
 };
-type DirectRequest = {
+type EmployeeRequest = {
   controller: AbortController;
   readers: Set<Reader>;
 };
+type PendingRequests = Map<string, EmployeeRequest>;
 
-const directRequests = new WeakMap<Session, Map<string, DirectRequest>>();
+const directRequests = new WeakMap<Session, PendingRequests>();
 
-function startRequest(session: Session, subject: string, pending: Map<string, DirectRequest>) {
-  const request: DirectRequest = { controller: new AbortController(), readers: new Set() };
-  pending.set(subject, request);
+async function runRequest(
+  session: Session,
+  subject: string,
+  pending: PendingRequests,
+  request: EmployeeRequest,
+  loaded?: Set<string>,
+) {
   const finish = (notify: (reader: Reader) => void) => {
-    if (pending.get(subject) !== request) return;
     pending.delete(subject);
     request.readers.forEach(notify);
     request.readers.clear();
   };
-  fetchEmployee(session, subject, request.controller.signal).then(
-    (employee) => finish((reader) => reader.resolve(employee)),
-    (error) => finish((reader) => reader.reject(error)),
-  );
-  return request;
+  try {
+    const { items } = await fetchEmployees(session, subject, request.controller.signal);
+    if (pending.get(subject) !== request) return;
+    const employee = items.find((item) => item.subject === subject);
+    rememberEmployees(session, items);
+    loaded?.add(subject);
+    finish((reader) => reader.resolve(employee));
+  } catch (error) {
+    if (pending.get(subject) === request) finish((reader) => reader.reject(error));
+  }
 }
 
-export async function loadEmployee(session: Session, subject: string, signal: AbortSignal) {
-  if (signal.aborted) return undefined;
-  let pending = directRequests.get(session);
-  if (!pending) directRequests.set(session, (pending = new Map()));
-  const request = pending.get(subject) ?? startRequest(session, subject, pending);
+function readEmployee(
+  session: Session,
+  subject: string,
+  signal: AbortSignal,
+  pending: PendingRequests,
+  loaded?: Set<string>,
+) {
+  const existing = pending.get(subject);
+  const request: EmployeeRequest = existing ?? {
+    controller: new AbortController(),
+    readers: new Set(),
+  };
 
   return new Promise<EmployeeResult>((resolve, reject) => {
     const reader: Reader = {
@@ -83,52 +92,29 @@ export async function loadEmployee(session: Session, subject: string, signal: Ab
       reader.resolve(undefined);
     };
     request.readers.add(reader);
-    if (signal.aborted) cancel();
-    else signal.addEventListener('abort', cancel, { once: true });
+    signal.addEventListener('abort', cancel, { once: true });
+    if (!existing) {
+      pending.set(subject, request);
+      void runRequest(session, subject, pending, request, loaded);
+    }
   });
+}
+
+export async function loadEmployee(session: Session, subject: string, signal: AbortSignal) {
+  if (signal.aborted) return undefined;
+  let pending = directRequests.get(session);
+  if (!pending) directRequests.set(session, (pending = new Map()));
+  return readEmployee(session, subject, signal, pending);
 }
 
 /** Строки одной истории делят запрос, пока его ждёт хотя бы одна из них. */
 export function createHistoryLoader(session: Session) {
   const loaded = new Set<string>();
-  const pending = new Map<
-    string,
-    { controller: AbortController; result: Promise<Employee | undefined>; readers: number }
-  >();
+  const pending: PendingRequests = new Map();
 
   return async (subject: string, signal: AbortSignal) => {
     if (!subject.trim() || signal.aborted) return undefined;
     if (loaded.has(subject)) return cachedEmployee(session, subject);
-
-    let request = pending.get(subject);
-    if (!request) {
-      const controller = new AbortController();
-      const result = fetchEmployee(session, subject, controller.signal)
-        .then((employee) => {
-          if (!controller.signal.aborted) loaded.add(subject);
-          return employee;
-        })
-        .finally(() => {
-          if (pending.get(subject)?.controller === controller) pending.delete(subject);
-        });
-      request = { controller, result, readers: 0 };
-      pending.set(subject, request);
-    }
-
-    const shared = request;
-    shared.readers++;
-    const cancel = () => {
-      if (--shared.readers === 0 && pending.get(subject) === shared) {
-        pending.delete(subject);
-        shared.controller.abort();
-      }
-    };
-    signal.addEventListener('abort', cancel, { once: true });
-    try {
-      const employee = await shared.result;
-      return signal.aborted ? undefined : employee;
-    } finally {
-      signal.removeEventListener('abort', cancel);
-    }
+    return readEmployee(session, subject, signal, pending, loaded);
   };
 }

@@ -87,16 +87,19 @@ export function useRowSelection(ids: string[]) {
       drag.current = undefined;
       setDragging(false);
     }
+    function endPointer(event: PointerEvent) {
+      if (drag.current?.pointer === event.pointerId) end();
+    }
     frame = requestAnimationFrame(update);
     window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', end);
-    window.addEventListener('pointercancel', end);
+    window.addEventListener('pointerup', endPointer);
+    window.addEventListener('pointercancel', endPointer);
     window.addEventListener('blur', end);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', end);
-      window.removeEventListener('pointercancel', end);
+      window.removeEventListener('pointerup', endPointer);
+      window.removeEventListener('pointercancel', endPointer);
       window.removeEventListener('blur', end);
     };
   }, [dragging]);
@@ -108,6 +111,7 @@ export function useRowSelection(ids: string[]) {
   }
   function start(event: ReactPointerEvent, id: string) {
     if (event.button !== 0 || event.pointerType === 'touch') return;
+    if (drag.current && drag.current.pointer !== event.pointerId) return;
     event.preventDefault();
     const checked = !selected.has(id);
     const from = event.shiftKey && anchor.current ? anchor.current : id;

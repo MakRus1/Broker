@@ -49,6 +49,7 @@ export function Select({
       !searchable ||
       `${item.value} ${item.label}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
   );
+  const selectedOption = options.find((item) => item.value === value);
   const trigger = useRef<HTMLButtonElement>(null);
   const [position, setPosition] = useState({
     left: 0,
@@ -145,10 +146,8 @@ export function Select({
         }}
         onKeyDown={keyDown}
       >
-        <span title={options.find((item) => item.value === value)?.label}>
-          {selectedLabel ??
-            options.find((item) => item.value === value)?.label ??
-            translate('ui.notSelected')}
+        <span title={selectedOption?.label}>
+          {selectedLabel ?? selectedOption?.label ?? translate('ui.notSelected')}
         </span>
         <Chevron />
       </button>

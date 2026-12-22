@@ -118,13 +118,16 @@ export function ShipmentOverview({
   useActivationLoad(active && canReadFinance, loadFinance, () => setFinance(null));
 
   const stages = shipment.route_segments ?? [];
-  const seaStages = stages.filter((stage) => stage.type === 'sea');
-  const confirmedBookings = seaStages.filter((stage) => stage.sea?.booking?.status === 'confirmed');
-  const documents = stages.reduce(
-    (count, stage) =>
-      count + (stage.sea?.documents?.length ?? 0) + (stage.air?.documents?.length ?? 0),
-    0,
-  );
+  let seaStageCount = 0;
+  let confirmedBookingCount = 0;
+  let documents = 0;
+  for (const stage of stages) {
+    if (stage.type === 'sea') {
+      seaStageCount += 1;
+      if (stage.sea?.booking?.status === 'confirmed') confirmedBookingCount += 1;
+    }
+    documents += (stage.sea?.documents?.length ?? 0) + (stage.air?.documents?.length ?? 0);
+  }
   const unavailable = translate('shipment.overviewUnavailable');
   const loading = translate('common.loading');
   const count = transportationCount === null ? fallbackCount : transportationCount;
@@ -164,11 +167,11 @@ export function ShipmentOverview({
             {stages.length ? (
               <>
                 <span>{translate('shipment.overviewRouteStages', { count: stages.length })}</span>
-                {seaStages.length > 0 && (
+                {seaStageCount > 0 && (
                   <span>
                     {translate('shipment.overviewBookings', {
-                      confirmed: confirmedBookings.length,
-                      total: seaStages.length,
+                      confirmed: confirmedBookingCount,
+                      total: seaStageCount,
                     })}
                   </span>
                 )}

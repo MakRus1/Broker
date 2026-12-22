@@ -28,7 +28,7 @@ import { calendarDate } from '../../shared/dates/calendar';
 import { useRouteCollapse } from '../routes/routeCollapse';
 import { AutoLoadMore } from '../../shared/ui/AutoLoadMore';
 import { HistoryChanges } from '../../shared/ui/record/HistoryChanges';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { request } from '../../shared/api/http';
 import { modes, transportationTypes } from '../routes/logisticsLabels';
 import { type Session } from '../../shared/api/session';
@@ -72,9 +72,13 @@ export function TransportationPage({
   }, [transportation?.container_number, transportation?.type, locale, catalogVersion]);
   const [shipment, setShipment] = useState<Shipment>();
   const [linkedCustomers, setLinkedCustomers] = useState<Counterparty[]>([]);
+  const suppliedCustomerIds = useMemo(
+    () => new Set(suppliedCustomers.map((item) => item.id)),
+    [suppliedCustomers],
+  );
   const customers = [
     ...suppliedCustomers,
-    ...linkedCustomers.filter((item) => !suppliedCustomers.some((value) => value.id === item.id)),
+    ...linkedCustomers.filter((item) => !suppliedCustomerIds.has(item.id)),
   ];
   useEffect(() => {
     if (!session.permissions.includes('counterparties.read')) return;
@@ -90,7 +94,7 @@ export function TransportationPage({
           ].filter((id): id is string => Boolean(id)),
         ) ?? []),
       ]),
-    ].filter((id) => !suppliedCustomers.some((item) => item.id === id));
+    ].filter((id) => !suppliedCustomerIds.has(id));
     const controller = new AbortController();
     void Promise.allSettled(
       ids.map((id) => api('/api/v1/counterparties/get', session, { id }, controller.signal)),
@@ -103,7 +107,7 @@ export function TransportationPage({
         );
     });
     return () => controller.abort();
-  }, [session, shipment, transportation, suppliedCustomers]);
+  }, [session, shipment, transportation, suppliedCustomerIds]);
   useEffect(() => {
     if (transportation && active)
       document.title = `${transportationTitle(transportation, locale)} · Broker`;
@@ -408,6 +412,11 @@ export function RouteView({
         </div>
       </>
     );
+  const customersById = new Map<RouteSegment['contractor_id'], Counterparty>();
+  for (const customer of customers) {
+    const id = customer.id;
+    if (!customersById.has(id)) customersById.set(id, customer);
+  }
   return (
     <div className="route-list">
       <TransportationRouteHeading
@@ -445,7 +454,7 @@ export function RouteView({
             <span className="route-summary-meta">
               <span>{routeDirection(route_segment, locale)}</span>
               <span className="route-summary-carrier">
-                {customers.find((item) => item.id === route_segment.contractor_id)?.name ||
+                {customersById.get(route_segment.contractor_id)?.name ||
                   translate('forms.carrierNotSelected')}
               </span>
               {route_segment.rail && (

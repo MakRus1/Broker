@@ -14,7 +14,7 @@ async function render(data: InvoicePrintData) {
   const { invoicePdfDocument } = await import('./downloadInvoicePdf');
   return new Uint8Array((await invoicePdfDocument(data)).output('arraybuffer'));
 }
-async function waitForPdf(pdf: Promise<Uint8Array>, signal: AbortSignal) {
+async function waitWithAbort<T>(operation: Promise<T>, signal: AbortSignal) {
   let onAbort: (() => void) | undefined;
   const aborted = new Promise<never>((_, reject) => {
     onAbort = () => reject(signal.reason);
@@ -22,7 +22,7 @@ async function waitForPdf(pdf: Promise<Uint8Array>, signal: AbortSignal) {
     else signal.addEventListener('abort', onAbort, { once: true });
   });
   try {
-    return await Promise.race([pdf, aborted]);
+    return await Promise.race([operation, aborted]);
   } finally {
     if (onAbort) signal.removeEventListener('abort', onAbort);
   }
@@ -46,16 +46,19 @@ export async function buildInvoiceArchive(
     signal.throwIfAborted();
     try {
       if (invoice.direction !== 'outgoing') throw new Error(interfaceText('print.outgoingOnly'));
-      const data = await api(
-        '/api/v1/invoices/print-data',
-        session,
-        { id: invoice.id, revision: invoice.revision },
+      const data = await waitWithAbort(
+        api(
+          '/api/v1/invoices/print-data',
+          session,
+          { id: invoice.id, revision: invoice.revision },
+          signal,
+        ),
         signal,
       );
       signal.throwIfAborted();
       if (data.invoice.id !== invoice.id || data.invoice.revision !== invoice.revision)
         throw new Error(interfaceText('print.revisionChanged'));
-      const pdf = await waitForPdf(renderPdf(data), signal);
+      const pdf = await waitWithAbort(renderPdf(data), signal);
       signal.throwIfAborted();
       if (bytes + pdf.byteLength > maxArchiveBytes)
         throw new Error(interfaceText('print.archiveLimit'));

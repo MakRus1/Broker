@@ -55,16 +55,18 @@ it('объединяет только одновременные обращен�
   expect(list).toHaveBeenCalledTimes(2);
 });
 
-it('передаёт пробельный subject в BFF без изменений при прямом запросе', async () => {
+it('пропускает пробельный subject в прямом запросе и истории, сохраняя непустой subject', async () => {
   const session = {} as Session;
   const signal = new AbortController().signal;
   list.mockResolvedValueOnce({ items: [] });
   expect(await loadEmployee(session, ' ', signal)).toBeUndefined();
+  expect(list).not.toHaveBeenCalled();
+  expect(await loadEmployee(session, ' a ', signal)).toBeUndefined();
   expect(list).toHaveBeenCalledTimes(1);
   expect(list).toHaveBeenCalledWith(
     '/api/organizations/employees/list',
     session,
-    { subject: ' ', limit: 1 },
+    { subject: ' a ', limit: 1 },
     expect.any(AbortSignal),
   );
   const history = createHistoryLoader(session);

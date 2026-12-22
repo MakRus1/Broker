@@ -22,10 +22,10 @@ export function claimGuideNotice(
   const mode = editing ? 'edit' : 'view';
   const key = preferenceKey(subject, 'guide-help', 'seen-modes');
   const raw = store.read(key);
+  if (Array.isArray(raw) && raw.includes(mode)) return false;
   const seen = Array.isArray(raw)
     ? raw.filter((value) => value === 'edit' || value === 'view')
     : [];
-  if (seen.includes(mode)) return false;
   const previouslySeen = kinds.some((kind) => {
     const contexts = store.read(preferenceKey(subject, `guide-${kind}`, 'seen-contexts-v3'));
     return (

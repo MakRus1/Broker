@@ -52,6 +52,13 @@ export function SalesRegistry({
     params: customer ? { customer_id: customer } : undefined,
   });
   const { query, setQuery } = registry;
+  const stageNames = new Map<string, string>();
+  if (resource === 'cards') {
+    for (const stage of settings.stages) {
+      const id = stage.id;
+      if (!stageNames.has(id)) stageNames.set(id, stage.name);
+    }
+  }
   const definitions: RegistryColumn<SalesRegistryItem>[] = [
     ...(resource === 'inquiries'
       ? [
@@ -89,9 +96,7 @@ export function SalesRegistry({
             filterFields: ['stage_id'],
             labelKey: 'sales.stage' as const,
             width: 200,
-            render: (item: SalesEntity) =>
-              settings.stages.find((stage) => stage.id === (item as SalesCard).stage_id)?.name ??
-              '—',
+            render: (item: SalesEntity) => stageNames.get((item as SalesCard).stage_id) ?? '—',
           },
           {
             id: 'next_action',

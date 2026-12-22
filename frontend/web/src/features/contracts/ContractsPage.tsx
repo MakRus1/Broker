@@ -30,6 +30,7 @@ import { CardNavigation } from '../../shared/ui/CardNavigation';
 import { ChangeHistory } from '../../shared/ui/record/ChangeHistory';
 import { SalesCustomerName } from '../sales/SalesCustomerName';
 import type { MessageKey } from '../../../../shared/i18n/catalog';
+import { findBankAccount } from './findBankAccount';
 
 const emptyParties: Counterparty[] = [];
 
@@ -173,7 +174,7 @@ function BankAccountName({
       ),
     ).then((lists) => {
       if (controller.signal.aborted) return;
-      const item = lists.flat().find((account) => account.id === id);
+      const item = findBankAccount(lists, id);
       setLabel(
         item
           ? `${item.name} · ${item.number} · ${item.bank_name}`

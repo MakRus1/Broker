@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useInsertionEffect, useRef, useState } from 'react';
 import type { Session } from '../api/session';
 
 const lifetime = 7 * 24 * 60 * 60 * 1000;
@@ -45,7 +45,7 @@ export function useDraftRecovery<T>({
   onRestore: (raw: unknown) => void;
   revisionForDraft?: (raw: unknown) => number;
 }) {
-  const [candidate, setCandidate] = useState<DraftEnvelope | null>(null);
+  const [loadedCandidate, setCandidate] = useState<DraftEnvelope | null>(null);
   const [failed, setFailed] = useState(false);
   const [saved, setSaved] = useState(false);
   const [persisted, setPersisted] = useState(false);
@@ -53,9 +53,18 @@ export function useDraftRecovery<T>({
   const needsRead = useRef(true);
   const suppressed = useRef<string | undefined>(undefined);
   const lastWrite = useRef<{ revision: number; serialized: string } | null>(null);
-  const current = useRef({ value, dirty, revision });
-  current.current = { value, dirty, revision };
+  const candidate = loadedKey === storageKey ? loadedCandidate : null;
   const serialized = JSON.stringify(value);
+  // Каждое открытие получает отдельный идентификатор, в том числе при возврате A → B → A.
+  const [visit, setVisit] = useState({ storageKey });
+  if (visit.storageKey !== storageKey) setVisit({ storageKey });
+  const active = useRef({ visit, serialized });
+  const useCommitEffect = typeof document === 'undefined' ? useEffect : useInsertionEffect;
+  // Обновляем открытие и текст при коммите до layout-эффектов дочерних компонентов.
+  // Приостановленный рендер сохраняет действия ещё видимой карточки.
+  useCommitEffect(() => {
+    active.current = { visit, serialized };
+  }, [visit, serialized]);
   useEffect(() => {
     needsRead.current = true;
     setLoadedKey(null);
@@ -119,8 +128,9 @@ export function useDraftRecovery<T>({
     const timer = window.setTimeout(() => setSaved(false), 4000);
     return () => window.clearTimeout(timer);
   }, [saved]);
-  function clear() {
-    suppressed.current = JSON.stringify(current.current.value);
+  function clear(showSaved: boolean) {
+    if (active.current.visit !== visit) return;
+    suppressed.current = active.current.serialized;
     lastWrite.current = null;
     try {
       localStorage.removeItem(storageKey);
@@ -129,6 +139,7 @@ export function useDraftRecovery<T>({
     }
     setCandidate(null);
     setPersisted(false);
+    if (showSaved) setSaved(true);
   }
   const expectedRevision =
     candidate && revisionForDraft ? revisionForDraft(candidate.value) : revision;
@@ -138,12 +149,10 @@ export function useDraftRecovery<T>({
     failed,
     saved,
     persisted,
-    discard: clear,
-    markSaved() {
-      clear();
-      setSaved(true);
-    },
+    discard: () => clear(false),
+    markSaved: () => clear(true),
     restore() {
+      if (active.current.visit !== visit) return;
       if (!candidate || candidate.revision !== expectedRevision) return;
       try {
         onRestore(candidate.value);

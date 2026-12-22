@@ -2,15 +2,21 @@ import type { SearchHit } from './searchSources';
 
 export function restoreRecentCards(raw: unknown): SearchHit[] {
   if (!Array.isArray(raw)) return [];
-  return raw
-    .filter(
-      (v) =>
-        v &&
-        typeof v.title === 'string' &&
-        v.title.length <= 300 &&
-        typeof v.route === 'string' &&
-        /^\/[a-z-]+\/[0-9a-f-]{36}$/i.test(v.route) &&
-        typeof v.id === 'string',
-    )
-    .slice(0, 12);
+  const result: SearchHit[] = [];
+  const length = raw.length;
+  for (let i = 0; i < length && result.length < 12; i++) {
+    if (!(i in raw)) continue;
+    const v = raw[i];
+    if (
+      v &&
+      typeof v.title === 'string' &&
+      v.title.length <= 300 &&
+      typeof v.route === 'string' &&
+      /^\/[a-z-]+\/[0-9a-f-]{36}$/i.test(v.route) &&
+      typeof v.id === 'string'
+    ) {
+      result.push(v);
+    }
+  }
+  return result;
 }

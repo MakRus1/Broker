@@ -21,19 +21,21 @@ export function bulkInvoiceProblem(
 ): string | undefined {
   if (!items.length) return translate(locale, 'bulk.selectCharges');
   if (items.length > 500) return translate(locale, 'bulk.chargeLimit');
-  if (items.some((item) => item.archived || item.invoice))
-    return translate(locale, 'bulk.uninvoicedCharges');
   const first = items[0];
-  if (
-    items.some(
-      (item) =>
-        item.direction !== first.direction ||
+  let hasDifferentDetails = false;
+  for (const item of items) {
+    if (item.archived || item.invoice) return translate(locale, 'bulk.uninvoicedCharges');
+    if (
+      !hasDifferentDetails &&
+      (item.direction !== first.direction ||
         item.counterparty_id !== first.counterparty_id ||
         item.contract_id !== first.contract_id ||
-        item.invoice_currency !== first.invoice_currency,
-    )
-  )
-    return translate(locale, 'bulk.sameChargeParties');
+        item.invoice_currency !== first.invoice_currency)
+    ) {
+      hasDifferentDetails = true;
+    }
+  }
+  if (hasDifferentDetails) return translate(locale, 'bulk.sameChargeParties');
 }
 
 // Один save проверяет все услуги и редакцию счёта в одной серверной транзакции.

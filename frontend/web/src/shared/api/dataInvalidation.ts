@@ -2,7 +2,7 @@
 // Настройки пользователя, переводы и запросы чтения её не меняют.
 let revision = 0;
 let version = 0;
-const listeners = new Set<() => void>();
+const listeners = new Map<() => void, symbol>();
 export function isDataMutation(path: string): boolean {
   return /^\/api\/v1\/.+\/(save|create|update|set|set-archived|add|remove|delete|add-service-charge|detach-service-charge)$/.test(
     path,
@@ -14,7 +14,10 @@ export function invalidateRegistryData() {
 }
 function notify() {
   version++;
-  listeners.forEach((listener) => listener());
+  // Снимок фиксирует состав подписок, а метка отличает повторную подписку.
+  for (const [listener, subscription] of Array.from(listeners)) {
+    if (listeners.get(listener) === subscription) listener();
+  }
 }
 export const registryDataRevision = () => revision;
 export const registryActivitySnapshot = () => version;
@@ -23,8 +26,10 @@ export function subscribeRegistryActivity(listener: () => void) {
     window.addEventListener('focus', notify);
     document.addEventListener('visibilitychange', onVisible);
   }
-  listeners.add(listener);
+  const subscription = listeners.get(listener) ?? Symbol();
+  listeners.set(listener, subscription);
   return () => {
+    if (listeners.get(listener) !== subscription) return;
     listeners.delete(listener);
     if (!listeners.size && typeof window !== 'undefined') {
       window.removeEventListener('focus', notify);

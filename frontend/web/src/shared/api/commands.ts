@@ -39,15 +39,19 @@ export class Commands {
     return () => this.execute<T>(path, session, fingerprint, snapshot);
   }
 
+  private clearIfCurrent(fingerprint: string, snapshot: string) {
+    if (this.pending.get(fingerprint) === snapshot) this.pending.delete(fingerprint);
+  }
+
   private async execute<T>(path: string, session: Session, fingerprint: string, snapshot: string) {
     this.pending.set(fingerprint, snapshot);
     try {
       const result = await request<T>(path, session, JSON.parse(snapshot));
-      this.pending.delete(fingerprint);
+      this.clearIfCurrent(fingerprint, snapshot);
       return result;
     } catch (value) {
       if (value instanceof ApiError && value.status >= 400 && value.status < 500)
-        this.pending.delete(fingerprint);
+        this.clearIfCurrent(fingerprint, snapshot);
       throw value;
     }
   }

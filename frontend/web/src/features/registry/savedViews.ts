@@ -17,6 +17,7 @@ export function restoreSavedViews(raw: unknown): SavedView[] {
       typeof entry.id !== 'string' ||
       entry.id.length > 64 ||
       !entry.id ||
+      result.some((view) => view.id === entry.id) ||
       typeof entry.name !== 'string' ||
       !entry.name.trim() ||
       entry.name.length > 64 ||
@@ -24,8 +25,7 @@ export function restoreSavedViews(raw: unknown): SavedView[] {
       typeof entry.query !== 'object' ||
       Array.isArray(entry.query) ||
       !Array.isArray(entry.columns) ||
-      JSON.stringify(entry).length > 24000 ||
-      result.some((view) => view.id === entry.id)
+      JSON.stringify(entry).length > 24000
     )
       continue;
     result.push({

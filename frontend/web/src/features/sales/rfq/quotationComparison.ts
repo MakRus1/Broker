@@ -59,7 +59,12 @@ export function comparableQuotationServices(quotes: RfqQuote[]) {
         };
         services.set(key, service);
       }
-      service.lines.set(quote.id, [...(service.lines.get(quote.id) ?? []), line]);
+      let quoteLines = service.lines.get(quote.id);
+      if (!quoteLines) {
+        quoteLines = [];
+        service.lines.set(quote.id, quoteLines);
+      }
+      quoteLines.push(line);
     }
   }
   return [...services.values()];

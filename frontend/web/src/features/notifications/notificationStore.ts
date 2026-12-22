@@ -109,6 +109,7 @@ export class NotificationStore {
     this.update(this.items.map((item) => (item.id === id ? { ...item, toast: false } : item)));
   };
   markRead = (id?: string) => {
+    if (!this.items.some((item) => (!id || item.id === id) && (!item.read || item.toast))) return;
     const ids = this.items
       .filter((item) => item.remote && !item.read && (!id || item.id === id))
       .map((item) => item.id);

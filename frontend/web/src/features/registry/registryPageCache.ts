@@ -11,6 +11,19 @@ interface StoredPage<T, Cursor> {
 }
 export class RegistryPageChanged extends Error {}
 
+function selectionAborted() {
+  return new Error('Selection request aborted');
+}
+
+function fetchSelectionPage<T>(load: () => Promise<T>, signal: AbortSignal) {
+  let onAbort: () => void;
+  return new Promise<T>((resolve, reject) => {
+    onAbort = () => reject(selectionAborted());
+    signal.addEventListener('abort', onAbort);
+    load().then(resolve, reject);
+  }).finally(() => signal.removeEventListener('abort', onAbort));
+}
+
 // Only identities/cursors survive eviction. Payload is bounded by pages near the viewport.
 export class RegistryPageCache<T extends { id: string }, Cursor> {
   readonly pages: StoredPage<T, Cursor>[] = [];
@@ -73,12 +86,12 @@ export class RegistryPageCache<T extends { id: string }, Cursor> {
       if (index !== undefined) indices.add(index);
     }
     for (const index of [...indices].sort((a, b) => a - b)) {
-      if (signal.aborted) throw new Error('Selection request aborted');
+      if (signal.aborted) throw selectionAborted();
       const stored = this.pages[index];
       const page = stored.items
         ? { items: stored.items, next_cursor: stored.next }
-        : await fetch(stored.cursor);
-      if (signal.aborted) throw new Error('Selection request aborted');
+        : await fetchSelectionPage(() => fetch(stored.cursor), signal);
+      if (signal.aborted) throw selectionAborted();
       this.validate(index, page);
       selected.push(...page.items.filter((item) => ids.has(item.id)));
     }

@@ -154,8 +154,12 @@ export const searchSources: SearchSource[] = [
 export function permittedSources(session: Session) {
   return searchSources.filter((source) => session.permissions.includes(source.permission));
 }
+const searchSourceRoute = /^\/(.*)\/[0-9a-f-]{36}(?:\/(?:edit|route))?$/i;
+
 export function sourceForRoute(route: string, sources: SearchSource[]) {
-  return sources.find((source) =>
-    new RegExp(`^/${source.id}/[0-9a-f-]{36}(?:/(?:edit|route))?$`, 'i').test(route),
-  );
+  const match = searchSourceRoute.exec(route);
+  if (!match) return undefined;
+
+  const sourceId = match[1].toLowerCase();
+  return sources.find((source) => source.id.toLowerCase() === sourceId);
 }

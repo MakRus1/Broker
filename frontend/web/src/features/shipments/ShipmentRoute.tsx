@@ -50,10 +50,12 @@ export function ShipmentRoute({
   const unassigned =
     (progress?.total ?? 0) -
     segments.reduce((total, segment) => total + (counts.get(segment.id) ?? 0), 0);
+  const typeNames = new Map<string, string>();
+  for (const { code, name } of types) {
+    if (!typeNames.has(code)) typeNames.set(code, name);
+  }
   const title = (type: string) =>
-    registryValueLabel('mode', type, locale) ??
-    types.find((item) => item.code === type)?.name ??
-    type;
+    registryValueLabel('mode', type, locale) ?? typeNames.get(type) ?? type;
   const update = (index: number, value: LogisticsShipmentRouteSegment) =>
     onChange?.(segments.map((old, i) => (i === index ? value : old)));
   function move(index: number, delta: number) {

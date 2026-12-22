@@ -37,6 +37,11 @@ export function RouteEditorFields({
     const { id } = stage;
     if (!initialSegmentsById.has(id)) initialSegmentsById.set(id, stage);
   }
+  const customersById = new Map<Counterparty['id'], Counterparty>();
+  for (const customer of customers) {
+    const { id } = customer;
+    if (!customersById.has(id)) customersById.set(id, customer);
+  }
   const update = (index: number, value: PlannedRouteSegment) =>
     onChange(segments.map((stage, i) => (i === index ? value : stage)));
   return (
@@ -54,6 +59,10 @@ export function RouteEditorFields({
       <fieldset disabled={disabled}>
         {segments.map((route_segment, index) => {
           const sharedStage = initialSegmentsById.get(route_segment.id) ?? route_segment;
+          const carrier =
+            route_segment.contractor_id == null
+              ? undefined
+              : customersById.get(route_segment.contractor_id);
           return route_segment.mode === 'sea' || route_segment.mode === 'air' ? (
             <details
               className="route-segment"
@@ -119,8 +128,7 @@ export function RouteEditorFields({
                     {routeDirection({ ...route_segment, plan: sharedStage.plan }, locale)}
                   </span>
                   <span className="route-summary-carrier">
-                    {customers.find((item) => item.id === route_segment.contractor_id)?.name ||
-                      translate('forms.carrierNotSelected')}
+                    {carrier?.name || translate('forms.carrierNotSelected')}
                   </span>
                   {route_segment.rail && (
                     <>

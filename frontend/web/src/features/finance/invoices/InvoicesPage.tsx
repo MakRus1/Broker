@@ -48,6 +48,7 @@ import { useFieldValidation } from '../../../shared/forms/fieldValidation';
 import { currenciesWithCurrent } from '../currencies';
 import { formatFixed } from '../services/serviceCharges';
 import { invoiceRegistry } from './invoices';
+import { availableServiceCharges } from './availableServiceCharges';
 
 type Draft = Omit<Invoice, 'invoice_date' | 'due_date'> & {
   invoice_date: CalendarDate | null;
@@ -704,30 +705,27 @@ export function InvoicesPage({
                     <div className="invoice-services-footer">
                       <details className="invoice-service-picker" open={!selected.length}>
                         <summary>{translate('forms.addServiceCharges')}</summary>
-                        {candidates
-                          .filter((x) => !selected.some((y) => y.id === x.id))
-                          .map((charge) => (
-                            <label className="invoice-candidate" key={charge.id}>
-                              <input
-                                type="checkbox"
-                                checked={false}
-                                onChange={() => setSelected([...selected, charge])}
-                              />
-                              <span>
-                                <strong>{charge.label_name}</strong>
-                                <small>
-                                  {charge.transportation_id
-                                    ? translate('registryValue.unit.transportation')
-                                    : translate('registryField.shipment_id')}{' '}
-                                  · {charge.note ?? counterpartyName(charge.counterparty_id)}
-                                </small>
-                              </span>
-                              <span>
-                                {formatFixed(charge.invoice_total_minor, 2)}{' '}
-                                {charge.invoice_currency}
-                              </span>
-                            </label>
-                          ))}
+                        {availableServiceCharges(candidates, selected).map((charge) => (
+                          <label className="invoice-candidate" key={charge.id}>
+                            <input
+                              type="checkbox"
+                              checked={false}
+                              onChange={() => setSelected([...selected, charge])}
+                            />
+                            <span>
+                              <strong>{charge.label_name}</strong>
+                              <small>
+                                {charge.transportation_id
+                                  ? translate('registryValue.unit.transportation')
+                                  : translate('registryField.shipment_id')}{' '}
+                                · {charge.note ?? counterpartyName(charge.counterparty_id)}
+                              </small>
+                            </span>
+                            <span>
+                              {formatFixed(charge.invoice_total_minor, 2)} {charge.invoice_currency}
+                            </span>
+                          </label>
+                        ))}
                         {candidateFailure && (
                           <p className="error" role="alert">
                             {candidateFailure}

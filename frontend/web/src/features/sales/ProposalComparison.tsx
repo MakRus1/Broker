@@ -19,21 +19,23 @@ export function ProposalComparison({
     string,
     { name: string; quantity: number; unit: string; segment?: string }
   >();
-  const key = (line: Proposal['lines'][number]) =>
-    JSON.stringify([
-      line.input.route_segment_id ?? '',
-      line.input.label_id,
-      line.input.unit,
-      line.input.quantity_milli,
-    ]);
-  for (const item of items)
-    for (const line of item.lines)
-      groups.set(key(line), {
+  const linesByProposal = items.map((item) => {
+    const byGroup = new Map<string, Proposal['lines']>();
+    for (const line of item.lines) {
+      const { route_segment_id, label_id, unit, quantity_milli } = line.input;
+      const id = JSON.stringify([route_segment_id ?? '', label_id, unit, quantity_milli]);
+      groups.set(id, {
         name: line.label_name,
-        quantity: line.input.quantity_milli,
-        unit: line.input.unit,
-        segment: line.input.route_segment_id,
+        quantity: quantity_milli,
+        unit,
+        segment: route_segment_id,
       });
+      const matches = byGroup.get(id);
+      if (matches) matches.push(line);
+      else byGroup.set(id, [line]);
+    }
+    return byGroup;
+  });
   const segments = inquiry.route_segments.map((segment) => segment.id);
   const money = (value: number, currency: string) => `${formatFixed(value, 2)} ${currency}`;
   const missingPurchase = (item: Proposal) => item.lines.some((line) => !line.purchase);
@@ -120,7 +122,7 @@ export function ProposalComparison({
                 return position(a.segment) - position(b.segment);
               })
               .map(([id, group]) => {
-                const matches = items.map((item) => item.lines.filter((line) => key(line) === id));
+                const matches = linesByProposal.map((byGroup) => byGroup.get(id) ?? []);
                 const signatures = matches.map((lines) =>
                   JSON.stringify(
                     lines

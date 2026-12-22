@@ -12,10 +12,10 @@ export class RegistryFreshness {
     return (
       !!loaded &&
       loaded.revision === revision &&
-      loaded.identity.length === identity.length &&
-      loaded.identity.every((value, index) => Object.is(value, identity[index])) &&
       now >= loaded.at &&
-      now - loaded.at < REGISTRY_MAX_AGE_MS
+      now - loaded.at < REGISTRY_MAX_AGE_MS &&
+      loaded.identity.length === identity.length &&
+      loaded.identity.every((value, index) => Object.is(value, identity[index]))
     );
   }
   complete(identity: readonly unknown[], revision: number, now = Date.now()) {

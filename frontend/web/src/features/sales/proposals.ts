@@ -5,10 +5,11 @@ export type ProposalDraft = Omit<ProposalInput, 'calculation_date'> & {
 };
 export function proposalMargin(total: ProposalTotal): string {
   if (!total.sale.net_minor) return '—';
-  return (
-    (((total.sale.net_minor - total.purchase.net_minor) / total.sale.net_minor) * 100).toFixed(1) +
-    '%'
-  );
+  const margin = (
+    ((total.sale.net_minor - total.purchase.net_minor) / total.sale.net_minor) *
+    100
+  ).toFixed(1);
+  return `${margin === '-0.0' ? '0.0' : margin}%`;
 }
 export function copyProposal(value: Proposal): ProposalInput {
   return { ...structuredClone(value.input), id: crypto.randomUUID() };

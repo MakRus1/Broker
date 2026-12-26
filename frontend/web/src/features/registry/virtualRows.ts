@@ -32,6 +32,7 @@ export function visibleRowIndices(
   const indices = Array.from({ length: end - start }, (_, index) => start + index);
   if (
     focused !== undefined &&
+    Number.isInteger(focused) &&
     focused >= 0 &&
     focused < count &&
     (focused < start || focused >= end)

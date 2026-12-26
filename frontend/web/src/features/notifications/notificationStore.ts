@@ -81,7 +81,8 @@ export class NotificationStore {
     this.hidden.clear();
     this.remoteInitialized = false;
     this.seenRemote.clear();
-    this.update(this.items.filter((item) => !item.remote));
+    if (this.items.some((item) => item.remote))
+      this.update(this.items.filter((item) => !item.remote));
   };
   private listeners = new Set<() => void>();
   subscribe = (listener: () => void) => {

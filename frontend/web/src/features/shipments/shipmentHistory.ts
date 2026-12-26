@@ -109,9 +109,14 @@ export function routeSegmentName(
     const change = own(field);
     return change?.after?.[0] ?? change?.before?.[0];
   };
-  const index = route.findIndex((segment) => segment.id === id);
-  const position = value('position') ?? (index < 0 ? undefined : String(index + 1));
-  const type = value('type') ?? (index < 0 ? undefined : route[index].type);
+  const eventPosition = value('position');
+  const eventType = value('type');
+  const index =
+    eventPosition == null || eventType == null
+      ? route.findIndex((segment) => segment.id === id)
+      : -1;
+  const position = eventPosition ?? (index < 0 ? undefined : String(index + 1));
+  const type = eventType ?? (index < 0 ? undefined : route[index].type);
   const label = type ? (registryValueLabel('mode', type, locale) ?? type) : undefined;
   if (!position) return label ?? `(${translate(locale, 'shipmentHistory.segmentRemoved')})`;
   return label ? `${position} · ${label}` : position;

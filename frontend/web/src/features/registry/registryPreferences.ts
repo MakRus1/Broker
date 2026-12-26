@@ -99,6 +99,7 @@ export function restoreColumns(
   }
 
   const result: ColumnPreference[] = [];
+  if (remainingDefinitions.size === 0) return result;
   for (const entry of saved) {
     const id = entry?.id;
     const definition = remainingDefinitions.get(id);
@@ -112,6 +113,7 @@ export function restoreColumns(
           ? Math.max(120, Math.min(900, entry.width))
           : definition.width,
     });
+    if (remainingDefinitions.size === 0) break;
   }
   for (const [id, definition] of remainingDefinitions) {
     result.push({

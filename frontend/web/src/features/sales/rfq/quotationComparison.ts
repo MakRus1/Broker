@@ -80,6 +80,8 @@ export function selectQuotationAlternatives(
   keys: string[],
   checked: boolean,
 ): Set<string> {
+  if (keys.length === 0) return new Set(previous);
+
   const services = new Map(
     items.flatMap((rfq) =>
       rfq.input.quotes.flatMap((quote) =>

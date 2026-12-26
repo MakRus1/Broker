@@ -152,7 +152,8 @@ export const searchSources: SearchSource[] = [
   ),
 ];
 export function permittedSources(session: Session) {
-  return searchSources.filter((source) => session.permissions.includes(source.permission));
+  const permissions = new Set(session.permissions);
+  return searchSources.filter((source) => permissions.has(source.permission));
 }
 const searchSourceRoute = /^\/(.*)\/[0-9a-f-]{36}(?:\/(?:edit|route))?$/i;
 

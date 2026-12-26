@@ -26,9 +26,13 @@ export function restoreShipmentQuery(raw: unknown): ShipmentRegistryQuery {
 }
 function restoreRouteFilters(raw: unknown) {
   if (!Array.isArray(raw) || raw.length > 8) return undefined;
-  const groups = raw.map((value) => ({ filters: restoreColumnFilters(value?.filters) }));
-  if (groups.some((value) => !value.filters?.length)) return undefined;
-  return groups as import('../transportations/transportationRegistry').RouteFilterGroup[];
+  const groups: { filters: ColumnFilter[] }[] = [];
+  for (const value of raw) {
+    const filters = restoreColumnFilters(value?.filters);
+    if (!filters?.length) return undefined;
+    groups.push({ filters });
+  }
+  return groups;
 }
 export function restoreTransportationQuery(raw: unknown): RegistryQuery {
   const value = object(raw);

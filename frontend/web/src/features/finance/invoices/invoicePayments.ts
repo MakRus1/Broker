@@ -50,7 +50,12 @@ export function invoicePaymentProblem(
 ): string | undefined {
   if (!targets.length) return translate(locale, 'bulk.selectInvoices');
   if (targets.length > 100) return translate(locale, 'bulk.invoiceLimit');
-  if (targets.some(({ invoice, outstanding_minor }) => invoice.archived || outstanding_minor <= 0))
+  if (
+    targets.some(
+      ({ invoice, outstanding_minor }) =>
+        invoice.archived || !Number.isFinite(outstanding_minor) || outstanding_minor <= 0,
+    )
+  )
     return translate(locale, 'bulk.openInvoices');
   const first = targets[0].invoice;
   if (

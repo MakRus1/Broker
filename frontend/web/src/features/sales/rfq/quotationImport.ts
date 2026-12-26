@@ -34,8 +34,9 @@ export function replaceQuotedServices(
   );
   const consumed = new Set<string>();
   const result = existing.flatMap((line) => {
+    if (!line.quote_source) return [line];
     const key = quotationServiceKey(line.route_segment_id, line.label_id);
-    const replacement = line.quote_source ? replacements.get(key) : undefined;
+    const replacement = replacements.get(key);
     if (!replacement) return [line];
     if (consumed.has(key)) return [];
     consumed.add(key);

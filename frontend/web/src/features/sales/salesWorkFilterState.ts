@@ -22,6 +22,8 @@ export function hasWorkFilter(filters: ColumnFilter[] | undefined, expected: Col
   return (filters ?? []).some(
     (filter) =>
       filter.field === expected.field &&
+      filter.empty === expected.empty &&
+      filter.query === expected.query &&
       (filter.values === expected.values ||
         JSON.stringify(filter.values) ===
           (serialized
@@ -29,8 +31,6 @@ export function hasWorkFilter(filters: ColumnFilter[] | undefined, expected: Col
             : ((serializedExpected = JSON.stringify(expected.values)),
               (serialized = true),
               serializedExpected))) &&
-      filter.empty === expected.empty &&
-      filter.query === expected.query &&
       filter.date_from?.toString() === expected.date_from?.toString() &&
       filter.date_to?.toString() === expected.date_to?.toString(),
   );

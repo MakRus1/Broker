@@ -19,7 +19,7 @@ export class PreferenceStore {
   private deferredSaves = new Map<string, Promise<boolean> | undefined>();
   private conflicts = new Map<string, { local: unknown; different: boolean }>();
   private timers = new Map<string, ReturnType<typeof setTimeout>>();
-  private listeners = new Set<() => void>();
+  private listeners = new Map<() => void, object>();
   private version = 0;
   private keyVersions = new Map<string, number>();
   private keyValues = new Map<string, string | undefined>();
@@ -40,9 +40,10 @@ export class PreferenceStore {
     if (!ready) this.error = 'preferences.unavailable';
   }
   subscribe = (listener: () => void) => {
-    this.listeners.add(listener);
+    const registration = this.listeners.get(listener) ?? {};
+    this.listeners.set(listener, registration);
     return () => {
-      this.listeners.delete(listener);
+      if (this.listeners.get(listener) === registration) this.listeners.delete(listener);
     };
   };
   snapshot = () => this.version;
@@ -61,7 +62,9 @@ export class PreferenceStore {
         this.keyVersions.set(key, this.version);
       }
     } else this.refreshVersion = this.version;
-    this.listeners.forEach((listener) => listener());
+    for (const [listener, registration] of [...this.listeners]) {
+      if (this.listeners.get(listener) === registration) listener();
+    }
   }
   private key(legacyKey: string) {
     const prefix = `broker:registry:${encodeURIComponent(this.subject)}:`;

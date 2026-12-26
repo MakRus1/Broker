@@ -31,6 +31,7 @@ export class RegistryPageCache<T extends { id: string }, Cursor> {
   protectedPages = new Set<number>();
   private readonly pageById = new Map<string, number>();
   private readonly loadedPages = new Set<number>();
+  private readonly seenCursors = new Set<string | undefined>();
   constructor(readonly limit = 8) {}
   get more() {
     return !!this.pages.length && this.pages.at(-1)!.next !== undefined;
@@ -39,15 +40,19 @@ export class RegistryPageCache<T extends { id: string }, Cursor> {
     return this.pages.at(-1)?.next;
   }
   append(page: RegistryPage<T, Cursor>) {
+    const cursorKey = page.next_cursor != null ? JSON.stringify(page.next_cursor) : undefined;
     if (
       page.next_cursor != null &&
-      (!page.items.length || JSON.stringify(page.next_cursor) === JSON.stringify(this.next))
+      (!page.items.length ||
+        cursorKey === JSON.stringify(this.next) ||
+        this.seenCursors.has(cursorKey))
     )
       throw new RegistryPageChanged('Registry cursor did not advance');
     const ids = page.items.map((item) => item.id);
     if (ids.some((id) => this.pageById.has(id)) || new Set(ids).size !== ids.length)
       throw new RegistryPageChanged('Registry page identities changed');
     const index = this.pages.length;
+    if (page.next_cursor != null) this.seenCursors.add(cursorKey);
     this.pages.push({
       cursor: this.next,
       next: page.next_cursor ?? undefined,

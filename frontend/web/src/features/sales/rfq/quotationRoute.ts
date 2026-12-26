@@ -16,5 +16,7 @@ function routeSnapshot(value: unknown): string {
 export function quotationRouteState(rfq: Rfq, segments: LogisticsShipmentRouteSegment[]) {
   const current = segments.find((segment) => segment.id === rfq.input.route_segment_id);
   if (!current) return 'removed';
-  return routeSnapshot(current) === routeSnapshot(rfq.route_segment) ? 'current' : 'changed';
+  const snapshot = rfq.route_segment;
+  if (current === snapshot) return 'current';
+  return routeSnapshot(current) === routeSnapshot(snapshot) ? 'current' : 'changed';
 }

@@ -10,12 +10,16 @@ export function suggestionHits(
   permitted: (route: string) => boolean,
 ): SearchHit[] {
   if (!open || term.trim().length >= 2) return [];
+  const matchesKind = (route: string) => !kind || route.startsWith('/' + kind + '/');
   const openHits = tabs
-    .filter((tab) => permitted(tab.route))
+    .filter((tab) => matchesKind(tab.route) && permitted(tab.route))
     .map((tab) => ({ id: tab.id, title: tab.title, detail: '', route: tab.route }));
   const openRoutes = new Set(openHits.map((hit) => hit.route));
   return [
     ...openHits,
-    ...recent.filter((hit) => permitted(hit.route) && !openRoutes.has(hit.route)),
-  ].filter((hit) => !kind || hit.route.startsWith('/' + kind + '/'));
+    ...recent.filter((hit) => {
+      const route = hit.route;
+      return matchesKind(route) && permitted(route) && !openRoutes.has(route);
+    }),
+  ];
 }

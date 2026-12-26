@@ -83,17 +83,21 @@ export class NotificationStore {
     this.seenRemote.clear();
     this.update(this.items.filter((item) => !item.remote));
   };
-  private listeners = new Set<() => void>();
+  private listeners = new Map<() => void, symbol>();
   subscribe = (listener: () => void) => {
-    this.listeners.add(listener);
+    const registration = this.listeners.get(listener) ?? Symbol();
+    this.listeners.set(listener, registration);
     return () => {
-      this.listeners.delete(listener);
+      if (this.listeners.get(listener) === registration) this.listeners.delete(listener);
     };
   };
   snapshot = () => this.items;
   private update(items: NotificationItem[]) {
     this.items = items;
-    this.listeners.forEach((listener) => listener());
+    const listeners = Array.from(this.listeners);
+    listeners.forEach(([listener, registration]) => {
+      if (this.listeners.get(listener) === registration) listener();
+    });
   }
   publish = (input: NotificationInput) => {
     const id = input.id ?? crypto.randomUUID();

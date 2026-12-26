@@ -140,10 +140,14 @@ export function changedSegments(
   before: readonly PlannedRouteSegment[],
   after: readonly PlannedRouteSegment[],
 ) {
-  const original = new Map(
-    before.map((stage) => [stage.id, JSON.stringify(segmentDetails(stage))]),
-  );
-  return after.filter((stage) => original.get(stage.id) !== JSON.stringify(segmentDetails(stage)));
+  const original = new Map(before.map((stage) => [stage.id, stage]));
+  return after.filter((stage) => {
+    const previous = original.get(stage.id);
+    return (
+      !previous ||
+      JSON.stringify(segmentDetails(previous)) !== JSON.stringify(segmentDetails(stage))
+    );
+  });
 }
 
 export function segmentSaveRequest(

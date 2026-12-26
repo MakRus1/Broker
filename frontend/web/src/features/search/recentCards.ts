@@ -15,7 +15,7 @@ export function restoreRecentCards(raw: unknown): SearchHit[] {
       /^\/[a-z-]+\/[0-9a-f-]{36}$/i.test(v.route) &&
       typeof v.id === 'string'
     ) {
-      result.push(v);
+      result.push({ ...v, detail: typeof v.detail === 'string' ? v.detail : '' });
     }
   }
   return result;

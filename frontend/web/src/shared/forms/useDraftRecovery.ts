@@ -16,7 +16,8 @@ export function parseDraft(raw: string | null, now = Date.now()): DraftEnvelope 
     return value?.version === 1 &&
       Number.isSafeInteger(value.revision) &&
       value.revision >= 0 &&
-      typeof value.savedAt === 'number' &&
+      Number.isSafeInteger(value.savedAt) &&
+      value.savedAt >= 0 &&
       value.savedAt <= now &&
       now - value.savedAt < lifetime &&
       value.value &&

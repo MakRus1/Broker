@@ -39,5 +39,9 @@ export function registryStatus(value: string | null): string {
     BANKRUPT: 'Банкротство',
     REORGANIZING: 'В процессе реорганизации',
   };
-  return value ? (labels[value] ?? value) : 'Нет сведений о статусе';
+  return value
+    ? Object.prototype.hasOwnProperty.call(labels, value)
+      ? labels[value]
+      : value
+    : 'Нет сведений о статусе';
 }

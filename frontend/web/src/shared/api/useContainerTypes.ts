@@ -3,7 +3,8 @@ import { api } from './bff';
 import type { Session } from './session';
 
 type ContainerGroup = { code: string; name: string; iso_codes: string[] };
-type Subscriber = (groups: ContainerGroup[], failure: string) => void;
+type Catalog = { groups: ContainerGroup[]; types: string[]; failure: string };
+type Subscriber = (catalog: Catalog) => void;
 type Load = {
   controller: AbortController;
   subscribers: Set<Subscriber>;
@@ -19,7 +20,8 @@ function startLoad(session: Session) {
     // Ответ отменённого запроса может прийти после запуска нового.
     if (pending.get(session) !== load) return;
     pending.delete(session);
-    for (const notify of load.subscribers) notify(groups, failure);
+    const catalog: Catalog = { groups, types: groups.map(({ code }) => code), failure };
+    for (const notify of load.subscribers) notify(catalog);
     load.subscribers.clear();
   }
 
@@ -37,11 +39,8 @@ export function useContainerTypes(session: Session, enabled = true) {
     setResult(null);
     if (!enabled) return;
     const load = pending.get(session) ?? startLoad(session);
-    const notify: Subscriber = (items, message) => {
-      setResult({
-        session,
-        catalog: { groups: items, types: items.map(({ code }) => code), failure: message },
-      });
+    const notify: Subscriber = (catalog) => {
+      setResult({ session, catalog });
     };
     load.subscribers.add(notify);
     return () => {

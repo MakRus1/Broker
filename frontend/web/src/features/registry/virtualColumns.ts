@@ -38,6 +38,7 @@ export function columnSlots(
 ): ColumnSlot[] {
   const offsets = columnOffsets(widths);
   const count = widths.length;
+  left = Number.isFinite(left) ? left : 0;
   left = Math.min(Math.max(0, left), Math.max(0, offsets[count] - viewport));
   const windowStart = left - COLUMN_OVERSCAN;
   const windowEnd = left + viewport + COLUMN_OVERSCAN;

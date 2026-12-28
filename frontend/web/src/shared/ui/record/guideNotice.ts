@@ -19,6 +19,7 @@ export function claimGuideNotice(
   subject: string,
   editing: boolean,
 ): boolean {
+  if (!subject.trim()) return false;
   const mode = editing ? 'edit' : 'view';
   const key = preferenceKey(subject, 'guide-help', 'seen-modes');
   const raw = store.read(key);

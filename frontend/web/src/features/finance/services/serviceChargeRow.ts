@@ -18,6 +18,7 @@ export function serviceChargeRow(
     }),
     onClick: (event) => {
       if (
+        event.defaultPrevented ||
         (event.target as HTMLElement).closest(
           'a,button,input,select,textarea,summary,details,dialog,[role="button"],[role="combobox"]',
         ) ||
@@ -27,7 +28,12 @@ export function serviceChargeRow(
       onOpen(charge);
     },
     onKeyDown: (event) => {
-      if (event.target === event.currentTarget && event.key === 'Enter') {
+      if (
+        !event.defaultPrevented &&
+        !event.repeat &&
+        event.target === event.currentTarget &&
+        event.key === 'Enter'
+      ) {
         event.preventDefault();
         onOpen(charge);
       }

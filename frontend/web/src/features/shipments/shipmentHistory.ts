@@ -58,14 +58,14 @@ export const shipmentHistoryFields: Readonly<Record<string, MessageKey>> = {
   'air.documents': 'route.documents.airWaybills',
 };
 
-const bookingStatuses: Readonly<Record<string, MessageKey>> = {
-  placed: 'route.documents.placed',
-  confirmed: 'route.documents.confirmed',
-};
-const legs: Readonly<Record<string, MessageKey>> = {
-  ocean: 'route.documents.ocean',
-  feeder: 'route.documents.feeder',
-};
+const bookingStatuses = new Map<string, MessageKey>([
+  ['placed', 'route.documents.placed'],
+  ['confirmed', 'route.documents.confirmed'],
+]);
+const legs = new Map<string, MessageKey>([
+  ['ocean', 'route.documents.ocean'],
+  ['feeder', 'route.documents.feeder'],
+]);
 
 /** Значения участков маршрута: тип участка, статус букинга и плечо коносамента. */
 export function shipmentHistoryFormat(
@@ -79,14 +79,20 @@ export function shipmentHistoryFormat(
     return values.map((value) => registryValueLabel('mode', value, locale) ?? value).join(', ');
   if (change.field === 'sea.booking.status')
     return values
-      .map((value) => (bookingStatuses[value] ? translate(locale, bookingStatuses[value]) : value))
+      .map((value) => {
+        const key = bookingStatuses.get(value);
+        return key ? translate(locale, key) : value;
+      })
       .join(', ');
   if (change.field === 'sea.documents')
     return values
       .map((value) =>
         value
           .split(' · ')
-          .map((part) => (legs[part] ? translate(locale, legs[part]) : part))
+          .map((part) => {
+            const key = legs.get(part);
+            return key ? translate(locale, key) : part;
+          })
           .join(' · '),
       )
       .join('\n');

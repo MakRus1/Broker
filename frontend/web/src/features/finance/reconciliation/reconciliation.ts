@@ -80,7 +80,9 @@ export function reconciliationCsv(
       item.currency,
       CalendarDate.fromISO(item.date).toDisplayString(),
       `${translate(locale, reconciliationLabelKeys[item.kind])} № ${item.number}`,
-      context.ownCompanies[item.own_company_id] ?? '',
+      Object.prototype.hasOwnProperty.call(context.ownCompanies, item.own_company_id)
+        ? (context.ownCompanies[item.own_company_id] ?? '')
+        : '',
       formatFixed(item.debit_minor, 2),
       formatFixed(item.credit_minor, 2),
       formatFixed(item.balance_minor, 2),

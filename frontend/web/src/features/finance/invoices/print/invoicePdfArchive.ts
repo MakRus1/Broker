@@ -7,7 +7,10 @@ export const maxArchiveBytes = 50 * 1024 * 1024;
 export type ArchiveFailure = { id: string; number: string; message: string };
 export type ArchiveResult = { blob?: Blob; ready: number; failures: ArchiveFailure[] };
 export function invoiceArchiveFilename(invoice: Pick<Invoice, 'id' | 'number' | 'invoice_date'>) {
-  const number = invoice.number.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 70);
+  const sanitized = invoice.number.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_');
+  let number = sanitized.slice(0, 70);
+  if (/[\uD800-\uDBFF]/.test(number.slice(-1)) && /[\uDC00-\uDFFF]/.test(sanitized.slice(70, 71)))
+    number = number.slice(0, -1);
   return `${interfaceText('print.invoicePrefix')}_${number}_${invoice.invoice_date}_${invoice.id}.pdf`;
 }
 async function render(data: InvoicePrintData) {

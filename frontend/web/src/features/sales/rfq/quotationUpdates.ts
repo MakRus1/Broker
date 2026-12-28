@@ -23,13 +23,14 @@ export function quotationUpdates(
   date: string,
   segments?: LogisticsShipmentRouteSegment[],
 ) {
-  const requests = firstById(items, (rfq) => rfq.input.id);
+  let requests: Map<string, Rfq> | undefined;
   const byRequest = new Map<Rfq, { ready: boolean; quotes: Map<string, RfqQuote> }>();
   const byQuote = new Map<RfqQuote, Map<string, RfqQuoteLine>>();
 
   return lines.flatMap((line) => {
     const source = line.quote_source;
     if (!source) return [];
+    requests ??= firstById(items, (rfq) => rfq.input.id);
     const rfq = requests.get(source.rfq_id);
     if (!rfq || rfq.revision <= source.revision) return [];
 

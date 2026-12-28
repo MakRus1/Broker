@@ -68,9 +68,12 @@ export const financialHistoryFormat: HistoryValueFormat = (change, values, local
   if (!values.length) return undefined;
   if (change.field === 'vat_rate_basis_points')
     return values
-      .map(
-        (value) => `${(Number(value) / 100).toLocaleString(locale === 'ru' ? 'ru-RU' : 'en-US')}%`,
-      )
+      .map((value) => {
+        if (!value || /[^0-9]/.test(value)) return value;
+        const basisPoints = Number(value);
+        if (basisPoints > 10000) return value;
+        return `${(basisPoints / 100).toLocaleString(locale === 'ru' ? 'ru-RU' : 'en-US')}%`;
+      })
       .join(', ');
   if (change.kind !== 'code') return undefined;
   return values.map((value) => codeLabel(change.field, value, locale)).join(', ');

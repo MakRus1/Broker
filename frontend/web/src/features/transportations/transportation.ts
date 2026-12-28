@@ -108,8 +108,10 @@ export function utcDateTime(value: string, locale: Locale = 'ru'): string {
   return date.toISOString().replace('.000Z', 'Z');
 }
 export function formatDate(value?: string, locale: Locale = 'ru'): string {
-  return value
-    ? new Date(value).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' })
+  if (!value) return '—';
+  const date = new Date(value);
+  return Number.isFinite(date.getTime())
+    ? date.toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' })
     : '—';
 }
 // Данные перевозки по участку в том виде, в котором их сохраняет Logistics.

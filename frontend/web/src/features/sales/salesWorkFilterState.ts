@@ -16,6 +16,31 @@ export function salesWorkFilters(subject: string, displayName: string, now = new
     { id: 'noContacts', filter: { field: 'has_contacts', values: ['false'] } },
   ] as const satisfies readonly { id: string; filter: ColumnFilter }[];
 }
+function sameNumber(left: ColumnFilter['number'], right: ColumnFilter['number']) {
+  return (
+    left === right ||
+    (left !== undefined &&
+      right !== undefined &&
+      left.op === right.op &&
+      left.value === right.value &&
+      left.to === right.to)
+  );
+}
+
+function sameMoney(left: ColumnFilter['money'], right: ColumnFilter['money']) {
+  return (
+    left === right ||
+    (left !== undefined &&
+      right !== undefined &&
+      left.length === right.length &&
+      left.every(
+        (condition, index) =>
+          condition.currency === right[index].currency &&
+          sameNumber(condition.number, right[index].number),
+      ))
+  );
+}
+
 export function hasWorkFilter(filters: ColumnFilter[] | undefined, expected: ColumnFilter) {
   let serializedExpected: string | undefined;
   let serialized = false;
@@ -32,7 +57,9 @@ export function hasWorkFilter(filters: ColumnFilter[] | undefined, expected: Col
               (serialized = true),
               serializedExpected))) &&
       filter.date_from?.toString() === expected.date_from?.toString() &&
-      filter.date_to?.toString() === expected.date_to?.toString(),
+      filter.date_to?.toString() === expected.date_to?.toString() &&
+      sameNumber(filter.number, expected.number) &&
+      sameMoney(filter.money, expected.money),
   );
 }
 export function toggleWorkFilter(

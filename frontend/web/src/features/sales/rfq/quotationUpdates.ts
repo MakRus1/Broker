@@ -45,20 +45,21 @@ export function quotationUpdates(
       byRequest.set(rfq, request);
     }
     const quote = request.quotes.get(source.quote_id);
-    let positions = quote && byQuote.get(quote);
-    if (quote && !positions) {
-      positions = firstById(quote.lines, (position) => position.id);
-      byQuote.set(quote, positions);
+    let current: RfqQuoteLine | undefined;
+    if (request.ready && quote && (!quote.valid_until || quote.valid_until >= date)) {
+      let positions = byQuote.get(quote);
+      if (!positions) {
+        positions = firstById(quote.lines, (position) => position.id);
+        byQuote.set(quote, positions);
+      }
+      current = positions.get(source.line_id);
     }
-    const current = positions?.get(source.line_id);
-    const available =
-      request.ready && quote && current && (!quote.valid_until || quote.valid_until >= date);
     return [
       {
         line,
         rfq,
         quote,
-        replacement: available ? quotationLines(rfq, quote, [current])[0] : undefined,
+        replacement: quote && current ? quotationLines(rfq, quote, [current])[0] : undefined,
       },
     ];
   });

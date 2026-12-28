@@ -117,17 +117,16 @@ export function financialHistoryTitle(
           : 'history.allocationAdded',
     );
   }
-  const archived = event.changes.find((change) => change.field === 'archived' && !change.subject);
-  const action: MessageKey =
-    event.revision === 1 && event.action.startsWith('create')
-      ? 'history.created'
-      : archived?.after?.[0] === 'true'
-        ? 'history.archived'
-        : archived?.after?.[0] === 'false' && archived.before
-          ? 'history.restored'
-          : 'history.updated';
   return translate(locale, 'history.documentTitle', {
     document: translate(locale, entityKeys[entity]),
-    action: translate(locale, action),
+    action: translate(locale, documentAction(event)),
   });
+}
+
+function documentAction(event: ChangeEvent): MessageKey {
+  if (event.revision === 1 && event.action.startsWith('create')) return 'history.created';
+  const archived = event.changes.find((change) => change.field === 'archived' && !change.subject);
+  if (archived?.after?.[0] === 'true') return 'history.archived';
+  if (archived?.after?.[0] === 'false' && archived.before) return 'history.restored';
+  return 'history.updated';
 }

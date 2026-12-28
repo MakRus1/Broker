@@ -2,15 +2,13 @@ import { api, type Invoice, type InvoicePrintData } from '../../../../shared/api
 import { interfaceText } from '../../../../shared/localization/interfaceText';
 import { strToU8, zipSync } from 'fflate';
 import type { Session } from '../../../../shared/api/session';
+import { invoiceNumberForFilename } from './invoiceNumberForFilename';
 export const maxArchiveInvoices = 100;
 export const maxArchiveBytes = 50 * 1024 * 1024;
 export type ArchiveFailure = { id: string; number: string; message: string };
 export type ArchiveResult = { blob?: Blob; ready: number; failures: ArchiveFailure[] };
 export function invoiceArchiveFilename(invoice: Pick<Invoice, 'id' | 'number' | 'invoice_date'>) {
-  const sanitized = invoice.number.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_');
-  let number = sanitized.slice(0, 70);
-  if (/[\uD800-\uDBFF]/.test(number.slice(-1)) && /[\uDC00-\uDFFF]/.test(sanitized.slice(70, 71)))
-    number = number.slice(0, -1);
+  const number = invoiceNumberForFilename(invoice.number, 70);
   return `${interfaceText('print.invoicePrefix')}_${number}_${invoice.invoice_date}_${invoice.id}.pdf`;
 }
 async function render(data: InvoicePrintData) {

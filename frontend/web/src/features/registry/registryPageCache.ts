@@ -86,10 +86,14 @@ export class RegistryPageCache<T extends { id: string }, Cursor> {
   ) {
     const selected: T[] = [];
     const indices = new Set<number>();
+    let hasMissingId = false;
     for (const id of ids) {
       const index = this.pageById.get(id);
-      if (index !== undefined) indices.add(index);
+      if (index === undefined) hasMissingId = true;
+      else indices.add(index);
     }
+    if (indices.size && signal.aborted) throw selectionAborted();
+    if (hasMissingId) throw new RegistryPageChanged('Registry selection changed');
     for (const index of [...indices].sort((a, b) => a - b)) {
       if (signal.aborted) throw selectionAborted();
       const stored = this.pages[index];

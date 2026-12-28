@@ -29,6 +29,8 @@ export function replaceQuotedServices(
   existing: ProposalLine[],
   incoming: ProposalLine[],
 ): ProposalLine[] {
+  if (incoming.length === 0) return [...existing];
+
   const replacements = new Map(
     incoming.map((line) => [quotationServiceKey(line.route_segment_id, line.label_id), line]),
   );

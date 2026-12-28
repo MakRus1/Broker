@@ -31,7 +31,10 @@ export function vatLabel(
 ) {
   return value.vat_mode === 'exempt'
     ? translate(locale, 'ui.noVat')
-    : value.vat_rate_basis_points === null
+    : value.vat_rate_basis_points === null ||
+        !Number.isInteger(value.vat_rate_basis_points) ||
+        value.vat_rate_basis_points < 0 ||
+        value.vat_rate_basis_points > 10000
       ? translate(locale, 'ui.vatMissing')
       : `${formatVatRate(value.vat_rate_basis_points)}%`;
 }

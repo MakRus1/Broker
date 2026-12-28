@@ -67,7 +67,8 @@ export function updatePayload(
     logist: draft.logist === (originalLogist ?? '') ? undefined : payload.logist,
     route_segments:
       draft.route_segments === baseline.route_segments ||
-      JSON.stringify(draft.route_segments) === JSON.stringify(baseline.route_segments)
+      (draft.route_segments.length === baseline.route_segments.length &&
+        JSON.stringify(draft.route_segments) === JSON.stringify(baseline.route_segments))
         ? undefined
         : draft.route_segments,
   };

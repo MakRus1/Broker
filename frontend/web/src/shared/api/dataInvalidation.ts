@@ -5,7 +5,7 @@ let version = 0;
 const listeners = new Map<() => void, symbol>();
 export function isDataMutation(path: string): boolean {
   return /^\/api\/v1\/.+\/(save|create|update|set|set-archived|add|remove|delete|add-service-charge|detach-service-charge)$/.test(
-    path,
+    path.split(/[?#]/, 1)[0],
   );
 }
 export function invalidateRegistryData() {

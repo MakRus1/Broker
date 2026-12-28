@@ -24,10 +24,15 @@ export function restoreSavedViews(raw: unknown): SavedView[] {
       !entry.query ||
       typeof entry.query !== 'object' ||
       Array.isArray(entry.query) ||
-      !Array.isArray(entry.columns) ||
-      JSON.stringify(entry).length > 24000
+      !Array.isArray(entry.columns)
     )
       continue;
+    try {
+      if (JSON.stringify(entry).length > 24000) continue;
+    } catch {
+      // Ошибка сериализации одной записи не мешает восстановить остальные.
+      continue;
+    }
     result.push({
       id: entry.id,
       name: entry.name.trim(),

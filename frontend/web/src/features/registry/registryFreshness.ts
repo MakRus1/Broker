@@ -11,6 +11,8 @@ export class RegistryFreshness {
     const loaded = this.loaded;
     return (
       !!loaded &&
+      Number.isSafeInteger(now) &&
+      now >= 0 &&
       loaded.revision === revision &&
       now >= loaded.at &&
       now - loaded.at < REGISTRY_MAX_AGE_MS &&
@@ -19,6 +21,10 @@ export class RegistryFreshness {
     );
   }
   complete(identity: readonly unknown[], revision: number, now = Date.now()) {
+    if (!Number.isSafeInteger(now) || now < 0) {
+      this.clear();
+      return;
+    }
     this.loaded = { identity: [...identity], revision, at: now };
   }
 }

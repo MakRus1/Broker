@@ -120,6 +120,8 @@ export function restoreCounterpartyDraft(
         (contact) =>
           !contact ||
           typeof contact !== 'object' ||
+          (Object.hasOwn(contact, 'id') &&
+            (typeof contact.id !== 'string' || contact.id.trim() === '')) ||
           ['name', 'position', 'email', 'phone'].some((key) => typeof contact[key] !== 'string'),
       )
     )

@@ -159,6 +159,7 @@ export function isEmail(value: string): boolean {
       (label) =>
         label.length > 0 &&
         label.length <= 63 &&
+        !/[\s\p{White_Space}]/u.test(label) &&
         !label.startsWith('-') &&
         !label.endsWith('-') &&
         Array.from(label).every((char) => char.charCodeAt(0) >= 128 || /^[A-Za-z0-9-]$/.test(char)),

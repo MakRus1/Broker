@@ -57,6 +57,7 @@ export function displayDateInput(value: string) {
 }
 
 export function maskDateInput(raw: string, cursor: number, withTime = false, deleting = false) {
+  if (!withTime && raw.includes(':')) return { text: raw, cursor };
   // ISO вставляется целиком, поэтому сначала переводим его в экранный формат.
   const iso = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2})?$/.test(raw.trim());
   if (iso && parseDateInput(raw, withTime) !== undefined) {

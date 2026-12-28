@@ -32,12 +32,13 @@ describe('restoreRecentCards route identifiers', () => {
   });
 
   it('preserves section, title, detail and string id rules', () => {
-    const withoutDetail = { ...card, id: '', title: '', detail: null };
+    const withoutDetail = { ...card, id: '', detail: null };
     const longTitle = { ...card, title: 'x'.repeat(300) };
     const invalid = [
       { ...card, route: '/cards2/12345678-1234-1234-1234-123456789abc' },
       { ...card, route: '/cards/12345678-1234-1234-1234-123456789abc/' },
       { ...card, title: 'x'.repeat(301) },
+      { ...card, title: '' },
       { ...card, title: null },
       { ...card, id: 1 },
     ];

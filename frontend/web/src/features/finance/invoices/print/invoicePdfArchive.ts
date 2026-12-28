@@ -36,8 +36,12 @@ export async function buildInvoiceArchive(
 ): Promise<ArchiveResult> {
   if (!invoices.length || invoices.length > maxArchiveInvoices)
     throw new Error(interfaceText('print.selectRange', { max: maxArchiveInvoices }));
-  if (new Set(invoices.map((invoice) => invoice.id)).size !== invoices.length)
-    throw new Error(interfaceText('print.duplicates'));
+  const ids = new Set<string>();
+  for (const invoice of invoices) {
+    const id = invoice.id;
+    if (ids.has(id)) throw new Error(interfaceText('print.duplicates'));
+    ids.add(id);
+  }
   const files: Record<string, Uint8Array> = {};
   const failures: ArchiveFailure[] = [];
   let bytes = 0;

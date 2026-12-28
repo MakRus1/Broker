@@ -144,9 +144,14 @@ export function splitFilterValues(text: string): string[] {
 }
 /** Перевод введённого числа в целое API: «1 234,5» при scale 2 → 123450. */
 export function parseScaledNumber(text: string, scale = 0): number | undefined {
+  if (!Number.isSafeInteger(scale) || scale < 0) return undefined;
   const match = /^(-)?(\d+)(?:[.,](\d*))?$/.exec(text.replace(/[\s\u00a0]/g, ''));
   if (!match || (match[3]?.length ?? 0) > scale) return undefined;
-  const value = Number(`${match[1] ?? ''}${match[2]}${(match[3] ?? '').padEnd(scale, '0')}`);
+  const digits = `${match[2]}${match[3] ?? ''}`.replace(/^0+/, '');
+  if (!digits) return Number(`${match[1] ?? ''}0`);
+  const padding = scale - (match[3]?.length ?? 0);
+  if (digits.length + padding > 16) return undefined;
+  const value = Number(`${match[1] ?? ''}${digits}${'0'.repeat(padding)}`);
   return Number.isSafeInteger(value) ? value : undefined;
 }
 export function formatScaledNumber(value: number, scale = 0, locale = 'ru') {

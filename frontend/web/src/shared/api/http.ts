@@ -33,9 +33,10 @@ export async function request<T>(
   const value = await response.json().catch(() => null);
   // Даже при 201 тело может оборваться после записи команды на сервере.
   if (!response.ok || value === null) {
+    const message = value?.message;
     throw new ApiError(
       response.status,
-      value?.message ?? interfaceText('errors.request'),
+      typeof message === 'string' && message.trim() ? message : interfaceText('errors.request'),
       response.headers.get('X-Trace-Id') ?? undefined,
       typeof value?.error === 'string' ? value.error : undefined,
     );

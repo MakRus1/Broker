@@ -12,7 +12,7 @@ function object(raw: unknown): Record<string, unknown> {
     : {};
 }
 function text(raw: unknown, max = 256): string | undefined {
-  return typeof raw === 'string' && raw.length <= max && raw ? raw : undefined;
+  return typeof raw === 'string' && raw.length <= max && raw.trim() ? raw : undefined;
 }
 export function restoreShipmentQuery(raw: unknown): ShipmentRegistryQuery {
   const value = object(raw);

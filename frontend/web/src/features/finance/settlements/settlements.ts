@@ -26,12 +26,13 @@ export function settlementScope(
     { field: 'counterparty_id', values: [counterparty] },
     { field: 'archived', values: ['false'] },
   ];
-  if (filters.own_company_id)
+  if (filters.own_company_id.trim())
     fields.push({ field: 'own_company_id', values: [filters.own_company_id] });
-  if (filters.currency) fields.push({ field: 'currency', values: [filters.currency] });
+  if (filters.currency.trim()) fields.push({ field: 'currency', values: [filters.currency] });
   if (invoices) {
     fields.push({ field: 'payment_status', values: ['unpaid', 'partial'] });
-    if (filters.contract_id) fields.push({ field: 'contract_id', values: [filters.contract_id] });
+    if (filters.contract_id.trim())
+      fields.push({ field: 'contract_id', values: [filters.contract_id] });
     if (overdue) fields.push({ field: 'overdue', values: ['true'] });
   } else {
     fields.push({ field: 'has_unallocated', values: ['true'] });

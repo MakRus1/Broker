@@ -29,6 +29,7 @@ export function salePriceForMarkup(
   basisPoints: number,
 ): ProposalPrice | undefined {
   if (!Number.isSafeInteger(basisPoints) || basisPoints < -10000) return undefined;
+  if (!line.purchase) return undefined;
   const { purchase } = proposalLineFinancials(line);
   if (
     !purchase ||

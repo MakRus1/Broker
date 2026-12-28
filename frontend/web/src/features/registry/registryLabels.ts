@@ -86,12 +86,17 @@ const scopedFieldKeys: Readonly<Record<string, Readonly<Partial<Record<string, M
   invoices: { number: 'registryField.invoiceNumber', total_minor: 'registryField.totalWithVat' },
 };
 
+function ownValue<T>(dictionary: Readonly<Record<string, T>>, key: string): T | undefined {
+  return Object.hasOwn(dictionary, key) ? dictionary[key] : undefined;
+}
+
 export function registryFieldLabel(
   id: string,
   locale: Locale,
   registry?: string,
 ): string | undefined {
-  const key = (registry ? scopedFieldKeys[registry]?.[id] : undefined) ?? fieldKeys[id];
+  const scopedKeys = registry ? ownValue(scopedFieldKeys, registry) : undefined;
+  const key = (scopedKeys ? ownValue(scopedKeys, id) : undefined) ?? ownValue(fieldKeys, id);
   return key ? translate(locale, key) : undefined;
 }
 
@@ -166,6 +171,7 @@ export function registryValueLabel(
   value: string,
   locale: Locale,
 ): string | undefined {
-  const key = valueKeys[field]?.[value];
+  const values = ownValue(valueKeys, field);
+  const key = values ? ownValue(values, value) : undefined;
   return key ? translate(locale, key) : undefined;
 }

@@ -11,6 +11,7 @@ export function restoreRecentCards(raw: unknown): SearchHit[] {
       v &&
       typeof v.title === 'string' &&
       v.title.length <= 300 &&
+      v.title.trim().length > 0 &&
       typeof v.route === 'string' &&
       /^\/[a-z-]+\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v.route) &&
       typeof v.id === 'string'

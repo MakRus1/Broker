@@ -222,6 +222,7 @@ export class PreferenceStore {
     }
   }
   retry(): Promise<void> {
+    if (this.disposed) return Promise.resolve();
     if (this.retryInFlight) return this.retryInFlight;
     // Транспорт может синхронно вызвать retry во время запуска чтения.
     let start!: () => void;
@@ -261,6 +262,7 @@ export class PreferenceStore {
     try {
       entries = await this.transport.list();
     } catch {
+      if (this.disposed) return;
       this.reading = undefined;
       if (!hasConflict()) this.error = 'preferences.retryLater';
       this.emit();
@@ -274,6 +276,7 @@ export class PreferenceStore {
       );
       return;
     }
+    if (this.disposed) return;
     this.reading = undefined;
     this.deferredSaves.clear();
     this.ready = true;
@@ -294,6 +297,7 @@ export class PreferenceStore {
       const inProgress = this.running.get(key) === saving;
       this.deferredSaves.set(key, saving);
       const succeeded = await saving;
+      if (this.disposed) return;
       this.deferredSaves.delete(key);
       // Защищаем только ревизию, подтверждённую после начала чтения.
       const entry = this.entries.get(key);
@@ -328,6 +332,8 @@ export class PreferenceStore {
   }
   dispose() {
     this.disposed = true;
+    this.reading = undefined;
+    this.deferredSaves.clear();
     this.timers.forEach(clearTimeout);
     this.listeners.clear();
   }

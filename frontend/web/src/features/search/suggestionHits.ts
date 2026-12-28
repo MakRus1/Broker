@@ -11,9 +11,17 @@ export function suggestionHits(
 ): SearchHit[] {
   if (!open || term.trim().length >= 2) return [];
   const matchesKind = (route: string) => !kind || route.startsWith('/' + kind + '/');
-  const openHits = tabs
-    .filter((tab) => matchesKind(tab.route) && permitted(tab.route))
-    .map((tab) => ({ id: tab.id, title: tab.title, detail: '', route: tab.route }));
+  const matchedTabs: { tab: WorkspaceTab; route: string }[] = [];
+  tabs.forEach((tab) => {
+    const route = tab.route;
+    if (matchesKind(route) && permitted(route)) matchedTabs.push({ tab, route });
+  });
+  const openHits = matchedTabs.map(({ tab, route }) => ({
+    id: tab.id,
+    title: tab.title,
+    detail: '',
+    route,
+  }));
   const openRoutes = new Set(openHits.map((hit) => hit.route));
   return [
     ...openHits,

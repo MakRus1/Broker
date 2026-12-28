@@ -30,8 +30,10 @@ export function visibleRowIndices(
 ) {
   const count = offsets.length - 1;
   if (!count) return [];
-  const start = rowAt(offsets, Math.max(0, top - 600));
-  const end = Math.min(count, rowAt(offsets, Math.max(0, top + height + 600)) + 1);
+  const safeTop = Number.isFinite(top) ? top : 0;
+  const safeHeight = Number.isFinite(height) ? Math.max(0, height) : 0;
+  const start = rowAt(offsets, Math.max(0, safeTop - 600));
+  const end = Math.min(count, rowAt(offsets, Math.max(0, safeTop + safeHeight + 600)) + 1);
   const indices = Array.from({ length: end - start }, (_, index) => start + index);
   if (
     focused !== undefined &&

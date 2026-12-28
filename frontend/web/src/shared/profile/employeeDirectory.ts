@@ -12,7 +12,9 @@ const directories = new WeakMap<Session, Map<string, Employee>>();
 export function rememberEmployees(session: Session, employees: Employee[]) {
   let directory = directories.get(session);
   if (!directory) directories.set(session, (directory = new Map()));
-  for (const employee of employees) directory.set(employee.subject, employee);
+  for (const employee of employees) {
+    if (employee.subject.trim()) directory.set(employee.subject, employee);
+  }
 }
 export function cachedEmployee(session: Session, subject: string) {
   return directories.get(session)?.get(subject);

@@ -103,8 +103,15 @@ export class NotificationStore {
   publish = (input: NotificationInput) => {
     const id = input.id ?? crypto.randomUUID();
     const old = this.items.find((item) => item.id === id);
-    if (old && !old.resolved && old.message === input.message && old.level === input.level)
+    if (old && !old.resolved && old.message === input.message && old.level === input.level) {
+      if (!old.remote && !input.remote) {
+        const updated = { ...old, route: input.route, action: input.action };
+        if (!sameNotification(old, updated)) {
+          this.update(this.items.map((item) => (item === old ? updated : item)));
+        }
+      }
       return id;
+    }
     this.update(
       [
         { ...input, id, createdAt: Date.now(), read: false, toast: true, resolved: false },

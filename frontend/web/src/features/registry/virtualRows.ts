@@ -3,8 +3,11 @@ export const VIRTUAL_ROW_THRESHOLD = 150;
 
 export function rowOffsets(ids: readonly string[], heights: ReadonlyMap<string, number>) {
   const offsets = [0];
-  for (const id of ids)
-    offsets.push(offsets[offsets.length - 1] + (heights.get(id) ?? VIRTUAL_ROW_ESTIMATE));
+  for (const id of ids) {
+    const height = heights.get(id);
+    const validHeight = height !== undefined && Number.isFinite(height) && height > 0;
+    offsets.push(offsets[offsets.length - 1] + (validHeight ? height : VIRTUAL_ROW_ESTIMATE));
+  }
   return offsets;
 }
 

@@ -33,7 +33,9 @@ export function businessDate(): IsoDate {
 
 /** Календарный день из локальной даты со временем вида YYYY-MM-DDTHH:mm. */
 export function isoDatePart(dateTime: string): IsoDate {
-  return CalendarDate.fromISO(dateTime.slice(0, 10)).toIso();
+  if (!/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/.test(dateTime))
+    throw new Error('Некорректная локальная дата со временем');
+  return isoDate(dateTime.slice(0, 10));
 }
 
 /** Проверенная календарная дата из строки YYYY-MM-DD; некорректная строка — ошибка. */

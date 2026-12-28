@@ -28,14 +28,13 @@ export function salePriceForMarkup(
   line: ProposalLine,
   basisPoints: number,
 ): ProposalPrice | undefined {
+  if (!Number.isSafeInteger(basisPoints) || basisPoints < -10000) return undefined;
   const { purchase } = proposalLineFinancials(line);
   if (
     !purchase ||
     purchase.net <= 0n ||
     line.quantity_milli <= 0 ||
-    line.purchase?.currency !== line.sale.currency ||
-    !Number.isSafeInteger(basisPoints) ||
-    basisPoints < -10000
+    line.purchase?.currency !== line.sale.currency
   )
     return undefined;
   const net = roundedRatio(purchase.net * (10000n + BigInt(basisPoints)), 10000n);

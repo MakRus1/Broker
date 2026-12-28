@@ -29,10 +29,11 @@ export function routePoint(segment: RouteSegment, point: 'origin' | 'destination
         country_code: '',
       }
     );
-  const station =
-    point === 'origin' ? segment.rail?.origin_station : segment.rail?.destination_station;
-  if (segment.mode === 'rail' || segment.mode === 'international_rail')
+  if (segment.mode === 'rail' || segment.mode === 'international_rail') {
+    const station =
+      point === 'origin' ? segment.rail?.origin_station : segment.rail?.destination_station;
     return station ?? { name: '', country_code: '' };
+  }
   if (
     (segment.mode === 'road' || segment.mode === 'pickup') &&
     point === 'destination' &&

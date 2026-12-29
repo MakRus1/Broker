@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tests'))
 from support.generator_repository import copy_generator_repository
 sys.path.insert(0, str(ROOT / 'scripts/openapi_gen'))
-from generate import run
+from generate import list_outputs, run
 from model import parse_spec
 from render import outputs
 
@@ -214,6 +214,7 @@ class CodegenTest(unittest.TestCase):
             obsolete.parent.mkdir(parents=True, exist_ok=True)
             obsolete.write_text('// Старый сгенерированный заголовок\n')
             manifest = base / 'generated/manifest.json'
+            self.assertEqual(list_outputs(service), json.loads(manifest.read_text()))
             manifest.write_text(json.dumps(json.loads(manifest.read_text()) +
                                            ['include/postgresql/types.hpp']))
             run(service, output=base / 'generated')
@@ -228,6 +229,17 @@ class CodegenTest(unittest.TestCase):
             spec_path.write_text(yaml.safe_dump(contract))
             with self.assertRaises(ValueError):
                 run(service, check=True)
+
+            self.assertIn('src/views/fresh/handler.cpp', list_outputs(service))
+            run(service)
+            run(service, output=base / 'generated')
+            self.assertEqual(list_outputs(service), json.loads(manifest.read_text()))
+            del contract['paths']['/fresh']
+            spec_path.write_text(yaml.safe_dump(contract))
+            run(service)
+            run(service, output=base / 'generated')
+            self.assertFalse((base / 'generated/src/views/fresh/handler.cpp').exists())
+            self.assertEqual(list_outputs(service), json.loads(manifest.read_text()))
 
     def test_duplicate_yaml_keys_rejected(self):
         import generate

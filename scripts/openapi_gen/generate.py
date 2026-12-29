@@ -6,7 +6,8 @@ import json
 from pathlib import Path
 import sys
 import yaml
-from model import identifier
+from model import collect_models, identifier
+from models_render import model_header
 from documents import Documents, provider_files, read_files, EXTENSIONS
 from render import config_block, outputs, view
 import features
@@ -74,7 +75,6 @@ def load(service, additions=None, external=True):
 
 def check_external_models(service, ops):
     """Тип клиента существует, только если схему использует API поставщика."""
-    from model import collect_models
     used = {}
     for model in collect_models(ops):
         if model.external:
@@ -124,6 +124,44 @@ def write(path, text):
         path.write_text(text)
 
 
+def output_names(service, ops, manifest):
+    """Файлы для Ninja без рендера и форматирования C++. Состав сверяется при сборке."""
+    names = {'include/openapi/runtime.hpp', 'include/openapi/handlers.hpp', 'include/openapi/models.hpp'}
+    headers = {}
+    for model in collect_models(ops):
+        path = model_header(model.name)
+        if path.lower() in headers:
+            raise ValueError(f'Models differ only by case: {headers[path.lower()]}, {model.name}')
+        headers[path.lower()] = model.name
+        names.add('include/' + path)
+    for op in ops:
+        for header in ('types', 'requests', 'responses', 'handler'):
+            names.add(f'include/views/{op.rel}/{header}.hpp')
+        names.add(f'src/views/{op.rel}/handler.cpp')
+    if manifest is not None:
+        names.update(('include/manifest/components.hpp', 'include/manifest/deps.hpp'))
+        names.update(f'include/clients/{alias}/client.hpp' for alias, _ in manifest.clients)
+        if manifest.config_enabled:
+            names.add('include/configs/keys.hpp')
+    elif configs.selected(service, UniqueLoader)[2]:
+        names.add('include/configs/keys.hpp')
+    if (service / 'configs/static_config.yaml').is_file():
+        names.add('static_config.yaml')
+    return names
+
+
+def list_outputs(service):
+    ops = load(service)
+    manifest = features.analyze(service, UniqueLoader)
+    # Поставщики остаются входами проверки, даже когда имя клиента не меняется.
+    if manifest is not None:
+        for _, provider in manifest.clients:
+            load(provider, external=False)
+    names = output_names(service, ops, manifest)
+    names.update(permissions.outputs(service, UniqueLoader))
+    return sorted(names)
+
+
 def run(service, check=False, output=None):
     features_manifest = features.analyze(service, UniqueLoader)
     feature_files = prepare(service, UniqueLoader, features_manifest)
@@ -152,12 +190,16 @@ def run(service, check=False, output=None):
     if output is not None:
         generated_clients = client_outputs(service, UniqueLoader, lambda provider: load(provider, external=False))
         generated_clients.update(configs.outputs(service, UniqueLoader))
-        generated_clients.update(permissions.outputs(service, UniqueLoader))
+        permission_files = permissions.outputs(service, UniqueLoader)
+        generated_clients.update(permission_files)
         generated = outputs(service.name, ops, dependencies, logging_policy(spec))
         generated.update(generated_clients)
         generated.update(features.build_outputs(service, UniqueLoader, features_manifest))
         if (service / 'configs/static_config.yaml').is_file():
             generated['static_config.yaml'] = render_static_config(service, ops, features_manifest)
+        expected = output_names(service, ops, features_manifest) | permission_files.keys()
+        if expected != generated.keys():
+            raise ValueError(f'Расхождение с --list-outputs: {sorted(expected ^ generated.keys())}')
         # Удаляем только файлы, ранее созданные этим генератором.
         manifest = output / 'manifest.json'
         previous = json.loads(manifest.read_text()) if manifest.exists() else []
@@ -211,18 +253,7 @@ def main():
         if args.cmake:
             print(features.cmake(service, UniqueLoader), end='')
         elif args.list_outputs:
-            ops = load(service)
-            deps = {op.rel for op in ops if (service / 'src/deps.hpp').exists()}
-            manifest = service / 'service.yaml'
-            spec = yaml.load(manifest.read_text(), Loader=UniqueLoader) if manifest.exists() else {}
-            generated = outputs(service.name, ops, deps, logging_policy(spec))
-            generated.update(client_outputs(service, UniqueLoader, lambda provider: load(provider, external=False)))
-            generated.update(configs.outputs(service, UniqueLoader))
-            generated.update(permissions.outputs(service, UniqueLoader))
-            generated.update(features.build_outputs(service, UniqueLoader))
-            if (service / 'configs/static_config.yaml').is_file():
-                generated['static_config.yaml'] = ''
-            print('\n'.join(sorted(generated)))
+            print('\n'.join(list_outputs(service)))
         else:
             run(service, args.check, args.output_dir)
     except (ValueError, OSError, KeyError, TypeError, yaml.YAMLError) as exc:

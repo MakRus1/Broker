@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tests'))
 sys.path.insert(0, str(ROOT / 'scripts/openapi_gen'))
 from support.generator_repository import copy_generator_repository
-from generate import UniqueLoader, load, run
+from generate import UniqueLoader, list_outputs, load, run
 from clients import client_outputs
 from update import update
 
@@ -32,6 +32,8 @@ class UpdateTest(unittest.TestCase):
                 def tracked():
                     return {p: p.read_bytes() for p in consumer.rglob('*') if p.is_file()}
                 consumer_files = tracked()
+                names = list_outputs(consumer)
+                self.assertIn('include/clients/api/client.hpp', names)
                 before = client_outputs(consumer, UniqueLoader, load)
                 source = provider / 'docs/api/new.yaml'
                 source.write_text(yaml.safe_dump({'openapi': '3.0.3', 'paths': {
@@ -40,6 +42,7 @@ class UpdateTest(unittest.TestCase):
                 # Каталог URL для Configs лежит в schemas/configs и коммитится вместе с поставщиком.
                 self.assertEqual(changed, ['broker'])
                 self.assertEqual(consumer_files, tracked())
+                self.assertEqual(names, list_outputs(consumer))
                 after = client_outputs(consumer, UniqueLoader, load)
                 self.assertNotEqual(before, after)
                 self.assertIn('Fresh::Response Fresh(', after['include/clients/api/client.hpp'])
@@ -54,6 +57,16 @@ class UpdateTest(unittest.TestCase):
                     run(service, check=True)
                 # Повтор команды не переписывает файлы и не находит зависимых обновлений.
                 self.assertEqual(update(provider), ['broker'])
+
+    def test_list_outputs_without_cpp_rendering(self):
+        service = ROOT / 'services/web_bff'
+        with patch('generate.outputs', side_effect=AssertionError('rendered')), \
+                patch('generate.client_outputs', side_effect=AssertionError('rendered')), \
+                patch('render.format_cpp', side_effect=AssertionError('formatted')):
+            names = list_outputs(service)
+        self.assertEqual(names, sorted(set(names)))
+        self.assertIn('include/openapi/handlers.hpp', names)
+        self.assertTrue(any(name.startswith('include/clients/') for name in names))
 
     def test_check_does_not_render_build_only_clients(self):
         service = ROOT / 'services/web_bff'

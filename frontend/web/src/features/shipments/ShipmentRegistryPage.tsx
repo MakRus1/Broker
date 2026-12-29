@@ -1,4 +1,4 @@
-import type { Shipment } from '../../shared/api/bff';
+import type { Shipment, RoutePlan } from '../../shared/api/bff';
 import { useRouteRegistryFilters } from '../routes/RouteRegistryFilters';
 import { CalendarDate } from '../../shared/dates/CalendarDate';
 import type { Session } from '../../shared/api/session';
@@ -7,10 +7,125 @@ import { type RegistryColumn } from '../registry/RegistryTable';
 import { restoreShipmentQuery } from '../registry/registryQueryPreferences';
 import { RegistryView, useRegistry } from '../registry/useRegistry';
 import { initialShipmentQuery } from './shipmentRegistry';
+import { RegistryRoute, type RegistryRouteLocation } from '../routes/RegistryRoute';
+import './compactShipmentRegistry.css';
+
 // Строка реестра поставок из BFF: поставка и название клиента.
 type ShipmentRegistryRow = Shipment & { customer_name?: string };
-import { RegistryRoute } from '../routes/RegistryRoute';
-import { sharedRouteDirection } from '../routes/SharedRouteDetails';
+
+type RoutePoints = {
+  sea?: { pol?: RegistryRouteLocation; pod?: RegistryRouteLocation };
+  air?: { origin_airport?: RegistryRouteLocation; destination_airport?: RegistryRouteLocation };
+  plan?: RoutePlan;
+};
+
+export function shipmentRoutePoints(segment: RoutePoints, missing: string) {
+  const origin = segment.sea?.pol ?? segment.air?.origin_airport;
+  const destination = segment.sea?.pod ?? segment.air?.destination_airport;
+  const from = origin?.name?.trim() || segment.plan?.origin_name?.trim();
+  const to = destination?.name?.trim() || segment.plan?.destination_name?.trim();
+  const toLabel = to || missing;
+  return {
+    from,
+    to,
+    toLabel,
+    fromLocation: {
+      ...origin,
+      country: segment.plan?.origin_country,
+      address: segment.plan?.origin_address,
+    },
+    toLocation: {
+      ...destination,
+      country: segment.plan?.destination_country,
+      address: segment.plan?.destination_address,
+    },
+    direction: `${from || missing} → ${toLabel}`,
+  };
+}
+
+export function ShipmentStatus({ status }: { status?: string }) {
+  const value = status?.trim().toLowerCase();
+  let tone = 'neutral';
+  if (value === 'задержка' || value === 'задержано' || value === 'delayed') tone = 'warning';
+  if (value === 'в пути' || value === 'in transit' || value === 'in_transit') tone = 'transit';
+  if (value === 'доставлено' || value === 'delivered') tone = 'success';
+  return (
+    <span className="shipment-status" data-tone={tone} title={status}>
+      <span>{status || '—'}</span>
+    </span>
+  );
+}
+
+export function shipmentRegistryColumns(
+  missingPoint: string,
+  unavailableCustomer: string,
+): RegistryColumn<ShipmentRegistryRow>[] {
+  return [
+    {
+      id: 'number',
+      labelKey: 'field.shipment',
+      width: 130,
+      required: true,
+      sort: 'number',
+      render: (item) => (
+        <a
+          className="link"
+          href={`#/shipments/${item.id}`}
+          onClick={(event) => event.stopPropagation()}
+        >
+          {item.number}
+        </a>
+      ),
+    },
+    {
+      id: 'shipment_date',
+      labelKey: 'field.shipmentDate',
+      width: 182,
+      sort: 'shipment_date',
+      render: (item) =>
+        item.shipment_date ? CalendarDate.fromISO(item.shipment_date).toDisplayString() : '—',
+    },
+    {
+      id: 'customer',
+      filterFields: ['customer_id'],
+      labelKey: 'field.customer',
+      width: 208,
+      render: (item) => item.customer_name ?? unavailableCustomer,
+    },
+    {
+      id: 'route',
+      // Без фильтра колонки: маршрут фильтруется отдельным фильтром маршрута.
+      filterFields: false,
+      labelKey: 'shipment.routeTitle',
+      width: 403,
+      cellClassName: 'shipment-route-cell',
+      render: (item) => (
+        <RegistryRoute
+          compact
+          segments={item.route_segments?.map((segment) => ({
+            id: segment.id,
+            type: segment.type,
+            ...shipmentRoutePoints(segment, missingPoint),
+          }))}
+        />
+      ),
+    },
+    {
+      id: 'cargo_description',
+      labelKey: 'field.cargo',
+      width: 195,
+      sort: 'cargo_description',
+      render: (item) => item.cargo_description || '—',
+    },
+    {
+      id: 'status',
+      labelKey: 'field.status',
+      width: 182,
+      sort: 'status',
+      render: (item) => <ShipmentStatus status={item.status} />,
+    },
+  ];
+}
 
 export function ShipmentRegistry({
   session,
@@ -23,7 +138,7 @@ export function ShipmentRegistry({
   refreshVersion: number;
   onError: (error: unknown) => void;
 }) {
-  const { translate, locale } = useLocalization();
+  const { translate } = useLocalization();
   const registry = useRegistry<ShipmentRegistryRow, typeof initialShipmentQuery>({
     registry: 'shipments',
     session,
@@ -47,69 +162,10 @@ export function ShipmentRegistry({
   const createShipment = () => {
     location.hash = '/shipments/new/' + crypto.randomUUID();
   };
-  const columns: RegistryColumn<ShipmentRegistryRow>[] = [
-    {
-      id: 'number',
-      labelKey: 'field.shipment',
-      width: 180,
-      required: true,
-      sort: 'number',
-      render: (item) => (
-        <a
-          className="link"
-          href={`#/shipments/${item.id}`}
-          onClick={(event) => event.stopPropagation()}
-        >
-          {item.number}
-        </a>
-      ),
-    },
-    {
-      id: 'shipment_date',
-      labelKey: 'field.shipmentDate',
-      width: 190,
-      sort: 'shipment_date',
-      render: (item) =>
-        item.shipment_date ? CalendarDate.fromISO(item.shipment_date).toDisplayString() : '—',
-    },
-    {
-      id: 'customer',
-      filterFields: ['customer_id'],
-      labelKey: 'field.customer',
-      width: 280,
-      render: (item) => item.customer_name ?? translate('lookup.counterpartyUnavailable'),
-    },
-    {
-      id: 'route',
-      // Без фильтра колонки: маршрут фильтруется отдельным фильтром маршрута.
-      filterFields: false,
-      labelKey: 'shipment.routeTitle',
-      width: 320,
-      render: (item) => (
-        <RegistryRoute
-          segments={item.route_segments?.map((segment) => ({
-            id: segment.id,
-            type: segment.type,
-            direction: sharedRouteDirection(segment, locale),
-          }))}
-        />
-      ),
-    },
-    {
-      id: 'cargo_description',
-      labelKey: 'field.cargo',
-      width: 340,
-      sort: 'cargo_description',
-      render: (item) => item.cargo_description || '—',
-    },
-    {
-      id: 'status',
-      labelKey: 'field.status',
-      width: 180,
-      sort: 'status',
-      render: (item) => <span className="badge">{item.status || '—'}</span>,
-    },
-  ];
+  const columns = shipmentRegistryColumns(
+    translate('routeFilter.pointNotSet'),
+    translate('lookup.counterpartyUnavailable'),
+  );
 
   return (
     <RegistryView

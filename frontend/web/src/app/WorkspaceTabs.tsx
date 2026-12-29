@@ -2,6 +2,57 @@ import { useLocalization } from '../features/localization/Localization';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { moveWorkspace, workspaceTitle, type WorkspaceTab } from './workspace';
+import { canOpenWorkspace } from './workspaceSections';
+import type { PermissionCode } from '../shared/api/generated/permissions';
+
+export function WorkspaceAccess({
+  route,
+  permissions,
+}: {
+  route: string;
+  permissions: readonly PermissionCode[];
+}) {
+  const { translate } = useLocalization();
+  if (canOpenWorkspace(route, permissions)) return null;
+  return (
+    <p className="error" role="alert">
+      {translate('workspace.accessDenied')}
+    </p>
+  );
+}
+
+export function workspaceTabKey(
+  event: Pick<KeyboardEvent, 'key' | 'altKey' | 'preventDefault'>,
+  tabs: WorkspaceTab[],
+  index: number,
+  move: (source: string, target: string, side: 'before' | 'after') => void,
+  close: (id: string) => void,
+  activate: (index: number) => void,
+) {
+  const entry = tabs[index];
+  if (!entry) return;
+  if (event.altKey) {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    const target = tabs[index + (event.key === 'ArrowLeft' ? -1 : 1)];
+    if (target) move(entry.id, target.id, event.key === 'ArrowLeft' ? 'before' : 'after');
+    return;
+  }
+  if (event.key === 'Delete') {
+    event.preventDefault();
+    close(entry.id);
+    return;
+  }
+  const destination = {
+    ArrowLeft: (index + tabs.length - 1) % tabs.length,
+    ArrowRight: (index + 1) % tabs.length,
+    Home: 0,
+    End: tabs.length - 1,
+  }[event.key];
+  if (destination === undefined) return;
+  event.preventDefault();
+  activate(destination);
+}
 
 function Chevron({ direction }: { direction: 'left' | 'right' | 'down' }) {
   return (
@@ -145,6 +196,21 @@ export function WorkspaceTabs({
   const [source, setSource] = useState<string | null>(null);
   const [drop, setDrop] = useState<{ id: string; side: 'before' | 'after' } | null>(null);
   const [announcement, setAnnouncement] = useState('');
+  const closing = useRef<string | null>(null);
+  useEffect(() => {
+    if (!closing.current || tabs.some((tab) => tab.id === closing.current)) return;
+    if (active === closing.current && tabs.length) return;
+    closing.current = null;
+    if (document.activeElement !== document.body) return;
+    const selected = strip.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]');
+    const fallback = strip.current?.querySelector<HTMLButtonElement>('[role="tab"]');
+    const home = document.querySelector<HTMLButtonElement>('#workspace-navigation nav button');
+    (selected ?? fallback ?? home)?.focus({ preventScroll: true });
+  }, [active, tabs]);
+  function close(id: string) {
+    closing.current = id;
+    onClose(id);
+  }
   function finish() {
     dragging.current = null;
     setSource(null);
@@ -243,7 +309,12 @@ export function WorkspaceTabs({
                 role="tab"
                 aria-selected={active === entry.id}
                 title={translate('tabs.reorder', { title: entry.title })}
-                aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
+                tabIndex={
+                  active === entry.id || (index === 0 && !tabs.some((tab) => tab.id === active))
+                    ? 0
+                    : -1
+                }
+                aria-keyshortcuts="ArrowLeft ArrowRight Home End Delete Alt+ArrowLeft Alt+ArrowRight"
                 onKeyDown={(event) => {
                   if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
                     event.preventDefault();
@@ -251,12 +322,13 @@ export function WorkspaceTabs({
                     openContext(rect.left, rect.bottom, event.currentTarget);
                     return;
                   }
-                  if (!event.altKey || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight'))
-                    return;
-                  event.preventDefault();
-                  const target = tabs[index + (event.key === 'ArrowLeft' ? -1 : 1)];
-                  if (target)
-                    move(entry.id, target.id, event.key === 'ArrowLeft' ? 'before' : 'after');
+                  if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+                  workspaceTabKey(event, tabs, index, move, close, (destination) => {
+                    strip.current
+                      ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+                      [destination]?.focus({ preventScroll: true });
+                    location.hash = tabs[destination].route;
+                  });
                 }}
                 onClick={() => {
                   location.hash = entry.route;
@@ -269,7 +341,7 @@ export function WorkspaceTabs({
                 className="workspace-close"
                 draggable={false}
                 aria-label={translate('tabs.close', { title: entry.title })}
-                onClick={() => onClose(entry.id)}
+                onClick={() => close(entry.id)}
               >
                 ×
               </button>

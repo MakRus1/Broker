@@ -1,0 +1,311 @@
+.workspace-content .shipment-registry.registry-page:not([hidden]) {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  align-content: flex-start;
+  box-sizing: border-box;
+  gap: 10px 16px;
+  min-width: 0;
+  padding: 14px 20px;
+}
+
+.shipment-registry .registry-page-tools,
+.shipment-registry .registry-page-content,
+.shipment-registry .registry-heading.page-heading,
+.shipment-registry .registry-page-content > .registry-workbench-surface {
+  display: contents;
+}
+
+.shipment-registry .registry-heading > .registry-tip {
+  display: none;
+}
+
+.shipment-registry .registry-heading.page-heading h1 {
+  font-size: 22px;
+  line-height: 32px;
+}
+
+.shipment-registry .registry-heading.page-heading .registry-heading-status,
+.shipment-registry .registry-view-save-status {
+  position: static;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.workspace-content .shipment-registry.registry-page .registry-filter-toolbar {
+  order: 1;
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+  width: auto;
+  margin: 0;
+  padding: 0;
+  gap: 8px 12px;
+  border-bottom: none;
+}
+
+/* Место для результата сохранения не меняется при возврате из карточки. */
+.shipment-registry .registry-view-save-status {
+  min-height: 18px;
+}
+
+.shipment-registry .registry-loaded-count {
+  white-space: nowrap;
+}
+
+.shipment-registry .registry-heading > .actions {
+  order: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  margin-inline-start: auto;
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+  gap: 8px;
+}
+
+.shipment-registry .registry-heading-tools,
+.shipment-registry .registry-heading-create {
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
+.shipment-registry .registry-saved-views {
+  flex: 0 1 210px;
+  width: 210px;
+  min-width: min(170px, 100%);
+}
+
+.shipment-registry .registry-guide summary {
+  box-sizing: border-box;
+  width: 34px;
+  height: 36px;
+  justify-content: center;
+  padding: 0;
+  gap: 0;
+  font-size: 0;
+  border-radius: 6px;
+}
+
+.shipment-registry .registry-guide summary > svg {
+  width: 18px;
+  height: 18px;
+}
+
+.shipment-registry .registry-guide summary:not(:has(svg))::before {
+  content: '?';
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.shipment-registry .registry-guide summary:hover {
+  background: var(--surface-hover);
+}
+
+.shipment-registry .registry-workbench-surface > :not(.registry-filter-toolbar) {
+  order: 3;
+  flex: 1 0 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.shipment-registry .registry-workbench-surface > .error {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.shipment-registry .registry-workbench-surface > .table-scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.shipment-registry .personal-registry-table {
+  table-layout: fixed;
+}
+
+.shipment-registry .personal-registry-table thead th {
+  padding: 7px 10px;
+  font-size: 12px;
+}
+
+.shipment-registry .personal-registry-table tbody tr.clickable > td {
+  box-sizing: border-box;
+  height: 42px;
+  padding: 6px 10px;
+  line-height: 20px;
+  vertical-align: middle;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shipment-registry .personal-registry-table tbody tr.clickable > .shipment-route-cell {
+  white-space: normal;
+}
+
+.shipment-registry .shipment-route-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  min-height: 28px;
+  height: 28px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.shipment-registry .shipment-route-toggle > span,
+.shipment-registry .shipment-status > span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shipment-registry .shipment-route-toggle > svg {
+  margin-inline-start: auto;
+  flex: none;
+  color: var(--text-secondary);
+}
+
+.shipment-registry .shipment-route-toggle[aria-expanded='true'] > svg {
+  transform: rotate(180deg);
+}
+
+.shipment-registry .shipment-route-toggle:hover {
+  color: var(--accent-text);
+  background: var(--surface-hover);
+}
+
+.shipment-registry .shipment-route-toggle:focus-visible,
+.shipment-registry .personal-registry-table a.link:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.shipment-registry .shipment-route ol {
+  display: grid;
+  gap: 12px;
+  margin: 6px 0 8px;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--divider);
+  list-style: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.shipment-registry .shipment-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  vertical-align: middle;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.shipment-registry .shipment-status::before {
+  content: '';
+  flex: 0 0 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.shipment-registry .shipment-status[data-tone='warning'] {
+  color: var(--warning);
+}
+
+.shipment-registry .shipment-status[data-tone='transit'] {
+  color: var(--accent-text);
+}
+
+.shipment-registry .shipment-status[data-tone='success'] {
+  color: var(--success);
+}
+
+@media (max-width: 900px) {
+  .workspace-content .shipment-registry.registry-page:not([hidden]) {
+    padding: 12px;
+    gap: 8px 12px;
+  }
+
+  .shipment-registry .registry-heading > .actions {
+    position: relative;
+    flex: 1 1 100%;
+    margin-inline-start: 0;
+  }
+
+  .shipment-registry .registry-guide {
+    position: static;
+  }
+
+  .shipment-registry .registry-heading-tools {
+    display: contents;
+  }
+
+  .shipment-registry .registry-guide-content {
+    left: 0;
+    right: auto;
+    max-width: 100%;
+  }
+}
+
+.shipment-registry .shipment-route {
+  container-type: inline-size;
+}
+
+@container (max-width: 180px) {
+  .shipment-registry .shipment-route .registry-route-leg {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .shipment-registry .shipment-route .registry-route-leg > div {
+    display: contents;
+  }
+
+  .shipment-registry .shipment-route .registry-route-leg small {
+    flex: 1 0 100%;
+    margin: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .shipment-registry .registry-filter-toolbar {
+    position: relative;
+  }
+
+  .shipment-registry .registry-filter-picker {
+    position: static;
+  }
+
+  .shipment-registry .registry-field-picker {
+    box-sizing: border-box;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+}

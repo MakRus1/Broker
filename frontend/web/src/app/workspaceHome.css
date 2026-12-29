@@ -109,6 +109,20 @@
   padding-top: 24px;
   border-top: 1px solid var(--border);
 }
+.home-views .home-empty p {
+  max-width: 42em;
+  margin: 0;
+  font-size: inherit;
+  line-height: inherit;
+}
+.home-views .home-empty > button {
+  max-width: 100%;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.6;
+  white-space: normal;
+}
 .home-view-list {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -129,6 +143,29 @@
 }
 .home-catalog .workspace-shortcuts {
   margin-top: 20px;
+}
+.home-dashboard .home-catalog .home-row:has(> a.home-record:focus) {
+  background: var(--accent-soft);
+  background: light-dark(#dce9fc, #203958);
+  outline: 2px solid #4986df;
+}
+.home-dashboard .home-catalog a.home-record:focus {
+  outline: none;
+  box-shadow: none;
+}
+.home-catalog a.home-record:focus strong {
+  color: var(--accent-text);
+  color: light-dark(#144fa9, #a7ceff);
+}
+.home-catalog a.home-record:focus-visible strong {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+@media (forced-colors: active) {
+  .home-dashboard .home-catalog .home-row:has(> a.home-record:focus) {
+    outline-color: Highlight;
+  }
 }
 @media (max-width: 800px) {
   .home-view-list {

@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useRef, useSyncExternalStore } from 'react';
 import { useLocalization } from '../features/localization/Localization';
 import type { Session } from '../shared/api/session';
 import { usePreferences } from '../features/preferences/UserPreferences';
@@ -33,7 +33,16 @@ export function WorkspaceHome({ session }: { session: Session }) {
     [],
     restoreRecentCards,
   );
-  const [catalogOpen, setCatalogOpen] = useState(false);
+  const catalogRef = useRef<HTMLDetailsElement>(null);
+  const firstRegistry = useRef<HTMLAnchorElement>(null);
+  function openCatalog() {
+    const catalog = catalogRef.current;
+    if (catalog) catalog.open = true;
+  }
+  function chooseRegistry() {
+    openCatalog();
+    firstRegistry.current?.focus();
+  }
   const sections = visibleSections(session.permissions);
   const views = sections.flatMap((section) => {
     const registry = sectionRegistry(section.route);
@@ -120,9 +129,11 @@ export function WorkspaceHome({ session }: { session: Session }) {
           ) : (
             <div className="home-empty">
               <p>{translate('home.favoritesHint')}</p>
-              <button type="button" onClick={() => setCatalogOpen(true)}>
-                {translate('home.chooseSections')}
-              </button>
+              {sections.length > 0 && (
+                <button type="button" onClick={openCatalog}>
+                  {translate('home.chooseSections')}
+                </button>
+              )}
             </div>
           )}
         </section>
@@ -166,14 +177,22 @@ export function WorkspaceHome({ session }: { session: Session }) {
             ))}
           </div>
         ) : (
-          <p className="home-empty">{translate('home.viewsHint')}</p>
+          <div className="home-empty">
+            <p>{translate('home.viewsHint')}</p>
+            {sections.length > 0 && (
+              <button
+                type="button"
+                className="primary"
+                aria-controls="home-catalog"
+                onClick={chooseRegistry}
+              >
+                {translate('home.chooseRegistry')}
+              </button>
+            )}
+          </div>
         )}
       </section>
-      <details
-        className="home-catalog"
-        open={catalogOpen}
-        onToggle={(event) => setCatalogOpen(event.currentTarget.open)}
-      >
+      <details className="home-catalog" id="home-catalog" ref={catalogRef}>
         <summary>{translate('home.allSections')}</summary>
         <div className="workspace-shortcuts">
           {workspaceGroups.map((group) => {
@@ -185,7 +204,11 @@ export function WorkspaceHome({ session }: { session: Session }) {
                 <h2>{translate(group.title)}</h2>
                 {items.map((item) => (
                   <div className="home-row" key={item.route}>
-                    <a className="home-record" href={'#' + item.route}>
+                    <a
+                      ref={item === sections[0] ? firstRegistry : undefined}
+                      className="home-record"
+                      href={'#' + item.route}
+                    >
                       <span>
                         <strong>{translate(item.title)}</strong>
                         <small>{translate(item.description)}</small>

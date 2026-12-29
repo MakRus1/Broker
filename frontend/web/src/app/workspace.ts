@@ -8,11 +8,33 @@ export function workspaceStorageKey(subject: string, organization: string, actor
   return `broker:workspaces:v2:${JSON.stringify([subject, organization, actor])}`;
 }
 
+export function clearPreviousWorkspaces(
+  storage: Pick<Storage, 'length' | 'key' | 'removeItem'>,
+  scope: string,
+) {
+  const keep = new Set([scope, scope + ':active', scope + ':history', scope + ':scroll']);
+  // Удаление сдвигает индексы. Учитываем также старые ключи без организации.
+  const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i));
+  for (const key of keys) {
+    if (!key || keep.has(key)) continue;
+    if (key.startsWith('broker:workspaces:') || key.startsWith('broker:recent-owner:'))
+      storage.removeItem(key);
+  }
+  storage.removeItem('broker:login-return');
+  storage.removeItem('broker:workspace-entry');
+}
+
+export function serializeWorkspaces(tabs: readonly WorkspaceTab[]) {
+  // Подпись документа заново приходит из карточки после проверки доступа.
+  return JSON.stringify(tabs.map(({ route }) => route));
+}
+
 export function workspaceAddress(
   address: string,
   scope: string,
   state: { workspaceOwner?: string; workspaceRoute?: string } | null,
 ) {
+  if (address === '/') return address;
   if (state?.workspaceOwner && state.workspaceOwner !== scope && state.workspaceRoute === address)
     return '';
   return address;
@@ -24,9 +46,8 @@ export function restoreWorkspaceSession(
   saved: string | null,
   permissions: readonly PermissionCode[],
 ) {
-  const start = initialWorkspaceRoute('', saved);
-  const route =
-    current && current !== '/' ? current : canOpenWorkspace(start, permissions) ? start : '/';
+  const start = initialWorkspaceRoute(current, saved);
+  const route = !current && !canOpenWorkspace(start, permissions) ? '/' : start;
   const tabs = restoreWorkspaces(raw, '/').filter((tab) =>
     canOpenWorkspace(tab.route, permissions),
   );
@@ -52,6 +73,7 @@ export function restoreWorkspaceHistory(raw: string | null, tabs: readonly Works
 export function workspaceLoginRoute(raw: string | null, scope: string) {
   try {
     const entry = JSON.parse(raw ?? 'null');
+    if (entry?.address === '/') return '/';
     if (typeof entry?.address !== 'string' || !isWorkspaceRoute(entry.address)) return '';
     return entry.owner === undefined || entry.owner === scope ? entry.address : '';
   } catch {
@@ -72,7 +94,7 @@ export function isWorkspaceRoute(route: string): boolean {
 }
 
 export function initialWorkspaceRoute(current: string, saved: string | null): string {
-  if (current && current !== '/') return current;
+  if (current) return current;
   return saved && isWorkspaceRoute(saved) ? saved : '/';
 }
 
@@ -159,16 +181,12 @@ export function restoreWorkspaces(raw: string | null, route: string): WorkspaceT
     if (!Array.isArray(saved)) return openWorkspace([], route);
     const tabs: WorkspaceTab[] = [];
     for (const value of saved) {
-      if (
-        !value ||
-        typeof value.route !== 'string' ||
-        typeof value.title !== 'string' ||
-        !isWorkspaceRoute(value.route)
-      )
-        continue;
-      const id = workspaceId(value.route);
-      if (!tabs.some((tab) => tab.id === id))
-        tabs.push({ id, route: value.route, title: value.title });
+      const route = typeof value === 'string' ? value : value?.route;
+      if (typeof route !== 'string' || !isWorkspaceRoute(route)) continue;
+      const id = workspaceId(route);
+      if (tabs.some((tab) => tab.id === id)) continue;
+      const title = typeof value.title === 'string' ? value.title : workspaceTitle(route);
+      tabs.push({ id, route, title });
     }
     return openWorkspace(tabs, route);
   } catch {

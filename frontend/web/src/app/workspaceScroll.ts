@@ -142,7 +142,9 @@ export function useWorkspaceScroll(
     const persist = () => {
       if (!scope) return;
       try {
-        sessionStorage.setItem(storageKey, serializeScrollOffsets(memory.positions));
+        // Не возвращаем в хранилище маршруты после выхода и очистки вкладок.
+        if (sessionStorage.getItem(scope) !== null)
+          sessionStorage.setItem(storageKey, serializeScrollOffsets(memory.positions));
       } catch {
         /* Не сохраняем тексты полей и заголовки документов. */
       }

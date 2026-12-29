@@ -30,6 +30,8 @@ import {
   restoreWorkspaceSession,
   restoreWorkspaceHistory,
   workspaceStorageKey,
+  clearPreviousWorkspaces,
+  serializeWorkspaces,
   workspaceAddress,
   workspaceNavigation,
   workspaceLoginRoute,
@@ -123,18 +125,20 @@ function WorkspaceApp({
       session ? storedTabs.filter((tab) => canOpenWorkspace(tab.route, session.permissions)) : [],
     [storedTabs, session],
   );
+  const sessionPending = session === undefined;
   useLayoutEffect(() => {
-    if (!storageKey) return;
+    // До ответа /api/session неизвестно, продолжается ли та же сессия.
+    if (sessionPending) return;
     try {
-      sessionStorage.removeItem('broker:login-return');
-      sessionStorage.removeItem('broker:workspace-entry');
+      clearPreviousWorkspaces(sessionStorage, storageKey);
     } catch {
       /* Прямая ссылка работает и без хранилища. */
     }
+    if (!storageKey) return;
     if (initial.route !== (location.hash.slice(1) || '/')) {
       window.history.replaceState(null, '', '#' + initial.route);
     }
-  }, [initial, storageKey]);
+  }, [initial, storageKey, sessionPending]);
   const activeWorkspace = workspaceId(route);
   const localizedTabs = useMemo(
     () =>
@@ -166,7 +170,7 @@ function WorkspaceApp({
       ? rememberWorkspace(history, activeWorkspace)
       : history;
     try {
-      sessionStorage.setItem(storageKey, JSON.stringify(workspaces));
+      sessionStorage.setItem(storageKey, serializeWorkspaces(workspaces));
       sessionStorage.setItem(storageKey + ':active', allowed ? route : '/');
       sessionStorage.setItem(storageKey + ':history', JSON.stringify(workspaceHistory.current));
     } catch {
@@ -319,7 +323,13 @@ function WorkspaceApp({
   async function logout() {
     try {
       const result = await api('/api/logout', session!, {});
-      if (mounted.current) location.assign(result.logout_url);
+      if (!mounted.current) return;
+      try {
+        clearPreviousWorkspaces(sessionStorage, '');
+      } catch {
+        /* Запрет хранилища не препятствует выходу. */
+      }
+      location.assign(result.logout_url);
     } catch (value) {
       error(value);
     }
@@ -346,7 +356,7 @@ function WorkspaceApp({
               const state = window.history.state;
               const owner = state?.workspaceRoute === address ? state.workspaceOwner : undefined;
               sessionStorage.removeItem('broker:workspace-entry');
-              if (isWorkspaceRoute(address))
+              if (address === '/' || isWorkspaceRoute(address))
                 sessionStorage.setItem(
                   'broker:workspace-entry',
                   JSON.stringify({ address, owner }),

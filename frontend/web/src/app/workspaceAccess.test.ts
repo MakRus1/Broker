@@ -20,6 +20,8 @@ import {
   workspaceLoginRoute,
   workspaceNavigation,
   workspaceStorageKey,
+  serializeWorkspaces,
+  clearPreviousWorkspaces,
 } from './workspace';
 import {
   destinationPosition,
@@ -237,5 +239,65 @@ it('повторная ссылка, перенос и закрытие сосе
     expect(workspaceAfterClose(tabs, '/shipments', [view, '/shipments'])).toBe(edit);
     expect(workspaceNavigation(view, edit, false)).toBe(view);
     expect(workspaceNavigation('/shipments', edit, true)).toBe('/shipments');
+  }
+});
+
+it('явный адрес главной важнее сохранённого документа и сохраняется при входе', () => {
+  const scope = workspaceStorageKey('a', 'one');
+  const home = workspaceLoginRoute(JSON.stringify({ address: '/', owner: scope }), scope);
+  expect(home).toBe('/');
+  expect(workspaceAddress('/', scope, { workspaceRoute: '/', workspaceOwner: 'old' })).toBe('/');
+  expect(workspaceLoginRoute(JSON.stringify({ address: '/', owner: 'old' }), scope)).toBe('/');
+  expect(restoreWorkspaceSession(saved, home, card, permissions).route).toBe('/');
+  expect(restoreWorkspaceSession(saved, '', card, permissions).route).toBe(card);
+  expect(restoreWorkspaceSession(saved, '/', card, permissions).tabs).toHaveLength(2);
+});
+
+it('при обновлении оставляет только маршруты владельца, при смене сессии очищает их', () => {
+  const scope = workspaceStorageKey('a', 'one');
+  const snapshot = serializeWorkspaces(
+    restoreWorkspaceSession(saved, card, null, permissions).tabs,
+  );
+  expect(snapshot).not.toContain('Договор 15');
+  for (const next of [
+    workspaceStorageKey('a', 'two'),
+    workspaceStorageKey('b', 'one'),
+    workspaceStorageKey('a', 'one', 'other'),
+    '',
+  ]) {
+    const data = new Map([
+      [scope, snapshot],
+      [scope + ':active', card],
+      [scope + ':history', JSON.stringify([card])],
+      [scope + ':scroll', JSON.stringify([[card, 320]])],
+      ['broker:workspaces:a', saved],
+      ['broker:workspaces:a:active', card],
+      ['broker:workspace-entry', card],
+      ['broker:login-return', card],
+      ['broker:recent-owner:a', scope],
+      ['unrelated', 'keep'],
+    ]);
+    const storage = {
+      get length() {
+        return data.size;
+      },
+      key: (i: number) => [...data.keys()][i] ?? null,
+      removeItem: (key: string) => {
+        data.delete(key);
+      },
+    };
+    clearPreviousWorkspaces(storage, scope);
+    expect(data.size).toBe(5);
+    const restored = restoreWorkspaceSession(
+      data.get(scope) ?? null,
+      '',
+      data.get(scope + ':active') ?? null,
+      permissions,
+    );
+    expect(restored.route).toBe(card);
+    expect(restored.tabs.map((tab) => tab.route)).toEqual(['/shipments', card]);
+    expect(restoreWorkspaceSession(snapshot, '', card, []).tabs).toEqual([]);
+    clearPreviousWorkspaces(storage, next);
+    expect([...data]).toEqual([['unrelated', 'keep']]);
   }
 });

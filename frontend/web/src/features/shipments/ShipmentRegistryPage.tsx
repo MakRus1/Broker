@@ -22,23 +22,30 @@ type RoutePoints = {
 export function shipmentRoutePoints(segment: RoutePoints, missing: string) {
   const origin = segment.sea?.pol ?? segment.air?.origin_airport;
   const destination = segment.sea?.pod ?? segment.air?.destination_airport;
-  const from = origin?.name?.trim() || segment.plan?.origin_name?.trim();
-  const to = destination?.name?.trim() || segment.plan?.destination_name?.trim();
+  // Название и признаки стыка берём из одного источника для каждого конца участка.
+  const fromLocation = origin?.name?.trim()
+    ? origin
+    : {
+        name: segment.plan?.origin_name,
+        country: segment.plan?.origin_country,
+        address: segment.plan?.origin_address,
+      };
+  const toLocation = destination?.name?.trim()
+    ? destination
+    : {
+        name: segment.plan?.destination_name,
+        country: segment.plan?.destination_country,
+        address: segment.plan?.destination_address,
+      };
+  const from = fromLocation.name?.trim();
+  const to = toLocation.name?.trim();
   const toLabel = to || missing;
   return {
     from,
     to,
     toLabel,
-    fromLocation: {
-      ...origin,
-      country: segment.plan?.origin_country,
-      address: segment.plan?.origin_address,
-    },
-    toLocation: {
-      ...destination,
-      country: segment.plan?.destination_country,
-      address: segment.plan?.destination_address,
-    },
+    fromLocation,
+    toLocation,
     direction: `${from || missing} → ${toLabel}`,
   };
 }

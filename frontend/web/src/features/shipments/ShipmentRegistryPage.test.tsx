@@ -161,6 +161,79 @@ it('не использует пробелы как точку стыка и н�
   expect(compactRouteLabel([a, b, c])).toBe('А → — · — → Б → В');
 });
 
+it.each(['sea', 'air'])(
+  'объединяет один и тот же пункт %s вопреки адресам и странам плана',
+  (type) => {
+    const point = {
+      id: 'port-1',
+      name: 'Владивосток',
+      code: type === 'sea' ? 'RUVVO' : 'VVO',
+      country_code: 'RU',
+      kind: type === 'sea' ? ('sea_port' as const) : ('airport' as const),
+    };
+    const first = {
+      id: 'a',
+      type,
+      ...shipmentRoutePoints(
+        {
+          ...(type === 'sea' ? { sea: { pod: point } } : { air: { destination_airport: point } }),
+          plan: {
+            origin_name: 'Шанхай',
+            destination_name: 'Склад А',
+            destination_country: 'Китай',
+            destination_address: 'Склад 1',
+          },
+        },
+        '—',
+      ),
+    };
+    const second = {
+      id: 'b',
+      type,
+      ...shipmentRoutePoints(
+        {
+          ...(type === 'sea'
+            ? { sea: { pol: { ...point } } }
+            : { air: { origin_airport: { ...point } } }),
+          plan: {
+            origin_name: 'Склад Б',
+            origin_country: 'Россия',
+            origin_address: 'Склад 2',
+            destination_name: 'Москва',
+          },
+        },
+        '—',
+      ),
+    };
+    expect(compactRouteLabel([first, second])).toBe('Шанхай → Владивосток → Москва');
+  },
+);
+
+it('при пустом названии порта использует имя и адрес из одного источника', () => {
+  const port = { id: 'same', name: ' ' };
+  const a = {
+    ...sea,
+    ...shipmentRoutePoints(
+      {
+        sea: { pod: port },
+        plan: { origin_name: 'А', destination_name: 'Порт', destination_address: '1' },
+      },
+      '—',
+    ),
+  };
+  const b = {
+    ...road,
+    ...shipmentRoutePoints(
+      {
+        sea: { pol: port },
+        plan: { origin_name: 'Порт', origin_address: '2', destination_name: 'Б' },
+      },
+      '—',
+    ),
+  };
+  expect(compactRouteLabel([a, b])).toBe('А → Порт · Порт → Б');
+});
+
 it('оставляет пустой маршрут без кнопки и раскрывает одиночный через ту же кнопку', () => {
   const empty = renderToStaticMarkup(<RegistryRoute compact />);
   expect(empty).toContain('registry-muted');

@@ -27,11 +27,16 @@ import {
   workspaceId,
   localizedWorkspaceTitle,
   moveWorkspace,
-  restoreWorkspaces,
-  initialWorkspaceRoute,
+  restoreWorkspaceSession,
+  restoreWorkspaceHistory,
+  workspaceStorageKey,
+  workspaceAddress,
+  workspaceNavigation,
+  workspaceLoginRoute,
+  isWorkspaceRoute,
   type WorkspaceTab,
 } from './workspace';
-import { WorkspaceTabs } from './WorkspaceTabs';
+import { WorkspaceAccess, WorkspaceTabs } from './WorkspaceTabs';
 import { useWorkspaceScroll } from './workspaceScroll';
 import { ShipmentWorkspace } from '../features/shipments/ShipmentWorkspace';
 import { useDiscardConfirmation } from '../shared/ui/Dialog';
@@ -46,7 +51,6 @@ import { TransportationPage } from '../features/transportations/TransportationPa
 import { NewTransportation } from '../features/transportations/TransportationDetailsForm';
 
 import { usePreferencesSession } from '../features/preferences/UserPreferences';
-
 import { initialThemePreference } from '../../../shared/theme/theme';
 import { ThemeControl } from '../features/appearance/ThemeControl';
 
@@ -54,17 +58,37 @@ import { useLocalization } from '../features/localization/Localization';
 import { LanguageControl } from '../features/localization/LanguageControl';
 
 export function App() {
+  const preferences = usePreferencesSession();
+  const [session] = preferences;
+  const storageKey = session
+    ? workspaceStorageKey(session.subject, session.organization_id, session.actor)
+    : '';
   return (
-    <RelatedCreationProvider>
-      <WorkspaceApp />
+    <RelatedCreationProvider key={storageKey}>
+      <WorkspaceApp preferences={preferences} storageKey={storageKey} />
     </RelatedCreationProvider>
   );
 }
-function WorkspaceApp() {
+
+function readWorkspaceValue(key: string) {
+  try {
+    return sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function WorkspaceApp({
+  preferences,
+  storageKey,
+}: {
+  preferences: ReturnType<typeof usePreferencesSession>;
+  storageKey: string;
+}) {
   const notifications = useNotifications();
   const related = useRelatedRequests()!;
   const { translate, locale, catalogVersion } = useLocalization();
-  const [session, setSession] = usePreferencesSession();
+  const [session, setSession] = preferences;
   useEffect(() => {
     related.clear();
   }, [related, session?.subject, session?.organization_id]);
@@ -79,8 +103,38 @@ function WorkspaceApp() {
     () => setTransportationRegistryVersion((old) => old + 1),
     [],
   );
-  const [route, setRoute] = useState(() => location.hash.slice(1) || '/');
-  const [workspaces, setWorkspaces] = useState<WorkspaceTab[]>(() => openWorkspace([], route));
+  const [initial] = useState(() => {
+    if (!session) return { route: '/', tabs: [] as WorkspaceTab[] };
+    const direct = workspaceAddress(location.hash.slice(1), storageKey, window.history.state);
+    const pending = !location.hash
+      ? workspaceLoginRoute(readWorkspaceValue('broker:workspace-entry'), storageKey)
+      : '';
+    return restoreWorkspaceSession(
+      readWorkspaceValue(storageKey),
+      direct || pending,
+      readWorkspaceValue(storageKey + ':active'),
+      session.permissions,
+    );
+  });
+  const [route, setRoute] = useState(initial.route);
+  const [storedTabs, setWorkspaces] = useState<WorkspaceTab[]>(initial.tabs);
+  const workspaces = useMemo(
+    () =>
+      session ? storedTabs.filter((tab) => canOpenWorkspace(tab.route, session.permissions)) : [],
+    [storedTabs, session],
+  );
+  useLayoutEffect(() => {
+    if (!storageKey) return;
+    try {
+      sessionStorage.removeItem('broker:login-return');
+      sessionStorage.removeItem('broker:workspace-entry');
+    } catch {
+      /* Прямая ссылка работает и без хранилища. */
+    }
+    if (initial.route !== (location.hash.slice(1) || '/')) {
+      window.history.replaceState(null, '', '#' + initial.route);
+    }
+  }, [initial, storageKey]);
   const activeWorkspace = workspaceId(route);
   const localizedTabs = useMemo(
     () =>
@@ -90,46 +144,55 @@ function WorkspaceApp() {
       })),
     [workspaces, locale, catalogVersion],
   );
-  const [restoredFor, setRestoredFor] = useState('');
-  const storageKey = session ? `broker:workspaces:${session.subject}` : '';
-  useEffect(() => {
-    if (!storageKey) return;
-    let saved: string | null = null;
-    let savedRoute: string | null = null;
-    try {
-      saved = sessionStorage.getItem(storageKey);
-      savedRoute = sessionStorage.getItem(storageKey + ':active');
-    } catch {
-      /* Вкладки работают без хранилища. */
+  const [initialHistory] = useState(() =>
+    restoreWorkspaceHistory(
+      storageKey ? readWorkspaceValue(storageKey + ':history') : null,
+      initial.tabs,
+    ),
+  );
+  const workspaceHistory = useRef(initialHistory);
+  useLayoutEffect(() => {
+    if (!session) return;
+    if (route === (location.hash.slice(1) || '/')) {
+      window.history.replaceState(
+        { ...window.history.state, workspaceOwner: storageKey, workspaceRoute: route },
+        '',
+      );
     }
-    const next = initialWorkspaceRoute(location.hash.slice(1), savedRoute);
-    setWorkspaces(restoreWorkspaces(saved, next));
-    if (next !== (location.hash.slice(1) || '/')) location.replace('#' + next);
-    setRestoredFor(storageKey);
-  }, [storageKey]);
-  useEffect(() => {
-    if (!storageKey || restoredFor !== storageKey) return;
+    const allowed = canOpenWorkspace(route, session.permissions);
+    const ids = new Set(workspaces.map((tab) => tab.id));
+    const history = workspaceHistory.current.filter((id) => ids.has(id));
+    workspaceHistory.current = ids.has(activeWorkspace)
+      ? rememberWorkspace(history, activeWorkspace)
+      : history;
     try {
       sessionStorage.setItem(storageKey, JSON.stringify(workspaces));
-      sessionStorage.setItem(storageKey + ':active', route);
+      sessionStorage.setItem(storageKey + ':active', allowed ? route : '/');
+      sessionStorage.setItem(storageKey + ':history', JSON.stringify(workspaceHistory.current));
     } catch {
       /* Недоступность хранилища не мешает менять порядок вкладок. */
     }
-  }, [storageKey, restoredFor, workspaces, route]);
+  }, [storageKey, workspaces, route, activeWorkspace, session]);
   const workspaceNodes = useRef(new Map<string, HTMLDivElement>());
   const workspaceContent = useRef<HTMLDivElement>(null);
   useWorkspaceScroll(workspaceContent, activeWorkspace, storageKey);
-  const workspaceHistory = useRef<string[]>([activeWorkspace]);
-  useEffect(() => {
-    workspaceHistory.current = [activeWorkspace];
-  }, [storageKey]);
+  // После смены сессии даже запоздавший ответ 401 не должен завершать новый вход.
+  const mounted = useRef(false);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const { confirmClose, confirmation } = useDiscardConfirmation();
   useLayoutEffect(() => {
-    setWorkspaces((old) => openWorkspace(old, route));
-  }, [route]);
-  useEffect(() => {
-    workspaceHistory.current = rememberWorkspace(workspaceHistory.current, activeWorkspace);
-  }, [activeWorkspace]);
+    if (!session) return;
+    setWorkspaces((old) => {
+      const available = old.filter((tab) => canOpenWorkspace(tab.route, session.permissions));
+      const tabs = available.length === old.length ? old : available;
+      return canOpenWorkspace(route, session.permissions) ? openWorkspace(tabs, route) : tabs;
+    });
+  }, [route, session]);
   const renameWorkspace = useCallback((id: string, title: string) => {
     setWorkspaces((old) => {
       if (!old.some((tab) => tab.id === id && tab.title !== title)) return old;
@@ -137,6 +200,7 @@ function WorkspaceApp() {
     });
   }, []);
   function dismissWorkspace(id: string) {
+    if (!mounted.current) return;
     const origin = related.cancel(id);
     const next = workspaceAfterClose(workspaces, id, workspaceHistory.current);
     workspaceHistory.current = workspaceHistory.current.filter((entry) => entry !== id);
@@ -153,6 +217,7 @@ function WorkspaceApp() {
     return true;
   }
   function cancelWorkspaceEdit(entry: { id: string; route: string }) {
+    if (!mounted.current) return;
     if (/\/new(?:\/|$)/.test(entry.route)) {
       dismissWorkspace(entry.id);
       return;
@@ -178,32 +243,29 @@ function WorkspaceApp() {
   }
 
   useEffect(() => {
+    if (!storageKey) return;
     function changed() {
-      if (!location.hash) {
-        try {
-          const pending = sessionStorage.getItem('broker:login-return');
-          sessionStorage.removeItem('broker:login-return');
-          if (
-            pending &&
-            /^\/(shipments|transportations|counterparties|bank-accounts|sales|inquiries|rfqs|contracts|service-charges|financial-labels|incoming-invoices|outgoing-invoices|receipts|disbursements)(?:\/(?:new(?:\/[0-9a-f-]{36})?|[0-9a-f-]{36})(?:\/(?:route|edit))?)?$/i.test(
-              pending,
-            )
-          ) {
-            location.replace('#' + pending);
-            return;
-          }
-        } catch {
-          /* При недоступном хранилище вход открывает реестр. */
-        }
-      }
-      const next = location.hash.slice(1) || '/';
+      const address = workspaceAddress(location.hash.slice(1), storageKey, window.history.state);
+      const target = address || '/';
+      const node = workspaceNodes.current.get(workspaceId(target));
+      const next = workspaceNavigation(
+        target,
+        node?.dataset.workspaceRoute,
+        !!node?.querySelector('form[data-dirty="true"], form[data-busy="true"]'),
+      );
+      if (next !== (location.hash.slice(1) || '/'))
+        window.history.replaceState(
+          { workspaceOwner: storageKey, workspaceRoute: next },
+          '',
+          '#' + next,
+        );
       setRoute(next);
     }
     changed();
     window.addEventListener('hashchange', changed);
     return () => window.removeEventListener('hashchange', changed);
-  }, []);
-  useEffect(() => {
+  }, [storageKey]);
+  useLayoutEffect(() => {
     const current = workspaces.find((entry) => entry.id === activeWorkspace);
     document.title = `${current ? localizedWorkspaceTitle(current, locale) : translate('workspace.title')} · Broker`;
   }, [activeWorkspace, workspaces, locale, catalogVersion]);
@@ -219,6 +281,7 @@ function WorkspaceApp() {
   const [notice, setNotice] = useState('');
   const error = useCallback(
     (value: unknown) => {
+      if (!mounted.current) return;
       if (value instanceof ApiError && value.status === 401) setSession(null);
       const message =
         value instanceof Error
@@ -233,7 +296,7 @@ function WorkspaceApp() {
     },
     [setSession, session, notifications],
   );
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!session?.permissions.includes('counterparties.read')) return;
     const controller = new AbortController();
     async function loadCustomers() {
@@ -256,7 +319,7 @@ function WorkspaceApp() {
   async function logout() {
     try {
       const result = await api('/api/logout', session!, {});
-      location.assign(result.logout_url);
+      if (mounted.current) location.assign(result.logout_url);
     } catch (value) {
       error(value);
     }
@@ -279,7 +342,15 @@ function WorkspaceApp() {
           href={`/auth/login?theme=${initialThemePreference()}&language=${locale}`}
           onClick={() => {
             try {
-              sessionStorage.setItem('broker:login-return', location.hash.slice(1));
+              const address = location.hash.slice(1);
+              const state = window.history.state;
+              const owner = state?.workspaceRoute === address ? state.workspaceOwner : undefined;
+              sessionStorage.removeItem('broker:workspace-entry');
+              if (isWorkspaceRoute(address))
+                sessionStorage.setItem(
+                  'broker:workspace-entry',
+                  JSON.stringify({ address, owner }),
+                );
             } catch {
               /* Сохранение адреса не блокирует вход. */
             }
@@ -373,12 +444,7 @@ function WorkspaceApp() {
           <span>{translate('workspace.operations')}</span>
           <div className="header-tools">
             <span className="environment">Broker / {translate('workspace.title')}</span>
-            <GlobalSearch
-              key={`${session.subject}:${session.organization_id}`}
-              session={session}
-              tabs={localizedTabs}
-              route={route}
-            />
+            <GlobalSearch key={storageKey} session={session} tabs={localizedTabs} route={route} />
             <NotificationCenter />
             <LanguageControl />
             <ThemeControl />
@@ -398,11 +464,7 @@ function WorkspaceApp() {
           className={`workspace-content${workspaces.length ? '' : ' without-tabs'}${route === '/' ? ' home-screen' : ''}`}
         >
           {route === '/' && <WorkspaceHome session={session} />}
-          {!canOpenWorkspace(route, session.permissions) && (
-            <p className="error" role="alert">
-              {translate('workspace.accessDenied')}
-            </p>
-          )}
+          <WorkspaceAccess route={route} permissions={session.permissions} />
           {session.permissions.includes('shipments.read') && (
             <ShipmentRegistry
               session={session}
@@ -431,6 +493,7 @@ function WorkspaceApp() {
                 key={entry.id}
                 hidden={activeWorkspace !== entry.id}
                 data-workspace={entry.id}
+                data-workspace-route={entry.route}
                 ref={(node) => {
                   if (node) workspaceNodes.current.set(entry.id, node);
                   else workspaceNodes.current.delete(entry.id);
@@ -443,6 +506,7 @@ function WorkspaceApp() {
                     onError={error}
                     onCancel={() => dismissWorkspace(entry.id)}
                     onSaved={(value) => {
+                      if (!mounted.current) return;
                       if (!finishRelated(entry.route, value)) dismissWorkspace(entry.id);
                     }}
                   />
@@ -455,6 +519,7 @@ function WorkspaceApp() {
                     onTitle={(title) => renameWorkspace(entry.id, title)}
                     onCancel={() => cancelWorkspaceEdit(entry)}
                     onSaved={(value) => {
+                      if (!mounted.current) return;
                       const next = `/${value.kind === 'receipt' ? 'receipts' : 'disbursements'}/${value.id}`;
                       setWorkspaces((old) => replaceWorkspace(old, entry.id, next, value.number));
                       location.hash = next;
@@ -470,6 +535,7 @@ function WorkspaceApp() {
                     onTitle={(title) => renameWorkspace(entry.id, title)}
                     onCancel={() => cancelWorkspaceEdit(entry)}
                     onSaved={(value) => {
+                      if (!mounted.current) return;
                       if (finishRelated(entry.route, value)) return;
                       const next = `/${value.direction}-invoices/${value.id}`;
                       setWorkspaces((old) => replaceWorkspace(old, entry.id, next, value.number));
@@ -500,6 +566,7 @@ function WorkspaceApp() {
                     onTitle={(title) => renameWorkspace(entry.id, title)}
                     onCancel={() => cancelWorkspaceEdit(entry)}
                     onSaved={(value) => {
+                      if (!mounted.current) return;
                       if (finishRelated(entry.route, value)) return;
                       const next = `/financial-labels/${value.id}`;
                       setWorkspaces((old) => replaceWorkspace(old, entry.id, next, value.name));
@@ -520,6 +587,7 @@ function WorkspaceApp() {
                     onTitle={(title) => renameWorkspace(entry.id, title)}
                     onCancel={() => cancelWorkspaceEdit(entry)}
                     onSaved={(next, title) => {
+                      if (!mounted.current) return;
                       setWorkspaces((old) => replaceWorkspace(old, entry.id, next, title));
                       location.hash = next;
                     }}
@@ -533,6 +601,7 @@ function WorkspaceApp() {
                     onTitle={(title) => renameWorkspace(entry.id, title)}
                     onCancel={() => cancelWorkspaceEdit(entry)}
                     onSaved={(value) => {
+                      if (!mounted.current) return;
                       if (finishRelated(entry.route, value)) return;
                       const next = `/contracts/${value.id}`;
                       setWorkspaces((old) => replaceWorkspace(old, entry.id, next, value.number));
@@ -551,6 +620,7 @@ function WorkspaceApp() {
                       setCustomers((old) => [...old.filter((item) => item.id !== value.id), value])
                     }
                     onSaved={(value) => {
+                      if (!mounted.current) return;
                       if (finishRelated(entry.route, value)) return;
                       const next = `/counterparties/${value.id}`;
                       setWorkspaces((old) => replaceWorkspace(old, entry.id, next, value.name));
@@ -568,14 +638,9 @@ function WorkspaceApp() {
                     onTitle={(title) => renameWorkspace(entry.id, title)}
                     onCancel={() => dismissWorkspace(entry.id)}
                     onCreated={(value) => {
+                      if (!mounted.current) return;
                       const next = `/shipments/${value.id}`;
-                      setWorkspaces((old) =>
-                        old.map((tab) =>
-                          tab.id === entry.id
-                            ? { id: next, route: next, title: value.number }
-                            : tab,
-                        ),
-                      );
+                      setWorkspaces((old) => replaceWorkspace(old, entry.id, next, value.number));
                       location.hash = next;
                       setShipmentRegistryVersion((old) => old + 1);
                     }}
@@ -587,6 +652,7 @@ function WorkspaceApp() {
                     session={session}
                     onError={error}
                     onSaved={(value) => {
+                      if (!mounted.current) return;
                       const next = `/transportations/${value.id}`;
                       setWorkspaces((old) =>
                         replaceWorkspace(old, entry.id, next, transportationTitle(value, locale)),

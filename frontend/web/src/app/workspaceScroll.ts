@@ -84,12 +84,35 @@ export function destinationPosition(
   previous: ScrollPosition | undefined,
   sameWorkspace: boolean,
   modeChanged: boolean,
+  loadingEditor = false,
 ): ScrollPosition {
+  if (loadingEditor && saved) return saved;
   // Saving or cancelling an edit returns to the edited block, rather than an older view position.
   return (
     (sameWorkspace && modeChanged ? previous : saved) ??
     (sameWorkspace ? previous : undefined) ?? { y: 0 }
   );
+}
+
+export function restoreScrollOffsets(raw: string | null) {
+  const positions = new Map<string, ScrollPosition>();
+  try {
+    const entries: unknown = JSON.parse(raw ?? 'null');
+    if (!Array.isArray(entries)) return positions;
+    for (const entry of entries) {
+      if (!Array.isArray(entry)) continue;
+      const [key, y] = entry;
+      if (typeof key === 'string' && typeof y === 'number' && Number.isFinite(y) && y >= 0)
+        positions.set(key, { y });
+    }
+  } catch {
+    /* Повреждённые координаты не блокируют открытие формы. */
+  }
+  return positions;
+}
+
+export function serializeScrollOffsets(positions: ReadonlyMap<string, ScrollPosition>) {
+  return JSON.stringify(Array.from(positions, ([key, position]) => [key, position.y]));
 }
 
 export function useWorkspaceScroll(
@@ -108,6 +131,22 @@ export function useWorkspaceScroll(
     if (!root) return;
     if (state.current.scope !== scope) state.current = { scope, positions: new Map() };
     const memory = state.current;
+    const storageKey = scope + ':scroll';
+    if (scope && !memory.current) {
+      try {
+        memory.positions = restoreScrollOffsets(sessionStorage.getItem(storageKey));
+      } catch {
+        /* При запрете хранилища сохраняем позиции в памяти. */
+      }
+    }
+    const persist = () => {
+      if (!scope) return;
+      try {
+        sessionStorage.setItem(storageKey, serializeScrollOffsets(memory.positions));
+      } catch {
+        /* Не сохраняем тексты полей и заголовки документов. */
+      }
+    };
     const nativeRestoration = history.scrollRestoration;
     history.scrollRestoration = 'manual';
     let restore: (() => void) | undefined;
@@ -116,6 +155,7 @@ export function useWorkspaceScroll(
     let suppressedUntil = 0;
     let disposed = false;
     let navigationFocus = false;
+    let opening = true;
     const isNavigation = (target: EventTarget | null) =>
       target instanceof Element && !!target.closest('.tabs button,.workspace-tabbar [role="tab"]');
     const onFocus = (event: FocusEvent) => {
@@ -164,7 +204,9 @@ export function useWorkspaceScroll(
           memory.position,
           previous?.workspace === workspace,
           !!previous && previous.editing !== next.editing,
+          opening && next.editing,
         );
+        if (next.editing) opening = false;
         memory.current = next;
         memory.position = position;
         memory.positions.set(next.key, position);
@@ -179,16 +221,19 @@ export function useWorkspaceScroll(
         });
     };
     const beforeNavigation = (event: Event) => {
+      opening = false;
       stop();
       // Focusing an off-screen tab can scroll it into view before activation.
       // Keep the last reading position instead of recording that browser adjustment.
       if (!isNavigation(event.target)) remember();
     };
     const userScroll = () => {
+      opening = false;
       navigationFocus = false;
       stop();
     };
     const explicit = () => {
+      opening = false;
       stop();
       suppressedUntil = performance.now() + 500;
     };
@@ -202,6 +247,13 @@ export function useWorkspaceScroll(
       }
     };
     const onKey = (event: KeyboardEvent) => {
+      if (
+        isNavigation(event.target) &&
+        ['ArrowLeft', 'ArrowRight', 'Home', 'End', 'Delete'].includes(event.key)
+      ) {
+        beforeNavigation(event);
+        return;
+      }
       if (['Enter', ' ', 'Tab'].includes(event.key)) beforeNavigation(event);
       else if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End'].includes(event.key))
         userScroll();
@@ -225,8 +277,11 @@ export function useWorkspaceScroll(
     window.addEventListener('touchstart', userScroll, { passive: true });
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('workspace-scroll-intent', explicit);
+    window.addEventListener('pagehide', persist);
     scan();
     return () => {
+      persist();
+      window.removeEventListener('pagehide', persist);
       history.scrollRestoration = nativeRestoration;
       disposed = true;
       stop();

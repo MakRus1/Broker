@@ -1,5 +1,70 @@
 import { translate, type Locale } from '../../../shared/i18n/catalog';
+import { canOpenWorkspace } from './workspaceSections';
+import type { PermissionCode } from '../shared/api/generated/permissions';
+
 export type WorkspaceTab = { id: string; route: string; title: string };
+
+export function workspaceStorageKey(subject: string, organization: string, actor = subject) {
+  return `broker:workspaces:v2:${JSON.stringify([subject, organization, actor])}`;
+}
+
+export function workspaceAddress(
+  address: string,
+  scope: string,
+  state: { workspaceOwner?: string; workspaceRoute?: string } | null,
+) {
+  if (state?.workspaceOwner && state.workspaceOwner !== scope && state.workspaceRoute === address)
+    return '';
+  return address;
+}
+
+export function restoreWorkspaceSession(
+  raw: string | null,
+  current: string,
+  saved: string | null,
+  permissions: readonly PermissionCode[],
+) {
+  const start = initialWorkspaceRoute('', saved);
+  const route =
+    current && current !== '/' ? current : canOpenWorkspace(start, permissions) ? start : '/';
+  const tabs = restoreWorkspaces(raw, '/').filter((tab) =>
+    canOpenWorkspace(tab.route, permissions),
+  );
+  return {
+    route,
+    tabs: canOpenWorkspace(route, permissions) ? openWorkspace(tabs, route) : tabs,
+  };
+}
+
+export function restoreWorkspaceHistory(raw: string | null, tabs: readonly WorkspaceTab[]) {
+  try {
+    const entries: unknown = JSON.parse(raw ?? 'null');
+    if (!Array.isArray(entries)) return [];
+    const available = new Set(tabs.map((tab) => tab.id));
+    return entries.filter((id): id is string => typeof id === 'string' && available.has(id));
+  } catch {
+    return [];
+  }
+}
+
+// Возврат после повторного входа привязан к прежней сессии. Внешняя ссылка
+// до авторизации ещё не имеет владельца и проверяется по правам после входа.
+export function workspaceLoginRoute(raw: string | null, scope: string) {
+  try {
+    const entry = JSON.parse(raw ?? 'null');
+    if (typeof entry?.address !== 'string' || !isWorkspaceRoute(entry.address)) return '';
+    return entry.owner === undefined || entry.owner === scope ? entry.address : '';
+  } catch {
+    return '';
+  }
+}
+
+// Повторный переход из реестра к изменённому документу сохраняет редактор.
+// Явная отмена меняет маршрут самой вкладки до перехода.
+export function workspaceNavigation(target: string, opened: string | undefined, dirty: boolean) {
+  return dirty && opened && workspaceId(opened) === target ? opened : target;
+}
+
 export function isWorkspaceRoute(route: string): boolean {
   return /^\/(shipments|transportations|counterparties|bank-accounts|sales|inquiries|rfqs|contracts|service-charges|financial-labels|incoming-invoices|outgoing-invoices|receipts|disbursements)(?:\/(?:new(?:\/[0-9a-f-]{36})?|[0-9a-f-]{36})(?:\/(?:route|edit))?)?$/i.test(
     route,
@@ -56,6 +121,7 @@ export function openWorkspace(tabs: WorkspaceTab[], route: string): WorkspaceTab
   if (route === '/' || !route) return tabs;
   const id = workspaceId(route);
   const existing = tabs.find((tab) => tab.id === id);
+  if (existing?.route === route) return tabs;
   if (existing) return tabs.map((tab) => (tab.id === id ? { ...tab, route } : tab));
   return [...tabs, { id, route, title: workspaceTitle(route) }];
 }

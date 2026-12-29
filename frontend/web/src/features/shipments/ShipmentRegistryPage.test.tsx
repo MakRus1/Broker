@@ -2,7 +2,12 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
-import type { Shipment } from '../../shared/api/bff';
+import { requestSchemas } from '../../shared/api/generated/bffSchemas';
+import type {
+  Shipment,
+  LogisticsShipmentRouteSegment,
+  TransportLocation,
+} from '../../shared/api/bff';
 import { RegistryTable } from '../registry/RegistryTable';
 import { restoreColumns } from '../registry/registryPreferences';
 import { compactRouteLabel, RegistryRoute } from '../routes/RegistryRoute';
@@ -180,7 +185,7 @@ it.each(['sea', 'air'])(
           plan: {
             origin_name: 'Шанхай',
             destination_name: 'Склад А',
-            destination_country: 'Китай',
+            destination_country: 'CN',
             destination_address: 'Склад 1',
           },
         },
@@ -197,7 +202,7 @@ it.each(['sea', 'air'])(
             : { air: { origin_airport: { ...point } } }),
           plan: {
             origin_name: 'Склад Б',
-            origin_country: 'Россия',
+            origin_country: 'RU',
             origin_address: 'Склад 2',
             destination_name: 'Москва',
           },
@@ -206,6 +211,94 @@ it.each(['sea', 'air'])(
       ),
     };
     expect(compactRouteLabel([first, second])).toBe('Шанхай → Владивосток → Москва');
+  },
+);
+
+const createShipment = requestSchemas['/api/v1/shipments/create'];
+const customer = '00000000-0000-4000-8000-000000000001';
+const firstId = '00000000-0000-4000-8000-000000000002';
+const secondId = '00000000-0000-4000-8000-000000000003';
+
+it.each(['sea', 'air'] as const)(
+  'проверяет смешанные стыки %s и плана в обоих направлениях по контракту BFF',
+  (type) => {
+    const point: TransportLocation = {
+      id: '00000000-0000-4000-8000-000000000004',
+      name: 'Владивосток',
+      country_code: 'RU',
+      kind: type === 'sea' ? 'sea_port' : 'airport',
+      code: type === 'sea' ? 'RUVVO' : 'VVO',
+    };
+    for (const country of ['RU', 'CN']) {
+      for (const planFirst of [true, false]) {
+        const segments: LogisticsShipmentRouteSegment[] = [
+          planFirst
+            ? {
+                id: firstId,
+                type: 'road',
+                plan: {
+                  origin_name: 'Шанхай',
+                  destination_name: point.name,
+                  destination_country: country,
+                },
+              }
+            : {
+                id: firstId,
+                type,
+                plan: { origin_name: 'Шанхай' },
+                ...(type === 'sea'
+                  ? { sea: { pod: point } }
+                  : { air: { destination_airport: point } }),
+              },
+          planFirst
+            ? {
+                id: secondId,
+                type,
+                plan: { destination_name: 'Москва' },
+                ...(type === 'sea' ? { sea: { pol: point } } : { air: { origin_airport: point } }),
+              }
+            : {
+                id: secondId,
+                type: 'road',
+                plan: {
+                  origin_name: point.name,
+                  origin_country: country,
+                  destination_name: 'Москва',
+                },
+              },
+        ];
+        createShipment.parse({
+          customer_id: customer,
+          idempotency_key: 'mixed',
+          route_segments: segments,
+        });
+        const route = segments.map((segment) => ({
+          ...segment,
+          ...shipmentRoutePoints(segment, '—'),
+        }));
+        expect(compactRouteLabel(route)).toBe(
+          country === 'RU'
+            ? 'Шанхай → Владивосток → Москва'
+            : 'Шанхай → Владивосток · Владивосток → Москва',
+        );
+      }
+    }
+  },
+);
+
+it.each(['origin_country', 'destination_country'])(
+  'контракт BFF требует код страны в поле %s',
+  (field) => {
+    const parse = (value: string) =>
+      createShipment.safeParse({
+        customer_id: customer,
+        idempotency_key: 'country',
+        route_segments: [{ id: firstId, type: 'road', plan: { [field]: value } }],
+      });
+    expect(parse('RU').success).toBe(true);
+    const invalid = parse('Россия');
+    expect(invalid.success).toBe(false);
+    expect(invalid.error?.issues[0]?.path).toEqual(['route_segments', 0, 'plan', field]);
   },
 );
 

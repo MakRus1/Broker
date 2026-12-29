@@ -331,3 +331,15 @@ UTEST(ClientContract, SerializationValidatesChosenVariant) {
     auto negative = broker_codegen::ParseJson<Signed>(userver::formats::json::FromString("-5"));
     EXPECT_EQ(negative.value.index(), 1);
 }
+
+UTEST(ClientContract, UuidFormatIsStableAcrossCalls) {
+    using broker_codegen::ParseScalar;
+    using Uuid = boost::uuids::uuid;
+    const auto id = ParseScalar<Uuid>("01234567-89ab-cdef-0123-456789abcdef");
+    for (const auto* invalid :
+        {"", "0123456789abcdef0123456789abcdef", "{01234567-89ab-cdef-0123-456789abcdef}",
+            "01234567-89ab-cdef-0123-456789abcdef ", "01234567-89ab-cdef-0123-456789abcdeg"}) {
+        EXPECT_THROW(ParseScalar<Uuid>(invalid), std::invalid_argument);
+    }
+    EXPECT_TRUE(ParseScalar<Uuid>("01234567-89AB-CDEF-0123-456789ABCDEF") == id);
+}

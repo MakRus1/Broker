@@ -31,9 +31,11 @@ inline bool ValidDate(const std::string& value) {
 }
 inline void CheckFormat(const std::string& value, const std::string& format) {
     bool valid = true;
-    if (format == "uuid") valid = userver::utils::regex_match(value,
-        userver::utils::regex(R"([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})"));
-    else if (format == "date") valid = ValidDate(value);
+    if (format == "uuid") {
+        static const userver::utils::regex uuid_pattern(
+            R"([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})");
+        valid = userver::utils::regex_match(value, uuid_pattern);
+    } else if (format == "date") valid = ValidDate(value);
     else if (format == "date-time") {
         valid = userver::utils::regex_match(value, userver::utils::regex(
             R"([0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?([Zz]|[+-][0-9]{2}:[0-9]{2}))"));

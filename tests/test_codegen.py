@@ -94,6 +94,12 @@ class CodegenTest(unittest.TestCase):
         self.assertIn('std::optional<bool>', result['include/views/items/by_id/requests.hpp'])
         self.assertNotIn('RequestBody', result['include/views/items/by_id/requests.hpp'])
 
+    def test_uuid_validation_reuses_compiled_pattern(self):
+        runtime = outputs('demo', parse_spec(spec()), {})['include/openapi/runtime.hpp']
+        uuid_check = runtime.split('if (format == "uuid")', 1)[1].split('else if', 1)[0]
+        self.assertIn('static const userver::utils::regex uuid_pattern', uuid_check)
+        self.assertIn('userver::utils::regex_match(value, uuid_pattern)', uuid_check)
+
     def test_uuid_cpp_mapping_is_opt_in(self):
         data = spec()
         path = data['paths']['/items/{id}']

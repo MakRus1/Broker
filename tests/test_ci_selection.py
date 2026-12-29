@@ -6,6 +6,7 @@ import unittest
 import shutil
 import subprocess
 import tempfile
+from textwrap import dedent
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -197,3 +198,36 @@ add_test(NAME client_contract_unittest COMMAND ${CMAKE_COMMAND} -E true)
             with self.assertRaises(ValueError):
                 ci.build(args)
             run.assert_not_called()
+
+
+class ScaffoldWorkflowTest(unittest.TestCase):
+    workflow = (ROOT / '.github/workflows/ci.yml').read_text()
+    builds, rest = workflow.split('\n  scaffolds:\n')
+    scaffolds, result_job = rest.split('\n  result:\n')
+
+    def test_scaffolds_run_after_plan(self):
+        self.assertIn('    needs: plan\n', self.scaffolds)
+        self.assertIn("    if: needs.plan.outputs.scaffolds == 'true'\n", self.scaffolds)
+        self.assertRegex(self.result_job, r'needs: \[[^\]]*\bscaffolds\b')
+        self.assertIn('scripts/smoke-services.py --build', self.scaffolds)
+        self.assertNotIn('smoke-services.py', self.builds)
+
+    def test_scaffold_result_matches_plan(self):
+        script = dedent(self.result_job.split('        run: |\n', 1)[1])
+        with tempfile.TemporaryDirectory() as directory:
+            env = {
+                'GITHUB_STEP_SUMMARY': str(Path(directory) / 'summary'),
+                'PLAN_RESULT': 'success',
+                'TOOLS_RESULT': 'success',
+                'BUILD_REQUIRED': 'true',
+                'BUILD_RESULT': 'success',
+                'FRONTENDS': '[]',
+                'FRONTEND_RESULT': 'skipped',
+            }
+            for plan in ('true', 'false', ''):
+                for result in ('success', 'failure', 'cancelled', 'skipped'):
+                    with self.subTest(plan=plan, result=result):
+                        env.update(SCAFFOLDS=plan, SCAFFOLDS_RESULT=result)
+                        check = subprocess.run(['bash', '-c', script], env=env)
+                        expected = (plan, result) in [('true', 'success'), ('false', 'skipped')]
+                        self.assertEqual(check.returncode == 0, expected)

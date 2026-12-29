@@ -267,8 +267,27 @@ jobs:
           path: ci-results/${{ matrix.preset }}-${{ runner.arch }}/
           if-no-files-found: warn
           retention-days: 14
+      - name: Исходники не изменились
+        run: git diff --exit-code && test -z "$(git ls-files --others --exclude-standard)"
+
+  scaffolds:
+    name: Создание сервисов · debug · x64
+    needs: plan
+    if: needs.plan.outputs.scaffolds == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Выбор закреплённого окружения
+        id: image
+        run: |
+          image_ref=$(python3 scripts/container-images.py ref --variant dev)
+          echo "ref=$image_ref" >> "$GITHUB_OUTPUT"
+      - name: Вход в GHCR
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
       - name: Четыре варианта создания сервиса
-        if: ${{ !cancelled() && steps.compile.outcome == 'success' && needs.plan.outputs.scaffolds == 'true' && matrix.preset == 'debug' && runner.arch == 'X64' }}
         env:
           IMAGE: ${{ steps.image.outputs.ref }}
         run: docker run --rm --network=host -v "$PWD:/workspaces/broker" "$IMAGE" python3 scripts/smoke-services.py --build
@@ -278,7 +297,7 @@ jobs:
   result:
     name: CI result
     if: ${{ always() }}
-    needs: [plan, tools, build, frontend]
+    needs: [plan, tools, build, frontend, scaffolds]
     runs-on: ubuntu-24.04
     steps:
       - name: Проверка обязательных результатов
@@ -289,6 +308,8 @@ jobs:
           BUILD_RESULT: ${{ needs.build.result }}
           SERVICES: ${{ needs.plan.outputs.services }}
           BUILD_REQUIRED: ${{ needs.plan.outputs.build_required }}
+          SCAFFOLDS: ${{ needs.plan.outputs.scaffolds }}
+          SCAFFOLDS_RESULT: ${{ needs.scaffolds.result }}
           PLAN_RESULT: ${{ needs.plan.result }}
         run: |
           set -euo pipefail
@@ -301,6 +322,7 @@ jobs:
             echo '| --- | --- |'
             echo "| Инструменты | $TOOLS_RESULT |"
             echo "| Сборка и тесты сервисов | $BUILD_RESULT |"
+            echo "| Создание сервисов | $SCAFFOLDS_RESULT |"
             echo "| Фронтенд | $FRONTEND_RESULT |"
           } >> "$GITHUB_STEP_SUMMARY"
           if [[ "$FRONTENDS" == '[]' ]]; then
@@ -317,3 +339,7 @@ jobs:
           else
             if [[ "$BUILD_RESULT" != skipped ]]; then exit 1; fi
           fi
+          case "$SCAFFOLDS:$SCAFFOLDS_RESULT" in
+            true:success|false:skipped) ;;
+            *) exit 1 ;;
+          esac

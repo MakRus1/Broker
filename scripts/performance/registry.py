@@ -16,8 +16,10 @@ def small_sample(rows):
 
 
 def check_page(data, expected):
-    return len(data) == len(expected) and all(
-        item["container_number"] == ref["container_number"]
+    return isinstance(data, list) and len(data) == len(expected) and all(
+        isinstance(item, dict)
+        and item.get("container_number") == ref["container_number"]
+        and isinstance(item.get("route_segments"), list)
         and len(item["route_segments"]) == ref["segments"]
         for item, ref in zip(data, expected)
     )

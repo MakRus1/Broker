@@ -18,6 +18,14 @@ class RegistryTest(unittest.TestCase):
         page[0]["route_segments"].pop()
         self.assertFalse(check_page(page, expected))
 
+    def test_segments_must_be_an_array(self):
+        expected = small_sample(1)
+        row = {"container_number": "TEST0000001"}
+        self.assertFalse(check_page([row], expected))
+        for value in ("ab", {"sea": {}, "rail": {}}, None, 2):
+            with self.subTest(value=value):
+                self.assertFalse(check_page([{**row, "route_segments": value}], expected))
+
     def test_request_and_response(self):
         expected = small_sample(8)
         items = [{"container_number": row["container_number"], "route_segments": [{}, {}]}

@@ -3,6 +3,8 @@
 #include <logistics/sql_queries.hpp>
 #include <openapi/models.hpp>
 #include <platform/registry_filters.hpp>
+#include <span>
+#include <string_view>
 
 namespace logistics::transportation_registry_query::route_registry {
 namespace registry = platform::registry;
@@ -11,27 +13,37 @@ namespace pg = userver::storages::postgres;
 // Список перевозок соединён с поставками: идентификатор строки указывается с таблицей.
 inline constexpr registry::Field<boost::uuids::uuid> kIdentity{"id", "transportations.id", true};
 
+constexpr registry::RegistryField ModeField(std::string_view column, std::string_view label) {
+    return {.Name = "mode",
+        .Kind = registry::FieldKind::Code,
+        .Column = column,
+        .Label = label,
+        .Sortable = false};
+}
+
+// Составной FK гарантирует совпадение типа исполнения и участка одной поставки.
+inline constexpr auto kModeField = ModeField("shared.type COLLATE \"C\"", "shared.type");
+inline constexpr auto kExecutionModeField = ModeField("local.type COLLATE \"C\"", "local.type");
+
+inline constexpr registry::RegistryField kOriginStationField{.Name = "origin_station",
+    .Kind = registry::FieldKind::Ref,
+    .Column = "(local.data #>> '{rail,origin_station,id}')::UUID",
+    .Label = "concat_ws(' · ', local.data #>> '{rail,origin_station,name}', "
+             "local.data #>> '{rail,origin_station,esr_code}')",
+    .Lookup = "route_locations",
+    .Sortable = false};
+
+inline constexpr registry::RegistryField kDestinationStationField{.Name = "destination_station",
+    .Kind = registry::FieldKind::Ref,
+    .Column = "(local.data #>> '{rail,destination_station,id}')::UUID",
+    .Label = "concat_ws(' · ', local.data #>> '{rail,destination_station,name}', "
+             "local.data #>> '{rail,destination_station,esr_code}')",
+    .Lookup = "route_locations",
+    .Sortable = false};
+
 // Фильтры участка используют те же операторы, что поля основного реестра.
 inline constexpr std::array<registry::RegistryField, 7> kFields{
-    {{.Name = "mode",
-         .Kind = registry::FieldKind::Code,
-         .Column = "shared.type COLLATE \"C\"",
-         .Label = "shared.type",
-         .Sortable = false},
-        {.Name = "origin_station",
-            .Kind = registry::FieldKind::Ref,
-            .Column = "(local.data #>> '{rail,origin_station,id}')::UUID",
-            .Label = "concat_ws(' · ', local.data #>> '{rail,origin_station,name}', "
-                     "local.data #>> '{rail,origin_station,esr_code}')",
-            .Lookup = "route_locations",
-            .Sortable = false},
-        {.Name = "destination_station",
-            .Kind = registry::FieldKind::Ref,
-            .Column = "(local.data #>> '{rail,destination_station,id}')::UUID",
-            .Label = "concat_ws(' · ', local.data #>> '{rail,destination_station,name}', "
-                     "local.data #>> '{rail,destination_station,esr_code}')",
-            .Lookup = "route_locations",
-            .Sortable = false},
+    {kModeField, kOriginStationField, kDestinationStationField,
         {.Name = "pol",
             .Kind = registry::FieldKind::Ref,
             .Column = "((shared.sea).pol).id",
@@ -64,9 +76,10 @@ inline constexpr std::array<registry::RegistryField, 7> kFields{
 template <typename Filters> bool RequiresOnlyExecution(const Filters& filters) {
     bool requires_station = false;
     for (const auto& filter : filters) {
-        if (filter.field == "mode")
+        if (filter.field == kModeField.Name)
             continue;
-        if (filter.field != "origin_station" && filter.field != "destination_station")
+        if (filter.field != kOriginStationField.Name &&
+            filter.field != kDestinationStationField.Name)
             return false;
         if (filter.values.has_value()) {
             const auto& values = filter.values.value();
@@ -78,18 +91,8 @@ template <typename Filters> bool RequiresOnlyExecution(const Filters& filters) {
     return requires_station;
 }
 
-// Составные внешние ключи исполнения гарантируют принадлежность перевозке и совпадение
-// типа с участком той же поставки. Для отбора по станции достаточно одной строки исполнения.
-inline constexpr auto kExecutionFields = [] {
-    auto fields = kFields;
-    for (auto& field : fields) {
-        if (field.Name == "mode") {
-            field.Column = "local.type COLLATE \"C\"";
-            field.Label = "local.type";
-        }
-    }
-    return fields;
-}();
+inline constexpr std::array kExecutionFields{
+    kExecutionModeField, kOriginStationField, kDestinationStationField};
 
 inline const pg::Query& Relation(bool execution_only) {
     const auto rows = fmt::runtime(sql::kTransportationRegistryRouteRows.GetStatementView());
@@ -109,6 +112,7 @@ inline const pg::Query& Relation(bool execution_only) {
 template <typename Groups>
 void ApplyGroups(registry::QueryBuilder& query, const Groups& groups,
     const std::optional<int>& skip_group = std::nullopt) {
+    using Fields = std::span<const registry::RegistryField>;
     if (!groups.has_value())
         return;
     for (std::size_t index = 0; index < groups.value().size(); ++index) {
@@ -116,10 +120,9 @@ void ApplyGroups(registry::QueryBuilder& query, const Groups& groups,
             continue;
         const auto& filters = groups.value()[index].filters;
         const bool execution_only = RequiresOnlyExecution(filters);
-        query.WhereExists(Relation(execution_only), [&](auto& nested) {
-            registry::ApplyFilters(
-                nested, execution_only ? kExecutionFields : kFields, std::optional{filters});
-        });
+        const auto fields = execution_only ? Fields{kExecutionFields} : Fields{kFields};
+        query.WhereExists(Relation(execution_only),
+            [&](auto& nested) { registry::ApplyFilters(nested, fields, std::optional{filters}); });
     }
 }
 

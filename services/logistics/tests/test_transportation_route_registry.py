@@ -397,3 +397,18 @@ async def test_two_station_conditions_on_one_execution(api, pgsql, shipments):
     filters[0]["values"] = [a]
     filters.append({"field": "destination_station", "values": [b]})
     assert (await api.post(LIST, body))["items"] == []
+
+
+async def test_mode_label_with_and_without_station(api, routes):
+    async def ids(query, *extra):
+        filters = [{"field": "mode", "query": query}, *extra]
+        result = await api.post(LIST, {"route_filters": [{"filters": filters}]})
+        return [item["id"] for item in result["items"]]
+
+    # Морской участок есть в плане, но станция относится только к ЖД-исполнению.
+    assert await ids("sea") == [routes["ids"][0]]
+    assert await ids("sea", {"field": "destination_station", "values": [routes["b"]]}) == []
+    assert await ids("INTERNATIONAL") == [routes["ids"][1]]
+    assert await ids("INTERNATIONAL", {"field": "origin_station", "values": [routes["a"]]}) == [
+        routes["ids"][1]
+    ]

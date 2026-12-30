@@ -70,7 +70,7 @@ bash "$kit/replay.sh"
 4. `trial` проверяет большую выборку, `full` измеряет появление строк после открытия с загрузкой страницы, `warm` повторяет переход без перезагрузки. В двух последних сериях пропускается итерация 0. Для API `watch.py` одновременно снимает CPU, ожидания БД и метрики сервисов, `quotas.py` пишет счётчики cgroup. Сравнения при двух и четырёх CPU идут отдельно, Web BFF при 25 запросах и PostgreSQL Logistics при 50. Исходная квота возвращается в `finally`.
 5. `replay.sh` останавливает свой проект при выходе. Тома и файлы остаются на месте. После прерывания проверьте `docker compose -p brk291 -f .local/lab.yaml stop` в каталоге запуска. Не используйте оставшиеся тома для нового замера. Для повторного запуска нужен отдельный чистый Docker или проверенное отсутствие всех ресурсов brk291.
 
-В `results` остаются JSONL с исходными отсчётами. Для пересчёта выполните в каталоге запуска `python3.12 -B bench/summary.py results`, затем `python3.12 -B bench/finish.py`. Полученный `results/registry-logistics-results.json` содержит 12 ступеней API с мониторингом, две серии браузера по 20 открытий после прогрева и по шесть интервалов на каждый контроль CPU. Для каждого интервала обязательны показатели очереди задач и ожидания соединений у Web BFF, Logistics, Organizations и Counterparties. Нулевое значение допустимо. Если показатель отсутствует, расчёт завершается с ошибкой. Совпадение числа запросов с опубликованным отчётом не требуется.
+В `results` остаются JSONL с исходными отсчётами. Для пересчёта выполните в каталоге запуска `python3.12 -B bench/summary.py results && python3.12 -B bench/finish.py`. Первая команда сохраняет промежуточный файл `results/registry-logistics-summary.json`. Вторая проверяет все интервалы и только после успешной проверки атомарно заменяет итоговый файл. При ошибке предыдущий итог остаётся на месте и относится к прежнему запуску. Полученный `results/registry-logistics-results.json` содержит 12 ступеней API с мониторингом, две серии браузера по 20 открытий после прогрева и по шесть интервалов на каждый контроль CPU. Для каждого интервала обязательны показатели очереди задач и ожидания соединений у Web BFF, Logistics, Organizations и Counterparties. Нулевое значение допустимо. Если показатель отсутствует, расчёт завершается с ошибкой. Совпадение числа запросов с опубликованным отчётом не требуется.
 
 ## Сборка, подключение и запуск
 
@@ -584,7 +584,7 @@ for key in ['ms','networkMs']:
     values=[x[key] for x in browser if x.get('i',0)>0]
     if values: print(key,len(values),stats(values),percentile(values,95))
 print('Итого',sum(x['requests'] for x in series),sum(sum(x['errors'].values()) for x in series))
-(root/'registry-logistics-results.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')
+(root/'registry-logistics-summary.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')
 ```
 
 ### `bench/compare.py`
@@ -634,9 +634,12 @@ import datetime
 import json
 import statistics
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
+if not __debug__:
+    raise RuntimeError("Для проверки отчёта запустите Python без оптимизации")
 p = Path('results')
-r = json.loads((p/'registry-logistics-results.json').read_text())
+r = json.loads((p/'registry-logistics-summary.json').read_text())
 
 def data(name):
     return [json.loads(x) for x in (p/(name+'.jsonl')).read_text().splitlines()]
@@ -678,5 +681,13 @@ for name in ('cpu_comparison', 'postgres_comparison'):
         rows = [x for x in r[name] if x['cpus']==n]
         print(name, n, {k: statistics.median(x[k] for x in rows)
                         for k in ('successful_rps', 'p50_ms', 'p95_ms', 'p99_ms')})
-(p/'registry-logistics-results.json').write_text(json.dumps(r, ensure_ascii=False, indent=2)+'\n')
+tmp = NamedTemporaryFile(mode='w', encoding='utf-8', dir=p, delete=False)
+pending = Path(tmp.name)
+try:
+    with tmp:
+        json.dump(r, tmp, ensure_ascii=False, indent=2)
+        tmp.write('\n')
+    pending.replace(p/'registry-logistics-results.json')
+finally:
+    pending.unlink(missing_ok=True)
 ```

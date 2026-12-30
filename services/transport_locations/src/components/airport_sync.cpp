@@ -1,4 +1,5 @@
 #include <components/airport_sync.hpp>
+#include <components/directory_sync.hpp>
 #include <configs/keys.hpp>
 #include <converters/airports.hpp>
 #include <converters/sync_policy.hpp>
@@ -42,9 +43,10 @@ AirportSync::~AirportSync() {
 }
 
 void AirportSync::Sync() {
+    const std::string source = "ourairports";
     const auto policy =
         converters::MakeSyncPolicy(configs_.GetSnapshot().Get(configs::AIRPORT_SYNC_SETTINGS));
-    scheduler_.Run(std::string{"ourairports"}, policy, 1, [&](const boost::uuids::uuid& lease) {
+    scheduler_.Run(source, policy, 1, [&](const boost::uuids::uuid& lease) {
         // Ни скачивание, ни CSV-парсер не удерживают соединение или транзакцию БД.
         const auto response = http_.CreateRequest()
                                   .get(url_)
@@ -56,22 +58,19 @@ void AirportSync::Sync() {
                 "OurAirports: HTTP " + std::to_string(static_cast<int>(response->status_code())));
         const auto airports = converters::ParseAirports(response->body_view(), minimum_);
         const auto hash = userver::crypto::hash::Sha256(response->body_view());
+        const DirectorySnapshot snapshot{airports.size(), hash, std::nullopt};
         std::vector<std::int64_t> ids;
         ids.reserve(airports.size());
         for (const auto& airport : airports)
             ids.push_back(airport.SourceId);
+        const auto publish = [&](pg::Transaction& transaction) {
+            transaction.Execute(sql::kSaveAirportSources, airports);
+            transaction.Execute(sql::kPublishAirports, ids);
+        };
         auto tx = pg_->Begin(
             "directory-sync.airports", pg::ClusterHostType::kMaster, pg::TransactionOptions{});
-        const auto state = tx.Execute(sql::kLockDirectorySync, std::string{"ourairports"}, lease);
-        if (state.IsEmpty())
+        if (!PublishDirectorySnapshot(tx, source, lease, policy, snapshot, publish))
             return;
-        const auto previous = state.AsSingleRow<int>();
-        if (airports.size() * 100 < static_cast<std::size_t>(previous) * 80)
-            throw std::runtime_error("OurAirports: число аэропортов уменьшилось более чем на 20%");
-        tx.Execute(sql::kSaveAirportSources, airports);
-        tx.Execute(sql::kPublishAirports, ids);
-        tx.Execute(sql::kFinishDirectorySync, std::string{"ourairports"}, lease, hash,
-            static_cast<int>(airports.size()), std::optional<std::string>{}, policy.PeriodSeconds);
         tx.Commit();
         LOG_INFO() << "OurAirports: обновлено аэропортов " << airports.size()
                    << ", sha256=" << hash;

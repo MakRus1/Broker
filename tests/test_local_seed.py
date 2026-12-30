@@ -62,3 +62,39 @@ class LocalSeedTest(unittest.TestCase):
         admin.publish.side_effect = RuntimeError('Публикация не выполнена')
         with self.assertRaisesRegex(RuntimeError, 'Публикация не выполнена'):
             initialize(admin, {'CLIENT': {'timeout': 200}})
+
+    def test_empty_postgres_defaults_keep_service_settings(self):
+        initial = defaults()
+        admin = Mock()
+        admin.current.return_value = {'value': None, 'version': 0}
+        controls = [
+            'POSTGRES_DEFAULT_COMMAND_CONTROL',
+            'POSTGRES_HANDLERS_COMMAND_CONTROL',
+            'POSTGRES_QUERIES_COMMAND_CONTROL',
+        ]
+        values = {name: initial[name] for name in controls}
+        self.assertEqual(values, dict.fromkeys(controls, {}))
+        initialize(admin, values)
+        initialize(admin, values)
+        admin.publish.assert_not_called()
+
+    def test_explicit_control_and_unrelated_empty_object_are_published(self):
+        name = 'POSTGRES_DEFAULT_COMMAND_CONTROL'
+        value = {'network_timeout_ms': 750, 'statement_timeout_ms': 375}
+        admin = Mock()
+        admin.current.return_value = {'value': None, 'version': 0}
+        initialize(admin, {name: value, 'OTHER': {}})
+        self.assertEqual(
+            [request.args[:3] for request in admin.publish.call_args_list],
+            [(name, value, 0), ('OTHER', {}, 0)],
+        )
+
+    def test_existing_revision_is_untouched(self):
+        from unittest.mock import patch
+        import seed
+
+        with patch.object(seed.urllib.request, 'urlopen') as status, \
+                patch.object(seed, 'ConfigAdmin') as admin:
+            status.return_value.__enter__.return_value.read.return_value = b'{"revision": 15}'
+            seed.main()
+            admin.assert_not_called()

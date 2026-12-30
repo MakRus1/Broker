@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <logistics/sql_queries.hpp>
 #include <openapi/models.hpp>
 #include <platform/registry_filters.hpp>
@@ -58,14 +59,51 @@ inline constexpr std::array<registry::RegistryField, 7> kFields{
             .Lookup = "route_locations",
             .Sortable = false}}};
 
-inline const pg::Query& Relation() {
-    static const pg::Query relation{
-        fmt::format(fmt::runtime(sql::kTransportationRegistryRouteRows.GetStatementView()),
-            fmt::arg("route_join",
-                fmt::format(fmt::runtime(sql::kTransportationRegistryRouteJoin.GetStatementView()),
-                    fmt::arg("owner", "route_owner"))),
-            fmt::arg("where", "{where}"))};
-    return relation;
+// Без конкретной станции может подойти участок без исполнения (в том числе при выборе
+// пустого значения). Для порта или аэропорта также нужен общий маршрут поставки.
+template <typename Filters> bool RequiresOnlyExecution(const Filters& filters) {
+    bool requires_station = false;
+    for (const auto& filter : filters) {
+        if (filter.field == "mode")
+            continue;
+        if (filter.field != "origin_station" && filter.field != "destination_station")
+            return false;
+        if (filter.values.has_value()) {
+            const auto& values = filter.values.value();
+            if (!values.empty() &&
+                std::ranges::none_of(values, [](const auto& value) { return value.empty(); }))
+                requires_station = true;
+        }
+    }
+    return requires_station;
+}
+
+// Составные внешние ключи исполнения гарантируют принадлежность перевозке и совпадение
+// типа с участком той же поставки. Для отбора по станции достаточно одной строки исполнения.
+inline constexpr auto kExecutionFields = [] {
+    auto fields = kFields;
+    for (auto& field : fields) {
+        if (field.Name == "mode") {
+            field.Column = "local.type COLLATE \"C\"";
+            field.Label = "local.type";
+        }
+    }
+    return fields;
+}();
+
+inline const pg::Query& Relation(bool execution_only) {
+    const auto rows = fmt::runtime(sql::kTransportationRegistryRouteRows.GetStatementView());
+    static const pg::Query executions{
+        fmt::format(rows, fmt::arg("source", "route_segment_executions"),
+            fmt::arg("owner", "local"), fmt::arg("id", "transportation_id"),
+            fmt::arg("route_join", ""), fmt::arg("where", "{where}"))};
+    static const pg::Query route{fmt::format(rows, fmt::arg("source", "transportations"),
+        fmt::arg("owner", "route_owner"), fmt::arg("id", "id"),
+        fmt::arg("route_join",
+            fmt::format(fmt::runtime(sql::kTransportationRegistryRouteJoin.GetStatementView()),
+                fmt::arg("owner", "route_owner"))),
+        fmt::arg("where", "{where}"))};
+    return execution_only ? executions : route;
 }
 
 template <typename Groups>
@@ -76,8 +114,11 @@ void ApplyGroups(registry::QueryBuilder& query, const Groups& groups,
     for (std::size_t index = 0; index < groups.value().size(); ++index) {
         if (skip_group.has_value() && static_cast<int>(index) == skip_group.value())
             continue;
-        query.WhereExists(Relation(), [&](auto& nested) {
-            registry::ApplyFilters(nested, kFields, std::optional{groups.value()[index].filters});
+        const auto& filters = groups.value()[index].filters;
+        const bool execution_only = RequiresOnlyExecution(filters);
+        query.WhereExists(Relation(execution_only), [&](auto& nested) {
+            registry::ApplyFilters(
+                nested, execution_only ? kExecutionFields : kFields, std::optional{filters});
         });
     }
 }

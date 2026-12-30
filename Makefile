@@ -41,9 +41,13 @@ check-gen: | prepare-check-venv
 GEN_DIRS := $(patsubst %/,%,$(wildcard services/*/)) tests/fixtures/contract_service
 GEN_CHECKS := $(addprefix check-gen-dir-,$(GEN_DIRS))
 .PHONY: $(GEN_CHECKS) check-gen-migrations check-gen-config
+# При самостоятельном запуске каждой проверки сначала готовим окружение.
+$(GEN_CHECKS) check-gen-migrations check-gen-config: | prepare-check-venv
+
+# Вложенный make получает уже подготовленное окружение через -o prepare-check-venv.
 # Уважаем лимит внешнего make. Без -j запускаем до двух проверок одновременно.
 check-gen-all: | prepare-check-venv
-	@$(MAKE) -k $(if $(filter -j% --jobserver%,$(MAKEFLAGS)),,-j2) $(GEN_CHECKS) check-gen-migrations check-gen-config
+	@$(MAKE) -k -o prepare-check-venv $(if $(filter -j% --jobserver%,$(MAKEFLAGS)),,-j2) $(GEN_CHECKS) check-gen-migrations check-gen-config
 
 $(GEN_CHECKS):
 	@dir="$(patsubst check-gen-dir-%,%,$@)"; \

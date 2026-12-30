@@ -181,16 +181,16 @@ inline registry::BuiltQuery BuildValues(const models::ListTransportationsRequest
     if (definition.Kind == registry::FieldKind::Ref)
         query.WhereEmpty(
             registry::Field<boost::uuids::uuid>{definition.Name, definition.Column}, false);
-    if (stations)
-        return registry::BuildValues(std::move(query),
-            sql::kTransportationRegistryStationFilterValues, definition, search, after, limit + 1);
-    const auto join =
-        fmt::format(fmt::runtime(sql::kTransportationRegistryRouteJoin.GetStatementView()),
-            fmt::arg("owner", "transportations"));
-    const pg::Query selection{
-        fmt::format(fmt::runtime(sql::kTransportationRegistryFilterValues.GetStatementView()),
-            fmt::arg("key", "{key}"), fmt::arg("label", "{label}"), fmt::arg("facet_join", join),
-            fmt::arg("where", "{where}"), fmt::arg("limit", "{limit}"))};
+    const auto& source = stations ? sql::kTransportationRegistryStationFilterValues
+                                  : sql::kTransportationRegistryFilterValues;
+    const auto join = stations
+        ? std::string{}
+        : fmt::format(fmt::runtime(sql::kTransportationRegistryRouteJoin.GetStatementView()),
+              fmt::arg("owner", "transportations"));
+    const pg::Query selection{fmt::format(fmt::runtime(source.GetStatementView()),
+        fmt::arg("field_name", definition.Name), fmt::arg("facet_join", join),
+        fmt::arg("key", "{key}"), fmt::arg("label", "{label}"), fmt::arg("where", "{where}"),
+        fmt::arg("limit", "{limit}"))};
     return registry::BuildValues(std::move(query), selection, definition, search, after, limit + 1);
 }
 }  // namespace logistics::transportation_registry_query::route_registry

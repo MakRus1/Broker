@@ -26,7 +26,7 @@ SELECT stations.id::TEXT AS value,
         FROM (
             -- OFFSET 0 оставляет извлечение объекта в подзапросе. Иначе планировщик
             -- повторяет длинный путь по JSON для каждой части подписи.
-            SELECT local.data -> 'rail' -> '{value_source}' AS station
+            SELECT local.data -> 'rail' -> '{field_name}' AS station
             FROM route_segment_executions AS local
             WHERE {where} AND {key} = stations.id
             OFFSET 0

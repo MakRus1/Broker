@@ -71,3 +71,12 @@ class RegistryTest(unittest.TestCase):
                 measure({"cookie": "", "csrf": ""}, workers=1, seconds=1, rows=8)
             conn.request.assert_called_once()
             conn.close.assert_called_once()
+
+    def test_broken_barrier_after_successful_warmup(self):
+        from threading import BrokenBarrierError
+
+        with patch("scripts.performance.registry.one", return_value=("ok", 1.0)) as request, \
+                patch("threading.Barrier.wait", side_effect=BrokenBarrierError):
+            with self.assertRaisesRegex(RuntimeError, "синхронизации"):
+                measure({"cookie": "", "csrf": ""}, workers=2, seconds=1, rows=8)
+        self.assertEqual(request.call_count, 6)

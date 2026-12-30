@@ -6,6 +6,7 @@
 #include <platform/audit/audit.hpp>
 #include <platform/auth/identity.hpp>
 #include <platform/configs/runtime.hpp>
+#include <registry/station_reads.hpp>
 #include <string_view>
 #include <userver/components/component_base.hpp>
 #include <userver/storages/postgres/cluster.hpp>
@@ -18,6 +19,9 @@ class TransportationsComponent final : public userver::components::ComponentBase
     static constexpr std::string_view kName = "transportations";
     TransportationsComponent(
         const userver::components::ComponentConfig&, const userver::components::ComponentContext&);
+
+    models::RegistryFilterValues FilterValues(
+        const boost::uuids::uuid& organization, const models::FilterValuesRequest& request);
 
     models::Transportation FindTransportation(
         const boost::uuids::uuid& organization, const boost::uuids::uuid& id) const;
@@ -54,6 +58,7 @@ class TransportationsComponent final : public userver::components::ComponentBase
         std::string_view access_token, const std::vector<boost::uuids::uuid>&) const;
 
     userver::storages::postgres::ClusterPtr cluster_;
+    transportation_registry::StationReads station_reads_;
     platform::configs::Source configs_;
     clients::counterparties::Client counterparties_;
     clients::transport_locations::Client transport_locations_;

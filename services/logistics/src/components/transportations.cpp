@@ -8,6 +8,7 @@
 #include <platform/db.hpp>
 #include <platform/handler_error.hpp>
 #include <platform/text.hpp>
+#include <registry/transportations.hpp>
 #include <storage/idempotency.hpp>
 #include <storage/transportations.hpp>
 #include <userver/components/component_context.hpp>
@@ -72,6 +73,11 @@ void ValidateContainerCatalog(const platform::configs::Json& catalog,
 
 namespace logistics {
 namespace pg = userver::storages::postgres;
+
+models::RegistryFilterValues TransportationsComponent::FilterValues(
+    const boost::uuids::uuid& organization, const models::FilterValuesRequest& request) {
+    return transportation_registry::FilterValues(cluster_, station_reads_, organization, request);
+}
 
 TransportationsComponent::TransportationsComponent(
     const userver::components::ComponentConfig& config,

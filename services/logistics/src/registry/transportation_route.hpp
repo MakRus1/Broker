@@ -82,6 +82,16 @@ void ApplyGroups(registry::QueryBuilder& query, const Groups& groups,
     }
 }
 
+// Составные FK связывают факт с перевозкой и участком одной поставки и организации.
+// Без отбора по другим полям непустая станция уже гарантирует существование всех трёх строк.
+inline bool OnlyStations(const models::ListTransportationsRequest& request,
+    const std::string& field, const std::optional<std::string>& search) {
+    return (field == "origin_station" || field == "destination_station") &&
+        (!search.has_value() || search.value().empty()) &&
+        (!request.filters.has_value() || request.filters.value().empty()) &&
+        (!request.route_filters.has_value() || request.route_filters.value().empty());
+}
+
 template <typename ApplyMain>
 inline registry::BuiltQuery BuildValues(const models::ListTransportationsRequest& request,
     const boost::uuids::uuid& organization, const std::string& field, int group,
@@ -92,18 +102,21 @@ inline registry::BuiltQuery BuildValues(const models::ListTransportationsRequest
         registry::Order{
             .Expression = "transportations.id", .ById = true, .Type = registry::SqlType::Uuid},
         false, kIdentity};
-    query.WhereEqual(
-        registry::Field<boost::uuids::uuid>{"organization_id", "transportations.organization_id"},
-        organization);
+    const bool stations = OnlyStations(request, field, search);
+    const auto owner = stations ? "local.organization_id" : "transportations.organization_id";
+    query.WhereEqual(registry::Field<boost::uuids::uuid>{"organization_id", owner}, organization);
     apply_main(query);
     ApplyGroups(query, request.route_filters, group);
     if (request.route_filters.has_value() &&
-        group < static_cast<int>(request.route_filters->size()))
+        group < static_cast<int>(request.route_filters.value().size()))
         registry::ApplyFilters(
             query, kFields, std::optional{request.route_filters.value()[group].filters}, field);
     if (definition.Kind == registry::FieldKind::Ref)
         query.WhereEmpty(
             registry::Field<boost::uuids::uuid>{definition.Name, definition.Column}, false);
+    if (stations)
+        return registry::BuildValues(std::move(query),
+            sql::kTransportationRegistryStationFilterValues, definition, search, after, limit + 1);
     const auto join =
         fmt::format(fmt::runtime(sql::kTransportationRegistryRouteJoin.GetStatementView()),
             fmt::arg("owner", "transportations"));

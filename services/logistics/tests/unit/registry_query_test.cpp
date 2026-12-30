@@ -4,6 +4,7 @@
 #include <registry/transportation_query.hpp>
 #include <userver/engine/multi_consumer_event.hpp>
 #include <userver/engine/single_consumer_event.hpp>
+#include <userver/engine/task/cancel.hpp>
 #include <userver/utest/utest.hpp>
 #include <userver/utils/boost_uuid4.hpp>
 
@@ -89,6 +90,33 @@ UTEST(StationReads, CancelledWaiterLeavesOtherReadersRunning) {
     waiter.Get();
     finish.Send();
     EXPECT_EQ(first.Get().at(0).Label, "Москва");
+}
+
+UTEST(StationReads, LastReaderCancelsActiveLoadAndAllowsFreshRead) {
+    using namespace std::chrono_literals;
+    StationReads reads;
+    userver::engine::SingleConsumerEvent started;
+    userver::engine::SingleConsumerEvent stopped;
+    userver::engine::SingleConsumerEvent blocked;
+    auto reader = userver::utils::Async("only-reader", [&] {
+        auto load = [&] {
+            started.Send();
+            // Предохранитель для ошибочной реализации. В норме ожидание прерывает отмена.
+            if (!blocked.WaitForEventFor(5s) && userver::engine::current_task::ShouldCancel())
+                stopped.Send();
+            return StationReads::Rows{};
+        };
+        EXPECT_THROW(reads.Read(kPage, load), userver::engine::WaitInterruptedException);
+    });
+    ASSERT_TRUE(started.WaitForEventFor(2s));
+    reader.RequestCancel();
+    reader.WaitFor(2s);
+    ASSERT_TRUE(reader.IsFinished());
+    reader.Get();
+    ASSERT_TRUE(stopped.WaitForEventFor(2s));
+
+    const auto fresh = reads.Read(kPage, [] { return StationReads::Rows{{"1", "Омск"}}; });
+    EXPECT_EQ(fresh.at(0).Label, "Омск");
 }
 
 UTEST(StationReads, EachKeyPartSeparatesRunningQueries) {

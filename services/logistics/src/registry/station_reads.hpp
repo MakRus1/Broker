@@ -9,6 +9,7 @@
 #include <string>
 #include <tuple>
 #include <userver/engine/mutex.hpp>
+#include <userver/testsuite/testpoint.hpp>
 #include <userver/utils/async.hpp>
 #include <userver/utils/fast_scope_guard.hpp>
 #include <utility>
@@ -24,40 +25,33 @@ class StationReads final {
     using Rows = std::vector<platform::registry::ValueRow>;
 
     template <typename Load> Rows Read(const Key& key, Load load) {
-        std::shared_ptr<Batch> batch;
+        std::shared_ptr<Task> task;
+        const userver::utils::FastScopeGuard release{[&]() noexcept {
+            // Последний владелец может ждать отмены SQL. Освобождаем его до блокировки.
+            task.reset();
+            std::lock_guard lock(mutex_);
+            const auto it = active_.find(key);
+            if (it != active_.end() && it->second.expired())
+                active_.erase(it);
+        }};
         {
             std::lock_guard lock(mutex_);
-            const auto current = active_.find(key);
-            if (current != active_.end() && !current->second->Task.IsFinished()) {
-                batch = current->second;
-            } else {
-                batch = std::make_shared<Batch>();
-                batch->Task = userver::utils::SharedAsync("station-filter-values", std::move(load));
-                active_.insert_or_assign(key, batch);
+            auto& current = active_[key];
+            task = current.lock();
+            if (!task || task->IsFinished()) {
+                task = std::make_shared<Task>(
+                    userver::utils::SharedAsync("station-filter-values", std::move(load)));
+                current = task;
             }
-            ++batch->Waiters;
         }
-
-        // Отмена одного ожидания не прерывает остальных. Последний владелец
-        // отпускает задачу за пределами блокировки, в том числе при исключении.
-        const userver::utils::FastScopeGuard release{[&]() noexcept {
-            std::lock_guard lock(mutex_);
-            if (--batch->Waiters == 0) {
-                const auto current = active_.find(key);
-                if (current != active_.end() && current->second == batch)
-                    active_.erase(current);
-            }
-        }};
-        return batch->Task.Get();
+        TESTPOINT("station-page-reader", {});
+        return task->Get();
     }
 
   private:
-    struct Batch {
-        userver::engine::SharedTaskWithResult<Rows> Task;
-        std::size_t Waiters{};
-    };
+    using Task = userver::engine::SharedTaskWithResult<Rows>;
 
     userver::engine::Mutex mutex_;
-    std::map<Key, std::shared_ptr<Batch>> active_;
+    std::map<Key, std::weak_ptr<Task>> active_;
 };
 }  // namespace logistics::transportation_registry

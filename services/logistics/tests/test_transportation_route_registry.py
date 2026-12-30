@@ -376,6 +376,39 @@ async def test_station_search_literal_characters(api, pgsql, routes):
     assert (await api.post(VALUES, {**body, "query": "Нет станции"}))["values"] == []
 
 
+async def test_four_station_readers_execute_one_query(
+    api, pgsql, routes, service_client, testpoint,
+):
+    body = {"scope": "route", "field": "destination_station", "registry": {}}
+    joined = asyncio.Event()
+    count = 0
+
+    @testpoint("station-page-reader")
+    def reader(_data):
+        nonlocal count
+        count += 1
+        if count == 4:
+            joined.set()
+
+    await service_client.update_server_state()
+    async with service_client.capture_logs() as logs:
+        with pgsql["logistics"].cursor() as cursor:
+            # Удерживаем первое чтение до присоединения всех четырёх обработчиков.
+            cursor.execute("BEGIN")
+            pending = []
+            try:
+                cursor.execute("LOCK TABLE route_segment_executions IN ACCESS EXCLUSIVE MODE")
+                pending = [asyncio.create_task(api.post(VALUES, body)) for _ in range(4)]
+                await asyncio.wait_for(joined.wait(), timeout=3)
+            finally:
+                cursor.execute("ROLLBACK")
+                pages = await asyncio.gather(*pending)
+    assert all(p["values"] == [{"value": routes["b"], "label": "Бета · 123456"}] for p in pages)
+    # Один SQL создаёт несколько записей журнала. Считаем только завершённые вызовы.
+    queries = logs.select(stopwatch_name="pg_query", **{"db.statement_name": "registry_filter_values"})
+    assert len(queries) == 1
+
+
 async def test_concurrent_station_values_validate_each_request(api, routes):
     body = {"scope": "route", "field": "destination_station", "registry": {}}
     expected = [{"value": routes["b"], "label": "Бета · 123456"}]

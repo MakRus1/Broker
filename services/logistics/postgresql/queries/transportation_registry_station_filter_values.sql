@@ -19,9 +19,17 @@ WITH RECURSIVE stations AS (
     ) AS following
     WHERE stations.position < {limit}
 )
+-- Как concat_ws, пропускаем NULL, но сохраняем пустые строки и разделитель.
 SELECT stations.id::TEXT AS value,
-       (SELECT COALESCE(MIN(({label})::TEXT), '')
-        FROM route_segment_executions AS local
-        WHERE {where} AND {key} = stations.id) AS label
+       (SELECT MIN(COALESCE((station ->> 'name') || ' · ' || (station ->> 'esr_code'),
+                            station ->> 'name', station ->> 'esr_code', ''))
+        FROM (
+            -- OFFSET 0 оставляет извлечение объекта в подзапросе. Иначе планировщик
+            -- повторяет длинный путь по JSON для каждой части подписи.
+            SELECT local.data -> 'rail' -> '{value_source}' AS station
+            FROM route_segment_executions AS local
+            WHERE {where} AND {key} = stations.id
+            OFFSET 0
+        ) AS matches) AS label
 FROM stations
 ORDER BY stations.id;

@@ -183,7 +183,8 @@ inline registry::BuiltQuery BuildValues(const models::ListTransportationsRequest
             registry::Field<boost::uuids::uuid>{definition.Name, definition.Column}, false);
     if (stations)
         return registry::BuildValues(std::move(query),
-            sql::kTransportationRegistryStationFilterValues, definition, search, after, limit + 1);
+            sql::kTransportationRegistryStationFilterValues, definition, search, after, limit + 1,
+            definition.Name);
     const auto join =
         fmt::format(fmt::runtime(sql::kTransportationRegistryRouteJoin.GetStatementView()),
             fmt::arg("owner", "transportations"));

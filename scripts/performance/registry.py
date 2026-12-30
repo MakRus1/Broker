@@ -82,6 +82,8 @@ def measure(auth, workers, seconds, rows):
         results = list(pool.map(worker, range(workers)))
     if warm_errors:
         raise RuntimeError(f"Ошибка прогрева {dict(warm_errors)}")
+    if "clock" not in start:
+        raise RuntimeError("Ошибка синхронизации после прогрева: потоки не начали замер одновременно")
     elapsed = max(end for _, end in results) - start["clock"]
     samples = [v for values, _ in results for v in values]
     ok = sorted(t for status, t in samples if status == "ok")

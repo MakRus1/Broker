@@ -1,3 +1,4 @@
+#include <components/directory_sync.hpp>
 #include <components/sea_port_sync.hpp>
 #include <configs/keys.hpp>
 #include <converters/sea_ports.hpp>
@@ -46,7 +47,7 @@ void SeaPortSync::Sync() {
     const std::string source = "unlocode";
     const auto policy =
         converters::MakeSyncPolicy(configs_.GetSnapshot().Get(configs::SEA_PORT_SYNC_SETTINGS));
-    scheduler_.Run(std::string{"unlocode"}, policy, 4, [&](const boost::uuids::uuid& lease) {
+    scheduler_.Run(source, policy, 4, [&](const boost::uuids::uuid& lease) {
         const auto download = [this, &policy](const std::string& url) {
             const auto response = http_.CreateRequest()
                                       .get(url)
@@ -70,22 +71,19 @@ void SeaPortSync::Sync() {
         const auto ports =
             converters::ParseSeaPorts(parts, minimum_, std::stoi(release.substr(0, 4)));
         const auto hash = userver::crypto::hash::Sha256({parts[0], parts[1], parts[2]});
+        const DirectorySnapshot snapshot{ports.size(), hash, release};
         std::vector<std::string> codes;
         codes.reserve(ports.size());
         for (const auto& port : ports)
             codes.push_back(port.Locode);
+        const auto publish = [&](pg::Transaction& transaction) {
+            transaction.Execute(sql::kSaveSeaPortSources, ports);
+            transaction.Execute(sql::kPublishSeaPorts, codes);
+        };
         auto tx = pg_->Begin(
             "directory-sync.sea-ports", pg::ClusterHostType::kMaster, pg::TransactionOptions{});
-        const auto state = tx.Execute(sql::kLockDirectorySync, source, lease);
-        if (state.IsEmpty())
+        if (!PublishDirectorySnapshot(tx, source, lease, policy, snapshot, publish))
             return;
-        const auto previous = state.AsSingleRow<int>();
-        if (ports.size() * 100 < static_cast<std::size_t>(previous) * 80)
-            throw std::runtime_error("UN/LOCODE: число портов уменьшилось более чем на 20%");
-        tx.Execute(sql::kSaveSeaPortSources, ports);
-        tx.Execute(sql::kPublishSeaPorts, codes);
-        tx.Execute(sql::kFinishDirectorySync, source, lease, hash, static_cast<int>(ports.size()),
-            release, policy.PeriodSeconds);
         tx.Commit();
         LOG_INFO() << "UN/LOCODE: выпуск " << release << ", обновлено портов " << ports.size()
                    << ", sha256=" << hash;

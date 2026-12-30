@@ -1,9 +1,13 @@
 #pragma once
 #include <boost/uuid/uuid.hpp>
 #include <chrono>
+#include <cstddef>
 #include <functional>
+#include <optional>
+#include <string>
 #include <userver/components/component_base.hpp>
 #include <userver/storages/postgres/cluster.hpp>
+#include <userver/storages/postgres/transaction.hpp>
 
 namespace transport_locations {
 struct SyncPolicy {
@@ -14,6 +18,19 @@ struct SyncPolicy {
     int RetryInitialSeconds;
     int RetryMaxSeconds;
 };
+
+struct DirectorySnapshot {
+    std::size_t RecordCount;
+    std::string Hash;
+    std::optional<std::string> Revision;
+};
+
+using DirectoryWriter = std::function<void(userver::storages::postgres::Transaction&)>;
+
+// При потере аренды возвращает false без записи. Транзакцией владеет вызывающий компонент.
+[[nodiscard]] bool PublishDirectorySnapshot(userver::storages::postgres::Transaction& tx,
+    const std::string& source, const boost::uuids::uuid& lease, const SyncPolicy& policy,
+    const DirectorySnapshot& snapshot, const DirectoryWriter& publish);
 
 class DirectorySyncComponent final : public userver::components::ComponentBase {
   public:

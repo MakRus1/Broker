@@ -1,3 +1,4 @@
+#include <components/directory_sync.hpp>
 #include <components/railway_sync.hpp>
 #include <configs/keys.hpp>
 #include <converters/railway_source.hpp>
@@ -73,9 +74,10 @@ RailwaySync::~RailwaySync() {
 }
 
 void RailwaySync::Sync() {
+    const std::string source = "osm-railway";
     const auto policy =
         converters::MakeSyncPolicy(configs_.GetSnapshot().Get(configs::RAILWAY_SYNC_SETTINGS));
-    scheduler_.Run(std::string{"osm-railway"}, policy, 1, [&](const boost::uuids::uuid& lease) {
+    scheduler_.Run(source, policy, 1, [&](const boost::uuids::uuid& lease) {
         // Ни скачивание, ни JSON-парсер не удерживают соединение или транзакцию БД.
         const auto response =
             http_.CreateRequest()
@@ -93,22 +95,19 @@ void RailwaySync::Sync() {
         const auto stations = converters::ParseRailwaySource(
             userver::formats::json::FromString(response->body()), minimum_);
         const auto hash = userver::crypto::hash::Sha256(response->body_view());
+        const DirectorySnapshot snapshot{stations.size(), hash, std::nullopt};
         std::vector<std::string> ids;
         ids.reserve(stations.size());
         for (const auto& station : stations)
             ids.push_back(station.SourceId);
+        const auto publish = [&](pg::Transaction& transaction) {
+            transaction.Execute(sql::kSaveRailwaySources, stations);
+            transaction.Execute(sql::kPublishRailwayStations, ids);
+        };
         auto tx = pg_->Begin(
             "directory-sync.railway", pg::ClusterHostType::kMaster, pg::TransactionOptions{});
-        const auto state = tx.Execute(sql::kLockDirectorySync, std::string{"osm-railway"}, lease);
-        if (state.IsEmpty())
+        if (!PublishDirectorySnapshot(tx, source, lease, policy, snapshot, publish))
             return;
-        const auto previous = state.AsSingleRow<int>();
-        if (stations.size() * 100 < static_cast<std::size_t>(previous) * 80)
-            throw std::runtime_error("OSM railway: число станций уменьшилось более чем на 20%");
-        tx.Execute(sql::kSaveRailwaySources, stations);
-        tx.Execute(sql::kPublishRailwayStations, ids);
-        tx.Execute(sql::kFinishDirectorySync, std::string{"osm-railway"}, lease, hash,
-            static_cast<int>(stations.size()), std::optional<std::string>{}, policy.PeriodSeconds);
         tx.Commit();
         LOG_INFO() << "OSM railway: обновлено станций " << stations.size() << ", sha256=" << hash;
     });

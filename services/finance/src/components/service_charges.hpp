@@ -1,4 +1,5 @@
 #pragma once
+#include <clients/logistics/client.hpp>
 #include <components/exchange_rates.hpp>
 #include <models/pg/service_charge_raw.hpp>
 #include <models/reporting_charge_row.hpp>
@@ -9,10 +10,6 @@
 #include <string_view>
 #include <userver/components/component_base.hpp>
 #include <userver/storages/postgres/cluster.hpp>
-
-namespace finance::clients::logistics {
-class Client;
-}  // namespace finance::clients::logistics
 
 namespace finance {
 

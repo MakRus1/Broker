@@ -126,28 +126,64 @@ void ApplyGroups(registry::QueryBuilder& query, const Groups& groups,
     }
 }
 
+// Составные FK связывают факт с перевозкой и участком одной поставки и организации.
+// Без отбора по другим полям непустая станция уже гарантирует существование всех трёх строк.
+inline bool OnlyStations(
+    const models::ListTransportationsRequest& request, const std::string& field) {
+    return (field == "origin_station" || field == "destination_station") &&
+        (!request.filters.has_value() || request.filters.value().empty()) &&
+        (!request.route_filters.has_value() || request.route_filters.value().empty());
+}
+
+inline registry::BuiltQuery StationSearch(const boost::uuids::uuid& organization,
+    const registry::RegistryField& definition, const std::string& pattern,
+    const std::optional<std::string>& after, int limit) {
+    std::optional<boost::uuids::uuid> cursor;
+    if (after.has_value()) {
+        if (after.value().empty())
+            throw registry::FilterError{"Некорректный идентификатор"};
+        registry::ValidateValue(definition, after.value());
+        cursor = userver::utils::BoostUuidFromString(after.value());
+    }
+    pg::ParameterStore parameters;
+    parameters.PushBack(organization);
+    parameters.PushBack(std::string{definition.Name});
+    parameters.PushBack(pattern);
+    parameters.PushBack(cursor);
+    parameters.PushBack(limit + 1);
+    return {sql::kTransportationRegistryStationSearch, std::move(parameters)};
+}
+
 template <typename ApplyMain>
 inline registry::BuiltQuery BuildValues(const models::ListTransportationsRequest& request,
     const boost::uuids::uuid& organization, const std::string& field, int group,
     const std::optional<std::string>& search, const std::optional<std::string>& after, int limit,
     ApplyMain apply_main) {
     const auto& definition = registry::FindField(kFields, field);
+    const bool stations = OnlyStations(request, field);
+    if (stations) {
+        const auto pattern = registry::SearchPattern(search);
+        if (pattern.has_value())
+            return StationSearch(organization, definition, pattern.value(), after, limit);
+    }
     registry::QueryBuilder query{sql::kListTransportations,
         registry::Order{
             .Expression = "transportations.id", .ById = true, .Type = registry::SqlType::Uuid},
         false, kIdentity};
-    query.WhereEqual(
-        registry::Field<boost::uuids::uuid>{"organization_id", "transportations.organization_id"},
-        organization);
+    const auto owner = stations ? "local.organization_id" : "transportations.organization_id";
+    query.WhereEqual(registry::Field<boost::uuids::uuid>{"organization_id", owner}, organization);
     apply_main(query);
     ApplyGroups(query, request.route_filters, group);
     if (request.route_filters.has_value() &&
-        group < static_cast<int>(request.route_filters->size()))
+        group < static_cast<int>(request.route_filters.value().size()))
         registry::ApplyFilters(
             query, kFields, std::optional{request.route_filters.value()[group].filters}, field);
     if (definition.Kind == registry::FieldKind::Ref)
         query.WhereEmpty(
             registry::Field<boost::uuids::uuid>{definition.Name, definition.Column}, false);
+    if (stations)
+        return registry::BuildValues(std::move(query),
+            sql::kTransportationRegistryStationFilterValues, definition, search, after, limit + 1);
     const auto join =
         fmt::format(fmt::runtime(sql::kTransportationRegistryRouteJoin.GetStatementView()),
             fmt::arg("owner", "transportations"));

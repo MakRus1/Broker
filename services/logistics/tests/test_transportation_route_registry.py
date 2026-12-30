@@ -408,3 +408,97 @@ async def test_customer_filter_follows_shipment_customer(api, routes):
         LIST, {"filters": filters, "route_filters": [{"filters": [{"field": "mode", "values": ["sea"]}]}]}
     )
     assert [item["id"] for item in result["items"]] == [routes["ids"][0]]
+
+
+async def test_station_execution_and_missing_segment(api, pgsql, routes):
+    # У второй перевозки той же поставки ещё нет исполнения ЖД-участка.
+    missing = str(uuid4())
+    with pgsql["logistics"].cursor() as cursor:
+        cursor.execute(
+            "INSERT INTO transportations (organization_id, id, shipment_id, type) "
+            "VALUES (%s, %s, %s, 'rail')",
+            (ORGANIZATION, missing, routes["shipments"][0]["id"]),
+        )
+
+    async def ids(stations, user="author"):
+        result = await api.post(
+            LIST,
+            {"route_filters": [{"filters": [
+                {"field": "mode", "values": ["rail"]},
+                {"field": "destination_station", "values": stations},
+            ]}]},
+            user=user,
+        )
+        return sorted(item["id"] for item in result["items"])
+
+    selected = [routes["ids"][0], routes["ids"][2]]
+    assert await ids([routes["b"]]) == sorted(selected)
+    assert await ids([""]) == [missing]
+    assert await ids(["", routes["b"]]) == sorted(selected + [missing])
+    assert await ids([routes["b"]], "other") == []
+
+
+@pytest.mark.parametrize("descending", [False, True])
+async def test_station_pages_keep_full_route(api, routes, descending):
+    body = {
+        "sort": "container_number",
+        "descending": descending,
+        "limit": 1,
+        "route_filters": [{"filters": [
+            {"field": "origin_station", "values": [routes["a"]]},
+            {"field": "destination_station", "values": [routes["b"]]},
+        ]}],
+    }
+    # Номера контейнеров одинаково пусты. При равенстве номеров порядок задаёт ID.
+    lengths = dict(zip(routes["ids"], [2, 2, 1]))
+    for index, expected in enumerate(sorted(routes["ids"], reverse=descending)):
+        page = await api.post(LIST, body)
+        assert [item["id"] for item in page["items"]] == [expected]
+        assert len(page["items"][0]["route_segments"]) == lengths[expected]
+        if index < 2:
+            body["cursor"] = page["next_cursor"]
+        else:
+            assert "next_cursor" not in page
+
+
+async def test_two_station_conditions_on_one_execution(api, pgsql, shipments):
+    first, second, tid, a, b = [str(uuid4()) for _ in range(5)]
+    shipment = await shipments.create([
+        {"id": first, "type": "rail"}, {"id": second, "type": "international_rail"},
+    ])
+
+    def station(identifier):
+        return {"id": identifier, "name": "Узел", "country_code": "RU", "esr_code": "123456"}
+
+    with pgsql["logistics"].cursor() as cursor:
+        cursor.execute(
+            "INSERT INTO transportations (organization_id, id, shipment_id, type) "
+            "VALUES (%s, %s, %s, 'rail')",
+            (ORGANIZATION, tid, shipment["id"]),
+        )
+        for segment, identifier in [(first, a), (second, b)]:
+            insert_execution(cursor, ORGANIZATION, tid, segment, {
+                "rail": {"origin_station": station(identifier), "destination_station": station(identifier)},
+            })
+
+    filters = [{"field": "origin_station", "values": [a, b]}]
+    body = {"route_filters": [{"filters": filters}]}
+    assert [row["id"] for row in (await api.post(LIST, body))["items"]] == [tid]
+    filters[0]["values"] = [a]
+    filters.append({"field": "destination_station", "values": [b]})
+    assert (await api.post(LIST, body))["items"] == []
+
+
+async def test_mode_label_with_and_without_station(api, routes):
+    async def ids(query, *extra):
+        filters = [{"field": "mode", "query": query}, *extra]
+        result = await api.post(LIST, {"route_filters": [{"filters": filters}]})
+        return [item["id"] for item in result["items"]]
+
+    # Морской участок есть в плане, но станция относится только к ЖД-исполнению.
+    assert await ids("sea") == [routes["ids"][0]]
+    assert await ids("sea", {"field": "destination_station", "values": [routes["b"]]}) == []
+    assert await ids("INTERNATIONAL") == [routes["ids"][1]]
+    assert await ids("INTERNATIONAL", {"field": "origin_station", "values": [routes["a"]]}) == [
+        routes["ids"][1]
+    ]

@@ -29,17 +29,38 @@ help:
 
 gen:
 	@PYTHON=$$(PYTHON3="$(PYTHON3)" scripts/openapi_gen/ensure_venv.sh); "$$PYTHON" scripts/openapi_gen/update.py --service-dir "services/$(SERVICE)"
-check-gen:
-	@PYTHON=$$(PYTHON3="$(PYTHON3)" scripts/openapi_gen/ensure_venv.sh); "$$PYTHON" scripts/openapi_gen/generate.py --service-dir "services/$(SERVICE)" --check
-check-gen-all:
-	@set -e; for svc in services/*; do $(MAKE) check-gen SERVICE=$$(basename "$$svc"); done
-	@PYTHON=$$(PYTHON3="$(PYTHON3)" scripts/openapi_gen/ensure_venv.sh); "$$PYTHON" scripts/check-migrations.py && "$$PYTHON" scripts/check-config.py && "$$PYTHON" scripts/openapi_gen/generate.py --service-dir tests/fixtures/contract_service --check
+
+# Общая зависимость нужна и при первом make -j2 check-gen-all check-format.
+.PHONY: prepare-check-venv
+prepare-check-venv:
+	@PYTHON3="$(PYTHON3)" scripts/openapi_gen/ensure_venv.sh >/dev/null
+
+check-gen: | prepare-check-venv
+	@.venv-gen/bin/python scripts/openapi_gen/generate.py --service-dir "services/$(SERVICE)" --check
+
+GEN_DIRS := $(patsubst %/,%,$(wildcard services/*/)) tests/fixtures/contract_service
+GEN_CHECKS := $(addprefix check-gen-dir-,$(GEN_DIRS))
+.PHONY: $(GEN_CHECKS) check-gen-migrations check-gen-config
+# Уважаем лимит внешнего make. Без -j запускаем до двух проверок одновременно.
+check-gen-all: | prepare-check-venv
+	@$(MAKE) -k $(if $(filter -j% --jobserver%,$(MAKEFLAGS)),,-j2) $(GEN_CHECKS) check-gen-migrations check-gen-config
+
+$(GEN_CHECKS):
+	@dir="$(patsubst check-gen-dir-%,%,$@)"; \
+	echo "Проверка генерации: $$dir"; \
+	.venv-gen/bin/python scripts/openapi_gen/generate.py --service-dir "$$dir" --check || { echo "Ошибка генерации: $$dir" >&2; exit 1; }
+
+check-gen-migrations:
+	@.venv-gen/bin/python scripts/check-migrations.py
+
+check-gen-config:
+	@.venv-gen/bin/python scripts/check-config.py
 
 test-tools:
 	@PYTHON=$$(PYTHON3="$(PYTHON3)" scripts/openapi_gen/ensure_venv.sh); "$$PYTHON" scripts/ci-tools.py --full
 
-format check-format:
-	@PYTHON=$$(PYTHON3="$(PYTHON3)" scripts/openapi_gen/ensure_venv.sh); "$$PYTHON" scripts/check-format.py $(if $(filter format,$@),--fix,)
+format check-format: | prepare-check-venv
+	@.venv-gen/bin/python scripts/check-format.py $(if $(filter format,$@),--fix,)
 
 doctor:
 	@$(PYTHON3) scripts/doctor.py

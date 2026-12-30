@@ -92,18 +92,6 @@ inline bool OnlyStations(const models::ListTransportationsRequest& request,
         (!request.route_filters.has_value() || request.route_filters.value().empty());
 }
 
-inline pg::Query ValuesQuery(std::string_view source, std::string_view join) {
-    return pg::Query{fmt::format(
-        fmt::runtime(sql::kTransportationRegistryFilterValues.GetStatementView()),
-        fmt::arg("key", "{key}"), fmt::arg("label", "{label}"), fmt::arg("source", source),
-        fmt::arg("facet_join", join), fmt::arg("where", "{where}"), fmt::arg("limit", "{limit}"))};
-}
-
-inline constexpr std::string_view kTransportations = R"(transportations
-JOIN shipments AS shipment
-    ON shipment.organization_id = transportations.organization_id
-    AND shipment.id = transportations.shipment_id)";
-
 template <typename ApplyMain>
 inline registry::BuiltQuery BuildValues(const models::ListTransportationsRequest& request,
     const boost::uuids::uuid& organization, const std::string& field, int group,
@@ -126,11 +114,16 @@ inline registry::BuiltQuery BuildValues(const models::ListTransportationsRequest
     if (definition.Kind == registry::FieldKind::Ref)
         query.WhereEmpty(
             registry::Field<boost::uuids::uuid>{definition.Name, definition.Column}, false);
-    const auto selection = stations
-        ? ValuesQuery("route_segment_executions AS local", "")
-        : ValuesQuery(kTransportations,
-              fmt::format(fmt::runtime(sql::kTransportationRegistryRouteJoin.GetStatementView()),
-                  fmt::arg("owner", "transportations")));
+    if (stations)
+        return registry::BuildValues(std::move(query),
+            sql::kTransportationRegistryStationFilterValues, definition, search, after, limit + 1);
+    const auto join =
+        fmt::format(fmt::runtime(sql::kTransportationRegistryRouteJoin.GetStatementView()),
+            fmt::arg("owner", "transportations"));
+    const pg::Query selection{
+        fmt::format(fmt::runtime(sql::kTransportationRegistryFilterValues.GetStatementView()),
+            fmt::arg("key", "{key}"), fmt::arg("label", "{label}"), fmt::arg("facet_join", join),
+            fmt::arg("where", "{where}"), fmt::arg("limit", "{limit}"))};
     return registry::BuildValues(std::move(query), selection, definition, search, after, limit + 1);
 }
 }  // namespace logistics::transportation_registry_query::route_registry

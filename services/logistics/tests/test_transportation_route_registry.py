@@ -299,27 +299,6 @@ async def test_station_candidates_keep_empty_value_alternative(api, routes):
     assert await ids(['', routes['b']]) == empty | selected
 
 
-async def test_customer_filter_follows_shipment_customer(api, routes):
-    shipment = routes["shipments"][0]
-    previous, current = shipment["customer_id"], str(uuid4())
-    await api.post("/api/v1/shipments/update", {
-        "shipment_id": shipment["id"], "expected_revision": shipment["revision"],
-        "customer_id": current,
-    })
-    filters = [{"field": "customer_id", "values": [current]}]
-    result = await api.post(LIST, {"filters": filters, "limit": 1})
-    assert [item["id"] for item in result["items"]] == [routes["ids"][0]]
-    stale = await api.post(LIST, {"filters": [{"field": "customer_id", "values": [previous]}]})
-    assert stale["items"] == []
-    facets = await api.post(VALUES, {"registry": {}, "field": "customer_id"})
-    assert {"value": current, "label": current} in facets["values"]
-    assert previous not in {value["value"] for value in facets["values"]}
-    result = await api.post(
-        LIST, {"filters": filters, "route_filters": [{"filters": [{"field": "mode", "values": ["sea"]}]}]}
-    )
-    assert [item["id"] for item in result["items"]] == [routes["ids"][0]]
-
-
 @pytest.mark.parametrize("field", ["origin_station", "destination_station"])
 async def test_station_values_by_id_before_limit(api, pgsql, routes, field):
     # Один ЕСР у двух станций, у первой две подписи на разных перевозках.
@@ -359,3 +338,38 @@ async def test_station_values_by_id_before_limit(api, pgsql, routes, field):
     assert (await api.post(VALUES, both))["values"] == last["values"]
     groups[1]["filters"] = [own, sea]
     assert (await api.post(VALUES, both))["values"] == []
+
+
+async def test_station_values_with_empty_search_and_customer(api, routes):
+    body = {"scope": "route", "field": "destination_station", "registry": {}}
+    expected = [{"value": routes["b"], "label": "Бета · 123456"}]
+    assert (await api.post(VALUES, body))["values"] == expected
+    assert (await api.post(VALUES, {**body, "query": ""}))["values"] == expected
+
+    # Для фильтра по клиенту нужна поставка. Проверяем переход к общему запросу и обратно.
+    customer = routes["shipments"][0]["customer_id"]
+    for value, items in [(customer, expected), (str(uuid4()), [])]:
+        registry = {"filters": [{"field": "customer_id", "values": [value]}]}
+        assert (await api.post(VALUES, {**body, "registry": registry}))["values"] == items
+    assert (await api.post(VALUES, body))["values"] == expected
+
+
+async def test_customer_filter_follows_shipment_customer(api, routes):
+    shipment = routes["shipments"][0]
+    previous, current = shipment["customer_id"], str(uuid4())
+    await api.post("/api/v1/shipments/update", {
+        "shipment_id": shipment["id"], "expected_revision": shipment["revision"],
+        "customer_id": current,
+    })
+    filters = [{"field": "customer_id", "values": [current]}]
+    result = await api.post(LIST, {"filters": filters, "limit": 1})
+    assert [item["id"] for item in result["items"]] == [routes["ids"][0]]
+    stale = await api.post(LIST, {"filters": [{"field": "customer_id", "values": [previous]}]})
+    assert stale["items"] == []
+    facets = await api.post(VALUES, {"registry": {}, "field": "customer_id"})
+    assert {"value": current, "label": current} in facets["values"]
+    assert previous not in {value["value"] for value in facets["values"]}
+    result = await api.post(
+        LIST, {"filters": filters, "route_filters": [{"filters": [{"field": "mode", "values": ["sea"]}]}]}
+    )
+    assert [item["id"] for item in result["items"]] == [routes["ids"][0]]

@@ -80,13 +80,7 @@ inline registry::QueryBuilder BuildRegistryFilters(
     return query;
 }
 
-inline const registry::PageDefinition kRegistry{registry_fields::kFields, &BuildRegistryFilters};
-
-inline const auto& ValuesRegistry() {
-    static const auto values =
-        route_registry::ValuesQuery(route_registry::kTransportations, "{facet_join}");
-    static const registry::Definition definition{kRegistry.Fields, values, kRegistry.Filters};
-    return definition;
-}
+inline const registry::Definition kRegistry{
+    registry_fields::kFields, sql::kTransportationRegistryFilterValues, &BuildRegistryFilters};
 
 }  // namespace logistics::transportation_registry_query

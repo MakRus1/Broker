@@ -273,6 +273,19 @@ export function FinancialLabelForm({
         typeof next.vatRate !== 'string'
       )
         throw new Error('Invalid draft');
+      // Повреждённый код нельзя передать в Intl.DisplayNames. Оставляем выбор
+      // пустым до исправления, остальные данные черновика сохраняем.
+      if (typeof next.currency !== 'string') {
+        setDraft({ ...next, currency: '' });
+        return;
+      }
+      try {
+        currenciesWithCurrent(next.currency, locale);
+      } catch (error) {
+        if (!(error instanceof RangeError)) throw error;
+        setDraft({ ...next, currency: '' });
+        return;
+      }
       setDraft(next);
     },
   });
@@ -385,6 +398,7 @@ export function FinancialLabelForm({
           <Select
             label={translate('forms.defaultCurrency')}
             value={draft.currency}
+            validation={editor.validation.select('currency')}
             disabled={editor.blocked}
             searchable
             onChange={(currency) => setDraft({ ...draft, currency })}

@@ -2,10 +2,11 @@ import { scrollIntent } from '../ui/scrollIntent';
 import { interfaceText } from '../localization/interfaceText';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { ApiRequest } from '../api/bff';
-import { validateRequest, type FieldIssue, type ValidatedPath } from '../api/requestValidation';
+import { validateRequest, type ValidatedPath } from '../api/requestValidation';
 
 export type ValidationScope = HTMLFormElement | HTMLFieldSetElement;
-type Field = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+type NativeField = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+type Field = NativeField | HTMLButtonElement;
 /** Строка сводки ошибок; field — null, если ошибка схемы не нашла поле в форме. */
 export interface ValidationIssue {
   field: Field | null;
@@ -17,10 +18,11 @@ const invalidFields = 'input:invalid, select:invalid, textarea:invalid';
 export function useFieldValidation(reveal?: (field: Field) => void) {
   const summaryForm = useRef<ValidationScope | null>(null);
   const [issues, setIssues] = useState<ValidationIssue[]>([]);
-  // Ошибки схемы без поля в форме: показываем их в сводке под именем поля из контракта.
-  const [unplaced, setUnplaced] = useState<FieldIssue[]>([]);
+  // Кнопка Select не участвует в нативной проверке формы. Её ошибки и ошибки без
+  // доступного поля храним отдельно от :invalid.
+  const [schemaIssues, setSchemaIssues] = useState<ValidationIssue[]>([]);
   // Поля, которым ошибку поставила проверка по схеме; снимаем её при правке поля.
-  const reported = useRef(new Set<Field>());
+  const reported = useRef(new Set<NativeField>());
   function focusIssue(field: Field | null) {
     if (!field) return;
     reveal?.(field);
@@ -34,15 +36,19 @@ export function useFieldValidation(reveal?: (field: Field) => void) {
   function refreshIssues() {
     if (!summaryForm.current) return;
     const next = [
-      ...Array.from(summaryForm.current.querySelectorAll<Field>(invalidFields)).map((field) => ({
-        field: field as Field | null,
-        label:
-          field.getAttribute('aria-label') || field.labels?.[0]?.textContent?.trim() || field.name,
-        message: field.validity.valueMissing
-          ? interfaceText('validation.required')
-          : field.validationMessage,
-      })),
-      ...unplaced.map((issue) => ({ field: null, label: issue.field, message: issue.message })),
+      ...Array.from(summaryForm.current.querySelectorAll<NativeField>(invalidFields)).map(
+        (field) => ({
+          field: field as Field | null,
+          label:
+            field.getAttribute('aria-label') ||
+            field.labels?.[0]?.textContent?.trim() ||
+            field.name,
+          message: field.validity.valueMissing
+            ? interfaceText('validation.required')
+            : field.validationMessage,
+        }),
+      ),
+      ...schemaIssues,
     ];
     setIssues((old) =>
       old.length === next.length &&
@@ -85,7 +91,7 @@ export function useFieldValidation(reveal?: (field: Field) => void) {
     if (first === event.target) focusIssue(first);
   }
   function onInput(event: FormEvent<ValidationScope>) {
-    const field = event.target as Field;
+    const field = event.target as NativeField;
     if (reported.current.delete(field)) field.setCustomValidity('');
     if (!attempted) return;
     update(field);
@@ -105,10 +111,10 @@ export function useFieldValidation(reveal?: (field: Field) => void) {
     reported.current.clear();
     const result = validateRequest(path, candidate);
     if (result.ok) {
-      setUnplaced([]);
+      setSchemaIssues([]);
       return result.body;
     }
-    const rest: FieldIssue[] = [];
+    const rest: ValidationIssue[] = [];
     const messages: Record<string, string> = Object.create(null);
     let first: Field | undefined;
     for (const issue of result.issues) {
@@ -122,21 +128,38 @@ export function useFieldValidation(reveal?: (field: Field) => void) {
         reported.current.add(field);
         first ??= field;
         messages[issue.field] = issue.message;
-      } else rest.push(issue);
+      } else if (
+        field instanceof HTMLButtonElement &&
+        field.dataset.selectLabel &&
+        !field.matches(':disabled')
+      ) {
+        first ??= field;
+        rest.push({ field, label: field.dataset.selectLabel, message: issue.message });
+      } else rest.push({ field: null, label: issue.field, message: issue.message });
     }
     if (first) setErrors((old) => ({ ...old, ...messages }));
     summaryForm.current = form;
     setAttempted(true);
-    setUnplaced(rest);
+    setSchemaIssues(rest);
     if (first) focusIssue(first);
     return undefined;
+  }
+  function select(name: string) {
+    const error = schemaIssues.find((issue) => issue.field?.name === name)?.message;
+    return {
+      name,
+      error,
+      clear() {
+        if (error) setSchemaIssues((old) => old.filter((issue) => issue.field?.name !== name));
+      },
+    };
   }
   function reset() {
     if (frame.current !== undefined) cancelAnimationFrame(frame.current);
     for (const field of reported.current) field.setCustomValidity('');
     reported.current.clear();
     summaryForm.current = null;
-    setUnplaced([]);
+    setSchemaIssues([]);
     setIssues([]);
     setAttempted(false);
     setErrors({});
@@ -149,6 +172,7 @@ export function useFieldValidation(reveal?: (field: Field) => void) {
     onInvalid,
     onInput,
     check,
+    select,
     reset,
   };
 }

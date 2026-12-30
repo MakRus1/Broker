@@ -36,6 +36,7 @@ export function Select({
   disabled = false,
   searchable = false,
   selectedLabel,
+  validation,
   hideLabel = false,
 }: {
   label: string;
@@ -45,6 +46,7 @@ export function Select({
   disabled?: boolean;
   searchable?: boolean;
   selectedLabel?: string;
+  validation?: { name: string; error?: string; clear: () => void };
   hideLabel?: boolean;
 }) {
   const { translate } = useLocalization();
@@ -123,6 +125,7 @@ export function Select({
     trigger.current?.focus({ preventScroll: true });
   }
   function choose(next: string) {
+    if (next !== value) validation?.clear();
     onChange(next);
     close();
   }
@@ -155,6 +158,10 @@ export function Select({
       </span>
       <button
         ref={trigger}
+        name={validation?.name}
+        data-select-label={validation && label}
+        aria-invalid={validation?.error ? true : undefined}
+        aria-describedby={validation?.error ? `${id}-error` : undefined}
         type="button"
         className="select-trigger"
         role="combobox"
@@ -171,6 +178,11 @@ export function Select({
         </span>
         <Chevron />
       </button>
+      {validation?.error && (
+        <small id={`${id}-error`} className="field-error" role="alert">
+          {validation.error}
+        </small>
+      )}
       {open &&
         createPortal(
           <div

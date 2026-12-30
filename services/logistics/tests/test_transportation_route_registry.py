@@ -1,5 +1,6 @@
 """Группы проверяются на одном участке до LIMIT; море/авиа берутся из маршрута поставки."""
 
+import asyncio
 from uuid import uuid4
 import pytest
 from conftest import ORGANIZATION, insert_execution
@@ -373,6 +374,25 @@ async def test_station_search_literal_characters(api, pgsql, routes):
         {"value": routes["b"], "label": "Яркая_Б · 123456"}
     ]
     assert (await api.post(VALUES, {**body, "query": "Нет станции"}))["values"] == []
+
+
+async def test_concurrent_station_values_validate_each_request(api, routes):
+    body = {"scope": "route", "field": "destination_station", "registry": {}}
+    expected = [{"value": routes["b"], "label": "Бета · 123456"}]
+    results = await asyncio.gather(
+        api.post(VALUES, body),
+        api.post(VALUES, {**body, "query": " "}),
+        api.post(VALUES, body, roles=[], expected=403),
+        api.post(VALUES, {**body, "after": "broken"}, expected=400),
+        api.post(VALUES, {**body, "query": "Альфа"}),
+        api.post(VALUES, {**body, "field": "origin_station"}),
+        api.post(VALUES, {**body, "registry": {
+            "filters": [{"field": "customer_id", "values": [str(uuid4())]}],
+        }}),
+    )
+    assert results[0]["values"] == results[1]["values"] == expected
+    assert results[4]["values"] == results[6]["values"] == []
+    assert results[5]["values"] == [{"value": routes["a"], "label": "Альфа · 123456"}]
 
 
 async def test_station_values_with_empty_search_and_customer(api, routes):

@@ -4,6 +4,7 @@
 #include <models/transportation_registry_row.hpp>
 #include <platform/db.hpp>
 #include <platform/registry_read.hpp>
+#include <registry/station_reads.hpp>
 #include <registry/transportation_query.hpp>
 #include <registry/transportations.hpp>
 
@@ -23,7 +24,8 @@ models::TransportationListResult List(const pg::ClusterPtr& cluster,
 }
 
 models::RegistryFilterValues FilterValues(const pg::ClusterPtr& cluster,
-    const boost::uuids::uuid& organization, const models::FilterValuesRequest& request) {
+    StationReads& station_reads, const boost::uuids::uuid& organization,
+    const models::FilterValuesRequest& request) {
     try {
         const bool route = request.scope == models::FilterValuesScope::Route;
         models::RegistryFilterValues result;
@@ -44,23 +46,33 @@ models::RegistryFilterValues FilterValues(const pg::ClusterPtr& cluster,
         if (!route && request.group != 0)
             throw registry::FilterError{"Номер группы допустим только для участка"};
 
-        const auto query = route
-            ? transportation_registry_query::route_registry::BuildValues(request.registry,
-                  organization, request.field.value(), request.group, request.query, request.after,
-                  request.limit,
-                  [&](auto& builder) {
-                      registry::ApplyFilters(builder,
-                          transportation_registry_query::registry_fields::kFields,
-                          request.registry.filters);
-                  })
-            : platform::registry::BuildFilterValues(
-                  transportation_registry_query::kRegistry, request, organization);
-        // Custom plan сохраняет селективность условий и вариантов связанной коллекции.
-        auto transaction =
-            cluster->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
-        const auto rows = platform::registry::ExecuteWithCustomPlan(transaction, query)
-                              .AsContainer<std::vector<registry::ValueRow>>(pg::kRowTag);
-        transaction.Commit();
+        auto query = route ? transportation_registry_query::route_registry::BuildValues(
+                                 request.registry, organization, request.field.value(),
+                                 request.group, request.query, request.after, request.limit,
+                                 [&](auto& builder) {
+                                     registry::ApplyFilters(builder,
+                                         transportation_registry_query::registry_fields::kFields,
+                                         request.registry.filters);
+                                 })
+                           : platform::registry::BuildFilterValues(
+                                 transportation_registry_query::kRegistry, request, organization);
+        auto load = [cluster, query = std::move(query)] {
+            // Custom plan сохраняет селективность условий и вариантов связанной коллекции.
+            auto transaction =
+                cluster->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);
+            auto rows = registry::ExecuteWithCustomPlan(transaction, query)
+                            .AsContainer<StationReads::Rows>(pg::kRowTag);
+            transaction.Commit();
+            return rows;
+        };
+        const bool shared = route &&
+            transportation_registry_query::route_registry::OnlyStations(
+                request.registry, request.field.value()) &&
+            !registry::SearchPattern(request.query).has_value();
+        const auto rows = shared ? station_reads.Read({organization, request.field.value(),
+                                                          request.after, request.limit},
+                                       std::move(load))
+                                 : load();
 
         platform::registry::FillFilterValues(result, rows, request.limit);
         return result;

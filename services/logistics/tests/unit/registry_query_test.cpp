@@ -1,5 +1,9 @@
+#include <chrono>
 #include <platform/calendar_date.hpp>
+#include <registry/station_reads.hpp>
 #include <registry/transportation_query.hpp>
+#include <userver/engine/multi_consumer_event.hpp>
+#include <userver/engine/single_consumer_event.hpp>
 #include <userver/utest/utest.hpp>
 #include <userver/utils/boost_uuid4.hpp>
 
@@ -9,6 +13,111 @@ namespace logistics::transportation_registry_query {
 namespace {
 const auto kOrganization =
     userver::utils::BoostUuidFromString("00000000-0000-0000-0000-000000000001");
+
+using transportation_registry::StationReads;
+const StationReads::Key kPage{kOrganization, "destination_station", std::nullopt, 50};
+
+UTEST(StationReads, SamePageSharesOnlyRunningQuery) {
+    StationReads reads;
+    userver::engine::SingleConsumerEvent started;
+    userver::engine::MultiConsumerEvent finish;
+    int calls = 0;
+    auto first = userver::utils::Async("first", [&] {
+        return reads.Read(kPage, [&] {
+            ++calls;
+            started.Send();
+            finish.Wait();
+            return StationReads::Rows{{"1", "Москва"}};
+        });
+    });
+    ASSERT_TRUE(started.WaitForEventFor(std::chrono::seconds{2}));
+    auto next = [&] {
+        ++calls;
+        return StationReads::Rows{{"1", "Омск"}};
+    };
+    // В однопоточном UTEST первое чтение продолжится после перехода второго к ожиданию.
+    auto release = userver::utils::Async("release", [&] { finish.Send(); });
+    const auto joined = reads.Read(kPage, next);
+    release.Get();
+    EXPECT_EQ(first.Get().at(0).Label, "Москва");
+    EXPECT_EQ(joined.at(0).Label, "Москва");
+    EXPECT_EQ(calls, 1);
+    EXPECT_EQ(reads.Read(kPage, next).at(0).Label, "Омск");
+    EXPECT_EQ(calls, 2);
+}
+
+UTEST(StationReads, FailureReachesBothReadersAndAllowsRetry) {
+    StationReads reads;
+    userver::engine::SingleConsumerEvent started;
+    userver::engine::MultiConsumerEvent finish;
+    auto first = userver::utils::Async("failure", [&] {
+        return reads.Read(kPage, [&]() -> StationReads::Rows {
+            started.Send();
+            finish.Wait();
+            throw std::runtime_error("Ошибка чтения");
+        });
+    });
+    ASSERT_TRUE(started.WaitForEventFor(std::chrono::seconds{2}));
+    auto release = userver::utils::Async("release", [&] { finish.Send(); });
+    auto success = [] { return StationReads::Rows{}; };
+    EXPECT_THROW(reads.Read(kPage, success), std::runtime_error);
+    release.Get();
+    EXPECT_THROW(first.Get(), std::runtime_error);
+    EXPECT_TRUE(reads.Read(kPage, success).empty());
+}
+
+UTEST(StationReads, CancelledWaiterLeavesOtherReadersRunning) {
+    StationReads reads;
+    userver::engine::SingleConsumerEvent started;
+    userver::engine::MultiConsumerEvent finish;
+    auto first = userver::utils::Async("first", [&] {
+        return reads.Read(kPage, [&] {
+            started.Send();
+            finish.Wait();
+            return StationReads::Rows{{"1", "Москва"}};
+        });
+    });
+    ASSERT_TRUE(started.WaitForEventFor(std::chrono::seconds{2}));
+    userver::engine::SingleConsumerEvent joining;
+    auto waiter = userver::utils::Async("cancel", [&] {
+        joining.Send();
+        auto other = [] { return StationReads::Rows{}; };
+        EXPECT_THROW(reads.Read(kPage, other), userver::engine::WaitInterruptedException);
+    });
+    ASSERT_TRUE(joining.WaitForEventFor(std::chrono::seconds{2}));
+    waiter.RequestCancel();
+    waiter.Get();
+    finish.Send();
+    EXPECT_EQ(first.Get().at(0).Label, "Москва");
+}
+
+UTEST(StationReads, EachKeyPartSeparatesRunningQueries) {
+    StationReads reads;
+    const auto other = userver::utils::BoostUuidFromString("00000000-0000-0000-0000-000000000002");
+    const std::vector<StationReads::Key> keys{
+        {other, "destination_station", std::nullopt, 50},
+        {kOrganization, "origin_station", std::nullopt, 50},
+        {kOrganization, "destination_station", userver::utils::ToString(other), 50},
+        {kOrganization, "destination_station", std::nullopt, 1},
+    };
+    for (const auto& key : keys) {
+        userver::engine::SingleConsumerEvent started;
+        userver::engine::MultiConsumerEvent finish;
+        auto first = userver::utils::Async("first", [&] {
+            return reads.Read(kPage, [&] {
+                started.Send();
+                finish.Wait();
+                return StationReads::Rows{};
+            });
+        });
+        ASSERT_TRUE(started.WaitForEventFor(std::chrono::seconds{2}));
+        auto release = userver::utils::Async("release", [&] { finish.Send(); });
+        const auto rows = reads.Read(key, [] { return StationReads::Rows{{"2", "Новая"}}; });
+        release.Get();
+        EXPECT_EQ(rows.size(), 1);
+        EXPECT_TRUE(first.Get().empty());
+    }
+}
 
 std::string Statement(const registry::BuiltQuery& query) {
     return std::string{query.Statement.GetStatementView()};

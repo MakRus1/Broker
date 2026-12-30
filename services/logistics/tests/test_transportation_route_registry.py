@@ -328,16 +328,51 @@ async def test_station_values_by_id_before_limit(api, pgsql, routes, field):
     main = {"filters": [{"field": "id", "values": [routes["ids"][0]]}]}
     assert (await api.post(VALUES, {**body, "registry": main}))["values"] == zulu
     assert (await api.post(VALUES, {**body, "query": "Zulu"}))["values"] == zulu
+    # На одном ID должны сохраниться все варианты подписи до отбора по тексту.
+    assert (await api.post(VALUES, {**body, "query": "  zULu "}))["values"] == zulu
+    by_code = {**body, "query": "123456"}
+    assert (await api.post(VALUES, by_code)) == first
+    assert (await api.post(VALUES, {**by_code, "after": a})) == last
+    assert (await api.post(VALUES, {**by_code, "after": b}))["values"] == []
+    assert (await api.post(VALUES, by_code, user="other"))["values"] == []
+    for invalid in ["", "not-a-uuid"]:
+        await api.post(VALUES, {**by_code, "after": invalid}, expected=400)
     own = {"field": field, "values": [b]}
     sea = {"field": "mode", "values": ["sea"]}
     groups = [{"filters": [sea]}, {"filters": [own]}]
     both = {**body, "registry": {"route_filters": groups}, "group": 1}
     assert (await api.post(VALUES, both))["values"] == zulu
+    # Условие соседней группы сохраняется и при непустом поиске.
+    assert (await api.post(VALUES, {**both, "query": "Alpha"}))["values"] == []
+    assert (await api.post(VALUES, {**both, "query": "Zulu"}))["values"] == zulu
     # В соседней группе тот же фильтр не исключается.
     groups[0]["filters"] = [own]
     assert (await api.post(VALUES, both))["values"] == last["values"]
     groups[1]["filters"] = [own, sea]
     assert (await api.post(VALUES, both))["values"] == []
+
+
+async def test_station_search_literal_characters(api, pgsql, routes):
+    # Все три исполнения имеют один ID станции, но разные варианты её названия.
+    names = ["Яркая%А", "Яркая_Б", "Яркая\\В"]
+    with pgsql["logistics"].cursor() as cursor:
+        for tid, name in zip(routes["ids"], names):
+            cursor.execute(
+                "UPDATE route_segment_executions SET data = jsonb_set("
+                "data, '{rail,destination_station,name}', to_jsonb(%s::text)) "
+                "WHERE organization_id = %s AND transportation_id = %s AND segment_id = %s",
+                (name, ORGANIZATION, tid, routes["rail_id"]),
+            )
+            assert cursor.rowcount == 1
+
+    body = {"scope": "route", "field": "destination_station", "registry": {}}
+    for query, name in zip(["%", "_", "\\"], names):
+        result = await api.post(VALUES, {**body, "query": query})
+        assert result["values"] == [{"value": routes["b"], "label": name + " · 123456"}]
+    assert (await api.post(VALUES, {**body, "query": "яРкАя_б"}))["values"] == [
+        {"value": routes["b"], "label": "Яркая_Б · 123456"}
+    ]
+    assert (await api.post(VALUES, {**body, "query": "Нет станции"}))["values"] == []
 
 
 async def test_station_values_with_empty_search_and_customer(api, routes):

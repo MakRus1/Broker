@@ -81,6 +81,7 @@ beforeEach(() => {
   vi.stubGlobal('HTMLInputElement', Input);
   vi.stubGlobal('HTMLTextAreaElement', class {});
   vi.stubGlobal('HTMLSelectElement', class {});
+  vi.stubGlobal('HTMLButtonElement', SelectTrigger);
   vi.stubGlobal('requestAnimationFrame', (run: FrameRequestCallback) => {
     run(0);
     return 1;
@@ -182,4 +183,53 @@ it('снимает прежние ошибки при повторной про�
   expect(reset.errors).toEqual({});
   expect(reset.issues).toEqual([]);
   expect(reset.attempted).toBe(false);
+});
+
+class SelectTrigger {
+  name = 'currency';
+  dataset = { selectLabel: 'Валюта по умолчанию' };
+  matches = vi.fn(() => false);
+  focus = vi.fn();
+  scrollIntoView = vi.fn();
+}
+
+it('связывает Select со сводкой и снимает только его ошибку после выбора', () => {
+  const trigger = new SelectTrigger();
+  const native = new Input('name');
+  const scope = makeForm([native]);
+  const lookup = scope.elements.namedItem;
+  scope.elements.namedItem = (name: string) =>
+    name === trigger.name ? (trigger as unknown as HTMLButtonElement) : lookup(name);
+  fail([
+    { field: 'currency', message: 'Укажите валюту' },
+    { field: 'name', message: 'Название' },
+    { field: 'unknown', message: 'Нет поля' },
+  ]);
+  render().check(scope, path, {});
+  const state = refresh();
+  expect(trigger.focus).toHaveBeenCalledWith({ preventScroll: true });
+  const item = state.issues.find((issue) => issue.field?.name === 'currency')!;
+  expect(item).toEqual({ field: trigger, label: 'Валюта по умолчанию', message: 'Укажите валюту' });
+  state.focusIssue(item.field);
+  expect(trigger.focus).toHaveBeenCalledTimes(2);
+  expect(state.select('currency').error).toBe('Укажите валюту');
+  state.select('currency').clear();
+  const fixed = refresh();
+  expect(fixed.select('currency').error).toBeUndefined();
+  expect(fixed.issues.map((issue) => issue.label)).toEqual(['name', 'unknown']);
+  const body = { name: 'Тариф', currency: 'RUB' };
+  validate.mockReturnValueOnce({ ok: true, body });
+  expect(fixed.check(scope, path, body)).toBe(body);
+  expect(refresh().issues).toEqual([]);
+});
+
+it('не переводит фокус на отключённый Select', () => {
+  const trigger = new SelectTrigger();
+  trigger.matches.mockReturnValue(true);
+  const scope = makeForm([]);
+  scope.elements.namedItem = () => trigger as unknown as HTMLButtonElement;
+  fail([{ field: 'currency', message: 'Нет валюты' }]);
+  render().check(scope, path, {});
+  expect(refresh().issues).toEqual([{ field: null, label: 'currency', message: 'Нет валюты' }]);
+  expect(trigger.focus).not.toHaveBeenCalled();
 });

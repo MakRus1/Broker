@@ -1,8 +1,15 @@
 import json
+from pathlib import Path
+import sys
 import unittest
 from unittest.mock import Mock, patch
 
-from scripts.performance.registry import check_page, measure, one, small_sample
+# При запуске через scripts/ci-tools.py корень репозитория может отсутствовать в sys.path.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+try:
+    from scripts.performance.registry import check_page, measure, one, small_sample
+finally:
+    sys.path.pop(0)
 
 
 class RegistryTest(unittest.TestCase):

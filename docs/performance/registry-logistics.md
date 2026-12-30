@@ -150,7 +150,7 @@ INSERT INTO route_segment_executions(organization_id,shipment_id,transportation_
  SELECT org,sid,tid,md5(sid::text||'0')::uuid,'sea','{"sea_unloading_date":"2026-01-02"}'::jsonb FROM sample;
 DO $$ BEGIN
  IF (SELECT count(*) FROM transportations) <> (SELECT n FROM params) OR EXISTS
- (SELECT FROM transportations WHERE cardinality(transportation_route(organization_id,shipment_id,id)) <> 2)
+ (SELECT FROM transportations WHERE cardinality(transportation_route(organization_id,shipment_id,id)) IS DISTINCT FROM 2)
  THEN RAISE EXCEPTION 'Ошибка проверки маршрутов'; END IF;
 END $$;
 DROP TABLE sample,params;

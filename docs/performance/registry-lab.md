@@ -70,7 +70,7 @@ bash "$kit/replay.sh"
 4. `trial` проверяет большую выборку, `full` измеряет появление строк после открытия с загрузкой страницы, `warm` повторяет переход без перезагрузки. В двух последних сериях пропускается итерация 0. Для API `watch.py` одновременно снимает CPU, ожидания БД и метрики сервисов, `quotas.py` пишет счётчики cgroup. Сравнения при двух и четырёх CPU идут отдельно, Web BFF при 25 запросах и PostgreSQL Logistics при 50. Исходная квота возвращается в `finally`.
 5. `replay.sh` останавливает свой проект при выходе. Тома и файлы остаются на месте. После прерывания проверьте `docker compose -p brk291 -f .local/lab.yaml stop` в каталоге запуска. Не используйте оставшиеся тома для нового замера. Для повторного запуска нужен отдельный чистый Docker или проверенное отсутствие всех ресурсов brk291.
 
-В `results` остаются JSONL с исходными отсчётами. Для пересчёта выполните в каталоге запуска `python3.12 -B bench/summary.py results`, затем `python3.12 -B bench/finish.py`. Полученный `results/registry-logistics-results.json` содержит 12 ступеней API с мониторингом, две серии браузера по 20 открытий после прогрева и по шесть интервалов на каждый контроль CPU. Совпадение числа запросов с опубликованным отчётом не требуется.
+В `results` остаются JSONL с исходными отсчётами. Для пересчёта выполните в каталоге запуска `python3.12 -B bench/summary.py results`, затем `python3.12 -B bench/finish.py`. Полученный `results/registry-logistics-results.json` содержит 12 ступеней API с мониторингом, две серии браузера по 20 открытий после прогрева и по шесть интервалов на каждый контроль CPU. Для каждого интервала обязательны показатели очереди задач и ожидания соединений у Web BFF, Logistics, Organizations и Counterparties. Нулевое значение допустимо. Если показатель отсутствует, расчёт завершается с ошибкой. Совпадение числа запросов с опубликованным отчётом не требуется.
 
 ## Сборка, подключение и запуск
 
@@ -648,7 +648,15 @@ quotas = data('quotas')
 assert [x['concurrency'] for x in r['api']] == [1, 10, 25, 50] * 3
 assert len(r['monitor']) == 12
 assert all(x['requests'] and not x['errors'] for x in r['api'])
+required = {
+    f'{service}/{name}'
+    for service in ('web_bff', 'logistics', 'organizations', 'counterparties')
+    for name in ('engine_task_processors_tasks_queued', 'postgresql_connections_waiting')
+}
 for item, row in zip(r['monitor'], r['api']):
+    missing = required.difference(item['peaks'])
+    if missing:
+        raise ValueError(f"Нет метрик за интервал {row['start_utc']}: {sorted(missing)}")
     assert min(item[k] for k in ('cpu_samples', 'pg_samples', 'metric_samples')) > 0
     start = datetime.datetime.fromisoformat(row['start_utc']).timestamp()
     q = [x for x in quotas if start < x['at'] < start + row['seconds']]

@@ -6,10 +6,19 @@ import urllib.request
 
 from config_api import ConfigAdmin
 
+POSTGRES_CONTROLS = {
+    "POSTGRES_DEFAULT_COMMAND_CONTROL",
+    "POSTGRES_HANDLERS_COMMAND_CONTROL",
+    "POSTGRES_QUERIES_COMMAND_CONTROL",
+}
+
 
 def initialize(admin, values):
     for name, value in values.items():
         current = admin.current(name)
+        # Отсутствующий ключ сохраняет настройки сервиса. Публикация {} заменяет их.
+        if name in POSTGRES_CONTROLS and value == {} and current['value'] is None:
+            continue
         if current['value'] == value:
             continue
         admin.publish(name, value, current['version'], 'Начальные значения локального стенда')

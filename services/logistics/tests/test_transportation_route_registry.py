@@ -595,3 +595,33 @@ async def test_station_page_tracks_edits_and_skips_duplicate_ids(api, pgsql, rou
     assert (await api.post(VALUES, {**body, "after": b}))["values"] == []
     assign(x, b, "Zulu")
     assert (await api.post(VALUES, body))["values"] == first["values"]
+
+
+@pytest.mark.parametrize("field", ["origin_station", "destination_station"])
+@pytest.mark.parametrize(
+    ("name", "code", "label"),
+    [
+        ("Узел", "012345", "Узел · 012345"),
+        ("Узел", None, "Узел"),
+        (None, "012345", "012345"),
+        (None, None, ""),
+        ("", "012345", " · 012345"),
+        ("Узел", "", "Узел · "),
+    ],
+)
+async def test_station_label_parts(api, pgsql, routes, field, name, code, label):
+    station = str(uuid4())
+    # У всех трёх исполнений один UUID. Отсутствующий ключ не равен пустой строке.
+    with pgsql["logistics"].cursor() as cursor:
+        cursor.execute(
+            "UPDATE route_segment_executions SET data = jsonb_set(data, "
+            "ARRAY['rail', %s::text], jsonb_strip_nulls(jsonb_build_object("
+            "'id', %s::text, 'name', %s::text, 'esr_code', %s::text))) "
+            "WHERE organization_id = %s AND segment_id = %s",
+            (field, station, name, code, ORGANIZATION, routes["rail_id"]),
+        )
+        assert cursor.rowcount == 3
+
+    result = await api.post(VALUES, {"scope": "route", "field": field, "registry": {}})
+    assert result["values"] == [{"value": station, "label": label}]
+    assert "next_after" not in result

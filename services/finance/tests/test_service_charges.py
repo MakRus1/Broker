@@ -13,10 +13,11 @@ CONTRACT = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'
 
 @pytest.fixture
 def references(mockserver):
-    state = {'shipment': SHIPMENT, 'currency': 'RUB', 'party': PARTY, 'archived': False, 'status': 200}
+    state = {'calls': [], 'shipment': SHIPMENT, 'currency': 'RUB', 'party': PARTY, 'archived': False, 'status': 200}
 
     @mockserver.json_handler('/api/v1/shipments/get')
     def shipment(request):
+        state['calls'].append('shipment')
         if state['status'] != 200:
             return mockserver.make_response(status=state['status'], json={'error': 'unavailable', 'message': 'Недоступно'})
         return mockserver.make_response(json={'shipment': {
@@ -27,6 +28,7 @@ def references(mockserver):
 
     @mockserver.json_handler('/api/v1/transportations/get')
     def transportation(request):
+        state['calls'].append('transportation')
         if state.get('transport_status', 200) != 200:
             return mockserver.make_response(status=state['transport_status'], json={'error': 'unavailable', 'message': 'Недоступно'})
         return {'transportation': {
@@ -37,6 +39,7 @@ def references(mockserver):
 
     @mockserver.json_handler('/api/v1/counterparties/get')
     def counterparty(request):
+        state['calls'].append('counterparty')
         if state.get('party_status', 200) != 200:
             return mockserver.make_response(status=state['party_status'], json={'error': 'unavailable', 'message': 'Недоступно'})
         return {'counterparty': {
@@ -48,6 +51,7 @@ def references(mockserver):
 
     @mockserver.json_handler('/api/v1/contracts/get')
     def contract(request):
+        state['calls'].append('contract')
         if state.get('contract_status', 200) != 200:
             return mockserver.make_response(status=state['contract_status'], json={'error': 'unavailable', 'message': 'Недоступно'})
         return {'contract': {
@@ -224,3 +228,61 @@ async def test_summary_does_not_add_currency_from_archived_services(api, charge,
         {'currency': 'RUB', 'income_minor': '12000', 'expense_minor': '0'},
     ]
     assert summary['transportations'] == []
+
+
+@pytest.mark.parametrize('operation', ['get', 'list', 'save'])
+@pytest.mark.parametrize('shipment_id,transportation_id,status,expected,code,calls', [
+    (None, None, 200, 200, None, []),
+    (SHIPMENT, None, 200, 200, None, ['shipment']),
+    (SHIPMENT, TRANSPORT, 200, 200, None, ['transportation']),
+    (SHIPMENT, TRANSPORT, 200, 400, 'wrong_shipment', ['transportation']),
+    (SHIPMENT, None, 403, 403, 'forbidden_reference', ['shipment']),
+    (SHIPMENT, None, 404, 404, 'reference_not_found', ['shipment']),
+    (SHIPMENT, TRANSPORT, 403, 403, 'forbidden_reference', ['transportation']),
+    (SHIPMENT, TRANSPORT, 404, 404, 'reference_not_found', ['transportation']),
+])
+async def test_charge_scope_references(
+    api, charge, references, operation, shipment_id, transportation_id, status, expected, code, calls,
+):
+    scope = {'shipment_id': shipment_id, 'transportation_id': transportation_id}
+    value = await charge(**scope)
+    if operation == 'get':
+        await api.post(BASE + 'save', value)
+        body = {'id': value['id']}
+    elif operation == 'list':
+        body = {'scope': scope, 'after': None, 'limit': 50, 'include_archived': False}
+    else:
+        body = value
+
+    references['calls'].clear()
+    references.update(status=status, transport_status=status)
+    if code == 'wrong_shipment':
+        references['shipment'] = str(uuid4())
+    result = await api.post(BASE + operation, body, expected=expected)
+    if code:
+        assert result['error'] == code
+    elif operation == 'list':
+        assert result['items'] == []
+    else:
+        assert result['charge']['id'] == value['id']
+    parties = ['counterparty', 'contract'] if operation == 'save' and not code else []
+    assert references['calls'] == calls + parties
+
+
+async def test_transportation_without_shipment_fails_before_client_calls(api, charge, references):
+    scope = {'shipment_id': None, 'transportation_id': TRANSPORT}
+    value = await charge(**scope)
+    query = {'scope': scope, 'after': None, 'limit': 50, 'include_archived': False}
+    for operation, body in [('list', query), ('save', value)]:
+        result = await api.post(BASE + operation, body, expected=400)
+        assert result['error'] == 'shipment_required'
+    assert references['calls'] == []
+
+
+async def test_get_checks_organization_before_logistics(api, charge, references):
+    value = await charge(transportation_id=TRANSPORT)
+    await api.post(BASE + 'save', value)
+    references['calls'].clear()
+    result = await api.post(BASE + 'get', {'id': value['id']}, user='other', expected=404)
+    assert result['error'] == 'service_charge_not_found'
+    assert references['calls'] == []

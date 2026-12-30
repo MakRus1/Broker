@@ -1,3 +1,4 @@
+#include <clients/logistics/client.hpp>
 #include <components/service_charges.hpp>
 #include <converters/invoice.hpp>
 #include <converters/service_charge.hpp>
@@ -14,6 +15,7 @@
 #include <platform/date_validation.hpp>
 #include <platform/db.hpp>
 #include <platform/handler_error.hpp>
+#include <platform/http_client.hpp>
 #include <platform/registry_read.hpp>
 #include <registry/service_charge_query.hpp>
 #include <set>
@@ -34,7 +36,35 @@ ServiceChargesComponent::ServiceChargesComponent(const userver::components::Comp
     : ComponentBase(config, context),
       cluster_(
           context.FindComponent<userver::components::Postgres>("postgres-finance").GetCluster()),
-      exchange_rates_(context.FindComponent<ExchangeRates>()) {}
+      exchange_rates_(context.FindComponent<ExchangeRates>()),
+      logistics_(context.FindComponent<clients::logistics::Component>().GetClient()) {}
+
+void ServiceChargesComponent::CheckScope(
+    std::string_view token, const models::ServiceChargeScope& scope) const {
+    if (scope.transportation_id.has_value() && !scope.shipment_id.has_value())
+        throw platform::ApiError<400>{"shipment_required", "Для услуги перевозки нужна поставка"};
+    try {
+        if (scope.transportation_id.has_value()) {
+            const auto transportation =
+                logistics_
+                    .ApiV1TransportationsGet(
+                        {.body = {.transportation_id = scope.transportation_id.value()}}, token)
+                    .transportation;
+            if (transportation.shipment_id != scope.shipment_id.value())
+                throw platform::ApiError<400>{
+                    "wrong_shipment", "Перевозка относится к другой поставке"};
+        } else if (scope.shipment_id.has_value()) {
+            logistics_.ApiV1ShipmentsGet(
+                {.body = {.shipment_id = scope.shipment_id.value()}}, token);
+        }
+    } catch (const platform::http::ErrorByStatus<403>&) {
+        throw platform::ApiError<403>{
+            "forbidden_reference", "Нет доступа к связанным данным услуги"};
+    } catch (const platform::http::ErrorByStatus<404>&) {
+        throw platform::ApiError<404>{
+            "reference_not_found", "Связанный объект не найден в организации"};
+    }
+}
 
 models::ServiceCharge ServiceChargesComponent::SaveServiceCharge(
     const boost::uuids::uuid& organization, const platform::auth::Identity& identity,

@@ -1,7 +1,5 @@
 #include <components/service_charges.hpp>
 #include <platform/auth/identity.hpp>
-#include <platform/handler_error.hpp>
-#include <platform/http_client.hpp>
 #include <utility>
 #include <views/api/v1/service_charges/list/view.hpp>
 
@@ -9,32 +7,7 @@ namespace finance::views::api::v1::service_charges::list {
 Response View::Handle(Request&& request, const platform::auth::Caller& caller, Deps deps) {
     const auto organization = caller.Organization();
 
-    const auto& scope = request.body.scope;
-
-    if (scope.transportation_id.has_value() && !scope.shipment_id.has_value())
-        throw platform::ApiError<400>{"shipment_required", "Для услуги перевозки нужна поставка"};
-    const auto token = caller.AccessToken();
-    try {
-        if (scope.transportation_id.has_value()) {
-            const auto transportation =
-                deps.logistics
-                    .ApiV1TransportationsGet(
-                        {.body = {.transportation_id = scope.transportation_id.value()}}, token)
-                    .transportation;
-            if (transportation.shipment_id != scope.shipment_id.value())
-                throw platform::ApiError<400>{
-                    "wrong_shipment", "Перевозка относится к другой поставке"};
-        } else if (scope.shipment_id.has_value()) {
-            deps.logistics.ApiV1ShipmentsGet(
-                {.body = {.shipment_id = scope.shipment_id.value()}}, token);
-        }
-    } catch (const platform::http::ErrorByStatus<403>&) {
-        throw platform::ApiError<403>{
-            "forbidden_reference", "Нет доступа к связанным данным услуги"};
-    } catch (const platform::http::ErrorByStatus<404>&) {
-        throw platform::ApiError<404>{
-            "reference_not_found", "Связанный объект не найден в организации"};
-    }
+    deps.service_charges->CheckScope(caller.AccessToken(), request.body.scope);
 
     auto result = deps.service_charges->ListServiceCharges(organization, request.body);
     return Response200{.invoices = std::move(result.invoices),

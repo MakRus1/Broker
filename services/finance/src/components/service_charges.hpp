@@ -1,4 +1,5 @@
 #pragma once
+#include <clients/logistics/client.hpp>
 #include <components/exchange_rates.hpp>
 #include <models/pg/service_charge_raw.hpp>
 #include <models/reporting_charge_row.hpp>
@@ -6,6 +7,7 @@
 #include <models/service_charge_registry_result.hpp>
 #include <openapi/models.hpp>
 #include <platform/auth/identity.hpp>
+#include <string_view>
 #include <userver/components/component_base.hpp>
 #include <userver/storages/postgres/cluster.hpp>
 
@@ -17,6 +19,7 @@ class ServiceChargesComponent final : public userver::components::ComponentBase 
     ServiceChargesComponent(
         const userver::components::ComponentConfig&, const userver::components::ComponentContext&);
 
+    void CheckScope(std::string_view token, const models::ServiceChargeScope& scope) const;
     models::ServiceCharge SaveServiceCharge(const boost::uuids::uuid& organization,
         const platform::auth::Identity& identity, const models::SaveServiceChargeRequest& request,
         const models::ConversionRate& exchange_rate, bool can_write_invoices) const;
@@ -39,6 +42,7 @@ class ServiceChargesComponent final : public userver::components::ComponentBase 
 
     userver::storages::postgres::ClusterPtr cluster_;
     ExchangeRates& exchange_rates_;
+    const clients::logistics::Client& logistics_;
 };
 }  // namespace finance
 

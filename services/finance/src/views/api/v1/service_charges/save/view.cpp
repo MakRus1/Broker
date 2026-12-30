@@ -15,25 +15,9 @@ Response View::Handle(Request&& request, const platform::auth::Caller& caller, D
     const models::ServiceChargeScope scope{
         .shipment_id = body.shipment_id, .transportation_id = body.transportation_id};
 
-    if (scope.transportation_id.has_value() && !scope.shipment_id.has_value())
-        throw platform::ApiError<400>{"shipment_required", "Для услуги перевозки нужна поставка"};
-
     const auto& token = caller.AccessToken();
+    deps.service_charges->CheckScope(token, scope);
     try {
-        if (scope.transportation_id.has_value()) {
-            const auto transportation =
-                deps.logistics
-                    .ApiV1TransportationsGet(
-                        {.body = {.transportation_id = scope.transportation_id.value()}}, token)
-                    .transportation;
-            if (transportation.shipment_id != scope.shipment_id.value())
-                throw platform::ApiError<400>{
-                    "wrong_shipment", "Перевозка относится к другой поставке"};
-        } else if (scope.shipment_id.has_value()) {
-            deps.logistics.ApiV1ShipmentsGet(
-                {.body = {.shipment_id = scope.shipment_id.value()}}, token);
-        }
-
         const auto party =
             deps.counterparties
                 .ApiV1CounterpartiesGet({.body = {.id = body.counterparty_id}}, token)

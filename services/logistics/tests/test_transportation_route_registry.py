@@ -502,3 +502,43 @@ async def test_mode_label_with_and_without_station(api, routes):
     assert await ids("INTERNATIONAL", {"field": "origin_station", "values": [routes["a"]]}) == [
         routes["ids"][1]
     ]
+
+
+@pytest.mark.parametrize("field", ["origin_station", "destination_station"])
+async def test_station_page_tracks_edits_and_skips_duplicate_ids(api, pgsql, routes, field):
+    a, b, c = sorted(str(uuid4()) for _ in range(3))
+    body = {"scope": "route", "field": field, "registry": {}, "limit": 2}
+
+    def assign(tid, station, name):
+        with pgsql["logistics"].cursor() as cursor:
+            cursor.execute(
+                "UPDATE route_segment_executions SET data = jsonb_set(data, "
+                "ARRAY['rail', %s::text], jsonb_build_object('id', %s::text, "
+                "'name', %s::text, 'country_code', 'RU', 'esr_code', '123456')) "
+                "WHERE organization_id = %s AND transportation_id = %s AND segment_id = %s",
+                (field, station, name, ORGANIZATION, tid, routes["rail_id"]),
+            )
+            assert cursor.rowcount == 1
+
+    def value(station, name):
+        return {"value": station, "label": f"{name} · 123456"}
+
+    x, y, z = routes["ids"]
+    assign(x, c, "Charlie")
+    assign(y, a, "Alpha")
+    assign(z, b, "Bravo")
+    first = await api.post(VALUES, body)
+    assert first["values"] == [value(a, "Alpha"), value(b, "Bravo")]
+    assert first["next_after"] == b
+    last = await api.post(VALUES, {**body, "after": first["next_after"]})
+    assert last["values"] == [value(c, "Charlie")]
+    assert "next_after" not in last
+
+    # После переноса последнего исполнения C в B меняются и подпись, и конец списка.
+    assign(x, b, "Able")
+    updated = await api.post(VALUES, body)
+    assert updated["values"] == [value(a, "Alpha"), value(b, "Able")]
+    assert "next_after" not in updated
+    assert (await api.post(VALUES, {**body, "after": b}))["values"] == []
+    assign(x, b, "Zulu")
+    assert (await api.post(VALUES, body))["values"] == first["values"]

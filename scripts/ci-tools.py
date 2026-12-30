@@ -132,7 +132,11 @@ def select(paths, available):
             groups |= GENERATOR_TESTS
         if matches(path, INFRASTRUCTURE):
             groups |= INFRA_TESTS
-        if path.startswith('tests/test_') and path.endswith('.py'):
+        if path in ('scripts/performance/registry.py', 'tests/test_performance_registry.py'):
+            if 'test_performance_registry' not in available or not (ROOT / path).is_file():
+                return {name: 'Неполный набор измерителя реестра: ' + path for name in available}
+            groups.add('test_performance_registry')
+        elif path.startswith('tests/test_') and path.endswith('.py'):
             groups.add(Path(path).stem)
         if (
             path.startswith('tools/container-images')

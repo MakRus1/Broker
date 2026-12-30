@@ -318,3 +318,44 @@ async def test_customer_filter_follows_shipment_customer(api, routes):
         LIST, {"filters": filters, "route_filters": [{"filters": [{"field": "mode", "values": ["sea"]}]}]}
     )
     assert [item["id"] for item in result["items"]] == [routes["ids"][0]]
+
+
+@pytest.mark.parametrize("field", ["origin_station", "destination_station"])
+async def test_station_values_by_id_before_limit(api, pgsql, routes, field):
+    # Один ЕСР у двух станций, у первой две подписи на разных перевозках.
+    a, b = sorted([routes["a"], routes["b"]])
+    with pgsql["logistics"].cursor() as cursor:
+        for tid, sid, name in zip(routes["ids"], [a, b, a], ["Zulu", "Beta", "Alpha"]):
+            cursor.execute(
+                "UPDATE route_segment_executions SET data = jsonb_build_object("
+                "'rail', jsonb_build_object(%s::text, jsonb_build_object("
+                "'id', %s::text, 'name', %s::text, 'country_code', 'RU', 'esr_code', '123456'))) "
+                "WHERE organization_id = %s AND transportation_id = %s AND segment_id = %s",
+                (field, sid, name, ORGANIZATION, tid, routes["rail_id"]),
+            )
+            assert cursor.rowcount == 1
+    body = {"scope": "route", "field": field, "registry": {}, "limit": 1}
+    first = await api.post(VALUES, body)
+    assert first["values"] == [{"value": a, "label": "Alpha · 123456"}]
+    assert first["next_after"] == a
+    last = await api.post(VALUES, {**body, "after": a})
+    assert last["values"] == [{"value": b, "label": "Beta · 123456"}]
+    assert "next_after" not in last
+    assert (await api.post(VALUES, {**body, "after": b}))["values"] == []
+    assert (await api.post(VALUES, body, user="other"))["values"] == []
+
+    # Ограничения накладываются до выбора минимальной подписи.
+    zulu = [{"value": a, "label": "Zulu · 123456"}]
+    main = {"filters": [{"field": "id", "values": [routes["ids"][0]]}]}
+    assert (await api.post(VALUES, {**body, "registry": main}))["values"] == zulu
+    assert (await api.post(VALUES, {**body, "query": "Zulu"}))["values"] == zulu
+    own = {"field": field, "values": [b]}
+    sea = {"field": "mode", "values": ["sea"]}
+    groups = [{"filters": [sea]}, {"filters": [own]}]
+    both = {**body, "registry": {"route_filters": groups}, "group": 1}
+    assert (await api.post(VALUES, both))["values"] == zulu
+    # В соседней группе тот же фильтр не исключается.
+    groups[0]["filters"] = [own]
+    assert (await api.post(VALUES, both))["values"] == last["values"]
+    groups[1]["filters"] = [own, sea]
+    assert (await api.post(VALUES, both))["values"] == []

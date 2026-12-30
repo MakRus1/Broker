@@ -54,7 +54,7 @@ models::RegistryFilterValues FilterValues(const pg::ClusterPtr& cluster,
                           request.registry.filters);
                   })
             : platform::registry::BuildFilterValues(
-                  transportation_registry_query::kRegistry, request, organization);
+                  transportation_registry_query::ValuesRegistry(), request, organization);
         // Custom plan сохраняет селективность условий и вариантов связанной коллекции.
         auto transaction =
             cluster->Begin(pg::ClusterHostType::kMaster, platform::db::kReadOnlySnapshot);

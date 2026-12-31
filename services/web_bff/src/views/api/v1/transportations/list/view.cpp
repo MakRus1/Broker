@@ -10,7 +10,7 @@ namespace web_bff::views::api::v1::transportations::list {
 using namespace ::web_bff::converters;
 
 Response View::Handle(
-    Request&& request, const platform::browser::BrowserSession& session, Deps deps) {
+    Request&& request, const platform::browser::BrowserSession& session, Deps deps) try {
     auto result =
         deps.logistics.ApiV1TransportationsList({.body = std::move(request.body)}, session.Access);
 
@@ -40,5 +40,9 @@ Response View::Handle(
     }
     return Response200{.items = std::move(rows),
         .next_cursor = ConvertRegistryCursor<models::RegistryCursor>(result.next_cursor)};
+} catch (const ::web_bff::clients::logistics::ApiV1TransportationsList::Error429&) {
+
+    return Response429{
+        .error = "rate_limited", .message = "Слишком много запросов к реестру перевозок"};
 }
 }  // namespace web_bff::views::api::v1::transportations::list

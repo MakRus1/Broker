@@ -1213,3 +1213,68 @@ async def test_shipment_route_progress_proxy(browser, mockserver):
     response = await browser.post(path, query)
     assert response.status == 200, response.text
     assert response.json() == result
+
+
+@pytest.mark.parametrize('operation, body', [('list', {}), ('filter-values', {'registry': {}})])
+@pytest.mark.parametrize('headers', [{}, {'Retry-After': '7'}])
+async def test_transportation_limit_before_handler(browser, mockserver, operation, body, headers):
+    await browser.sign_in()
+    path = '/api/v1/transportations/' + operation
+
+    @mockserver.handler(path)
+    def limited(request):
+        return mockserver.make_response(status=429, response=b'', headers=headers)
+
+    response = await browser.post(path, body)
+    assert response.status == 429, response.text
+    assert response.json() == {
+        'error': 'rate_limited', 'message': 'Слишком много запросов к реестру перевозок',
+    }
+    # В platform::http::Response нет заголовков. Срок повтора не подставляем.
+    assert 'Retry-After' not in response.headers
+    assert limited.times_called == 1
+
+
+@pytest.mark.parametrize('operation, body', [('list', {}), ('filter-values', {'registry': {}})])
+@pytest.mark.parametrize('status, expected', [(400, 400), (403, 403), (503, 503), (500, 503),
+                                              (429, 503), (200, 503)])
+async def test_transportation_non_limit_errors(browser, mockserver, operation, body, status, expected):
+    await browser.sign_in()
+    path = '/api/v1/transportations/' + operation
+
+    @mockserver.json_handler(path)
+    def upstream(request):
+        # Непустой 429 и ответ 200 без данных нарушают контракт Logistics.
+        return mockserver.make_response(status=status, json={'error': 'invalid', 'message': 'Ошибка'})
+
+    response = await browser.post(path, body)
+    assert response.status == expected, response.text
+    assert upstream.times_called == 1
+
+
+async def test_charge_registry_keeps_row_on_transportation_limit(browser, mockserver):
+    await browser.sign_in()
+    charge = {**SERVICE_CHARGE, 'transportation_id': ID}
+
+    @mockserver.json_handler('/api/v1/service-charges/registry')
+    def charges(request):
+        return {'items': [charge], 'invoices': [CHARGE_INVOICE]}
+
+    @mockserver.json_handler('/api/v1/counterparties/list')
+    def counterparties(request):
+        return {'items': [{**COUNTERPARTY, 'id': CUSTOMER, 'name': 'Клиент'}]}
+
+    @mockserver.json_handler('/api/v1/shipments/list')
+    def shipments(request):
+        return {'items': [SHIPMENT]}
+
+    @mockserver.handler('/api/v1/transportations/list')
+    def containers(request):
+        return mockserver.make_response(status=429, response=b'')
+
+    response = await browser.post('/api/v1/service-charges/registry', {})
+    assert response.status == 200, response.text
+    assert response.json() == {'items': [{
+        **charge, 'invoice': CHARGE_INVOICE, 'counterparty_name': 'Клиент', 'shipment_number': 'S-1',
+    }]}
+    assert charges.times_called == containers.times_called == 1

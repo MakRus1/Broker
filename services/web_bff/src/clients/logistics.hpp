@@ -28,6 +28,9 @@ std::vector<T> LoadForLabels(std::string_view entity, Load load) try {
     throw;
 } catch (const ::platform::http::ErrorByStatus<403>&) {
     return {};
+} catch (const ApiV1TransportationsList::Error429&) {
+    LOG_WARNING() << entity << " unavailable for registry, HTTP 429";
+    return {};
 } catch (const ::platform::http::ServerError& error) {
     LOG_WARNING() << entity << " unavailable for registry, HTTP " << error.GetStatus();
     return {};

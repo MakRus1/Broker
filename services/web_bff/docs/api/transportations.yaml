@@ -113,6 +113,14 @@ paths:
             application/json:
               schema:
                 $ref: ../components/schemas/logistics/models.yaml#/ApiError
+        '429':
+          description: >-
+            Logistics ограничил частоту запросов до обработки операции.
+            Клиент Logistics не передаёт Retry-After, поэтому Web BFF не задаёт срок повтора.
+          content:
+            application/json:
+              schema:
+                $ref: ../components/schemas/logistics/models.yaml#/ApiError
         '503':
           description: Недоступны ключи проверки авторизации
           content:

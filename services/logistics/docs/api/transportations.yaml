@@ -105,6 +105,10 @@ paths:
             application/json:
               schema:
                 $ref: ../components/schemas/models.yaml#/ApiError
+        '429':
+          description: >-
+            Ограничитель userver отклонил запрос до вызова обработчика.
+            Тело ответа пустое. Заголовок Retry-After не гарантирован.
         '503':
           description: Недоступны ключи проверки авторизации
           content:

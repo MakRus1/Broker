@@ -494,3 +494,71 @@ UTEST(RegistryCursor, NumericTypesAndBounds) {
         EXPECT_THROW(
             ValidateCursorKey(CursorKeyType::Int32, value), platform::http::HandlerError<400>);
 }
+
+UTEST(RegistryReads, FullRequestAndVisibility) {
+    using namespace logistics;
+    using namespace transportation_registry_query;
+    using Reads = platform::registry::FilterReads;
+    models::FilterValuesRequest request;
+    request.field = "customer_id";
+    const auto key = Reads::MakeKey(kRegistry, request, kOrganization, "team-a");
+    const auto different = [&](const auto& other) { return key < other || other < key; };
+    EXPECT_FALSE(different(Reads::MakeKey(kRegistry, request, kOrganization, "team-a")));
+    EXPECT_TRUE(different(Reads::MakeKey(kRegistry, request, kOrganization, "team-b")));
+    const auto second = kRegistry;
+    EXPECT_TRUE(different(Reads::MakeKey(second, request, kOrganization, "team-a")));
+    const auto check = [&](auto change) {
+        auto copy = request;
+        change(copy);
+        EXPECT_TRUE(different(Reads::MakeKey(kRegistry, copy, kOrganization, "team-a")));
+    };
+    check([](auto& r) { r.after = "next"; });
+    check([](auto& r) { ++r.limit; });
+    check([](auto& r) { r.registry.descending = !r.registry.descending; });
+    check([](auto& r) { r.query = "Москва"; });
+    check([](auto& r) { r.candidates = std::vector<std::string>{"1"}; });
+    check([](auto& r) { r.scope = models::FilterValuesScope::Route; });
+    check([](auto& r) { ++r.group; });
+    check([](auto& r) {
+        r.registry.filters =
+            std::vector<models::RegistryFilter>{{.field = "container_number", .query = "abc"}};
+    });
+}
+
+UTEST(RegistryReads, IncompleteVisibilityRunsDirectly) {
+    using namespace logistics::transportation_registry_query;
+    using Reads = platform::registry::FilterReads;
+    Reads reads;
+    logistics::models::FilterValuesRequest request;
+    request.field = "customer_id";
+    int calls = 0;
+    auto load = [&] {
+        ++calls;
+        return Reads::Rows{};
+    };
+    auto joined = [] { ADD_FAILURE() << "Нет полной области доступа"; };
+    EXPECT_TRUE(reads.ReadValues(kRegistry, request, kOrganization, "", load, joined).empty());
+    EXPECT_TRUE(reads.ReadValues(kRegistry, request, {}, "team", load, joined).empty());
+    EXPECT_EQ(calls, 2);
+}
+
+#include <platform/registry_read.hpp>
+
+UTEST(RegistryReads, StandardReaderChecksBeforeDatabaseAccess) {
+    using namespace logistics;
+    using namespace transportation_registry_query;
+    using Result = models::RegistryFilterValues;
+    platform::registry::FilterReads reads;
+    models::FilterValuesRequest request;
+    const pg::ClusterPtr cluster;
+    const auto fields = platform::registry::ReadFilterValues<Result>(
+        cluster, kRegistry, request, kOrganization, &reads, "organization");
+    EXPECT_FALSE(fields.fields.empty());
+    EXPECT_EQ(fields.fields.size(),
+        platform::registry::ReadFilterValues<Result>(cluster, kRegistry, request, kOrganization)
+            .fields.size());
+    request.field = "unknown_field";
+    EXPECT_THROW(platform::registry::ReadFilterValues<Result>(
+                     cluster, kRegistry, request, kOrganization, &reads, "organization"),
+        platform::http::HandlerError<400>);
+}

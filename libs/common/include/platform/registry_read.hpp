@@ -1,6 +1,7 @@
 #pragma once
 #include <platform/db.hpp>
 #include <platform/handler_error.hpp>
+#include <platform/registry_filter_reads.hpp>
 #include <platform/registry_page.hpp>
 #include <platform/registry_query.hpp>
 #include <userver/storages/postgres/cluster.hpp>
@@ -59,18 +60,30 @@ auto ReadPage(const pg::ClusterPtr& cluster, const Registry& registry, const Req
 // Ошибка фильтра превращается в 400 invalid_filter.
 template <typename Result, typename Request, typename Context, typename ValuesRequest>
 Result ReadFilterValues(const pg::ClusterPtr& cluster, const Definition<Request, Context>& registry,
-    const ValuesRequest& request, const Context& context) {
+    const ValuesRequest& request, const Context& context, FilterReads* reads = nullptr,
+    std::string_view visibility = {}) {
     using Field = typename decltype(Result::fields)::value_type;
     try {
         Result result;
         result.fields = DescribeFields<Field>(registry.Fields);
         if (!request.field.has_value())
             return result;
-        const auto query = BuildFilterValues(registry, request, context);
-        const auto rows =
-            cluster->Execute(pg::ClusterHostType::kMaster, query.Statement, query.Parameters)
+        auto query = BuildFilterValues(registry, request, context);
+        auto load = [cluster, query = std::move(query)] {
+            return cluster->Execute(pg::ClusterHostType::kMaster, query.Statement, query.Parameters)
                 .template AsContainer<std::vector<ValueRow>>(pg::kRowTag);
-        FillFilterValues(result, rows, request.limit);
+        };
+        // Не выводим полноту доступа из наличия организации.
+        if constexpr (std::is_same_v<Context, boost::uuids::uuid>) {
+            if (reads) {
+                FillFilterValues(result,
+                    reads->ReadValues(
+                        registry, request, context, visibility, std::move(load), [] {}),
+                    request.limit);
+                return result;
+            }
+        }
+        FillFilterValues(result, load(), request.limit);
         return result;
     } catch (const FilterError& error) {
         throw platform::http::HandlerError<400>{"invalid_filter", error.what()};

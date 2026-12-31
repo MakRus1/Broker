@@ -625,3 +625,41 @@ async def test_station_label_parts(api, pgsql, routes, field, name, code, label)
     result = await api.post(VALUES, {"scope": "route", "field": field, "registry": {}})
     assert result["values"] == [{"value": station, "label": label}]
     assert "next_after" not in result
+
+
+async def test_station_reads_isolate_organizations_and_refresh(api, pgsql, routes, service_client, testpoint):
+    body = {"scope": "route", "field": "destination_station", "registry": {}}
+    joined = asyncio.Event()
+    count = 0
+
+    @testpoint("station-page-reader")
+    def reader(_data):
+        nonlocal count
+        count += 1
+        if count == 2:
+            joined.set()
+
+    await service_client.update_server_state()
+    async with service_client.capture_logs() as logs:
+        with pgsql["logistics"].cursor() as cursor:
+            cursor.execute("BEGIN")
+            pending = []
+            try:
+                cursor.execute("LOCK TABLE route_segment_executions IN ACCESS EXCLUSIVE MODE")
+                pending = [asyncio.create_task(api.post(VALUES, body, user=u)) for u in ("author", "other")]
+                await asyncio.wait_for(joined.wait(), timeout=3)
+            finally:
+                cursor.execute("ROLLBACK")
+                pages = await asyncio.gather(*pending)
+    assert pages[0]["values"] == [{"value": routes["b"], "label": "Бета · 123456"}]
+    assert pages[1]["values"] == []
+    assert len(logs.select(stopwatch_name="pg_query", **{"db.statement_name": "registry_filter_values"})) == 2
+    with pgsql["logistics"].cursor() as cursor:
+        cursor.execute(
+            "UPDATE route_segment_executions SET data = jsonb_set(data, "
+            "'{rail,destination_station,name}', to_jsonb('Гамма'::text)) "
+            "WHERE organization_id = %s AND segment_id = %s",
+            (ORGANIZATION, routes["rail_id"]),
+        )
+        assert cursor.rowcount == 3
+    assert (await api.post(VALUES, body))["values"] == [{"value": routes["b"], "label": "Гамма · 123456"}]

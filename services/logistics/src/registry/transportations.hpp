@@ -1,10 +1,10 @@
 #pragma once
 #include <openapi/models.hpp>
+#include <registry/station_reads.hpp>
 #include <userver/storages/postgres/cluster.hpp>
 
 // Чтение реестра перевозок: страница и значения фильтров.
 namespace logistics::transportation_registry {
-class StationReads;
 
 models::TransportationListResult List(const userver::storages::postgres::ClusterPtr& cluster,
     const boost::uuids::uuid& organization, const models::ListTransportationsRequest& request);

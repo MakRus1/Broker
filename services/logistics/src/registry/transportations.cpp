@@ -7,6 +7,7 @@
 #include <registry/station_reads.hpp>
 #include <registry/transportation_query.hpp>
 #include <registry/transportations.hpp>
+#include <userver/testsuite/testpoint.hpp>
 
 namespace logistics::transportation_registry {
 namespace pg = userver::storages::postgres;
@@ -69,10 +70,12 @@ models::RegistryFilterValues FilterValues(const pg::ClusterPtr& cluster,
             transportation_registry_query::route_registry::OnlyStations(
                 request.registry, request.field.value()) &&
             !registry::SearchPattern(request.query).has_value();
-        const auto rows = shared ? station_reads.Read({organization, request.field.value(),
-                                                          request.after, request.limit},
-                                       std::move(load))
-                                 : load();
+        // После проверки прав видимость станций ограничена только организацией.
+        const auto rows = shared
+            ? station_reads.ReadValues(transportation_registry_query::kRegistry, request,
+                  organization, "organization", std::move(load),
+                  [] { TESTPOINT("station-page-reader", {}); })
+            : load();
 
         platform::registry::FillFilterValues(result, rows, request.limit);
         return result;
